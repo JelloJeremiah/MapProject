@@ -2,6 +2,7 @@
 .godot/
 # The Godot program itself
 /Godot/
+/Godot_v*.exe
 # Exported games
 /builds/
 # Test screenshots

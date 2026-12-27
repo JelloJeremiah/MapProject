@@ -39,6 +39,8 @@ Use the `new-map` skill (`.claude/skills/new-map/SKILL.md`). It covers the whole
 - `map_kit/map_river.gd` builds the brook, waterfall, pool, stream and end fall. The map's `RiverCourse` decides where they run. Vertex colors tell `river.gdshader` about depth, foam, the pool and the current. The river is see-through and drawn after the paint pass. `water.gdshader` is only for the far lakes.
 - `scripts/water_ripples.gd` makes rings (standing), a bow wave with a V-shaped wake (moving) and splashes for anyone in the group `wades`. It records each path, and `bow_waves` in `river.gdshader` draws the crest along its outer edge.
 - `scripts/water_mirror.gd` draws the river's reflections with a second, mirrored camera. Put new small or full-screen effects on layer `WaterMirror.UNREFLECTED`, or they are drawn twice. The ground has a second copy, cut off at the water, on `ONLY_REFLECTED`.
+- The sun's `light_angular_distance` stays 0: shadows that blur with distance cost 4.5 ms on High and look the same once painted. `shadow_blur` above 1 pulls shadows away from feet.
+- Grass has no `discard`, and patches beyond `PLAIN_GRASS_FROM` use a simpler tuft. The far forest is one patch per `FOREST_PATCH` square.
 - `SHADOW_REACH` in `atmosphere.gd` is how far toward the sun to look for things that cast shadows. Too short, and a tall cliff's shadow comes and goes as the camera turns.
 - Bloom: a mood's `glow` is its strength and `glow_start` how bright a thing must be. Use `PaintKit.glowing` for things that should bloom. Bloom grows with size on screen, so give anything players can walk up to a low `glow_up_close` and a `halo.gdshader` sprite (see `valley_ruins.gd`), and check it from near and far.
 - Moods with `stars` have a moon with a painted face, kept too dim to bloom.
@@ -70,6 +72,8 @@ Use the `new-map` skill (`.claude/skills/new-map/SKILL.md`). It covers the whole
 - Check that maps work, all or by name: `<godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- moor`
 - One sheet of pictures of a map (`test_output/small/map_<name>.jpg`): `<godot> --path . --quit-after 9000 -s res://tests/map_pictures.gd -- moor 1`
 - Check that the light stays steady as the camera turns, after changing the sun or shadows: `<godot> --path . -s res://tests/turning.gd -- sunken_grove moor` (exit code 0 = steady; add 0, 1 or 2 for a quality)
+- What each effect costs, by switching them off in turn (run alone): `<godot> --path . -s res://tests/cost.gd -- quality=2` (its top lines list more options)
+- On the RX 5700 XT computer, add `--rendering-driver d3d12` before `-s` in every command that opens a window
 - Speed at each quality (run alone): `<godot> --path . --quit-after 20000 -s res://tests/speed.gd` (add `-- river` for only the river, `-- map cave moor` for other maps)
 
 ## Saving context (the owner asked for this)

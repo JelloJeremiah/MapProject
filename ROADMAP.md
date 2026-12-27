@@ -16,7 +16,9 @@ Update it at the end of every session: tick what is done, note what the owner sa
 - The undergrowth is built from the free Quaternius Stylized Nature MegaKit, which the owner put in `assets/nature/` (CC0). Awaiting the owner's test. The pack also holds trees, pines, dead trees, rocks and path stones, not used yet.
 - The owner has not yet given a verdict on how the ranger looks and moves.
 - Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with undergrowth: Low 244, Medium 107, High 70 frames per second, High 68 to 74 in weather, and High 71 in the river (measured with the game closed). High was 61 before; shadow detail on High was halved (atlas 8192 to 4096, reach 200 to 160 m) to pay for the plants. Keep High above 60.
-- Not yet tried on any other computer.
+- Speed work on 27 December 2026, at the owner's request, so friends with weaker PCs can play. On a Ryzen 5 3600 with a Radeon RX 5700 XT at 2560x1440 (Direct3D 12), the valley went from Low 215, Medium 91, High 59 to Low 249, Medium 123, High 92 frames per second. Sun shadows now have one fixed softness (4.5 ms saved on High), distant grass has one triangle per blade, and the far forest is split into patches. Side-by-side pictures looked the same.
+- Riley's speed work was merged on 27 December 2026. On the owner's laptop (RTX 5060) the valley went from Low 224, Medium 93, High 61 to Low 252, Medium 108, High 77. On that laptop's built-in graphics chip it barely helped (at worst Low 39, Medium 17, High 11), but everyone in the owner's group has a dedicated graphics card, so no "Very Low" setting is planned.
+- The owner reports that a friend can now run High with no issues.
 
 ## Start here in a new chat
 The owner decided on 27 December 2026 to build things that serve every map, not only the valley. Do not fine-tune the valley unless something is broken.
@@ -24,7 +26,7 @@ The owner was delighted that a new map takes about 100 lines, and wants other pe
 1. Ask what the owner thinks of the cave, the sunken grove and the firelight, and fix what they dislike.
 2. Then build step 3 below, the library of pieces. Add each piece to the `new-map` guide.
 3. Still waiting for the owner's verdict, if they want to give one: undergrowth, softer shadows on High, river water, reshaped cliffs, waterfall, and how the ranger looks and moves.
-4. If High needs speed, the biggest costs left are grass (about 3 ms per frame), 4x MSAA (1 ms) and undergrowth (1 ms). Reflections are drawn whenever any part of the river within 110 m is on screen, even behind hills.
+4. If High needs speed, run `tests/cost.gd` to see what each effect costs. The biggest left are grass and the paint pass (about 2 ms each), reflections (1.4 ms), four shadow splits instead of two (1.3 ms) and 4x instead of 2x MSAA (1 ms). Reflections are drawn whenever any part of the river within 110 m is on screen, even behind hills.
 
 Not yet looked at by anyone: the long fall over the northern cliff, and the new rock and river in rain, snow and at night.
 
@@ -67,7 +69,7 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - Characters: female ranger, peasants, more outfit colors, feet that follow slopes, less foot slip when walking
 
 ## Known rough spots
-- A friend's Radeon RX 5700 XT (Windows 11) times out when the game opens. Cause not known. `Play safely.bat` (Direct3D 12, Low, windowed) is the first thing to try; ask whether it worked
+- A friend's Radeon RX 5700 XT (Windows 11) times out when the game opens. Cause not known. `Play safely.bat` (Direct3D 12, Low, windowed) is the first thing to try. It now finds Godot in the main folder too, and on an RX 5700 XT it opened and ran for 300 frames without errors. Under Direct3D 12 on that card the speed tests also hung the graphics card several times (Windows Error Reporting, LiveKernelEvent 141), always on Medium. It was not tied to edge smoothing, reflections or changing quality. It has not happened since the speed work, in the same tests, but the cause is not known, so watch for it. The owner has since reported that a friend plays on High with no issues
 - The sunken grove runs slower on High than the other maps (56 frames per second at worst, from 79) since cliff shadows are always drawn
 - The kit's rivers always run from south to north, and there is only one per map. Still ponds and lakes that characters can wade in are not possible yet
 - The kit builds landscapes and caves. Built rooms and halls need step 3
