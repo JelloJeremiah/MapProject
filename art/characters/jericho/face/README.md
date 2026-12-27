@@ -8,3 +8,22 @@ Rebuilds his head from `../jericho_sculpt.glb`. Run the four steps in order, eac
 4. `blender -b --factory-startup -P 4_build_head.py -- <work>`
 
 The result is `<work>/j3.blend`. The eye picture holds four lid positions in a 2 by 2 sheet (open, lowered, nearly shut, shut). To blink, move the `Eye` object's UVs by half a sheet.
+
+## The built face (replaces the painted one, which the owner rejected)
+
+The painted head above is still needed as a starting point for its hair and body. Copy `../jericho_face_base.vrm` (exported from VRoid Studio; only its face, ears and neck are used) into the same work folder as `base.glb`, then run:
+
+5. `blender -b --factory-startup -P 5_open_face.py -- <work>`
+6. `blender -b --factory-startup -P 6_keep_face_only.py -- <work>`
+7. `blender -b --factory-startup -P 7_save_face_pictures.py -- <work>`
+8. `python 8_paint_pictures.py <work>` (green eye, brow, headband and hair pictures)
+9. `blender -b --factory-startup -P 9_join_face_and_hair.py -- -.0865 <work>`
+
+The result is `<work>/h2.blend`, kept as `../jericho_built_face.blend`. The `Face` object has 57 expression settings (blinking, mouth shapes, moods).
+
+## The pencil and watercolor look
+
+A trial of the Valkyria Chronicles look, to be rebuilt as a Godot shader:
+
+- `blender -b --factory-startup -P pencil_1_passes.py -- <file.blend> <out> <angle> head` (or `body`)
+- `python pencil_2_draw.py <out> <picture.png>`
