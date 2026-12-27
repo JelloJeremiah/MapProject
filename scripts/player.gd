@@ -5,15 +5,15 @@ extends CharacterBody3D
 
 @export_group("Speed")
 ## Walking speed, in metres per second.
-@export_range(1.0, 10.0, 0.1) var walk_speed: float = 3.5
+@export_range(1.0, 10.0, 0.1) var walk_speed: float = 2.4
 ## Running speed, in metres per second.
-@export_range(2.0, 20.0, 0.1) var run_speed: float = 7.5
+@export_range(2.0, 20.0, 0.1) var run_speed: float = 4.8
 ## How quickly the character reaches full speed and stops. Higher is snappier.
-@export_range(5.0, 100.0, 1.0) var acceleration: float = 35.0
+@export_range(5.0, 100.0, 1.0) var acceleration: float = 16.0
 ## How much control there is in mid-air. 0 is none, 1 is the same as on the ground.
 @export_range(0.0, 1.0, 0.05) var air_control: float = 0.35
 ## How quickly the character turns to face where it is going.
-@export_range(1.0, 30.0, 0.5) var turn_speed: float = 12.0
+@export_range(1.0, 30.0, 0.5) var turn_speed: float = 8.0
 
 @export_group("Jump")
 ## Jump height, in metres.

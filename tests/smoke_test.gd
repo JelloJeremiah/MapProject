@@ -17,10 +17,10 @@ func _run() -> void:
 	_check("stands on the ground", player.is_on_floor())
 
 	var walked := await _travel(player, 60)
-	_check("walks forward (%.1f m in 1 s)" % walked, walked > 2.5 and walked < 4.0)
+	_check("walks forward (%.1f m in 1 s)" % walked, walked > 1.8 and walked < 2.6)
 	Input.action_press(&"run")
 	var ran := await _travel(player, 60)
-	_check("runs faster (%.1f m in 1 s)" % ran, ran > 6.0)
+	_check("runs faster (%.1f m in 1 s)" % ran, ran > 3.8 and ran < 5.0)
 	Input.action_release(&"run")
 	await _frames(30)
 

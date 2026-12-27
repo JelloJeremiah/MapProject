@@ -2,6 +2,9 @@
 
 Read `SPEC.md` for the full spec. The owner does not code: explain in plain language with exact clicks.
 
+## Guiding goal (from the owner)
+This is a beautiful visual aid for a TTRPG the table runs itself, more than a game. Looks, atmosphere and animation come first; tight controls and game mechanics come second. Movement should be slow and scenic, but not sluggish. Maps should look vast even when the play area is modest.
+
 ## Current milestone
 **Milestone 1: Walk around.** Steps, each tested by the owner before the next:
 1. Moving around: plain valley, stand-in character, third-person camera (built, awaiting owner's test)
