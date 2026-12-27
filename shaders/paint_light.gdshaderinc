@@ -7,6 +7,7 @@ global uniform float cloud_shadow_strength;
 
 uniform float translucency = 0.0;
 uniform float rim_amount = 1.0;
+uniform float glint = 0.0; // Sparkles where ripples catch the light.
 
 varying float band_jitter;
 varying float cloud_shade;
@@ -36,4 +37,8 @@ void light() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	rim *= smoothstep(-0.35, 0.35, facing) * (0.35 + behind);
 	SPECULAR_LIGHT += rim * rim_amount * rim_strength * shade * LIGHT_COLOR / PI;
+	if (glint > 0.0) {
+		float sparkle = smoothstep(0.99, 0.999, dot(NORMAL, normalize(LIGHT + VIEW)));
+		SPECULAR_LIGHT += sparkle * glint * shade * LIGHT_COLOR / PI;
+	}
 }

@@ -9,15 +9,15 @@ Update it at the end of every session: tick what is done, note what the owner sa
 - The owner wants the world and graphics improved before more character work, and does not want mechanics such as a free camera for now.
 - Group 1 (weather and living air) is done and approved by the owner. It needed no downloads.
 - Group 2 has begun. The owner found the first cliffs too terraced, so they were reshaped into buttresses and rough chunks. The waterfall, pool and river are built too. All await the owner's test. Undergrowth is next.
+- The owner said the river looked like a flat floor and ignored the player. It was rebuilt: see-through water, visible currents, and rings, wakes and splashes around characters. Awaiting the owner's test.
 - The owner prefers to open the game and look, rather than be sent pictures.
 - The owner has not yet given a verdict on how the ranger looks and moves.
-- Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with the cliffs built: Low 310, Medium 143, High 74 frames per second, and High 72 to 79 in fog, rain, storm and snow. Keep High above 60. The river and reshaped cliffs cost about 1 to 2 frames per second on High, but a full speed test with the game closed is still needed.
+- Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with the cliffs built: and new river built: Low 279, Medium 132, High 75 frames per second, High 77 to 80 in fog, rain, storm and snow, and High 74 standing in the river. Keep High above 60.
 - Not yet tried on any other computer.
 
 ## Start here in a new chat
-1. Ask what the owner thinks of the reshaped cliffs, the waterfall and the river, unless they have already said. Fix what they dislike first, and mark the items below as approved once they are happy.
-2. Run the speed test with the owner's game closed. It has not had a clean run since the river was built. Ask them to close it, since an open game halves the numbers.
-3. Then build the undergrowth, the next item in group 2.
+1. Ask what the owner thinks of the new river water, the reshaped cliffs and the waterfall, unless they have already said. Fix what they dislike first, and mark the items below as approved once they are happy.
+2. Then build the undergrowth, the next item in group 2. The owner may download the free Quaternius Stylized Nature MegaKit (check that it is CC0) to their Downloads folder for this.
 
 Not yet looked at by anyone: the long fall over the northern cliff, and the new rock and river in rain, snow and at night.
 
@@ -67,5 +67,6 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - Flowers and grass can poke through the boulders around the pool
 - Loading takes about 2.5 to 3 seconds, up from 1 before the cliffs and river
 - Rain and snow fall through tree canopies and the arch
+- Sun shafts are not drawn over the river, because its water is drawn after the paint pass
 - The stream does not freeze in snow, and storms are silent until group 4 (sound)
 - On Low quality there are no fog banks, only thicker haze

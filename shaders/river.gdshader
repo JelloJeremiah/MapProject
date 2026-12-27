@@ -1,0 +1,154 @@
+shader_type spatial;
+render_mode cull_disabled, depth_draw_never;
+// Clear running water: the bed shows through and bends, currents carry ripples and foam,
+// and characters leave rings and wakes. Drawn after the paint pass, so it can see the finished land below.
+// COLOR: red is depth in metres, green is foam from stones, blue is open pool water, alpha is current northward.
+// UV is metres across and downstream. UV2.x is metres from the waterfall, UV2.y is current eastward.
+
+#include "res://shaders/paint_light.gdshaderinc"
+#include "res://shaders/weather.gdshaderinc"
+
+global uniform vec3 water_sheen;
+
+const int RINGS = 32; // Same as WaterRipples.RINGS.
+const float TOP_CURRENT = 2.0; // Same as ValleyWater.TOP_CURRENT.
+const float CYCLE = 1.6; // Seconds before a carried pattern starts afresh.
+
+uniform sampler2D picture : hint_screen_texture, repeat_disable, filter_linear;
+uniform sampler2D depth_map : hint_depth_texture, repeat_disable, filter_nearest;
+uniform vec3 deep_color : source_color = vec3(0.09, 0.36, 0.42);
+uniform float murk = 0.7; // How quickly the bed fades with depth. 0 is clear as glass.
+uniform float choppiness = 1.0;
+uniform sampler2D brush : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+
+// Rings from characters: place x and z, moment of birth, strength.
+uniform vec4 rings[RINGS];
+uniform float now = 0.0;
+uniform float ring_life = 2.6;
+
+varying vec3 world_position;
+
+void vertex() {
+	float lap = sin(UV.y * 2.1 - TIME * 2.6 + UV.x * 0.9) + sin(UV.y * 3.7 - TIME * 3.9 - UV.x * 1.6);
+	VERTEX.y += lap * 0.011 * choppiness;
+	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+vec2 slope_of(vec2 at) {
+	const float reach = 0.012;
+	float here = texture(noise, at).r;
+	return vec2(texture(noise, at + vec2(reach, 0.0)).r - here, texture(noise, at + vec2(0.0, reach)).r - here);
+}
+
+float distance_at(vec2 uv, mat4 unproject) {
+	vec4 view = unproject * vec4(uv * 2.0 - 1.0, textureLod(depth_map, uv, 0.0).r, 1.0);
+	return min(-view.z / view.w, 6000.0);
+}
+
+// Slope (xy) and crest brightness (z) of all rings spreading from characters.
+vec3 character_rings(vec2 at, vec2 current) {
+	vec3 total = vec3(0.0);
+	for (int i = 0; i < RINGS; i++) {
+		float age = now - rings[i].z;
+		if (rings[i].w <= 0.0 || age < 0.0 || age > ring_life) {
+			continue;
+		}
+		vec2 away = at - rings[i].xy - current * age * 0.5;
+		float radius = length(away);
+		float behind_front = radius - 0.12 - age * 0.85;
+		float width = 0.16 + age * 0.12;
+		if (abs(behind_front) > width * 2.2) {
+			continue;
+		}
+		float fade = 1.0 - age / ring_life;
+		float swell = exp(-behind_front * behind_front / (width * width)) * fade * fade * rings[i].w / (1.0 + radius * 0.5);
+		float wave = behind_front * 17.0;
+		total.xy += away / max(radius, 0.05) * sin(wave) * swell;
+		total.z += max(cos(wave), 0.0) * swell;
+	}
+	return total;
+}
+
+void fragment() {
+	vec2 at = world_position.xz;
+	vec2 current = vec2(UV2.y, -COLOR.a * TOP_CURRENT);
+	float speed = length(current);
+	float calm = COLOR.b;
+
+	// Two copies of each pattern ride the current and take turns, so it never stretches or jumps.
+	float beat = TIME / CYCLE + texture(noise, at * 0.05).r * 2.0;
+	vec2 slope = vec2(0.0);
+	float threads = 0.0;
+	float specks = 0.0;
+	for (int i = 0; i < 2; i++) {
+		float phase = fract(beat + float(i) * 0.5);
+		float share = 1.0 - abs(phase * 2.0 - 1.0);
+		vec2 carried = at - current * (phase - 0.5) * CYCLE + float(i) * 3.7;
+		slope += (slope_of(carried * 0.16) * 0.8 + slope_of(carried * 0.43 + 0.3)) * share;
+		vec2 along = UV - vec2(0.0, speed * (phase - 0.5) * CYCLE) + float(i) * 5.3;
+		threads += texture(brush, along * vec2(0.3, 0.07)).r * share;
+		specks += texture(brush, along * vec2(0.55, 0.3) + 0.4).r * share;
+	}
+	slope *= (0.9 + speed * 0.8) * choppiness;
+
+	// Rings spread from where the waterfall lands.
+	float roll = UV2.x * 4.2 - TIME * 4.0 + (specks - 0.5) * 2.0;
+	float fall_rings = exp(-UV2.x * 0.25) * step(UV2.x, 30.0);
+	slope += normalize(vec2(UV.x, -UV2.x) + 0.001) * sin(roll) * fall_rings * 0.35;
+
+	vec3 wake = character_rings(at, current);
+	slope += wake.xy * 0.8;
+
+	vec3 up = normalize(vec3(-slope.x, 1.0, -slope.y));
+	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
+	float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float mirror = clamp(0.05 + 0.8 * pow(grazing, 3.0), 0.0, 0.85);
+
+	// Look through the surface. Ripples bend the view, more so in deeper water.
+	float surface = -VERTEX.z;
+	float straight = distance_at(SCREEN_UV, INV_PROJECTION_MATRIX) - surface;
+	vec2 bend = (VIEW_MATRIX * vec4(slope.x, 0.0, slope.y, 0.0)).xy * vec2(1.0, -1.0);
+	bend *= 0.3 * clamp(straight, 0.0, 0.7) / max(surface, 1.0);
+	vec2 bent_uv = clamp(SCREEN_UV + bend, vec2(0.001), vec2(0.999));
+	float through = distance_at(bent_uv, INV_PROJECTION_MATRIX) - surface;
+	if (through < 0.0) { // That spot is in front of the water, so do not bend toward it.
+		bent_uv = SCREEN_UV;
+		through = straight;
+	}
+	through = max(through, 0.0) * length(VERTEX) / max(surface, 0.01);
+	vec3 clear = exp(-vec3(1.5, 0.62, 0.5) * through * murk);
+	vec3 bed = textureLod(picture, bent_uv, 0.0).rgb;
+	// Light gathered by the ripples dances over the bed.
+	vec3 looking = (INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz;
+	vec2 floor_at = at + looking.xz * through;
+	float web = texture(noise, floor_at * 0.2 + vec2(TIME * 0.025, -TIME * 0.05)).r
+			- texture(noise, floor_at * 0.23 - vec2(TIME * 0.03, TIME * 0.02) + 0.5).r;
+	bed *= 0.92 + 0.75 * smoothstep(0.07, 0.0, abs(web)) * smoothstep(0.05, 0.3, through) * (1.0 - smoothstep(12.0, 30.0, surface));
+
+	// Foam: threads on the current, around stones, under the waterfall, and wherever something breaks the surface.
+	float foam = smoothstep(0.63, 0.72, threads + speed * 0.05) * 0.32 * (1.0 - calm * 0.6);
+	foam = max(foam, smoothstep(0.45, 0.8, COLOR.g + (specks - 0.5) * 1.4) * 0.9);
+	foam = max(foam, smoothstep(4.2, 0.8, UV2.x + (specks - 0.5) * 4.0));
+	foam = max(foam, smoothstep(0.55, 0.9, sin(roll) * fall_rings) * 0.4);
+	foam = max(foam, smoothstep(0.16, 0.05, straight + (specks - 0.5) * 0.18) * 0.6);
+	foam = max(foam, smoothstep(0.35, 0.95, wake.z + (specks - 0.5) * 0.5) * 0.7);
+	foam = clamp(foam, 0.0, 1.0);
+
+	float solid = 1.0 - dot(clear, vec3(0.333));
+	ALBEDO = mix(deep_color * solid * (1.0 - mirror), vec3(0.85, 0.92, 0.95), foam * 0.85);
+	EMISSION = bed * clear * (1.0 - mirror) * (1.0 - foam * 0.85);
+	EMISSION += water_sheen * mirror * (1.0 + clamp(slope.x + slope.y, -0.5, 0.8)) * (1.0 - foam * 0.6);
+	EMISSION += deep_color * solid * dot(water_sheen, vec3(0.5)) * (1.0 - foam);
+	EMISSION += water_sheen * clamp(wake.z, 0.0, 1.0) * 0.55;
+	if (rainfall > 0.0) {
+		float near = 1.0 - smoothstep(10.0, 28.0, length(VERTEX));
+		EMISSION += water_sheen * rain_rings(at * 0.8, TIME) * near * 1.1;
+	}
+	// The water thins out to nothing where it meets the bank.
+	ALPHA = smoothstep(0.0, 0.05, straight);
+	ROUGHNESS = 0.0;
+	SPECULAR = 0.0;
+	band_jitter = (specks - 0.5) * 0.4;
+	cloud_shade = cloud_shadow_at(noise, at, TIME);
+}

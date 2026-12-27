@@ -22,7 +22,8 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - `scripts/paint_kit.gd` makes painted materials and simple shapes. Use it for everything in the world.
 - `shaders/paint_light.gdshaderinc` is the shared lighting. `finish.gdshader` is the full-screen paint and outline pass. ROUGHNESS 0 marks things that get no inner outlines (grass, leaves, water).
 - `maps/valley/valley_cliffs.gd` lays rocky faces and ivy over the smooth valley walls. They are for looks: people collide with the smooth land, and only the camera collides with the rock (physics layer 2). The `crag` setting in `paint.gdshader` paints the cracks, layers and moss.
-- `maps/valley/valley_water.gd` builds the brook, waterfall, pool, stream and northern fall. `ValleyTerrain` decides where they run (`stream_center`, `pool`, `fall_foot`). Vertex colors tell `water.gdshader` about depth, foam and the pool.
+- `maps/valley/valley_water.gd` builds the brook, waterfall, pool, stream and northern fall. `ValleyTerrain` decides where they run (`stream_center`, `pool`, `fall_foot`). Vertex colors tell `river.gdshader` about depth, foam, the pool and the current. The river is see-through and drawn after the paint pass. `water.gdshader` is only for the far lakes.
+- `scripts/water_ripples.gd` makes rings, wakes and splashes around anyone in the group `wades`.
 - `art/brush.png` is made by `tools/make_brush_texture.gd`.
 ## Characters
 - `scripts/character_model.gd` joins a head to an outfit, paints them, and blends animations. It holds 80+ clips by name (for example `Sword_Regular_Combo`, `Idle_Lantern`, `Sitting_Idle`).
@@ -38,6 +39,7 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - Weather pictures to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/weather_pictures.gd` (add `-- w3 w5` for only some)
 - Screenshots to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/screenshots.gd`
 - Character close-ups to `test_output/`: `<godot> --path . --quit-after 2000 -s res://tests/character_pictures.gd`
+- River close-ups to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/river_pictures.gd`
 - Speed at each quality (run alone): `<godot> --path . --quit-after 20000 -s res://tests/speed.gd`
 
 ## Saving context (the owner asked for this)

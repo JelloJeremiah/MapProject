@@ -28,6 +28,10 @@ extends Node3D
 @export_range(0.0, 3.0, 0.1) var stream_stones: float = 1.0
 ## Mist and flying drops where the waterfall lands. 0 means none.
 @export_range(0.0, 2.0, 0.05) var waterfall_mist: float = 1.0
+## How cloudy the river is. 0 is clear as glass, 3 hides the bed.
+@export_range(0.0, 4.0, 0.1) var river_murk: float = 0.7
+## Size of the ripples on the river. 0 is a mirror.
+@export_range(0.0, 3.0, 0.1) var river_ripples: float = 1.0
 
 @export_group("Colors")
 @export var shore_color: Color = Color("8d8069")

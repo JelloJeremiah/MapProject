@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
-// Streams, falls and lakes: painted ripples, sky-colored sheen, foam where it is steep.
+// Far lakes, seen from above (the river has its own river.gdshader): painted ripples, sky-colored sheen, foam where it is steep.
 
 #include "res://shaders/paint_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"

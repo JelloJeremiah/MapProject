@@ -7,11 +7,14 @@ const WATERFALL: Shader = preload("res://shaders/waterfall.gdshader")
 const SPRAY: Shader = preload("res://shaders/spray.gdshader")
 const STEP: float = 0.5
 const COLUMNS: int = 18
+const TOP_CURRENT: float = 2.0 # Metres per second. Same as in river.gdshader.
+const PEBBLES: int = 1500
 
 var _terrain: ValleyTerrain
 var _map: ValleyMap
 var _random := RandomNumberGenerator.new()
 var _stones: Array[Vector3] = [] # Place on the ground plan, and size.
+var _north_end: float # Where the river goes over the northern cliff, as z.
 var _impact: Vector3 # Where the waterfall meets the pool.
 
 
@@ -25,13 +28,21 @@ func build(terrain: ValleyTerrain, map: ValleyMap) -> void:
 	_impact = south[south.size() - 1]
 	_place_stones()
 
-	var look := PaintKit.material(PaintKit.WATER, {&"rim_amount": 0.0})
+	var look := PaintKit.material(PaintKit.RIVER, {
+		&"rim_amount": 0.0, &"glint": 1.1, &"murk": _map.river_murk, &"choppiness": _map.river_ripples})
+	look.render_priority = -100 # After the paint pass (-128), before mist, rain and splashes.
 	_add_water(_strip(82.0, top, true), look)
 	var edge := terrain.fall_foot + 0.6
 	var north_z := edge
 	while north_z > terrain.cliff_line(terrain.stream_center(north_z)) + 0.4:
 		north_z -= 0.1
+	_north_end = north_z
 	_add_water(_strip(edge, north_z, false), look)
+	_scatter_pebbles(edge, north_z)
+	var ripples := WaterRipples.new()
+	ripples.name = "Ripples"
+	add_child(ripples)
+	ripples.watch(look, surface_at)
 
 	var north_lip := Vector3(terrain.stream_center(north_z), terrain.stream_level(north_z), north_z)
 	var north := _fall_path(north_lip, terrain.height_at(north_lip.x, north_z - 13.0), 2.2)
@@ -84,12 +95,73 @@ func _place_stones() -> void:
 		add_child(body)
 
 
+## Height of the water a character can wade in, or WaterRipples.DRY.
+func surface_at(x: float, z: float) -> float:
+	if z > _terrain.fall_foot + 0.6 or z < _north_end or absf(x - _terrain.stream_center(z)) > _half_width(z):
+		return WaterRipples.DRY
+	return _terrain.stream_level(z)
+
+
+func _half_width(z: float) -> float:
+	var reach := ValleyTerrain.POOL_RADIUS + 3.0
+	return maxf(3.0, sqrt(maxf(reach * reach - (z - _terrain.pool.y) ** 2.0, 0.0)))
+
+
+## Small stones on the bed, to be seen through the water.
+func _scatter_pebbles(from: float, to: float) -> void:
+	var kinds := 3
+	var tones: Array[Color] = [_map.stone_color, _map.stone_color.darkened(0.35), _map.shore_color.lightened(0.25), _map.stone_color.lightened(0.2)]
+	for kind in kinds:
+		var points := PackedVector3Array()
+		for point in 10:
+			points.append(Vector3(_random.randfn(), _random.randfn(), _random.randfn()).normalized() * Vector3(1.0, 0.5, 0.8))
+		var whole := ConvexPolygonShape3D.new()
+		whole.points = points
+		var pebbles := MultiMesh.new()
+		pebbles.transform_format = MultiMesh.TRANSFORM_3D
+		pebbles.use_colors = true
+		pebbles.mesh = PaintKit.faceted(whole)
+		pebbles.instance_count = floori(PEBBLES / float(kinds))
+		for index in pebbles.instance_count:
+			var z := _random.randf_range(to, from)
+			var x := _terrain.stream_center(z) + _random.randf_range(-0.7, 0.7) * _half_width(z)
+			var size := lerpf(0.05, 0.2, _random.randf() ** 2.0)
+			var turn := Basis(Vector3.UP, _random.randf() * TAU).scaled(Vector3.ONE * size)
+			pebbles.set_instance_transform(index, Transform3D(turn, Vector3(x, _terrain.height_at(x, z) + size * 0.15, z)))
+			pebbles.set_instance_color(index, tones[_random.randi() % tones.size()].srgb_to_linear())
+		var scatter := MultiMeshInstance3D.new()
+		scatter.multimesh = pebbles
+		scatter.material_override = PaintKit.paint(Color.WHITE)
+		scatter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(scatter)
+
+
+## Speed and direction of the water, in metres per second east and south. It parts around stones.
+func _current(x: float, z: float, depth: float, open: float, high: bool) -> Vector2:
+	var bend := _terrain.stream_center(z - 0.5) - _terrain.stream_center(z + 0.5)
+	var flow := Vector2(bend, -1.0) * lerpf(0.15, 1.25, smoothstep(0.0, 0.4, depth))
+	if high:
+		return flow
+	# In the pool, water spreads slowly from where the fall lands.
+	var from_fall := Vector2(x - _impact.x, z - _impact.z)
+	flow = flow.lerp(from_fall.normalized() * 0.7 / (1.0 + from_fall.length() * 0.12), open * 0.8)
+	var parted := flow
+	for stone in _stones:
+		var away := Vector2(x - stone.x, z - stone.y)
+		var share := (stone.z * 0.9) ** 2.0 / maxf(away.length_squared(), (stone.z * 0.9) ** 2.0)
+		if share > 0.03:
+			var outward := away.normalized()
+			parted -= (outward * 2.0 * flow.dot(outward) - flow) * share
+	return parted.limit_length(TOP_CURRENT)
+
+
 func _brook_level(z: float) -> float:
 	return _terrain.height_at(_terrain.stream_center(z), z) + 0.35
 
 
 ## Flat water from south to north. Vertex colors tell the shader about the river:
-## red is depth, green is foam from stones, blue is open pool water. UV2.x is metres from the waterfall.
+## red is depth, green is foam from stones, blue is open pool water, alpha is current northward.
+## UV2.x is metres from the waterfall and UV2.y is current eastward.
 func _strip(from: float, to: float, high: bool) -> ArrayMesh:
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -102,10 +174,7 @@ func _strip(from: float, to: float, high: bool) -> ArrayMesh:
 		var z := lerpf(from, to, row / float(rows))
 		var center := _terrain.stream_center(z)
 		var level := _brook_level(z) if high else _terrain.stream_level(z)
-		var half := 3.0
-		if not high:
-			var reach := ValleyTerrain.POOL_RADIUS + 3.0
-			half = maxf(half, sqrt(maxf(reach * reach - (z - _terrain.pool.y) ** 2.0, 0.0)))
+		var half := 3.0 if high else _half_width(z)
 		for column in COLUMNS + 1:
 			var across := lerpf(-half, half, column / float(COLUMNS))
 			var x := center + across
@@ -120,11 +189,12 @@ func _strip(from: float, to: float, high: bool) -> ArrayMesh:
 					if behind > 0.0 and behind < 2.5:
 						foam = maxf(foam, (1.0 - behind / 2.5) * 0.7 * (1.0 - smoothstep(0.0, stone.z * 0.7 + 0.2, absf(x - stone.x))))
 			var open := 0.0 if high else 1.0 - smoothstep(4.0, 9.0, Vector2(x, z).distance_to(_terrain.pool))
+			var current := _current(x, z, depth, open, high)
 			points.append(Vector3(x, level, z))
 			normals.append(Vector3.UP)
-			colors.append(Color(clampf(depth, 0.0, 1.0), foam, open))
+			colors.append(Color(clampf(depth, 0.0, 1.0), foam, open, clampf(-current.y / TOP_CURRENT, 0.0, 1.0)))
 			uvs.append(Vector2(across, from - z))
-			uv2s.append(Vector2(100.0 if high else Vector2(x, z).distance_to(Vector2(_impact.x, _impact.z)), 0.0))
+			uv2s.append(Vector2(100.0 if high else Vector2(x, z).distance_to(Vector2(_impact.x, _impact.z)), current.x))
 	_add_grid(indices, rows, COLUMNS)
 	return _mesh(points, normals, colors, uvs, uv2s, indices)
 

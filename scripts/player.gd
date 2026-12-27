@@ -37,6 +37,10 @@ var _time_since_ground: float = 0.0
 @onready var _model: CharacterModel = $Model
 
 
+func _ready() -> void:
+	add_to_group(&"wades") # Water answers to everyone in this group.
+
+
 func request_jump() -> void:
 	_jump_requested_for = JUMP_BUFFER
 

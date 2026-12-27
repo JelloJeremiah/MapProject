@@ -18,6 +18,7 @@ func _run() -> void:
 	var parts := OS.get_cmdline_user_args()
 	if parts.is_empty() or parts.has("moving"):
 		await _test_moving(player)
+		await _test_water(main, player)
 	if parts.is_empty() or parts.has("weather"):
 		await _test_weather(main.get_node("Atmosphere"))
 	var directions: Array[int] = []
@@ -86,6 +87,29 @@ func _test_moving(player: CharacterBody3D) -> void:
 	_check("shows the jump animation", was_in_air)
 	await _frames(60)
 	_check("returns to standing", model.call("current_state") == &"ground")
+
+
+## The river answers to someone wading, and stays quiet when they are on dry land.
+func _test_water(main: Node, player: CharacterBody3D) -> void:
+	var land: RefCounted = main.get_node("Map").get("terrain")
+	var ripples: Node = main.find_child("Ripples", true, false)
+	await _frames(10)
+	var before: int = ripples.get("rings_made")
+	await _frames(120)
+	_check("no ripples on dry land", ripples.get("rings_made") == before)
+	var spawn: Vector3 = player.get("spawn_position")
+	var x: float = land.call("stream_center", 0.0)
+	player.call("place_at", Vector3(x, float(land.call("height_at", x, 0.0)) + 0.1, 0.0))
+	await _frames(150)
+	var still := int(ripples.get("rings_made")) - before
+	_check("gentle rings when standing in the river (%d)" % still, still >= 2 and still <= 5)
+	Input.action_press(&"move_forward")
+	await _frames(60)
+	Input.action_release(&"move_forward")
+	var wake := int(ripples.get("rings_made")) - before - still
+	_check("a wake when wading (%d rings)" % wake, wake >= 5)
+	player.call("place_at", spawn)
+	await _frames(30)
 
 
 ## Run and jump at the walls in eight directions, then at the waterfall (8): nobody should get out.
