@@ -92,10 +92,10 @@ script = ExtResource("1")
 environment = SubResource("env")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-light_angular_distance = 0.6
+light_angular_distance = 0.0
 light_volumetric_fog_energy = 1.6
 shadow_enabled = true
-shadow_blur = 1.3
+shadow_blur = 0.9
 directional_shadow_blend_splits = true
 
 [node name="Finish" type="MeshInstance3D" parent="."]
