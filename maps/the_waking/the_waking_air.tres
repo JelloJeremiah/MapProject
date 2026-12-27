@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Surroundings" format=3]
+
+[ext_resource type="Script" path="res://scripts/map_kit/surroundings.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+sun = 0.65
+daylight = 0.6
+own_light = Color(0.42, 0.52, 0.56, 1)
+own_light_strength = 0.35
+falling = 0.8
+clouds = 0.6
+wind = 0.4
+birds = 0.0
+leaves = 0.0
+fireflies = 0.0
+air_color = Color(0.13, 0.19, 0.2, 1)
+air_color_share = 0.7
+mist = 0.8
+low_mist_height = -8.0
+low_mist_height_in_fog = 4.0
