@@ -12,6 +12,9 @@ uniform vec3 cloud_shadow_color : source_color = vec3(0.5, 0.42, 0.6);
 uniform float cloud_cover = 0.5;
 uniform float cloud_speed = 1.0;
 uniform float stars = 0.0;
+uniform float overcast = 0.0;
+uniform float flash = 0.0;
+uniform vec3 flash_direction = vec3(0.0, 0.0, -1.0);
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
@@ -78,5 +81,20 @@ void sky() {
 	cloud = mix(horizon_color, cloud, smoothstep(-0.05, 0.16, up));
 	color = mix(color, cloud, body);
 
+	// A heavy cloud ceiling for bad weather.
+	if (overcast > 0.0) {
+		vec2 ceiling = dir.xz / (up + 0.13);
+		float lumps = puffs(ceiling * 0.055 + vec2(drift * 5.0, drift * 8.0));
+		float rolls = puffs(ceiling * vec2(0.13, 0.1) + vec2(drift * 9.0, lumps * 0.12));
+		float heavy = smoothstep(0.34, 0.68, lumps * 0.6 + rolls * 0.4);
+		vec3 gray = mix(mix(cloud_light_color, middle_color, 0.45) * 0.8, cloud_shadow_color * 0.7, heavy);
+		gray += sun_glow_color * pow(toward, 5.0) * 0.12 * (1.0 - heavy);
+		gray = mix(horizon_color * 0.85, gray, smoothstep(0.0, 0.28, up));
+		color = mix(color, gray, smoothstep(0.0, 0.85, overcast));
+	}
+	if (flash > 0.0) {
+		float near_bolt = max(dot(normalize(vec3(dir.x, dir.y * 0.7, dir.z)), flash_direction), 0.0);
+		color += (color * 1.2 + vec3(0.1, 0.12, 0.2)) * (0.25 + pow(near_bolt, 8.0) * 2.0) * flash;
+	}
 	COLOR = color;
 }

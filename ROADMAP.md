@@ -6,19 +6,20 @@ Update it at the end of every session: tick what is done, note what the owner sa
 ## Where we are (27 December 2026)
 - The owner chose to stay with Godot and picked the painterly style.
 - Built: one valley map with a vast backdrop, four moods, the Tab look menu, three quality levels, and an animated hooded ranger.
-- The owner wants the world and graphics improved before more character work.
+- The owner wants the world and graphics improved before more character work, and does not want mechanics such as a free camera for now.
+- Group 1 (weather and living air) is built and awaits the owner's test. It needed no downloads.
 - The owner has not yet given a verdict on how the ranger looks and moves.
-- Speed on the owner's laptop (RTX 5060, 2560x1600 full screen), measured before the ranger's final color change: Low 345, Medium 166, High 85 frames per second. Keep High above 60.
+- Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with weather built: Low 317, Medium 141, High 77 frames per second, and High 79 to 83 in fog, rain, storm and snow. Keep High above 60.
 - Not yet tried on any other computer.
 
 ## World and graphics: suggested order
 Do one group at a time. Show pictures, let the owner play, then commit.
 
-### 1. Weather and living air
-- [ ] Rain, storm with lightning, snow, and drifting fog banks, as choices separate from mood
-- [ ] Wet look on ground and stone during rain
-- [ ] Leaves on the wind, birds in the distance, fireflies at night
-- [ ] Stronger god rays through the arch and trees (they are subtle now)
+### 1. Weather and living air (built, awaiting the owner's test)
+- [x] Rain, storm with lightning, snow, and drifting fog banks, as choices separate from mood
+- [x] Wet look on ground and stone during rain, with puddles and ripples; snow settles on everything
+- [x] Leaves on the wind, birds in the distance, fireflies at night
+- [x] Stronger god rays through the arch and trees
 
 ### 2. Close-up beauty
 - [ ] Cliff walls: ledges, cracks, moss and hanging plants (plain now)
@@ -54,3 +55,6 @@ Do one group at a time. Show pictures, let the owner play, then commit.
 - The ranger's feet slip slightly when walking
 - His face is simple up close, and his boots do not tilt on slopes
 - Cliff walls and the waterfall are plain up close
+- Rain and snow fall through tree canopies and the arch
+- The stream does not freeze in snow, and storms are silent until group 4 (sound)
+- On Low quality there are no fog banks, only thicker haze

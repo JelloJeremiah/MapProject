@@ -16,6 +16,9 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 
 ## How the look works
 - `scripts/atmosphere.gd` applies a `Mood` (`moods/*.tres`) plus the look sliders and graphics quality. It is separate from maps, so any mood works on any map.
+- `scripts/weather.gd` (`weather/*.tres`) is chosen separately and adjusts whatever mood is on. `Atmosphere._now` is the mood, `_seen` is the mood after weather.
+- `scripts/weather_effects.gd` draws rain, splashes, snow, fog banks and lightning. `scripts/air_life.gd` draws leaves, birds and fireflies. Their pieces are moved by shaders, not by scripts.
+- `shaders/weather.gdshaderinc` holds the shared wet and snowy look. New surface shaders should include it.
 - `scripts/paint_kit.gd` makes painted materials and simple shapes. Use it for everything in the world.
 - `shaders/paint_light.gdshaderinc` is the shared lighting. `finish.gdshader` is the full-screen paint and outline pass. ROUGHNESS 0 marks things that get no inner outlines (grass, leaves, water).
 - `art/brush.png` is made by `tools/make_brush_texture.gd`.
@@ -29,6 +32,8 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - Godot: `.\Godot\Godot_v4.8-stable_win64_console.exe` (not in Git)
 - Import after adding files or classes: `<godot> --headless --path . --import`
 - Smoke test: `<godot> --headless --path . --fixed-fps 60 --quit-after 40000 -s res://tests/smoke_test.gd` (exit code 0 = pass)
+- The smoke test splits into parts that can run side by side: add `-- moving`, `-- weather`, `-- walls_a` or `-- walls_b`
+- Weather pictures to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/weather_pictures.gd` (add `-- w3 w5` for only some)
 - Screenshots to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/screenshots.gd`
 - Character close-ups to `test_output/`: `<godot> --path . --quit-after 2000 -s res://tests/character_pictures.gd`
 - Speed at each quality (run alone): `<godot> --path . --quit-after 20000 -s res://tests/speed.gd`

@@ -3,6 +3,7 @@ render_mode cull_disabled;
 // Streams, falls and lakes: painted ripples, sky-colored sheen, foam where it is steep.
 
 #include "res://shaders/paint_light.gdshaderinc"
+#include "res://shaders/weather.gdshaderinc"
 
 global uniform vec3 water_sheen;
 
@@ -42,6 +43,10 @@ void fragment() {
 	EMISSION = water_sheen * sheen * 0.7 * (1.0 - foam * 0.6);
 	// A little light from within keeps the water blue-green instead of gray.
 	EMISSION += deep_color * dot(water_sheen, vec3(0.8)) * (1.0 - foam);
+	if (rainfall > 0.0) {
+		float near = 1.0 - smoothstep(10.0, 28.0, length(VERTEX));
+		EMISSION += water_sheen * rain_rings(world_position.xz * 0.8, TIME) * near * 1.1;
+	}
 	ROUGHNESS = 0.0;
 	SPECULAR = 0.0;
 	band_jitter = (ripple - 0.5) * 0.6;

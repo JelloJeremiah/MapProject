@@ -20,6 +20,15 @@ static func material(shader: Shader, settings: Dictionary[StringName, Variant] =
 	return result
 
 
+## A material without the painter's textures, for effects such as rain.
+static func bare_material(shader: Shader, settings: Dictionary[StringName, Variant] = {}) -> ShaderMaterial:
+	var result := ShaderMaterial.new()
+	result.shader = shader
+	for setting: StringName in settings:
+		result.set_shader_parameter(setting, settings[setting])
+	return result
+
+
 static func paint(color: Color) -> ShaderMaterial:
 	return material(PAINT, {&"base_color": color})
 

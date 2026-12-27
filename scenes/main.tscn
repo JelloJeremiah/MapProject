@@ -38,7 +38,7 @@ offset_bottom = 50.0
 theme_override_colors/font_outline_color = Color(0.1, 0.08, 0.15, 0.8)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 18
-text = "WASD move   |   Mouse look   |   Wheel zoom   |   Shift run   |   Space jump   |   Tab mood and look   |   Esc free the mouse"
+text = "WASD move   |   Mouse look   |   Wheel zoom   |   Shift run   |   Space jump   |   Tab mood, weather and look   |   Esc free the mouse"
 
 [node name="LookPanel" type="PanelContainer" parent="Hud"]
 offset_left = 24.0

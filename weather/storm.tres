@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Weather" format=3]
+
+[ext_resource type="Script" path="res://scripts/weather.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Thunderstorm"
+rain = 1.0
+lightning = 1.0
+wetness = 1.0
+overcast = 1.0
+darkness = 0.45
+sunlight = 0.22
+wind = 1.9
+haze = 2.4
+fog_banks = 0.25
+valley_fog = 0.4
+leaves = 1.6
+birds = 0.0

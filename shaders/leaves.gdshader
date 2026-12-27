@@ -4,6 +4,7 @@ render_mode cull_disabled;
 // ROUGHNESS 0 tells the outline pass to leave these alone.
 
 #include "res://shaders/paint_light.gdshaderinc"
+#include "res://shaders/weather.gdshaderinc"
 
 global uniform float wind_strength;
 
@@ -13,6 +14,7 @@ uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
 varying vec3 world_position;
 varying vec3 round_normal;
+varying float upward;
 
 void vertex() {
 	vec3 place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -21,6 +23,7 @@ void vertex() {
 	VERTEX += vec3(sway + rustle, rustle * 0.6, sway * 0.6 - rustle) * wind_strength;
 	world_position = place;
 	round_normal = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
+	upward = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
 }
 
 void fragment() {
@@ -39,6 +42,8 @@ void fragment() {
 	float tone = COLOR.r - 0.5;
 	vec3 color = base_color * (1.0 + tone * 0.6);
 	color *= vec3(1.0 + tone * 0.35, 1.0, 1.0 - tone * 0.4);
+	color *= 1.0 - wetness * 0.3;
+	color = mix(color, SNOW_COLOR, snow_cover * smoothstep(-0.05, 0.45, upward + tone * 0.7));
 	ALBEDO = color;
 	NORMAL = normalize(round_normal);
 	ROUGHNESS = 0.0;

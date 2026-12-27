@@ -1,6 +1,7 @@
 extends SceneTree
 ## Plays the game automatically and checks that moving, running, jumping and the
 ## valley walls work. Exit code 0 means everything passed.
+## Add `-- moving`, `-- weather`, `-- walls_a` or `-- walls_b` to run one part, so parts can run side by side.
 
 var _failures: int = 0
 
@@ -14,6 +15,42 @@ func _run() -> void:
 	root.add_child(main)
 	var player: CharacterBody3D = main.get_node("Player")
 	await _frames(60)
+	var parts := OS.get_cmdline_user_args()
+	if parts.is_empty() or parts.has("moving"):
+		await _test_moving(player)
+	if parts.is_empty() or parts.has("weather"):
+		await _test_weather(main.get_node("Atmosphere"))
+	var directions: Array[int] = []
+	if parts.is_empty() or parts.has("walls_a"):
+		directions.append_array([0, 1, 2, 3])
+	if parts.is_empty() or parts.has("walls_b"):
+		directions.append_array([4, 5, 6, 7])
+	await _test_walls(main, player, directions)
+
+	print("RESULT: ", "all passed" if _failures == 0 else "%d failed" % _failures)
+	main.queue_free()
+	await process_frame
+	quit(mini(_failures, 1))
+
+
+## Every weather rolls in, soaks or whitens the ground, and clears away again.
+func _test_weather(atmosphere: Node3D) -> void:
+	atmosphere.call("set_weather", 0, true)
+	for weather in 5:
+		atmosphere.call("set_weather", weather)
+		await _frames(60 * 40)
+		var goal: Resource = atmosphere.get("WEATHERS")[weather]
+		var arrived := is_equal_approx(atmosphere.get("soaked"), goal.get("wetness")) and is_equal_approx(atmosphere.get("snowed"), goal.get("snow_cover"))
+		_check("weather arrives: %s" % goal.get("title"), arrived)
+	atmosphere.call("strike")
+	await _frames(2)
+	_check("lightning lights the sky", float(atmosphere.get("_effects").get("flash")) > 0.5)
+	await _frames(200)
+	_check("the flash fades", float(atmosphere.get("_effects").get("flash")) < 0.05)
+	atmosphere.call("set_weather", 0, true)
+
+
+func _test_moving(player: CharacterBody3D) -> void:
 	_check("stands on the ground", player.is_on_floor())
 
 	var model: Node3D = player.get_node("Model")
@@ -50,12 +87,16 @@ func _run() -> void:
 	await _frames(60)
 	_check("returns to standing", model.call("current_state") == &"ground")
 
-	# Run and jump at the walls in eight directions: nobody should get out.
+
+## Run and jump at the walls in eight directions: nobody should get out.
+func _test_walls(main: Node, player: CharacterBody3D, directions: Array[int]) -> void:
+	if directions.is_empty():
+		return
 	var map: Node = main.get_node("Map")
 	var spawn: Vector3 = player.get("spawn_position")
 	main.set_physics_process(false)
 	player.set("wants_run", true)
-	for direction in 8:
+	for direction in directions:
 		player.call("place_at", spawn)
 		player.set("move_direction", Vector3.FORWARD.rotated(Vector3.UP, direction * TAU / 8.0))
 		for frame in 1200:
@@ -67,11 +108,6 @@ func _run() -> void:
 		var edge: float = land.call("edge_distance", spot.x, spot.z)
 		var inside: bool = edge < 1.1 and spot.z > float(land.call("cliff_line", spot.x)) + 1.0
 		_check("walls hold, direction %d (edge %.2f, height %.1f)" % [direction, edge, spot.y], inside)
-
-	print("RESULT: ", "all passed" if _failures == 0 else "%d failed" % _failures)
-	main.queue_free()
-	await process_frame
-	quit(mini(_failures, 1))
 
 
 ## Typical sideways speed of whichever foot is lowest, as a share of the walking speed.

@@ -29,3 +29,5 @@ mote_color = Color(1, 0.35, 0.15, 1)
 contrast = 1.06
 saturation = 0.85
 glow = 0.8
+birds = 0.6
+god_rays = 0.7

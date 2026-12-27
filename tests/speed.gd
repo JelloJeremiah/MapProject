@@ -19,6 +19,10 @@ func _run() -> void:
 		main.get_node("Atmosphere").call("set_quality", level)
 		await create_timer(2.5).timeout
 		print("Frames per second, quality %d: %d" % [level, Engine.get_frames_per_second()])
+	for weather in range(1, 5):
+		main.get_node("Atmosphere").call("set_weather", weather, true)
+		await create_timer(2.5).timeout
+		print("Frames per second, High with weather %d: %d" % [weather, Engine.get_frames_per_second()])
 	main.queue_free()
 	await process_frame
 	quit()

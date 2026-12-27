@@ -254,7 +254,7 @@ func _grow_far_forest() -> void:
 		multimesh.set_instance_transform(index, places[index])
 	var forest := MultiMeshInstance3D.new()
 	forest.multimesh = multimesh
-	forest.material_override = PaintKit.material(PaintKit.PAINT, {&"rim_amount": 0.04})
+	forest.material_override = PaintKit.material(PaintKit.PAINT, {&"rim_amount": 0.04, &"snow_catch": 0.3})
 	add_child(forest)
 
 

@@ -61,3 +61,16 @@ water_sheen={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+
+wetness={
+"type": "float",
+"value": 0.0
+}
+snow_cover={
+"type": "float",
+"value": 0.0
+}
+rainfall={
+"type": "float",
+"value": 0.0
+}

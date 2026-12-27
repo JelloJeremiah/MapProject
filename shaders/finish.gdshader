@@ -10,6 +10,11 @@ uniform float paint_amount : hint_range(0.0, 1.0) = 0.7;
 uniform int paint_radius = 3;
 uniform float outline_amount : hint_range(0.0, 1.0) = 0.5;
 uniform vec3 outline_color : source_color = vec3(0.16, 0.1, 0.17);
+uniform float outline_reach = 90.0; // Metres before outlines fade away. Shorter in fog.
+uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
+uniform vec3 ray_color = vec3(1.0, 0.8, 0.5);
+uniform float ray_strength = 0.0;
+uniform int ray_steps = 20;
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -50,12 +55,44 @@ vec3 painted(vec2 uv, vec2 texel) {
 	return best;
 }
 
+// Shafts of light: walk from this pixel toward the sun and count how much open sky is on the way.
+float light_shafts(sampler2D depths, vec2 uv, vec2 sun, vec2 pixel) {
+	float jitter = fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+	vec2 stride = (sun - uv) * 0.92 / float(ray_steps);
+	float total = 0.0;
+	float weight = 1.0;
+	float weights = 0.0;
+	for (int i = 0; i < ray_steps; i++) {
+		vec2 at = uv + stride * (float(i) + jitter);
+		vec2 inside = step(vec2(0.0), at) * step(at, vec2(1.0));
+		float open_sky = step(textureLod(depths, at, 0.0).r, 0.0000001) * inside.x * inside.y;
+		total += open_sky * weight;
+		weights += weight;
+		weight *= 0.97;
+	}
+	return total / weights;
+}
+
 void fragment() {
 	vec2 texel = 1.0 / VIEWPORT_SIZE;
 	vec3 color = textureLod(picture, SCREEN_UV, 0.0).rgb;
 	if (paint_amount > 0.0 && paint_radius > 0) {
 		// Strokes keep the same apparent size on any screen resolution.
 		color = mix(color, painted(SCREEN_UV, texel * VIEWPORT_SIZE.y / 1000.0), paint_amount);
+	}
+
+	vec4 sun = PROJECTION_MATRIX * VIEW_MATRIX * vec4(sun_direction, 0.0);
+	vec3 shafts = vec3(0.0);
+	if (ray_strength > 0.0 && sun.w > 0.0) {
+		vec2 sun_uv = sun.xy / sun.w * 0.5 + 0.5;
+		vec2 apart = (SCREEN_UV - sun_uv) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
+		float reach = exp(-dot(apart, apart) * 1.6) * smoothstep(0.0, 0.35, sun.w);
+		if (reach > 0.01) {
+			float open_air = light_shafts(depth_map, SCREEN_UV, sun_uv, FRAGCOORD.xy);
+			// The sky is already bright, so shafts mostly show in front of the land.
+			float in_front = textureLod(depth_map, SCREEN_UV, 0.0).r > 0.0000001 ? 1.0 : 0.25;
+			shafts = ray_color * smoothstep(0.12, 0.95, open_air) * reach * in_front * ray_strength;
+		}
 	}
 
 	vec2 step_size = texel * max(VIEWPORT_SIZE.y / 1080.0, 1.0);
@@ -78,6 +115,6 @@ void fragment() {
 		normal_edge = max(normal_edge, 1.0 - dot(normal_here, normalize(b.xyz * 2.0 - 1.0)));
 	}
 	float line = max(smoothstep(0.03, 0.12, depth_edge), smoothstep(0.25, 0.7, normal_edge) * 0.7 * drawable);
-	line *= step(0.5, surface.a) * exp(-here / 90.0);
-	ALBEDO = mix(color, color * outline_color, line * outline_amount);
+	line *= step(0.5, surface.a) * exp(-here / outline_reach);
+	ALBEDO = mix(color, color * outline_color, line * outline_amount) + shafts;
 }

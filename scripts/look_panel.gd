@@ -12,6 +12,9 @@ const SLIDERS: Dictionary[StringName, Array] = {
 	&"mist_amount": ["Mist and god rays", 0.0, 3.0],
 	&"glow_amount": ["Glow", 0.0, 3.0],
 	&"brightness": ["Brightness", 0.4, 2.0],
+	&"weather_strength": ["Weather strength", 0.2, 1.5],
+	&"lightning_flash": ["Lightning flashes", 0.0, 1.5],
+	&"living_air": ["Leaves, birds, fireflies", 0.0, 1.5],
 }
 
 var _atmosphere: Atmosphere
@@ -48,6 +51,19 @@ func build() -> void:
 			_atmosphere.save_choices())
 		moods.add_child(button)
 
+	_add_title("Weather")
+	var weathers := GridContainer.new()
+	weathers.columns = 2
+	_rows.add_child(weathers)
+	for index in Atmosphere.WEATHERS.size():
+		var button := Button.new()
+		button.text = Atmosphere.WEATHERS[index].title
+		button.custom_minimum_size.x = 170.0
+		button.pressed.connect(func() -> void:
+			_atmosphere.set_weather(index)
+			_atmosphere.save_choices())
+		weathers.add_child(button)
+
 	_add_title("Graphics quality")
 	var levels := OptionButton.new()
 	for level: String in ["Low (older computers)", "Medium", "High"]:
@@ -81,7 +97,7 @@ func _add_slider(key: StringName) -> HSlider:
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = SLIDERS[key][0]
-	label.custom_minimum_size.x = 160.0
+	label.custom_minimum_size.x = 190.0
 	row.add_child(label)
 	var slider := HSlider.new()
 	slider.min_value = SLIDERS[key][1]

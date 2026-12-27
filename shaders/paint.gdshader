@@ -3,8 +3,10 @@ render_mode cull_disabled;
 // Solid things: ground, stone, wood, cloth. Color varies in visible brush strokes.
 
 #include "res://shaders/paint_light.gdshaderinc"
+#include "res://shaders/weather.gdshaderinc"
 
 global uniform float brush_strength;
+global uniform vec3 water_sheen;
 
 uniform vec3 base_color : source_color = vec3(1.0);
 uniform vec3 glow_color : source_color = vec3(0.0);
@@ -15,6 +17,7 @@ uniform sampler2D picture : source_color, hint_default_white, filter_linear_mipm
 uniform float picture_brightness = 1.0;
 uniform float picture_lift = 1.0; // Below 1 brightens dark parts more than light parts.
 uniform bool strokes_follow_uv = false;
+uniform float snow_catch = 0.0; // Extra snow on things such as pine branches.
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
@@ -51,8 +54,37 @@ void fragment() {
 	color *= 1.0 + tone * 0.85 * brush_strength;
 	// Light strokes lean warm and dark strokes lean cool, as a painter would mix them.
 	color *= mix(vec3(1.0), vec3(1.0 + tone * 0.35, 1.0, 1.0 - tone * 0.45), brush_strength);
+	vec3 shine = vec3(0.0);
+	float upward = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	float patches = mix(texture(noise, world_position.xz * 0.045).r, texture(noise, world_position.xz * 0.0022).r, far_mix);
+	if (wetness > 0.0) {
+		// Wet things are darker and richer, and catch the sky at a glancing angle.
+		float soak = wetness * (strokes_follow_uv ? 0.5 : 1.0);
+		color = mix(color, color * color * 0.55 + color * 0.38, soak);
+		float grazing = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		float close = 1.0 - smoothstep(50.0, 130.0, distance_to_eye);
+		shine = water_sheen * soak * grazing * close * (0.35 + tone * 0.7);
+		if (!strokes_follow_uv) {
+			float puddle = smoothstep(0.93, 0.98, upward) * smoothstep(0.6, 0.64, patches + tone * 0.06) * soak * close;
+			color *= 1.0 - puddle * 0.65;
+			shine += water_sheen * puddle * (0.12 + 1.1 * grazing);
+			shine += water_sheen * rain_rings(world_position.xz, TIME) * smoothstep(0.85, 0.95, upward) * (0.15 + puddle * 0.8) * (1.0 - smoothstep(9.0, 22.0, distance_to_eye));
+		}
+	}
+	if (snow_cover > 0.0) {
+		float settled = (snow_catch > 0.0 ? world_normal.y : upward) + (patches - 0.5) * 0.5 + tone * 0.25;
+		settled = smoothstep(0.0, 0.22, settled + snow_catch - mix(1.25, 0.6, snow_cover));
+		if (!strokes_follow_uv) {
+			// Windblown snow clings to steep rock in ragged ledges.
+			float ledges = texture(noise, vec2((world_position.x + world_position.z) * 0.012, world_position.y * 0.055)).r;
+			settled = max(settled, smoothstep(0.52, 0.66, ledges + tone * 0.22) * smoothstep(-0.05, 0.25, upward) * snow_cover * 0.85);
+		}
+		settled *= strokes_follow_uv ? 0.45 : 1.0;
+		color = mix(color, SNOW_COLOR * (1.0 + tone * 0.2), settled);
+		shine *= 1.0 - settled;
+	}
 	ALBEDO = max(color, vec3(0.0));
-	EMISSION = glow_color * glow_energy;
+	EMISSION = glow_color * glow_energy + max(shine, vec3(0.0));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	band_jitter = tone * 0.5 * brush_strength;

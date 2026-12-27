@@ -36,6 +36,12 @@ extends Resource
 @export var mist: float = 0.003
 @export var wind: float = 1.0
 @export var mote_color: Color = Color(1.0, 0.8, 0.5)
+## How strongly shafts of sunlight show through gaps.
+@export var god_rays: float = 1.0
+
+@export_group("Life")
+@export_range(0.0, 1.0) var fireflies: float = 0.0
+@export_range(0.0, 1.0) var birds: float = 1.0
 
 @export_group("Picture")
 @export var exposure: float = 1.0

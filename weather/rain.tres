@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Weather" format=3]
+
+[ext_resource type="Script" path="res://scripts/weather.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Rain"
+rain = 0.55
+wetness = 1.0
+overcast = 0.8
+darkness = 0.15
+sunlight = 0.4
+wind = 1.2
+haze = 2.0
+fog_banks = 0.2
+valley_fog = 0.4
+leaves = 0.5
+birds = 0.0

@@ -4,6 +4,7 @@ render_mode cull_disabled, world_vertex_coords;
 // ROUGHNESS 0 tells the outline pass to leave these alone.
 
 #include "res://shaders/paint_light.gdshaderinc"
+#include "res://shaders/weather.gdshaderinc"
 
 global uniform float wind_strength;
 global uniform vec3 player_position;
@@ -35,6 +36,9 @@ void fragment() {
 	vec3 color = COLOR.rgb;
 	color *= mix(0.72, 1.22, UV.y);
 	color += color * vec3(0.5, 0.4, 0.1) * smoothstep(0.5, 0.85, gust) * UV.y;
+	color *= 1.0 - wetness * 0.28;
+	color += color * wetness * smoothstep(0.8, 1.0, UV.y) * smoothstep(0.45, 0.75, gust) * 0.8;
+	color = mix(color, SNOW_COLOR, snow_cover * mix(0.35, 0.9, UV.y));
 	ALBEDO = color;
 	ROUGHNESS = 0.0;
 	SPECULAR = 0.0;

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Weather" format=3]
+
+[ext_resource type="Script" path="res://scripts/weather.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Drifting fog"
+overcast = 0.7
+sunlight = 0.65
+wind = 0.5
+haze = 2.8
+fog_banks = 1.0
+valley_fog = 1.0
+leaves = 0.4
+birds = 0.4
