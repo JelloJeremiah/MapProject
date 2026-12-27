@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays the game automatically and checks that moving, running, jumping and the
 ## valley walls work. Exit code 0 means everything passed.
-## Add `-- moving`, `-- weather`, `-- maps`, `-- walls_a` or `-- walls_b` to run one part, so parts can run side by side.
+## Add `-- moving`, `-- characters`, `-- weather`, `-- maps`, `-- walls_a` or `-- walls_b` to run one part, so parts can run side by side.
 
 var _failures: int = 0
 
@@ -21,6 +21,8 @@ func _run() -> void:
 		await _test_grass(main, player)
 		await _test_undergrowth(main, player)
 		await _test_water(main, player)
+	if parts.is_empty() or parts.has("characters"):
+		await _test_characters(main, player)
 	if parts.is_empty() or parts.has("weather"):
 		await _test_weather(main.get_node("Atmosphere"))
 	if parts.is_empty() or parts.has("maps"):
@@ -53,6 +55,19 @@ func _test_weather(atmosphere: Node3D) -> void:
 	await _frames(200)
 	_check("the flash fades", float(atmosphere.get("_effects").get("flash")) < 0.05)
 	atmosphere.call("set_weather", 0, true)
+
+
+## Everyone in characters/ can be chosen, keeps the player's place, and moves properly.
+func _test_characters(main: Node, player: CharacterBody3D) -> void:
+	var everyone: Array = (main.call("find_characters") as Dictionary).keys()
+	_check("the game starts as the ranger", main.get("_character") == "Ranger" and everyone[0] == "Ranger")
+	for title: String in everyone + ["Ranger"]:
+		if title != main.get("_character"):
+			var before := player.global_position
+			main.call("change_character", title)
+			_check("%s takes the player's place" % title, main.get("_character") == title and player.global_position == before and player.get_child_count() == 2)
+		await _frames(30)
+		await _test_moving(player)
 
 
 func _test_moving(player: CharacterBody3D) -> void:

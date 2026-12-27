@@ -46,6 +46,17 @@ func is_grounded() -> bool:
 	return is_on_floor() or (_time_since_ground < 0.12 and velocity.y <= 0.5)
 
 
+## Changes who is seen. Position, speed and direction stay the same.
+func wear(character: PackedScene) -> void:
+	var next := character.instantiate() as CharacterModel
+	next.rotation = _model.rotation
+	remove_child(_model)
+	_model.queue_free()
+	_model = next
+	_model.name = "Model"
+	add_child(_model)
+
+
 func request_jump() -> void:
 	_jump_requested_for = JUMP_BUFFER
 

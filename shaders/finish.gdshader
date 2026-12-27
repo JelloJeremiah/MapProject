@@ -78,7 +78,9 @@ void fragment() {
 	vec3 color = textureLod(picture, SCREEN_UV, 0.0).rgb;
 	if (paint_amount > 0.0 && paint_radius > 0) {
 		// Strokes keep the same apparent size on any screen resolution.
-		color = mix(color, painted(SCREEN_UV, texel * VIEWPORT_SIZE.y / 1000.0), paint_amount);
+		// Characters drawn in pencil mark themselves with a roughness of 0.75, and keep their fine lines.
+		float pencil = 1.0 - step(0.08, abs(textureLod(normal_map, SCREEN_UV, 0.0).a - 0.75));
+		color = mix(color, painted(SCREEN_UV, texel * VIEWPORT_SIZE.y / 1000.0), paint_amount * (1.0 - 0.9 * pencil));
 	}
 
 	vec4 sun = PROJECTION_MATRIX * VIEW_MATRIX * vec4(sun_direction, 0.0);

@@ -2,6 +2,7 @@ class_name CharacterModel
 extends Node3D
 ## The visible, animated character. Puts a head on an outfit, paints both, and blends
 ## between standing, walking, running, jumping and landing.
+## Other characters extend this and build their own body in [method _make_body].
 
 enum Outfit { GREEN, DARK, BROWN }
 enum SkinTone { LIGHT, DARK }
@@ -44,13 +45,19 @@ var _landing_left: float = 0.0
 
 
 func _ready() -> void:
-	var body := OUTFIT_SCENE.instantiate() as Node3D
+	var body := _make_body()
 	body.rotation.y = PI # The models face +Z, our characters face -Z.
 	add_child(body)
+	_set_up_animation(body)
+
+
+## The body must hold the shared skeleton at Armature/Skeleton3D, so every animation fits it.
+func _make_body() -> Node3D:
+	var body := OUTFIT_SCENE.instantiate() as Node3D
 	var skeleton := body.find_children("*", "Skeleton3D")[0] as Skeleton3D
 	_paint_all(skeleton, OUTFIT_COLORS[outfit], outfit_brightness)
 	_add_head(skeleton)
-	_set_up_animation(body)
+	return body
 
 
 ## Call every physics frame with the real movement.

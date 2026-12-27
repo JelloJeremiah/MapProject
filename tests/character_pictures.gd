@@ -1,5 +1,6 @@
 extends SceneTree
-## Close-up pictures of the character moving, saved to test_output/.
+## Close-up pictures of a character moving, saved to test_output/, and one of the Tab menu.
+## Add the name of someone other than the ranger, as the menu shows it, to picture them.
 
 const PictureSaver := preload("res://tests/picture_saver.gd")
 
@@ -11,10 +12,16 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	root.mode = Window.MODE_WINDOWED
-	root.size = Vector2i(1280, 720)
+	root.size = Vector2i(1920, 1080)
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	for word in OS.get_cmdline_user_args():
+		main.call("change_character", word)
+	(main.get_node("Hud/LookPanel") as Control).show()
+	await create_timer(0.5).timeout
+	await RenderingServer.frame_post_draw
+	PictureSaver.save(root.get_texture().get_image(), "c0_menu")
 	(main.get_node("Hud") as CanvasLayer).hide()
 	main.get_node("Atmosphere").call("set_quality", 2)
 	main.get_node("Atmosphere").call("set_mood", 0, true)
@@ -24,6 +31,12 @@ func _run() -> void:
 	camera.set("distance", 2.6)
 	camera.set("look_height", 1.1)
 	await _shot(player, camera, "c1_idle_front", Vector3.ZERO, false, 160.0, 1.5)
+	camera.set("distance", 1.1)
+	camera.set("look_height", 1.62)
+	await _shot(player, camera, "c1_face", Vector3.ZERO, false, 150.0, 0.8)
+	await _shot(player, camera, "c1_face_other", Vector3.ZERO, false, 220.0, 0.3)
+	camera.set("distance", 2.6)
+	camera.set("look_height", 1.1)
 	await _shot(player, camera, "c2_idle_back", Vector3.ZERO, false, -25.0, 0.6)
 	await _shot(player, camera, "c3_walk", Vector3.FORWARD, false, 80.0, 1.4)
 	await _shot(player, camera, "c3_walk2", Vector3.FORWARD, false, 80.0, 0.3)

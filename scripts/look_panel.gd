@@ -1,8 +1,9 @@
 class_name LookPanel
 extends PanelContainer
-## The Tab menu: mood, graphics quality and look sliders. Choices are remembered.
+## The Tab menu: map, character, mood, graphics quality and look sliders. Choices are remembered.
 
 signal map_chosen(title: String)
+signal character_chosen(title: String)
 
 ## Setting name on Atmosphere: label, lowest, highest.
 const SLIDERS: Dictionary[StringName, Array] = {
@@ -33,11 +34,21 @@ func remember_defaults(atmosphere: Atmosphere) -> void:
 		_defaults[key] = atmosphere.get(key)
 
 
-func build(maps: Array) -> void:
+func build(maps: Array, characters: Array, current_character: String) -> void:
 	var margin := MarginContainer.new()
 	for side: String in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 18)
-	add_child(margin)
+	# On small windows the menu scrolls instead of running off the bottom.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	scroll.add_child(margin)
+	var fit := func() -> void:
+		scroll.custom_minimum_size.y = minf(margin.get_combined_minimum_size().y, get_viewport_rect().size.y - position.y - 16.0)
+		reset_size()
+	margin.minimum_size_changed.connect(fit)
+	get_viewport().size_changed.connect(fit)
+	visibility_changed.connect(fit)
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 8)
 	margin.add_child(_rows)
@@ -52,6 +63,21 @@ func build(maps: Array) -> void:
 		button.custom_minimum_size.x = 170.0
 		button.pressed.connect(func() -> void: map_chosen.emit(title))
 		places.add_child(button)
+
+	_add_title("Character")
+	var people := GridContainer.new()
+	people.columns = 2
+	_rows.add_child(people)
+	var only_one := ButtonGroup.new()
+	for title: String in characters:
+		var button := Button.new()
+		button.text = title
+		button.toggle_mode = true # The one being played stays pressed in.
+		button.button_group = only_one
+		button.button_pressed = title == current_character
+		button.custom_minimum_size.x = 170.0
+		button.pressed.connect(func() -> void: character_chosen.emit(title))
+		people.add_child(button)
 
 	_add_title("Mood")
 	var moods := GridContainer.new()

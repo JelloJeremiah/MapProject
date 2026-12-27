@@ -51,6 +51,9 @@ Use the `new-map` skill (`.claude/skills/new-map/SKILL.md`). It covers the whole
 - `assets/nature/` is the whole downloaded pack, ignored by Git and Godot. Add pieces to the lists in `tools/import_nature.gd` and run it to copy them in.
 - `art/brush.png` is made by `tools/make_brush_texture.gd`.
 ## Characters
+- Every folder in `characters/` that holds a scene of the same name shows up in the Tab menu. The scene's root extends `CharacterModel`. The game always starts as the ranger (`DEFAULT_CHARACTER` in `main.gd`), and `Player.wear` swaps the model.
+- To add a character, override `_make_body` and return a body with the shared skeleton at `Armature/Skeleton3D`. Extra bones are fine. Keep the shared rest rotations, and use `motion_scale` if the hips are higher or lower.
+- `shaders/ink.gdshader` (and `ink_cut.gdshader` for see-through pictures) draws a character in watercolor and pencil. The pencil lines are in `AO`, so they show in the shade and fade in the sun. ROUGHNESS 0.75 tells `finish.gdshader` to keep their fine lines, so do not use that value for anything else.
 - `scripts/character_model.gd` joins a head to an outfit, paints them, and blends animations. It holds 80+ clips by name (for example `Sword_Regular_Combo`, `Idle_Lantern`, `Sitting_Idle`).
 - All Quaternius packs share one 65-bone skeleton, so any outfit works with any clip. The importer drops `_Loop` from clip names.
 - `tools/import_quaternius.gd` copies more pieces in from unpacked packs. Add them to its lists.
@@ -60,10 +63,10 @@ Use the `new-map` skill (`.claude/skills/new-map/SKILL.md`). It covers the whole
 - Godot: `.\Godot\Godot_v4.8-stable_win64_console.exe` (not in Git)
 - Import after adding files or classes: `<godot> --headless --path . --import`
 - Smoke test: `<godot> --headless --path . --fixed-fps 60 --quit-after 40000 -s res://tests/smoke_test.gd` (exit code 0 = pass)
-- The smoke test splits into parts that can run side by side: add `-- moving`, `-- weather`, `-- maps`, `-- walls_a` or `-- walls_b`
+- The smoke test splits into parts that can run side by side: add `-- moving`, `-- characters`, `-- weather`, `-- maps`, `-- walls_a` or `-- walls_b`
 - Weather pictures to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/weather_pictures.gd` (add `-- w3 w5` for only some)
 - Screenshots to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/screenshots.gd` (add `-- 2 6` for only some)
-- Character close-ups to `test_output/`: `<godot> --path . --quit-after 2000 -s res://tests/character_pictures.gd`
+- Character close-ups to `test_output/`: `<godot> --path . --quit-after 2000 -s res://tests/character_pictures.gd` (add a name such as `-- Ranger` to choose who)
 - River close-ups to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/river_pictures.gd` (add `-- r1 r4` for only some)
 - Night glow from near, middle and far, and the moon, on one sheet (`test_output/small/glow.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/glow_pictures.gd`
 - Grass and flowers underfoot, on one sheet (`test_output/small/grass.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/grass_pictures.gd`

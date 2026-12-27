@@ -3,6 +3,8 @@ class_name PaintKit
 
 const PAINT: Shader = preload("res://shaders/paint.gdshader")
 const PAINT_MIRRORED: Shader = preload("res://shaders/paint_mirrored.gdshader")
+const INK: Shader = preload("res://shaders/ink.gdshader")
+const INK_CUT: Shader = preload("res://shaders/ink_cut.gdshader")
 const LEAVES: Shader = preload("res://shaders/leaves.gdshader")
 const UNDERGROWTH: Shader = preload("res://shaders/undergrowth.gdshader")
 const GRASS: Shader = preload("res://shaders/grass.gdshader")

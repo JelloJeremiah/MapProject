@@ -1,8 +1,12 @@
 extends Node3D
 ## Starts the game: puts the player on the map and passes on keyboard and mouse input.
 
+const DEFAULT_CHARACTER: String = "Ranger"
+
 var _changing_map: bool = false
 var _maps: Dictionary[String, String] = {} # Name in the Tab menu, and scene.
+var _characters: Dictionary[String, String] = {}
+var _character: String = DEFAULT_CHARACTER
 
 @onready var _player: Player = $Player
 @onready var _camera: FollowCamera = $FollowCamera
@@ -21,7 +25,9 @@ func _ready() -> void:
 	_panel.remember_defaults(_atmosphere)
 	_atmosphere.start()
 	_maps = find_maps()
-	_panel.build(_maps.keys())
+	_characters = find_characters()
+	_panel.character_chosen.connect(change_character)
+	_panel.build(_maps.keys(), _characters.keys(), _character)
 	_panel.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# Let the view speak for itself after a while.
@@ -50,12 +56,32 @@ func change_map(title: String) -> void:
 
 ## Every folder in maps/ that holds a scene of the same name is a map. Nothing else needs to list it.
 static func find_maps() -> Dictionary[String, String]:
+	return _scenes_in("res://maps")
+
+
+## Characters work the same way, in characters/.
+static func find_characters() -> Dictionary[String, String]:
+	var found := _scenes_in("res://characters")
+	var ordered: Dictionary[String, String] = {DEFAULT_CHARACTER: found[DEFAULT_CHARACTER]}
+	ordered.merge(found) # The default comes first in the menu.
+	return ordered
+
+
+static func _scenes_in(place: String) -> Dictionary[String, String]:
 	var found: Dictionary[String, String] = {}
-	for folder in DirAccess.get_directories_at("res://maps"):
-		var scene := "res://maps/%s/%s.tscn" % [folder, folder]
+	for folder in DirAccess.get_directories_at(place):
+		var scene := "%s/%s/%s.tscn" % [place, folder, folder]
 		if ResourceLoader.exists(scene):
 			found[folder.capitalize()] = scene
 	return found
+
+
+## Swaps who the player looks like, right where they stand.
+func change_character(title: String) -> void:
+	if title == _character or not _characters.has(title):
+		return
+	_character = title
+	_player.wear(load(_characters[title]) as PackedScene)
 
 
 func _enter_map() -> void:
