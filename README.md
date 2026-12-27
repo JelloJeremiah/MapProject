@@ -12,6 +12,8 @@ A painterly 3D world to walk around in while your table plays its own tabletop R
 
 You need a graphics card that supports Vulkan (or Metal on a Mac). There are Low, Medium and High settings in the Tab menu. So far it has only been tried on one Windows computer.
 
+**If the game crashes or the graphics card times out** on Windows, close Godot and double-click `Play safely.bat` in this folder. It uses Direct3D 12 instead of Vulkan, on Low, in a window. If that crashes too, `safe_log.txt` says what happened.
+
 ## Make a map
 
 Open this folder in [Claude Code](https://claude.com/claude-code) and describe a place:

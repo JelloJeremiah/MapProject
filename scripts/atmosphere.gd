@@ -159,6 +159,10 @@ func _process(delta: float) -> void:
 ## Call once the map exists, because quality also changes the amount of grass.
 func start() -> void:
 	load_choices()
+	if OS.get_cmdline_user_args().has("low"): # From "Play safely.bat", for graphics cards that crash.
+		quality = Quality.LOW
+		get_window().mode = Window.MODE_WINDOWED
+		get_window().size = Vector2i(1280, 720)
 	set_quality(quality)
 	set_weather(weather_index, true)
 	set_mood(mood_index, true)

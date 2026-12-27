@@ -67,10 +67,11 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - Characters: female ranger, peasants, more outfit colors, feet that follow slopes, less foot slip when walking
 
 ## Known rough spots
+- A friend's Radeon RX 5700 XT (Windows 11) times out when the game opens. Cause not known. `Play safely.bat` (Direct3D 12, Low, windowed) is the first thing to try; ask whether it worked
 - The sunken grove runs slower on High than the other maps (56 frames per second at worst, from 79) since cliff shadows are always drawn
 - The kit's rivers always run from south to north, and there is only one per map. Still ponds and lakes that characters can wade in are not possible yet
 - The kit builds landscapes and caves. Built rooms and halls need step 3
-- The project is not online yet, so others can only get it as a copied folder. It has only been tried on the owner's Windows computer
+- The project has only been tried on the owner's Windows computer
 - The project itself has no license yet. Its downloaded models are CC0
 - Changing maps freezes the game for a second or three, with a "Loading" message. The fade and shared travel come in milestone 3
 - The ranger's feet slip slightly when walking
