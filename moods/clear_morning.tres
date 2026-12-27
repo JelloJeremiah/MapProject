@@ -26,3 +26,7 @@ mist = 0.0006
 mote_color = Color(1, 1, 0.85, 1)
 saturation = 1.08
 glow = 0.35
+grade_shadows = Color(0.47, 0.5, 0.54, 1)
+grade_middle = Color(0.5, 0.515, 0.5, 1)
+grade_lights = Color(0.53, 0.52, 0.48, 1)
+glow_start = 2.2

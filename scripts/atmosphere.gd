@@ -21,9 +21,16 @@ const BLENDED: Array[StringName] = [
 	&"sun_color", &"sun_energy", &"sun_height", &"sun_side", &"sun_size", &"sun_glow", &"sun_glow_color",
 	&"sky_top", &"sky_middle", &"sky_horizon", &"cloud_light", &"cloud_shadow", &"cloud_cover",
 	&"cloud_speed", &"stars", &"shadow_tint", &"shadow_fill", &"haze_color", &"haze", &"mist", &"wind",
-	&"mote_color", &"exposure", &"contrast", &"saturation", &"glow",
+	&"mote_color", &"exposure", &"contrast", &"saturation", &"glow", &"glow_start",
 	&"god_rays", &"fireflies", &"birds",
+	&"grade_shadows", &"grade_middle", &"grade_lights",
 ]
+const GRADE_STEPS: int = 256
+## Rain and fog pull every mood toward this cooler, flatter grade.
+const WET_GRADE: Array[Color] = [Color(0.48, 0.5, 0.54), Color(0.48, 0.5, 0.52), Color(0.48, 0.5, 0.52)]
+## How far light spreads around glowing things, from a tight halo to a wide haze.
+const BLOOM_STRENGTH: float = 2.0
+const BLOOM_SPREAD: Array[float] = [0.0, 0.5, 0.9, 1.0, 0.8, 0.5, 0.25]
 const SAVE_PATH: String = "user://look.cfg"
 
 ## Seconds to change from one mood to another.
@@ -51,6 +58,10 @@ const SAVE_PATH: String = "user://look.cfg"
 @export_range(0.0, 3.0, 0.1) var mist_amount: float = 1.0
 @export_range(0.0, 3.0, 0.1) var glow_amount: float = 1.0
 @export_range(0.4, 2.0, 0.05) var brightness: float = 1.0
+## How strongly each mood tints the dark, middle and bright parts of the picture.
+@export_range(0.0, 2.0, 0.05) var color_grading: float = 1.0
+## How clearly the river mirrors the world above it. Off on Low quality.
+@export_range(0.0, 1.0, 0.05) var reflections: float = 1.0
 ## How heavy rain, snow and fog banks are.
 @export_range(0.2, 1.5, 0.05) var weather_strength: float = 1.0
 ## Brightness of lightning flashes. 0 turns the flash off but keeps the bolts.
@@ -76,6 +87,9 @@ var _flash_light: DirectionalLight3D
 var _flashing: bool = false
 var _sky: ShaderMaterial
 var _finish: ShaderMaterial
+var _grade: ImageTexture
+var _graded: Array[Color] = []
+var _mirror_sun: DirectionalLight3D
 
 @onready var _environment: Environment = ($WorldEnvironment as WorldEnvironment).environment
 @onready var _sun: DirectionalLight3D = $Sun
@@ -88,6 +102,23 @@ func _ready() -> void:
 	_finish = ($Finish as MeshInstance3D).get_surface_override_material(0)
 	for key in BLENDED:
 		_now.set(key, MOODS[0].get(key))
+	($Finish as MeshInstance3D).layers = WaterMirror.UNREFLECTED
+	_motes.layers = WaterMirror.UNREFLECTED
+	# Only things brighter than the mood's glow_start bloom, so the glow stays around runes, fireflies and the sun.
+	_environment.glow_bloom = 0.0
+	_environment.glow_hdr_scale = 0.5
+	_environment.glow_strength = 1.25 # How well light survives the spreading. Small changes matter a lot.
+	for level in BLOOM_SPREAD.size():
+		_environment.set_glow_level(level, BLOOM_SPREAD[level])
+	# Reflections have their own sun with simpler shadows, because drawing them all twice is slow.
+	_mirror_sun = DirectionalLight3D.new()
+	_mirror_sun.layers = WaterMirror.ONLY_REFLECTED
+	_mirror_sun.light_volumetric_fog_energy = 0.0
+	_mirror_sun.shadow_enabled = true
+	_mirror_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_mirror_sun.directional_shadow_max_distance = 90.0
+	add_child(_mirror_sun)
+	_sun.layers = WaterMirror.UNREFLECTED
 	_effects = WeatherEffects.new()
 	add_child(_effects)
 	_life = AirLife.new()
@@ -194,6 +225,11 @@ func apply() -> void:
 	_sun.light_energy = _seen.sun_energy
 	_sun.rotation_degrees = Vector3(-_seen.sun_height, 180.0 + _seen.sun_side, 0.0)
 
+	_mirror_sun.light_color = _sun.light_color
+	_mirror_sun.light_energy = _sun.light_energy
+	_mirror_sun.rotation = _sun.rotation
+	get_tree().call_group(&"mirrors", &"set_mirror", [0.0, 0.35, 0.42][quality], reflections)
+
 	var sky_values: Dictionary[StringName, Variant] = {
 		&"top_color": _seen.sky_top, &"middle_color": _seen.sky_middle, &"horizon_color": _seen.sky_horizon,
 		&"sun_glow_color": _seen.sun_glow_color, &"sun_glow": _seen.sun_glow, &"sun_size": _seen.sun_size,
@@ -215,7 +251,9 @@ func apply() -> void:
 	_environment.fog_height_density = lerpf(0.022, 0.05, _air.valley_fog)
 	_environment.adjustment_contrast = _seen.contrast
 	_environment.adjustment_saturation = _seen.saturation
-	_environment.glow_intensity = _seen.glow * glow_amount
+	_environment.glow_intensity = _seen.glow * glow_amount * BLOOM_STRENGTH
+	_environment.glow_hdr_threshold = _seen.glow_start
+	_show_grade()
 
 	_finish.set_shader_parameter(&"paint_amount", paint)
 	_finish.set_shader_parameter(&"outline_amount", outlines)
@@ -303,6 +341,32 @@ func _mix_mood_and_weather() -> void:
 	_seen.shadow_fill *= (1.0 + cover * 0.9) * lerpf(1.0, dim, 0.5)
 	_seen.haze *= _air.haze
 	_seen.wind *= _air.wind
+	_seen.grade_shadows = _now.grade_shadows.lerp(WET_GRADE[0], cover * 0.6)
+	_seen.grade_middle = _now.grade_middle.lerp(WET_GRADE[1], cover * 0.6)
+	_seen.grade_lights = _now.grade_lights.lerp(WET_GRADE[2], cover * 0.6)
+
+
+## Color grading: one curve each for red, green and blue, bent by the mood's tints.
+func _show_grade() -> void:
+	var tints: Array[Color] = []
+	for tint: Color in [_seen.grade_shadows, _seen.grade_middle, _seen.grade_lights]:
+		tints.append((tint - Color(0.5, 0.5, 0.5, 0.0)) * color_grading)
+	if tints == _graded:
+		return
+	_graded = tints
+	var curve := Image.create_empty(GRADE_STEPS, 1, false, Image.FORMAT_RGBAF)
+	for step in GRADE_STEPS:
+		var tone := step / float(GRADE_STEPS - 1)
+		var dark := (1.0 - tone) * (1.0 - tone) * smoothstep(0.0, 0.12, tone) # Black stays black.
+		var middle := 2.0 * tone * (1.0 - tone)
+		var push := tints[0] * dark + tints[1] * middle + tints[2] * tone * tone
+		curve.set_pixel(step, 0, Color(
+			clampf(tone + push.r, 0.0, 1.0), clampf(tone + push.g, 0.0, 1.0), clampf(tone + push.b, 0.0, 1.0)))
+	if _grade == null:
+		_grade = ImageTexture.create_from_image(curve)
+		_environment.adjustment_color_correction = _grade
+	else:
+		_grade.update(curve)
 
 
 ## Grayer and dimmer, but keeping some of the mood's own color.

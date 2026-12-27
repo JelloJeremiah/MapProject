@@ -10,6 +10,7 @@ Update it at the end of every session: tick what is done, note what the owner sa
 - Group 1 (weather and living air) is done and approved by the owner. It needed no downloads.
 - Group 2 has begun. The owner found the first cliffs too terraced, so they were reshaped into buttresses and rough chunks. The waterfall, pool and river are built too. All await the owner's test. Undergrowth is next.
 - The owner said the river looked like a flat floor and ignored the player. It was rebuilt: see-through water, visible currents, and rings and splashes around characters. The owner mostly likes it, but wanted moving characters to push a wave ahead of them instead of leaving rings behind. That bow wave is built, awaiting the owner's test.
+- The owner asked for planar reflections, bloom and color grading. All three are built, awaiting the owner's test. The speed figures below are from before them.
 - The owner prefers to open the game and look, rather than be sent pictures.
 - The owner has not yet given a verdict on how the ranger looks and moves.
 - Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with the cliffs and new river built: Low 279, Medium 132, High 75 frames per second, High 77 to 80 in fog, rain, storm and snow, and High 73 running in the river. Keep High above 60.
@@ -17,7 +18,8 @@ Update it at the end of every session: tick what is done, note what the owner sa
 
 ## Start here in a new chat
 1. Ask what the owner thinks of the new river water, the reshaped cliffs and the waterfall, unless they have already said. Fix what they dislike first, and mark the items below as approved once they are happy.
-2. Then build the undergrowth, the next item in group 2. The owner may download the free Quaternius Stylized Nature MegaKit (check that it is CC0) to their Downloads folder for this.
+2. Run the speed test with every Godot window closed (check with the owner). Reflections were measured only while the owner's game was open: they cost an estimated 2 ms per frame near water on High, which should leave about 60 to 65. If it is below 60, first lower `directional_shadow_max_distance` of `_mirror_sun` or turn its shadows off.
+3. Then build the undergrowth, the next item in group 2. The owner may download the free Quaternius Stylized Nature MegaKit (check that it is CC0) to their Downloads folder for this.
 
 Not yet looked at by anyone: the long fall over the northern cliff, and the new rock and river in rain, snow and at night.
 
@@ -67,6 +69,7 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - Flowers and grass can poke through the boulders around the pool
 - Loading takes about 2.5 to 3 seconds, up from 1 before the cliffs and river
 - Rain and snow fall through tree canopies and the arch
+- Reflections leave out grass, pebbles, spray and falling weather, and are off on Low. The brook above the waterfall and the far lakes only mirror the sky color
 - Sun shafts are not drawn over the river, because its water is drawn after the paint pass
 - The stream does not freeze in snow, and storms are silent until group 4 (sound)
 - On Low quality there are no fog banks, only thicker haze

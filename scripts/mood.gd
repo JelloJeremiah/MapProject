@@ -47,4 +47,13 @@ extends Resource
 @export var exposure: float = 1.0
 @export var contrast: float = 1.0
 @export var saturation: float = 1.1
+## Strength of the bloom around glowing things: runes, fireflies, lightning, the sun.
 @export var glow: float = 0.6
+## How bright something must be to bloom. Raise it if a bright sky turns hazy.
+@export_range(0.5, 8.0) var glow_start: float = 1.15
+
+@export_group("Color grade")
+## Tints for the dark, middle and bright parts of the picture. Middle gray (128, 128, 128) changes nothing.
+@export var grade_shadows: Color = Color(0.5, 0.5, 0.5)
+@export var grade_middle: Color = Color(0.5, 0.5, 0.5)
+@export var grade_lights: Color = Color(0.5, 0.5, 0.5)

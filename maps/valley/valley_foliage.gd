@@ -77,6 +77,7 @@ func _add_patch(mesh: Mesh, look: Material, spots: Array, blooming: bool) -> voi
 	patch.material_override = look
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	patch.extra_cull_margin = 1.0
+	patch.layers = WaterMirror.UNREFLECTED
 	add_child(patch)
 	_patches.append(patch)
 

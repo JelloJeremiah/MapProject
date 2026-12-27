@@ -31,3 +31,7 @@ saturation = 0.85
 glow = 0.8
 birds = 0.6
 god_rays = 0.7
+grade_shadows = Color(0.46, 0.5, 0.5, 1)
+grade_middle = Color(0.54, 0.485, 0.475, 1)
+grade_lights = Color(0.56, 0.5, 0.45, 1)
+glow_start = 1.8

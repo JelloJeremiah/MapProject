@@ -43,6 +43,16 @@ func build(terrain: ValleyTerrain, map: ValleyMap) -> void:
 	ripples.name = "Ripples"
 	add_child(ripples)
 	ripples.watch(look, surface_at)
+	var spots := PackedVector3Array()
+	var z := edge
+	while z > north_z:
+		for side: float in [-0.9, 0.0, 0.9]:
+			spots.append(Vector3(terrain.stream_center(z) + side * _half_width(z), terrain.stream_level(z), z))
+		z -= 2.0
+	var mirror := WaterMirror.new()
+	mirror.name = "Mirror"
+	add_child(mirror)
+	mirror.build(terrain.river_plane(), look, spots)
 
 	var north_lip := Vector3(terrain.stream_center(north_z), terrain.stream_level(north_z), north_z)
 	var north := _fall_path(north_lip, terrain.height_at(north_lip.x, north_z - 13.0), 2.2)
@@ -132,6 +142,7 @@ func _scatter_pebbles(from: float, to: float) -> void:
 		var scatter := MultiMeshInstance3D.new()
 		scatter.multimesh = pebbles
 		scatter.material_override = PaintKit.paint(Color.WHITE)
+		scatter.layers = WaterMirror.UNREFLECTED
 		scatter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(scatter)
 
@@ -243,11 +254,15 @@ func _add_spray(place: Vector3, size: float) -> void:
 			&"noise": PaintKit.NOISE, &"drops": drops, &"size": size, &"strength": _map.waterfall_mist})
 		var cloud := WeatherEffects.make_swarm(self, quad, 150 if drops else 34, look)
 		cloud.position = place
+		cloud.layers = WaterMirror.UNREFLECTED
 		cloud.custom_aabb = AABB(Vector3(-9.0, -2.0, -9.0) * size, Vector3(18.0, 14.0, 18.0) * size)
 
 
 func _add_water(mesh: ArrayMesh, look: Material) -> void:
-	PaintKit.add_mesh(self, mesh, look).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var water := PaintKit.add_mesh(self, mesh, look)
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if (look as ShaderMaterial).shader == PaintKit.RIVER:
+		water.layers = WaterMirror.UNREFLECTED
 
 
 ## Rows run downstream and columns run from west to east.

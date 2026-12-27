@@ -2,6 +2,7 @@ class_name PaintKit
 ## Shared building blocks for maps: painted materials and simple shapes.
 
 const PAINT: Shader = preload("res://shaders/paint.gdshader")
+const PAINT_MIRRORED: Shader = preload("res://shaders/paint_mirrored.gdshader")
 const LEAVES: Shader = preload("res://shaders/leaves.gdshader")
 const GRASS: Shader = preload("res://shaders/grass.gdshader")
 const WATER: Shader = preload("res://shaders/water.gdshader")

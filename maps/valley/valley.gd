@@ -85,7 +85,15 @@ func _build_land() -> void:
 	shape.map_data = heights
 	var body := StaticBody3D.new()
 	body.name = "Ground"
-	PaintKit.add_mesh(body, terrain.build_near_mesh(heights, self), look)
+	var near := terrain.build_near_mesh(heights, self)
+	PaintKit.add_mesh(body, near, look).layers = WaterMirror.UNREFLECTED
+	# Reflections get their own copy of the ground, cut off at the water.
+	var river := terrain.river_plane()
+	var cut := PaintKit.material(PaintKit.PAINT_MIRRORED, {
+		&"rim_amount": 0.12, &"water_plane": Vector4(river.normal.x, river.normal.y, river.normal.z, river.d)})
+	var mirrored := PaintKit.add_mesh(body, near, cut)
+	mirrored.layers = WaterMirror.ONLY_REFLECTED
+	mirrored.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	PaintKit.add_shape(body, shape)
 	add_child(body)
 	PaintKit.add_mesh(self, terrain.build_far_mesh(self), look)
@@ -100,4 +108,4 @@ func _build_water() -> void:
 	lakes.size = Vector2(5000.0, 5000.0)
 	var look := PaintKit.material(PaintKit.WATER, {
 		&"rim_amount": 0.0, &"flows_along_uv": false, &"ripple_scale": 0.006, &"flow_speed": 0.006})
-	PaintKit.add_mesh(self, lakes, look, Transform3D(Basis(), Vector3.UP * ValleyTerrain.LAKE_LEVEL))
+	PaintKit.add_mesh(self, lakes, look, Transform3D(Basis(), Vector3.UP * ValleyTerrain.LAKE_LEVEL)).layers = WaterMirror.UNREFLECTED

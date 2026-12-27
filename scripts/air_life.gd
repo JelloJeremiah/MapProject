@@ -32,6 +32,7 @@ func _ready() -> void:
 	_leaf_look = PaintKit.bare_material(WeatherEffects.FALLING, {
 		&"kind": 2, &"box": Vector3(36.0, 13.0, 36.0), &"piece": Vector2(0.085, 0.15), &"noise": PaintKit.NOISE})
 	_leaves = WeatherEffects.make_swarm(self, QuadMesh.new(), LEAVES, _leaf_look, leaf_colors)
+	_leaves.layers = WaterMirror.UNREFLECTED
 
 	_firefly_look = PaintKit.bare_material(FIREFLY)
 	_fireflies = WeatherEffects.make_swarm(self, QuadMesh.new(), FIREFLIES, _firefly_look)

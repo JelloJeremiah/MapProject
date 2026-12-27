@@ -1,5 +1,5 @@
 extends SceneTree
-## Opens the game briefly and saves pictures to test_output/.
+## Opens the game briefly and saves pictures to test_output/. Add `-- 2 6 8` for only some.
 
 const PictureSaver := preload("res://tests/picture_saver.gd")
 
@@ -34,7 +34,10 @@ func _run() -> void:
 	atmosphere.call("set_quality", 2)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	await create_timer(1.0).timeout
+	var wanted := OS.get_cmdline_user_args()
 	for view: String in VIEWS:
+		if not wanted.is_empty() and not wanted.has(view.get_slice("_", 0)):
+			continue
 		var place: Vector2 = VIEWS[view][0]
 		var turn: Vector2 = VIEWS[view][1]
 		player.call("place_at", Vector3(place.x, float(land.call("height_at", place.x, place.y)) + 0.1, place.y))

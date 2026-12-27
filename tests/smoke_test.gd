@@ -111,8 +111,33 @@ func _test_water(main: Node, player: CharacterBody3D) -> void:
 	Input.action_release(&"move_forward")
 	await _frames(180)
 	_check("the wake dies away after stopping", int(ripples.call("wake_points")) == 0)
+	await _test_mirror(main, ripples.get_parent().get_node("Mirror"))
 	player.call("place_at", spawn)
 	await _frames(30)
+
+
+## Reflections run only when they are wanted and water is in view.
+func _test_mirror(main: Node, mirror: SubViewport) -> void:
+	var atmosphere: Node = main.get_node("Atmosphere")
+	var camera: Node3D = main.get_node("FollowCamera")
+	var chosen: int = atmosphere.get("quality")
+	var strength: float = atmosphere.get("reflections")
+	var tilt := camera.rotation_degrees
+	atmosphere.set("reflections", 1.0)
+	camera.rotation_degrees = Vector3(-15.0, 0.0, 0.0)
+	atmosphere.call("set_quality", 2)
+	await _frames(20)
+	_check("the river reflects on High", mirror.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
+	var eye := root.get_camera_3d().global_transform
+	var twice: Transform3D = mirror.call("mirrored", mirror.call("mirrored", eye))
+	_check("mirroring twice returns the same view", twice.is_equal_approx(eye))
+	atmosphere.call("set_quality", 0)
+	await _frames(3)
+	_check("no reflections on Low", mirror.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	atmosphere.call("set_quality", chosen)
+	atmosphere.set("reflections", strength)
+	atmosphere.call("apply")
+	camera.rotation_degrees = tilt
 
 
 ## Run and jump at the walls in eight directions, then at the waterfall (8): nobody should get out.

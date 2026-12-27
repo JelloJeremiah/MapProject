@@ -64,6 +64,12 @@ func stream_level(z: float) -> float:
 	return -0.7 + z * 0.008
 
 
+## The whole river below the waterfall lies in one gently sloping plane, which reflections need.
+func river_plane() -> Plane:
+	var slope := stream_level(1.0) - stream_level(0.0)
+	return Plane(Vector3(0.0, 1.0, -slope).normalized(), Vector3(0.0, stream_level(0.0), 0.0))
+
+
 ## Metres from the middle of the stream. The pool counts as a very wide piece of stream.
 func from_stream(x: float, z: float) -> float:
 	return minf(absf(x - stream_center(z)), maxf(Vector2(x, z).distance_to(pool) - POOL_RADIUS, 0.0))

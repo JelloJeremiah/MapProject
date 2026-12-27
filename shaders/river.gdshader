@@ -22,6 +22,9 @@ uniform sampler2D depth_map : hint_depth_texture, repeat_disable, filter_nearest
 uniform vec3 deep_color : source_color = vec3(0.09, 0.36, 0.42);
 uniform float murk = 0.7; // How quickly the bed fades with depth. 0 is clear as glass.
 uniform float choppiness = 1.0;
+// The world mirrored in the surface, drawn by WaterMirror.
+uniform sampler2D reflection : repeat_disable, filter_linear;
+uniform float reflection_amount = 0.0;
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
@@ -161,7 +164,7 @@ void fragment() {
 	vec3 up = normalize(vec3(-slope.x, 1.0, -slope.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
 	float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float mirror = clamp(0.05 + 0.8 * pow(grazing, 3.0), 0.0, 0.85);
+	float mirror = clamp(0.07 + 0.85 * pow(grazing, 2.6), 0.0, 0.88);
 
 	// Look through the surface. Ripples bend the view, more so in deeper water.
 	float surface = -VERTEX.z;
@@ -198,7 +201,15 @@ void fragment() {
 	float solid = 1.0 - dot(clear, vec3(0.333));
 	ALBEDO = mix(deep_color * solid * (1.0 - mirror), vec3(0.85, 0.92, 0.95), foam * 0.85);
 	EMISSION = bed * clear * (1.0 - mirror) * (1.0 - foam * 0.85);
-	EMISSION += water_sheen * mirror * (1.0 + clamp(slope.x + slope.y, -0.5, 0.8)) * (1.0 - foam * 0.6);
+	vec3 above = water_sheen * (1.0 + clamp(slope.x + slope.y, -0.5, 0.8));
+	if (reflection_amount > 0.0 && UV2.x < 99.5) { // The brook on the heights lies in another plane.
+		// Ripples pull the reflection about, mostly up and down, as on real water.
+		vec2 pull = (VIEW_MATRIX * vec4(slope.x, 0.0, slope.y, 0.0)).xy * vec2(0.05, 0.11);
+		vec2 seen = clamp(vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y) + pull, vec2(0.002), vec2(0.998));
+		// Capped, so the mirrored sun or moon sparkles instead of bloom swallowing whoever stands there.
+		above = mix(above, min(textureLod(reflection, seen, 0.0).rgb, vec3(1.4)), reflection_amount);
+	}
+	EMISSION += above * mirror * (1.0 - foam * 0.75);
 	EMISSION += deep_color * solid * dot(water_sheen, vec3(0.5)) * (1.0 - foam);
 	EMISSION += water_sheen * clamp(wake.z + bow.z * 0.35, 0.0, 1.0) * 0.55;
 	if (rainfall > 0.0) {

@@ -17,7 +17,7 @@ func build(terrain: ValleyTerrain, map: ValleyMap) -> void:
 	_terrain = terrain
 	_random.seed = map.map_seed + 5
 	_stone = PaintKit.paint(map.stone_color)
-	_rune = PaintKit.glowing(map.rune_color, 3.0)
+	_rune = PaintKit.glowing(map.rune_color.lerp(Color(0.0, 0.8, 0.9), 0.5), 6.0)
 	_build_circle(map.rune_color)
 	_build_arch()
 	_build_overlook()
@@ -130,7 +130,7 @@ func _build_overlook() -> void:
 
 func _build_tower(map: ValleyMap) -> void:
 	var look := PaintKit.paint(map.far_stone_color)
-	var glow := PaintKit.glowing(map.rune_color, 7.0)
+	var glow := PaintKit.glowing(map.rune_color.lerp(Color(0.0, 0.8, 0.9), 0.5), 8.0)
 	var tower := Node3D.new()
 	tower.position = Vector3(TOWER.x, ValleyTerrain.LOWLAND - 10.0, TOWER.z)
 	add_child(tower)

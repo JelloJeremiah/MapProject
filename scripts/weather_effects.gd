@@ -60,6 +60,9 @@ func _ready() -> void:
 	for index in SPLASHES:
 		_splashes.multimesh.set_instance_custom_data(index, Color(-10.0, 0.0, 0.0, 0.0))
 
+	for swarm: MultiMeshInstance3D in [_rain, _snow, _splashes]:
+		swarm.layers = WaterMirror.UNREFLECTED
+
 	_fog = FogVolume.new()
 	_fog.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
 	_fog.size = Vector3(380.0, 36.0, 380.0)

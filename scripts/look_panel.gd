@@ -12,6 +12,8 @@ const SLIDERS: Dictionary[StringName, Array] = {
 	&"mist_amount": ["Mist and god rays", 0.0, 3.0],
 	&"glow_amount": ["Glow", 0.0, 3.0],
 	&"brightness": ["Brightness", 0.4, 2.0],
+	&"color_grading": ["Color grading", 0.0, 2.0],
+	&"reflections": ["Water reflections", 0.0, 1.0],
 	&"weather_strength": ["Weather strength", 0.2, 1.5],
 	&"lightning_flash": ["Lightning flashes", 0.0, 1.5],
 	&"living_air": ["Leaves, birds, fireflies", 0.0, 1.5],

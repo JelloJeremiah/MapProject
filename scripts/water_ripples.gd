@@ -47,6 +47,7 @@ func watch(look: ShaderMaterial, surface_at: Callable) -> void:
 	_trails.resize(WAKES * TRAIL)
 	_drop_look = PaintKit.bare_material(SPLASH, {&"life": DROP_LIFE, &"sheen_tint": 1.7, &"tint": Vector3.ZERO, &"strength": 0.8})
 	_drops = WeatherEffects.make_swarm(self, QuadMesh.new(), DROPS, _drop_look)
+	_drops.layers = WaterMirror.UNREFLECTED
 	for index in DROPS:
 		_drops.multimesh.set_instance_custom_data(index, Color(-10.0, 0.0, 0.0, 0.0))
 
