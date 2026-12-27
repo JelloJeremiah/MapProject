@@ -1,6 +1,8 @@
 extends SceneTree
 ## Opens the game briefly and saves pictures to test_output/.
 
+const PictureSaver := preload("res://tests/picture_saver.gd")
+
 ## Picture name: place on the map, camera tilt and turn in degrees, mood number.
 const VIEWS: Dictionary[String, Array] = {
 	"1_start": [Vector2(0, 40), Vector2(-4, 0), 0],
@@ -41,14 +43,14 @@ func _run() -> void:
 		atmosphere.call("set_mood", VIEWS[view][2], true)
 		await create_timer(1.2).timeout
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("res://test_output/%s.png" % view)
+		PictureSaver.save(root.get_texture().get_image(), view)
 	# The Tab menu, over the golden hour.
 	atmosphere.call("set_mood", 0, true)
 	(main.get_node("Hud") as CanvasLayer).show()
 	(main.get_node("Hud/LookPanel") as Control).show()
 	await create_timer(0.5).timeout
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("res://test_output/8_menu.png")
+	PictureSaver.save(root.get_texture().get_image(), "8_menu")
 	main.queue_free()
 	await process_frame
 	quit()

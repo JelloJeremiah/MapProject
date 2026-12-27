@@ -1,6 +1,8 @@
 extends SceneTree
 ## Close-up pictures of the character moving, saved to test_output/.
 
+const PictureSaver := preload("res://tests/picture_saver.gd")
+
 
 func _initialize() -> void:
 	_run()
@@ -39,4 +41,4 @@ func _shot(player: Node, camera: Node3D, picture: String, direction: Vector3, ru
 	camera.rotation_degrees = Vector3(-6.0, turn, 0.0)
 	await create_timer(wait).timeout
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("res://test_output/%s.png" % picture)
+	PictureSaver.save(root.get_texture().get_image(), picture)

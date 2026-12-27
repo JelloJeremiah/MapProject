@@ -38,6 +38,14 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - Character close-ups to `test_output/`: `<godot> --path . --quit-after 2000 -s res://tests/character_pictures.gd`
 - Speed at each quality (run alone): `<godot> --path . --quit-after 20000 -s res://tests/speed.gd`
 
+## Saving context (the owner asked for this)
+- Build one roadmap item at a time, not a whole group, then stop for the owner to test. Suggest a new chat for the next item.
+- Check pictures using the small copies in `test_output/small/`. Open a full-size picture only when a detail cannot be judged from the small one.
+- Take only the pictures the change affects, and look at each one as few times as possible.
+- Search first, then read only the files or line ranges needed. Do not print whole folders of code.
+- Keep command output short: show failures and results, not full logs.
+- Still run every test. Send the owner two or three full-size pictures at the end without opening them first.
+
 ## Conventions
 - Godot 4.8 standard, GDScript with static typing, text file formats only.
 - 1 unit = 1 metre. Characters face -Z.

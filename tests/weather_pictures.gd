@@ -2,6 +2,8 @@ extends SceneTree
 ## Saves pictures of the weather and living air to test_output/.
 ## Add `-- w3 w5` to take only the pictures whose names start that way.
 
+const PictureSaver := preload("res://tests/picture_saver.gd")
+
 ## Place, camera tilt and turn, mood, weather, strike lightning.
 const VIEWS: Dictionary[String, Array] = {
 	"w1_god_rays": [Vector2(20, -31), Vector2(3, 4), 0, 0, false],
@@ -50,7 +52,7 @@ func _run() -> void:
 			for frame in 2:
 				await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("res://test_output/%s.png" % view)
+		PictureSaver.save(root.get_texture().get_image(), view)
 	main.queue_free()
 	await process_frame
 	quit()
