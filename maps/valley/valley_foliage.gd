@@ -4,6 +4,10 @@ extends Node3D
 
 const PATCH: float = 20.0
 
+## Where the trees and rocks stand, as x, z and size, so the undergrowth can gather around them.
+var trees: Array[Vector3] = []
+var rocks: Array[Vector3] = []
+
 var _patches: Array[MultiMeshInstance3D] = []
 var _terrain: ValleyTerrain
 var _map: ValleyMap
@@ -128,6 +132,7 @@ func _grow_trees() -> void:
 	for index in _map.tree_count:
 		var spot := _open_spot(true)
 		var size := _random.randf_range(0.85, 1.6)
+		trees.append(Vector3(spot.x, spot.y, size))
 		var body := StaticBody3D.new()
 		body.position = Vector3(spot.x, _terrain.height_at(spot.x, spot.y) - 0.1, spot.y)
 		body.rotation.y = _random.randf() * TAU
@@ -189,6 +194,7 @@ func _place_rocks() -> void:
 	for index in _map.rock_count:
 		var spot := _open_spot(false)
 		var size := _random.randf_range(0.4, 1.7)
+		rocks.append(Vector3(spot.x, spot.y, size))
 		var points := PackedVector3Array()
 		for point in 14:
 			var outward := Vector3(_random.randfn(), _random.randfn(), _random.randfn()).normalized()

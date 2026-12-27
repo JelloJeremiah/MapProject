@@ -15,6 +15,14 @@ extends Node3D
 ## More tufts look lusher but need a stronger graphics card.
 @export_range(0, 150000, 1000) var grass_tufts: int = 80000
 
+@export_group("Undergrowth")
+@export_range(0, 400) var bush_count: int = 130
+## Ferns, and as many broad-leaved plants.
+@export_range(0, 1000) var fern_count: int = 260
+@export_range(0, 2000) var wildflower_count: int = 420
+@export_range(0, 400) var mushroom_count: int = 90
+@export_range(0, 30) var log_count: int = 9
+
 @export_group("Cliff walls")
 ## 0 is nearly smooth rock, 1 is craggy, 2 is wild.
 @export_range(0.0, 2.0, 0.05) var cliff_ruggedness: float = 1.0
@@ -41,6 +49,8 @@ extends Node3D
 @export var moss_color: Color = Color("6b8040")
 @export var ivy_color: Color = Color("4f7d42")
 @export var leaf_colors: Array[Color] = [Color("5f8f4a"), Color("c98a3a"), Color("b9543a"), Color("7fa04a")]
+@export var bush_colors: Array[Color] = [Color("5d8a45"), Color("4c7a48"), Color("7f9a48"), Color("a8703a")]
+@export var fern_color: Color = Color("5a8a48")
 @export var pine_color: Color = Color("3f6650")
 @export var trunk_color: Color = Color("5e4338")
 @export var stone_color: Color = Color("a09890")
@@ -73,6 +83,10 @@ func _ready() -> void:
 	foliage.name = "Foliage"
 	add_child(foliage)
 	foliage.build(terrain, self)
+	var undergrowth := ValleyUndergrowth.new()
+	undergrowth.name = "Undergrowth"
+	add_child(undergrowth)
+	undergrowth.build(terrain, self, foliage.trees, foliage.rocks)
 	_spawn.position.y = terrain.height_at(_spawn.position.x, _spawn.position.z) + 0.1
 
 

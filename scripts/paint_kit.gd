@@ -4,6 +4,7 @@ class_name PaintKit
 const PAINT: Shader = preload("res://shaders/paint.gdshader")
 const PAINT_MIRRORED: Shader = preload("res://shaders/paint_mirrored.gdshader")
 const LEAVES: Shader = preload("res://shaders/leaves.gdshader")
+const UNDERGROWTH: Shader = preload("res://shaders/undergrowth.gdshader")
 const GRASS: Shader = preload("res://shaders/grass.gdshader")
 const WATER: Shader = preload("res://shaders/water.gdshader")
 const RIVER: Shader = preload("res://shaders/river.gdshader")

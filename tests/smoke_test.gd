@@ -19,6 +19,7 @@ func _run() -> void:
 	if parts.is_empty() or parts.has("moving"):
 		await _test_moving(player)
 		await _test_grass(main, player)
+		await _test_undergrowth(main, player)
 		await _test_water(main, player)
 	if parts.is_empty() or parts.has("weather"):
 		await _test_weather(main.get_node("Atmosphere"))
@@ -109,6 +110,34 @@ func _test_grass(main: Node, player: CharacterBody3D) -> void:
 	_check("grass springs back during a jump (%.2f)" % later.w, absf(later.w) < 0.3)
 	await _frames(60)
 	_check("grass bends again after landing", float(atmosphere.get("grass_press").w) > 0.95)
+
+
+## Fallen logs are solid, and nothing grows in the way of the start or the ruins.
+func _test_undergrowth(main: Node, player: CharacterBody3D) -> void:
+	var growth: Node = main.get_node("Map/Undergrowth")
+	var logs: Array[Transform3D] = growth.get("logs")
+	_check("all fallen logs found a place (%d)" % logs.size(), logs.size() == int(main.get_node("Map").get("log_count")))
+	var before := player.global_position
+	var resting := 0
+	for place in logs:
+		player.call("place_at", place.origin + Vector3.UP * 1.0)
+		await _frames(40)
+		if player.global_position.y > place.origin.y - 0.1:
+			resting += 1
+		var beside := Vector2(player.global_position.x - place.origin.x, player.global_position.z - place.origin.z)
+		if beside.length() > 1.0:
+			print("  slid off the log at ", place.origin)
+	_check("characters can stand on logs (%d)" % resting, resting == logs.size())
+	var crowding := 0
+	var places: Dictionary = growth.get("_places")
+	for plant: StringName in places:
+		for place: Array in places[plant]:
+			var spot: Vector3 = (place[0] as Transform3D).origin
+			if Vector2(spot.x, spot.z).distance_to(ValleyRuins.CIRCLE) < 8.0:
+				crowding += 1
+	_check("the stone circle stays clear", crowding == 0)
+	player.call("place_at", before)
+	await _frames(30)
 
 
 ## The river answers to someone wading, and stays quiet when they are on dry land.

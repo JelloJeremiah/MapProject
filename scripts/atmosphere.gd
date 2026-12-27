@@ -121,7 +121,7 @@ func _ready() -> void:
 	_mirror_sun.light_volumetric_fog_energy = 0.0
 	_mirror_sun.shadow_enabled = true
 	_mirror_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_mirror_sun.directional_shadow_max_distance = 90.0
+	_mirror_sun.directional_shadow_max_distance = 45.0 # Reflected shadows farther off are too faint to miss.
 	add_child(_mirror_sun)
 	_sun.layers = WaterMirror.UNREFLECTED
 	_effects = WeatherEffects.new()
@@ -217,8 +217,8 @@ func set_quality(level: Quality) -> void:
 	_fit_resolution()
 	_environment.volumetric_fog_enabled = level != Quality.LOW
 	_environment.ssao_enabled = level == Quality.HIGH
-	_sun.directional_shadow_max_distance = [70.0, 130.0, 200.0][level]
-	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 8192][level], true)
+	_sun.directional_shadow_max_distance = [70.0, 130.0, 160.0][level]
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][level], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([
 		RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
 		RenderingServer.SHADOW_QUALITY_SOFT_HIGH][level])

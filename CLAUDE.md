@@ -30,6 +30,8 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - Color grading: a mood's `grade_shadows`, `grade_middle` and `grade_lights`, where middle gray changes nothing.
 - The body of `paint.gdshader` is in `paint_surface.gdshaderinc`.
 - Grass and flowers bend by `grass_press` (set in `Atmosphere.press_grass`): where feet last touched the ground and how hard. Plants lean from their root, so they never stretch.
+- `maps/valley/valley_undergrowth.gd` places bushes, ferns, flowers, mushrooms and logs around the trees and rocks from `ValleyFoliage`. Logs are made in code and solid; everything else is drawn in patches by `undergrowth.gdshader`. The pack's vertex colors are baked shading, so each plant's tint travels as custom data instead.
+- `assets/nature/` is the whole downloaded pack, ignored by Git and Godot. Add pieces to the lists in `tools/import_nature.gd` and run it to copy them in.
 - `art/brush.png` is made by `tools/make_brush_texture.gd`.
 ## Characters
 - `scripts/character_model.gd` joins a head to an outfit, paints them, and blends animations. It holds 80+ clips by name (for example `Sword_Regular_Combo`, `Idle_Lantern`, `Sitting_Idle`).
@@ -48,6 +50,7 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - River close-ups to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/river_pictures.gd` (add `-- r1 r4` for only some)
 - Night glow from near, middle and far, and the moon, on one sheet (`test_output/small/glow.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/glow_pictures.gd`
 - Grass and flowers underfoot, on one sheet (`test_output/small/grass.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/grass_pictures.gd`
+- Undergrowth on one sheet (`test_output/small/undergrowth.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/undergrowth_pictures.gd`
 - Speed at each quality (run alone): `<godot> --path . --quit-after 20000 -s res://tests/speed.gd` (add `-- river` for only the river)
 
 ## Saving context (the owner asked for this)

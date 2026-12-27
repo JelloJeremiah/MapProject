@@ -6,3 +6,5 @@
 /builds/
 # Test screenshots
 /test_output/
+# The whole nature pack as downloaded (tools/import_nature.gd copies out the pieces we use)
+/assets/nature/
