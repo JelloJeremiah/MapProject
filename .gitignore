@@ -1,0 +1,8 @@
+# Godot's own cache (rebuilt automatically)
+.godot/
+# The Godot program itself
+/Godot/
+# Exported games
+/builds/
+# Test screenshots
+/test_output/

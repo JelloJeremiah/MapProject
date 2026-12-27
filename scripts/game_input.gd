@@ -1,0 +1,24 @@
+class_name GameInput
+## Defines the game's controls in one place.
+
+const KEYS: Dictionary[StringName, Array] = {
+	&"move_forward": [KEY_W, KEY_UP],
+	&"move_back": [KEY_S, KEY_DOWN],
+	&"move_left": [KEY_A, KEY_LEFT],
+	&"move_right": [KEY_D, KEY_RIGHT],
+	&"run": [KEY_SHIFT],
+	&"jump": [KEY_SPACE],
+	&"release_mouse": [KEY_ESCAPE],
+}
+
+
+static func ensure_actions() -> void:
+	for action: StringName in KEYS:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		for key: Key in KEYS[action]:
+			var event := InputEventKey.new()
+			# Physical keys keep WASD in the same place on any keyboard layout.
+			event.physical_keycode = key
+			InputMap.action_add_event(action, event)
