@@ -1,0 +1,216 @@
+class_name CharacterModel
+extends Node3D
+## The visible, animated character. Puts a head on an outfit, paints both, and blends
+## between standing, walking, running, jumping and landing.
+
+enum Outfit { GREEN, DARK, BROWN }
+enum SkinTone { LIGHT, DARK }
+
+const ASSETS: String = "res://assets/quaternius/"
+const OUTFIT_SCENE: PackedScene = preload(ASSETS + "Male_Ranger.gltf")
+const HEAD_SCENE: PackedScene = preload(ASSETS + "Superhero_Male_FullBody.gltf")
+const ANIMATION_SCENES: Array[PackedScene] = [
+	preload(ASSETS + "UAL1_Standard.glb"), preload(ASSETS + "UAL2_Standard.glb")]
+const OUTFIT_COLORS: Array[Texture2D] = [
+	preload(ASSETS + "ranger_green.png"), preload(ASSETS + "ranger_2.png"), preload(ASSETS + "ranger_3.png")]
+const SKIN_COLORS: Array[Texture2D] = [preload(ASSETS + "skin_light.png"), preload(ASSETS + "skin_dark.png")]
+const EYE_COLOR: Texture2D = preload(ASSETS + "eye_brown.png")
+
+## Ground speed (metres per second) and length (seconds) of each clip, measured from the
+## planted foot. Used to match the steps to the real movement so feet do not slide.
+const PACES: Array[float] = [0.0, 0.98, 5.89, 8.93]
+const LENGTHS: Array[float] = [2.5, 1.333, 0.933, 0.667]
+const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
+
+@export var outfit: Outfit = Outfit.GREEN
+@export var skin: SkinTone = SkinTone.LIGHT
+## Brightens the outfit so it reads clearly in the painted world.
+@export_range(0.5, 4.0, 0.1) var outfit_brightness: float = 1.5
+## Seconds to ease between standing, jumping and landing.
+@export_range(0.0, 1.0, 0.05) var blend_time: float = 0.2
+## How quickly steps speed up and slow down. Lower is weightier.
+@export_range(1.0, 20.0, 0.5) var step_response: float = 7.0
+
+static var _moves: AnimationLibrary
+static var _head: ArrayMesh
+
+## Fine-tuning for step speed while walking, set so the planted foot stays put.
+var walk_step_trim: float = 1.3
+
+var _tree: AnimationTree
+var _pace: float = 0.0
+var _state: StringName = &"ground"
+var _landing_left: float = 0.0
+
+
+func _ready() -> void:
+	var body := OUTFIT_SCENE.instantiate() as Node3D
+	body.rotation.y = PI # The models face +Z, our characters face -Z.
+	add_child(body)
+	var skeleton := body.find_children("*", "Skeleton3D")[0] as Skeleton3D
+	_paint_all(skeleton, OUTFIT_COLORS[outfit], outfit_brightness)
+	_add_head(skeleton)
+	_set_up_animation(body)
+
+
+## Call every physics frame with the real movement.
+func animate(speed: float, on_ground: bool, delta: float) -> void:
+	_pace = lerpf(_pace, speed, 1.0 - exp(-step_response * delta))
+	_landing_left = maxf(_landing_left - delta, 0.0)
+	if not on_ground:
+		_change_state(&"air")
+	elif _state == &"air":
+		if speed < 0.5:
+			_landing_left = 0.75
+			_change_state(&"land")
+		else:
+			_change_state(&"ground")
+	elif _state == &"land" and (_landing_left <= 0.0 or speed > 0.5):
+		_change_state(&"ground")
+	_tree.set(&"parameters/pace/blend_position", _pace)
+	_tree.set(&"parameters/rate/scale", _step_rate(_pace))
+
+
+## How much faster than normal to play the blended clips so the feet keep up.
+func _step_rate(pace: float) -> float:
+	if pace <= PACES[1]:
+		return 1.0
+	for index in range(1, PACES.size() - 1):
+		if pace <= PACES[index + 1]:
+			var share := inverse_lerp(PACES[index], PACES[index + 1], pace)
+			var stride := lerpf(PACES[index] * LENGTHS[index], PACES[index + 1] * LENGTHS[index + 1], share)
+			var natural := stride / lerpf(LENGTHS[index], LENGTHS[index + 1], share)
+			var trim := lerpf(walk_step_trim, 1.0, clampf((pace - 2.0) / 2.8, 0.0, 1.0))
+			return clampf(pace / natural * trim, 0.7, 2.2)
+	return pace / PACES[-1]
+
+
+func current_state() -> StringName:
+	return _state
+
+
+func _change_state(state: StringName) -> void:
+	if state == _state:
+		return
+	_state = state
+	_tree.set(&"parameters/state/transition_request", state)
+
+
+func _paint_all(parent: Node, picture: Texture2D, brightness: float) -> void:
+	var look := _painted(picture, brightness)
+	for part: MeshInstance3D in parent.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = look
+
+
+func _painted(picture: Texture2D, brightness: float) -> ShaderMaterial:
+	return PaintKit.material(PaintKit.PAINT, {
+		&"base_color": Color.WHITE, &"picture": picture, &"picture_brightness": brightness, &"picture_lift": 0.72,
+		&"strokes_follow_uv": true, &"stroke_scale": 1.6, &"rim_amount": 1.3})
+
+
+func _add_head(skeleton: Skeleton3D) -> void:
+	var source := HEAD_SCENE.instantiate()
+	for part: MeshInstance3D in source.find_children("*", "MeshInstance3D"):
+		var copy := MeshInstance3D.new()
+		copy.name = part.name
+		copy.skin = part.skin
+		copy.mesh = part.mesh
+		match str(part.name):
+			"Eyes":
+				copy.material_override = _painted(EYE_COLOR, 1.3)
+			"Eyebrows":
+				copy.material_override = PaintKit.paint(Color("3a2a22"))
+			_:
+				if _head == null:
+					_head = _only_head(part)
+				copy.mesh = _head
+				copy.material_override = _painted(SKIN_COLORS[skin], 1.15)
+		skeleton.add_child(copy)
+		copy.skeleton = copy.get_path_to(skeleton)
+	source.free()
+
+
+## The base model is a whole body. Keep only what the head and neck bones move,
+## so nothing pokes through the outfit.
+static func _only_head(part: MeshInstance3D) -> ArrayMesh:
+	var arrays := part.mesh.surface_get_arrays(0)
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var per_point := bones.size() / points.size()
+	var keep_bones: Array[int] = []
+	for bind in part.skin.get_bind_count():
+		if part.skin.get_bind_name(bind) in [&"Head", &"neck_01"]:
+			keep_bones.append(bind)
+	var keep := PackedByteArray()
+	for point in points.size():
+		var share := 0.0
+		for slot in per_point:
+			if bones[point * per_point + slot] in keep_bones:
+				share += weights[point * per_point + slot]
+		keep.append(1 if share > 0.35 else 0)
+	var kept := PackedInt32Array()
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for corner in range(0, indices.size(), 3):
+		if keep[indices[corner]] and keep[indices[corner + 1]] and keep[indices[corner + 2]]:
+			kept.append_array([indices[corner], indices[corner + 1], indices[corner + 2]])
+	arrays[Mesh.ARRAY_INDEX] = kept
+	var mesh := ArrayMesh.new()
+	var flags := Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per_point == 8 else 0
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+	return mesh
+
+
+func _set_up_animation(body: Node3D) -> void:
+	if _moves == null:
+		_moves = AnimationLibrary.new()
+		for scene in ANIMATION_SCENES:
+			var source := scene.instantiate()
+			var clips := source.find_children("*", "AnimationPlayer")[0] as AnimationPlayer
+			for clip in clips.get_animation_list():
+				if not _moves.has_animation(clip):
+					_moves.add_animation(clip, clips.get_animation(clip))
+			source.free()
+	var player := AnimationPlayer.new()
+	player.name = "Moves"
+	body.add_child(player)
+	player.add_animation_library(&"", _moves)
+
+	var pace := AnimationNodeBlendSpace1D.new()
+	pace.min_space = 0.0
+	pace.max_space = PACES[-1]
+	# Keeps left and right steps lined up while blending from one gait to the next.
+	pace.sync_mode = AnimationNodeBlendSpace1D.SYNC_MODE_CYCLIC_MUTABLE
+	for index in PACES.size():
+		pace.add_blend_point(_clip(PACE_CLIPS[index]), PACES[index], -1, PACE_CLIPS[index])
+
+	var state := AnimationNodeTransition.new()
+	state.xfade_time = blend_time
+	for input: String in ["ground", "air", "land"]:
+		state.add_input(input)
+
+	var graph := AnimationNodeBlendTree.new()
+	graph.add_node(&"pace", pace)
+	graph.add_node(&"rate", AnimationNodeTimeScale.new())
+	graph.add_node(&"fall", _clip(&"Jump"))
+	graph.add_node(&"touch_down", _clip(&"Jump_Land"))
+	graph.add_node(&"state", state)
+	graph.connect_node(&"rate", 0, &"pace")
+	graph.connect_node(&"state", 0, &"rate")
+	graph.connect_node(&"state", 1, &"fall")
+	graph.connect_node(&"state", 2, &"touch_down")
+	graph.connect_node(&"output", 0, &"state")
+
+	_tree = AnimationTree.new()
+	_tree.name = "MoveBlender"
+	_tree.tree_root = graph
+	body.add_child(_tree)
+	_tree.anim_player = _tree.get_path_to(player)
+	_tree.active = true
+	_tree.set(&"parameters/state/transition_request", _state)
+
+
+func _clip(clip: StringName) -> AnimationNodeAnimation:
+	var node := AnimationNodeAnimation.new()
+	node.animation = clip
+	return node

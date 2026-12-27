@@ -51,6 +51,7 @@ var _finish: ShaderMaterial
 
 func _ready() -> void:
 	_sky = _environment.sky.sky_material
+	get_window().size_changed.connect(_fit_resolution)
 	_finish = ($Finish as MeshInstance3D).get_surface_override_material(0)
 	for key in BLENDED:
 		_now.set(key, MOODS[0].get(key))
@@ -85,7 +86,7 @@ func set_quality(level: Quality) -> void:
 	quality = level
 	var viewport := get_viewport()
 	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
-	viewport.scaling_3d_scale = [0.7, 1.0, 1.0][level]
+	_fit_resolution()
 	_environment.volumetric_fog_enabled = level != Quality.LOW
 	_environment.ssao_enabled = level == Quality.HIGH
 	_sun.directional_shadow_max_distance = [70.0, 130.0, 200.0][level]
@@ -97,6 +98,14 @@ func set_quality(level: Quality) -> void:
 	_motes.amount_ratio = [0.3, 0.7, 1.0][level]
 	get_tree().call_group(&"foliage", &"set_grass_amount", [0.25, 0.6, 1.0][level])
 	apply()
+
+
+## Very sharp screens have more pixels than the painted look needs. Drawing the 3D world
+## at a sensible height keeps things smooth; menus and text stay fully sharp.
+func _fit_resolution() -> void:
+	var tallest: float = [720.0, 1080.0, 1200.0][quality]
+	var height := float(get_window().size.y)
+	get_viewport().scaling_3d_scale = clampf(tallest / maxf(height, 1.0), 0.4, 1.0)
 
 
 ## Sends the current mood and look settings to the renderer.

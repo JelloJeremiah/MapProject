@@ -8,8 +8,8 @@ This is a beautiful visual aid for a TTRPG the table runs itself, more than a ga
 ## Current milestone
 **Milestone 1: Walk around.** Style chosen by the owner: painterly (soft color bands, thin outlines, brushed surfaces, rich atmosphere). Steps, each tested by the owner before the next:
 1. Moving around (done; owner asked for a slower pace)
-2. Beauty test: painterly look, vast scenery, moods, look menu, Low/Medium/High (built, awaiting the owner's verdict, which also decides whether to stay with Godot)
-3. The character: freely licensed animated humanoid (show options and licenses before downloading)
+2. Beauty test: painterly look, vast scenery, moods, look menu, Low/Medium/High (done; owner approved it and chose to stay with Godot)
+3. The character: Quaternius hooded ranger (built, awaiting the owner's test)
 4. Hidden combat grid data for the map (walkable, height, cover), from `ValleyTerrain.height_at` and `can_stand`
 
 ## How the look works
@@ -17,11 +17,18 @@ This is a beautiful visual aid for a TTRPG the table runs itself, more than a ga
 - `scripts/paint_kit.gd` makes painted materials and simple shapes. Use it for everything in the world.
 - `shaders/paint_light.gdshaderinc` is the shared lighting. `finish.gdshader` is the full-screen paint and outline pass. ROUGHNESS 0 marks things that get no inner outlines (grass, leaves, water).
 - `art/brush.png` is made by `tools/make_brush_texture.gd`.
+## Characters
+- `scripts/character_model.gd` joins a head to an outfit, paints them, and blends animations. It holds 80+ clips by name (for example `Sword_Regular_Combo`, `Idle_Lantern`, `Sitting_Idle`).
+- All Quaternius packs share one 65-bone skeleton, so any outfit works with any clip. The importer drops `_Loop` from clip names.
+- `tools/import_quaternius.gd` copies more pieces in from unpacked packs. Add them to its lists.
+- If walk or run speed changes, rerun the smoke test: it checks for sliding feet.
+
 ## Commands (PowerShell, from this folder)
 - Godot: `.\Godot\Godot_v4.8-stable_win64_console.exe` (not in Git)
 - Import after adding files or classes: `<godot> --headless --path . --import`
 - Smoke test: `<godot> --headless --path . --fixed-fps 60 --quit-after 40000 -s res://tests/smoke_test.gd` (exit code 0 = pass)
 - Screenshots to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/screenshots.gd`
+- Character close-ups to `test_output/`: `<godot> --path . --quit-after 2000 -s res://tests/character_pictures.gd`
 - Speed at each quality (run alone): `<godot> --path . --quit-after 20000 -s res://tests/speed.gd`
 
 ## Conventions

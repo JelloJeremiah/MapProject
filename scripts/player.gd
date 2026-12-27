@@ -5,7 +5,7 @@ extends CharacterBody3D
 
 @export_group("Speed")
 ## Walking speed, in metres per second.
-@export_range(1.0, 10.0, 0.1) var walk_speed: float = 2.4
+@export_range(1.0, 10.0, 0.1) var walk_speed: float = 2.0
 ## Running speed, in metres per second.
 @export_range(2.0, 20.0, 0.1) var run_speed: float = 4.8
 ## How quickly the character reaches full speed and stops. Higher is snappier.
@@ -33,16 +33,8 @@ var spawn_position: Vector3 = Vector3.ZERO
 
 var _jump_requested_for: float = 0.0
 var _time_since_ground: float = 0.0
-var _stride: float = 0.0
 
-@onready var _model: Node3D = $Model
-
-
-func _ready() -> void:
-	for part: MeshInstance3D in _model.find_children("*", "MeshInstance3D"):
-		var plain := part.get_surface_override_material(0) as StandardMaterial3D
-		if plain != null:
-			part.set_surface_override_material(0, PaintKit.paint(plain.albedo_color))
+@onready var _model: CharacterModel = $Model
 
 
 func request_jump() -> void:
@@ -77,16 +69,13 @@ func _physics_process(delta: float) -> void:
 
 	if global_position.y < FALL_LIMIT:
 		place_at(spawn_position)
-	_animate_stand_in(delta)
+	_animate(delta)
 
 
-## Placeholder motion until the real animated character arrives in step 4.
-func _animate_stand_in(delta: float) -> void:
+func _animate(delta: float) -> void:
 	if move_direction.length_squared() > 0.01:
 		var facing := atan2(-move_direction.x, -move_direction.z)
 		_model.rotation.y = lerp_angle(_model.rotation.y, facing, 1.0 - exp(-turn_speed * delta))
-	var speed := Vector2(velocity.x, velocity.z).length()
-	var effort := clampf(speed / run_speed, 0.0, 1.0) if is_on_floor() else 0.0
-	_stride += speed * delta * 2.0
-	_model.position.y = absf(sin(_stride)) * 0.1 * effort
-	_model.rotation.x = lerpf(_model.rotation.x, -0.2 * effort, 1.0 - exp(-10.0 * delta))
+	# Brief gaps, such as walking over a bump, should not look like a jump.
+	var grounded := is_on_floor() or (_time_since_ground < 0.12 and velocity.y <= 0.5)
+	_model.animate(Vector2(velocity.x, velocity.z).length(), grounded, delta)

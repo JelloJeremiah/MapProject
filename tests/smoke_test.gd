@@ -16,8 +16,19 @@ func _run() -> void:
 	await _frames(60)
 	_check("stands on the ground", player.is_on_floor())
 
+	var model: Node3D = player.get_node("Model")
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var hand := _bone_place(skeleton, "hand_l").y - player.global_position.y
+	_check("arms hang down when standing (hand at %.2f m)" % hand, hand > 0.5 and hand < 1.1)
+	for run: bool in [false, true]:
+		var slide := await _foot_slide(player, skeleton, run)
+		_check("feet grip the ground when %s (slide %.0f%% of speed)" % ["running" if run else "walking", slide * 100.0], slide < 0.4)
+	# Back to the start, so the slope there is the same every time.
+	player.call("place_at", player.get("spawn_position"))
+	await _frames(40)
+
 	var walked := await _travel(player, 60)
-	_check("walks forward (%.1f m in 1 s)" % walked, walked > 1.8 and walked < 2.6)
+	_check("walks forward (%.1f m in 1 s)" % walked, walked > 1.5 and walked < 2.1)
 	Input.action_press(&"run")
 	var ran := await _travel(player, 60)
 	_check("runs faster (%.1f m in 1 s)" % ran, ran > 3.8 and ran < 5.0)
@@ -27,12 +38,17 @@ func _run() -> void:
 	var ground := player.global_position.y
 	var top := ground
 	Input.action_press(&"jump")
+	var was_in_air := false
 	for frame in 60:
 		await physics_frame
+		was_in_air = was_in_air or model.call("current_state") == &"air"
 		top = maxf(top, player.global_position.y)
 	Input.action_release(&"jump")
 	_check("jumps (%.2f m)" % (top - ground), top - ground > 1.0 and top - ground < 1.6)
 	_check("lands again", player.is_on_floor())
+	_check("shows the jump animation", was_in_air)
+	await _frames(60)
+	_check("returns to standing", model.call("current_state") == &"ground")
 
 	# Run and jump at the walls in eight directions: nobody should get out.
 	var map: Node = main.get_node("Map")
@@ -56,6 +72,34 @@ func _run() -> void:
 	main.queue_free()
 	await process_frame
 	quit(mini(_failures, 1))
+
+
+## Typical sideways speed of whichever foot is lowest, as a share of the walking speed.
+func _foot_slide(player: CharacterBody3D, skeleton: Skeleton3D, run: bool) -> float:
+	Input.action_press(&"move_forward")
+	if run:
+		Input.action_press(&"run")
+	await _frames(60)
+	var slides: Array[float] = []
+	for frame in 90:
+		var before := [_bone_place(skeleton, "ball_l"), _bone_place(skeleton, "ball_r")]
+		await physics_frame
+		await process_frame
+		var after := [_bone_place(skeleton, "ball_l"), _bone_place(skeleton, "ball_r")]
+		var foot := 0 if after[0].y < after[1].y else 1
+		var step: Vector3 = after[foot] - before[foot]
+		if after[foot].y - player.global_position.y < 0.05:
+			slides.append(Vector2(step.x, step.z).length() * 60.0)
+	Input.action_release(&"move_forward")
+	Input.action_release(&"run")
+	slides.sort()
+	if slides.is_empty():
+		return 1.0
+	return slides[slides.size() / 2] / float(player.get("run_speed" if run else "walk_speed"))
+
+
+func _bone_place(skeleton: Skeleton3D, bone: String) -> Vector3:
+	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin
 
 
 func _travel(player: CharacterBody3D, frames: int) -> float:

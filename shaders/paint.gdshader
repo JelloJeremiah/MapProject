@@ -10,6 +10,11 @@ uniform vec3 base_color : source_color = vec3(1.0);
 uniform vec3 glow_color : source_color = vec3(0.0);
 uniform float glow_energy = 0.0;
 uniform float stroke_scale = 0.22;
+// For characters: a color picture wrapped on the model, with strokes that move along with it.
+uniform sampler2D picture : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
+uniform float picture_brightness = 1.0;
+uniform float picture_lift = 1.0; // Below 1 brightens dark parts more than light parts.
+uniform bool strokes_follow_uv = false;
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
@@ -38,7 +43,11 @@ void fragment() {
 	float far_tone = strokes(world_position * 0.0045, weights);
 	float tone = mix(near_tone * 0.55 + broad_tone * 0.45, far_tone, far_mix) - 0.5;
 
-	vec3 color = base_color * COLOR.rgb;
+	if (strokes_follow_uv) {
+		tone = texture(brush, UV * stroke_scale).r - 0.5;
+	}
+
+	vec3 color = base_color * COLOR.rgb * pow(texture(picture, UV).rgb, vec3(picture_lift)) * picture_brightness;
 	color *= 1.0 + tone * 0.85 * brush_strength;
 	// Light strokes lean warm and dark strokes lean cool, as a painter would mix them.
 	color *= mix(vec3(1.0), vec3(1.0 + tone * 0.35, 1.0, 1.0 - tone * 0.45), brush_strength);
