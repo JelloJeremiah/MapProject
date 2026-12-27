@@ -71,6 +71,13 @@ func _add_patch(mesh: Mesh, look: Material, spots: Array, blooming: bool, from_a
 	multimesh.use_colors = true
 	multimesh.mesh = mesh
 	multimesh.instance_count = spots.size()
+	var simple: MultiMesh = null
+	if from_afar != null:
+		simple = MultiMesh.new()
+		simple.transform_format = MultiMesh.TRANSFORM_3D
+		simple.use_colors = true
+		simple.mesh = from_afar
+		simple.instance_count = spots.size()
 	for index in spots.size():
 		var spot: Vector2 = spots[index]
 		var size := _random.randf_range(0.7, 1.25) * (1.0 + 0.5 * _terrain.detail_noise(spot.x * 1.5, spot.y * 1.5 + 80.0))
@@ -81,6 +88,9 @@ func _add_patch(mesh: Mesh, look: Material, spots: Array, blooming: bool, from_a
 			color = _map.colors.flower_colors[_random.randi() % _map.colors.flower_colors.size()]
 		color = color.lightened(_random.randf() * 0.12)
 		multimesh.set_instance_color(index, color.srgb_to_linear())
+		if simple != null:
+			simple.set_instance_transform(index, Transform3D(turn, Vector3(spot.x, _terrain.height_at(spot.x, spot.y) - 0.03, spot.y)))
+			simple.set_instance_color(index, color.srgb_to_linear())
 	var patch := MultiMeshInstance3D.new()
 	patch.multimesh = multimesh
 	patch.material_override = look
@@ -89,11 +99,14 @@ func _add_patch(mesh: Mesh, look: Material, spots: Array, blooming: bool, from_a
 	patch.layers = WaterMirror.UNREFLECTED
 	add_child(patch)
 	_patches.append(patch)
-	if from_afar == null:
+	if simple == null:
 		return
-	var far_patch: MultiMeshInstance3D = patch.duplicate()
-	far_patch.multimesh = multimesh.duplicate()
-	far_patch.multimesh.mesh = from_afar
+	var far_patch := MultiMeshInstance3D.new()
+	far_patch.material_override = look
+	far_patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far_patch.extra_cull_margin = 1.0
+	far_patch.layers = WaterMirror.UNREFLECTED
+	far_patch.multimesh = simple
 	patch.visibility_range_end = PLAIN_GRASS_FROM
 	far_patch.visibility_range_begin = PLAIN_GRASS_FROM
 	add_child(far_patch)

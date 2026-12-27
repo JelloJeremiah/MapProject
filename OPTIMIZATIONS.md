@@ -34,6 +34,7 @@ Measured on a Ryzen 5 3600 with a Radeon RX 5700 XT, at 2560x1440, using Direct3
 - **Before:** every blade of grass was three triangles, however far away.
 - **Now:** patches more than about 34 metres away use one triangle per blade, slightly wider at the foot so the grass looks as full.
 - **Where:** `scripts/map_kit/map_foliage.gd`, setting `PLAIN_GRASS_FROM`.
+- **Fixed afterward:** the first version made the distant grass by copying the finished nearby patch. That worked in the game, but filled some automatic tests with "Cannot set a buffer on a Multimesh" errors, because those tests run without graphics. The tests still passed, so it was missed at first. Both versions are now planted side by side, one tuft at a time. The grass looks the same, and the errors are gone.
 
 ### 3. Grass close to the camera is hidden in a cheaper way
 - **Before:** every dot of grass on screen checked whether it was too close to the camera.
