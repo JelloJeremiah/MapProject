@@ -47,8 +47,10 @@ func _run() -> void:
 				player.call("request_jump")
 			await physics_frame
 		var spot := player.global_position
-		var edge: float = map.call("edge_distance", spot.x, spot.z)
-		_check("walls hold, direction %d (edge %.2f, height %.1f)" % [direction, edge, spot.y], edge < 1.1)
+		var land: RefCounted = map.get("terrain")
+		var edge: float = land.call("edge_distance", spot.x, spot.z)
+		var inside: bool = edge < 1.1 and spot.z > float(land.call("cliff_line", spot.x)) + 1.0
+		_check("walls hold, direction %d (edge %.2f, height %.1f)" % [direction, edge, spot.y], inside)
 
 	print("RESULT: ", "all passed" if _failures == 0 else "%d failed" % _failures)
 	main.queue_free()

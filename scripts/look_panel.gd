@@ -1,0 +1,99 @@
+class_name LookPanel
+extends PanelContainer
+## The Tab menu: mood, graphics quality and look sliders. Choices are remembered.
+
+## Setting name on Atmosphere: label, lowest, highest.
+const SLIDERS: Dictionary[StringName, Array] = {
+	&"paint": ["Paint effect", 0.0, 1.0],
+	&"brush_strokes": ["Brush strokes", 0.0, 1.5],
+	&"outlines": ["Outlines", 0.0, 1.0],
+	&"softness": ["Shading softness", 0.02, 0.6],
+	&"rim_light": ["Edge light", 0.0, 3.0],
+	&"mist_amount": ["Mist and god rays", 0.0, 3.0],
+	&"glow_amount": ["Glow", 0.0, 3.0],
+	&"brightness": ["Brightness", 0.4, 2.0],
+}
+
+var _atmosphere: Atmosphere
+var _defaults: Dictionary[StringName, float] = {}
+var _rows: VBoxContainer
+
+
+## Call before saved choices are loaded, so Reset can return to the originals.
+func remember_defaults(atmosphere: Atmosphere) -> void:
+	_atmosphere = atmosphere
+	for key: StringName in SLIDERS:
+		_defaults[key] = atmosphere.get(key)
+
+
+func build() -> void:
+	var margin := MarginContainer.new()
+	for side: String in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 18)
+	add_child(margin)
+	_rows = VBoxContainer.new()
+	_rows.add_theme_constant_override("separation", 8)
+	margin.add_child(_rows)
+
+	_add_title("Mood")
+	var moods := GridContainer.new()
+	moods.columns = 2
+	_rows.add_child(moods)
+	for index in Atmosphere.MOODS.size():
+		var button := Button.new()
+		button.text = Atmosphere.MOODS[index].title
+		button.custom_minimum_size.x = 170.0
+		button.pressed.connect(func() -> void:
+			_atmosphere.set_mood(index)
+			_atmosphere.save_choices())
+		moods.add_child(button)
+
+	_add_title("Graphics quality")
+	var levels := OptionButton.new()
+	for level: String in ["Low (older computers)", "Medium", "High"]:
+		levels.add_item(level)
+	levels.select(_atmosphere.quality)
+	levels.item_selected.connect(func(index: int) -> void:
+		_atmosphere.set_quality(index as Atmosphere.Quality)
+		_atmosphere.save_choices())
+	_rows.add_child(levels)
+
+	_add_title("Look")
+	var sliders: Dictionary[StringName, HSlider] = {}
+	for key: StringName in SLIDERS:
+		sliders[key] = _add_slider(key)
+	var reset := Button.new()
+	reset.text = "Reset look"
+	reset.pressed.connect(func() -> void:
+		for key: StringName in SLIDERS:
+			sliders[key].value = _defaults[key])
+	_rows.add_child(reset)
+
+
+func _add_title(words: String) -> void:
+	var label := Label.new()
+	label.text = words
+	label.add_theme_font_size_override("font_size", 20)
+	_rows.add_child(label)
+
+
+func _add_slider(key: StringName) -> HSlider:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = SLIDERS[key][0]
+	label.custom_minimum_size.x = 160.0
+	row.add_child(label)
+	var slider := HSlider.new()
+	slider.min_value = SLIDERS[key][1]
+	slider.max_value = SLIDERS[key][2]
+	slider.step = 0.01
+	slider.value = _atmosphere.get(key)
+	slider.custom_minimum_size = Vector2(180.0, 24.0)
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.value_changed.connect(func(value: float) -> void:
+		_atmosphere.set(key, value)
+		_atmosphere.apply()
+		_atmosphere.save_choices())
+	row.add_child(slider)
+	_rows.add_child(row)
+	return slider

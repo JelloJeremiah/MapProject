@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="Mood" format=3]
+
+[ext_resource type="Script" path="res://scripts/mood.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Clear morning"
+sun_color = Color(1, 0.94, 0.82, 1)
+sun_energy = 1.8
+sun_height = 38.0
+sun_side = 60.0
+sun_size = 1.0
+sun_glow = 0.5
+sun_glow_color = Color(1, 0.94, 0.8, 1)
+sky_top = Color(0.2, 0.45, 0.76, 1)
+sky_middle = Color(0.48, 0.7, 0.86, 1)
+sky_horizon = Color(0.8, 0.89, 0.9, 1)
+cloud_light = Color(1, 0.99, 0.95, 1)
+cloud_shadow = Color(0.62, 0.7, 0.84, 1)
+cloud_cover = 0.52
+shadow_tint = Color(0.5, 0.62, 0.86, 1)
+shadow_fill = 0.75
+haze_color = Color(0.6, 0.76, 0.88, 1)
+haze = 0.00042
+mist = 0.0006
+mote_color = Color(1, 1, 0.85, 1)
+saturation = 1.08
+glow = 0.35

@@ -6,17 +6,23 @@ Read `SPEC.md` for the full spec. The owner does not code: explain in plain lang
 This is a beautiful visual aid for a TTRPG the table runs itself, more than a game. Looks, atmosphere and animation come first; tight controls and game mechanics come second. Movement should be slow and scenic, but not sluggish. Maps should look vast even when the play area is modest.
 
 ## Current milestone
-**Milestone 1: Walk around.** Steps, each tested by the owner before the next:
-1. Moving around: plain valley, stand-in character, third-person camera (built, awaiting owner's test)
-2. The valley: play area, midground, backdrop, river, hidden grid data
-3. The look: toon shader, outlines, fog, god rays, bloom, look sliders, Low/Medium/High graphics
-4. The character: freely licensed animated humanoid (show options and licenses before downloading)
+**Milestone 1: Walk around.** Style chosen by the owner: painterly (soft color bands, thin outlines, brushed surfaces, rich atmosphere). Steps, each tested by the owner before the next:
+1. Moving around (done; owner asked for a slower pace)
+2. Beauty test: painterly look, vast scenery, moods, look menu, Low/Medium/High (built, awaiting the owner's verdict, which also decides whether to stay with Godot)
+3. The character: freely licensed animated humanoid (show options and licenses before downloading)
+4. Hidden combat grid data for the map (walkable, height, cover), from `ValleyTerrain.height_at` and `can_stand`
 
+## How the look works
+- `scripts/atmosphere.gd` applies a `Mood` (`moods/*.tres`) plus the look sliders and graphics quality. It is separate from maps, so any mood works on any map.
+- `scripts/paint_kit.gd` makes painted materials and simple shapes. Use it for everything in the world.
+- `shaders/paint_light.gdshaderinc` is the shared lighting. `finish.gdshader` is the full-screen paint and outline pass. ROUGHNESS 0 marks things that get no inner outlines (grass, leaves, water).
+- `art/brush.png` is made by `tools/make_brush_texture.gd`.
 ## Commands (PowerShell, from this folder)
 - Godot: `.\Godot\Godot_v4.8-stable_win64_console.exe` (not in Git)
 - Import after adding files or classes: `<godot> --headless --path . --import`
-- Smoke test: `<godot> --headless --path . -s res://tests/smoke_test.gd` (exit code 0 = pass)
-- Screenshots to `test_output/`: `<godot> --path . -s res://tests/screenshots.gd`
+- Smoke test: `<godot> --headless --path . --fixed-fps 60 --quit-after 40000 -s res://tests/smoke_test.gd` (exit code 0 = pass)
+- Screenshots to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/screenshots.gd`
+- Speed at each quality (run alone): `<godot> --path . --quit-after 20000 -s res://tests/speed.gd`
 
 ## Conventions
 - Godot 4.8 standard, GDScript with static typing, text file formats only.

@@ -38,6 +38,13 @@ var _stride: float = 0.0
 @onready var _model: Node3D = $Model
 
 
+func _ready() -> void:
+	for part: MeshInstance3D in _model.find_children("*", "MeshInstance3D"):
+		var plain := part.get_surface_override_material(0) as StandardMaterial3D
+		if plain != null:
+			part.set_surface_override_material(0, PaintKit.paint(plain.albedo_color))
+
+
 func request_jump() -> void:
 	_jump_requested_for = JUMP_BUFFER
 

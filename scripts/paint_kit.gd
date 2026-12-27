@@ -1,0 +1,116 @@
+class_name PaintKit
+## Shared building blocks for maps: painted materials and simple shapes.
+
+const PAINT: Shader = preload("res://shaders/paint.gdshader")
+const LEAVES: Shader = preload("res://shaders/leaves.gdshader")
+const GRASS: Shader = preload("res://shaders/grass.gdshader")
+const WATER: Shader = preload("res://shaders/water.gdshader")
+const BRUSH: Texture2D = preload("res://art/brush.png")
+const NOISE: Texture2D = preload("res://art/soft_noise.tres")
+
+
+static func material(shader: Shader, settings: Dictionary[StringName, Variant] = {}) -> ShaderMaterial:
+	var result := ShaderMaterial.new()
+	result.shader = shader
+	if shader != GRASS:
+		result.set_shader_parameter(&"brush", BRUSH)
+	result.set_shader_parameter(&"noise", NOISE)
+	for setting: StringName in settings:
+		result.set_shader_parameter(setting, settings[setting])
+	return result
+
+
+static func paint(color: Color) -> ShaderMaterial:
+	return material(PAINT, {&"base_color": color})
+
+
+static func glowing(color: Color, energy: float) -> ShaderMaterial:
+	return material(PAINT, {&"base_color": color, &"rim_amount": 0.0, &"glow_color": color, &"glow_energy": energy})
+
+
+static func add_mesh(parent: Node3D, mesh: Mesh, look: Material, place: Transform3D = Transform3D.IDENTITY) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = look
+	instance.transform = place
+	parent.add_child(instance)
+	return instance
+
+
+static func add_shape(body: CollisionObject3D, shape: Shape3D, place: Transform3D = Transform3D.IDENTITY) -> void:
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	collision.transform = place
+	body.add_child(collision)
+
+
+## A solid block with worn, slightly uneven corners.
+static func add_block(parent: Node3D, size: Vector3, place: Transform3D, look: Material, random: RandomNumberGenerator, solid: bool = true) -> void:
+	var corners := PackedVector3Array()
+	for index in 8:
+		var corner := Vector3(
+			0.5 if index & 1 else -0.5, 0.5 if index & 2 else -0.5, 0.5 if index & 4 else -0.5)
+		var wear := Vector3(random.randf(), random.randf(), random.randf()) * 0.12
+		corners.append(corner * size * (Vector3.ONE - wear))
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(-1)
+	for face: Array in [[0, 1, 3, 2], [5, 4, 6, 7], [4, 0, 2, 6], [1, 5, 7, 3], [2, 3, 7, 6], [4, 5, 1, 0]]:
+		for index: int in [0, 2, 1, 0, 3, 2]:
+			tool.add_vertex(corners[face[index]])
+	tool.generate_normals()
+	var body := StaticBody3D.new()
+	body.transform = place
+	add_mesh(body, tool.commit(), look)
+	if solid:
+		var shape := ConvexPolygonShape3D.new()
+		shape.points = corners
+		add_shape(body, shape)
+	parent.add_child(body)
+
+
+## A round tower or pillar whose top has crumbled unevenly.
+static func broken_column(bottom: float, top: float, height: float, crumble: float, sides: int, random: RandomNumberGenerator) -> ArrayMesh:
+	var rim := PackedFloat32Array()
+	for side in sides:
+		var wave := 0.5 + 0.5 * sin(side * TAU / sides + 0.8)
+		rim.append(height - crumble * clampf(wave * 0.75 + random.randf() * 0.35, 0.0, 1.0))
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(-1)
+	for side in sides:
+		var next := (side + 1) % sides
+		var a := Vector3(cos(side * TAU / sides), 0.0, sin(side * TAU / sides))
+		var b := Vector3(cos(next * TAU / sides), 0.0, sin(next * TAU / sides))
+		var a_top := a * lerpf(bottom, top, rim[side] / height) + Vector3.UP * rim[side]
+		var b_top := b * lerpf(bottom, top, rim[next] / height) + Vector3.UP * rim[next]
+		var middle := Vector3.UP * (height - crumble * 0.75)
+		for point: Vector3 in [a * bottom, b_top, b * bottom, a * bottom, a_top, b_top, a_top, middle, b_top]:
+			tool.add_vertex(point)
+	tool.generate_normals()
+	return tool.commit()
+
+
+## Part of a ring lying flat, with a square cross-section.
+static func arc(radius: float, width: float, thickness: float, from: float, to: float, steps: int) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(-1)
+	var profile: Array[Vector2] = [
+		Vector2(-width, -thickness) * 0.5, Vector2(width, -thickness) * 0.5,
+		Vector2(width, thickness) * 0.5, Vector2(-width, thickness) * 0.5]
+	for step in steps:
+		var directions: Array[Vector3] = []
+		for angle: float in [lerpf(from, to, step / float(steps)), lerpf(from, to, (step + 1) / float(steps))]:
+			directions.append(Vector3(cos(angle), 0.0, sin(angle)))
+		for side in 4:
+			var p := profile[side]
+			var q := profile[(side + 1) % 4]
+			var a := directions[0] * (radius + p.x) + Vector3.UP * p.y
+			var b := directions[0] * (radius + q.x) + Vector3.UP * q.y
+			var c := directions[1] * (radius + q.x) + Vector3.UP * q.y
+			var d := directions[1] * (radius + p.x) + Vector3.UP * p.y
+			for point: Vector3 in [a, b, c, a, c, d]:
+				tool.add_vertex(point)
+	tool.generate_normals()
+	return tool.commit()

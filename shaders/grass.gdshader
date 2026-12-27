@@ -1,0 +1,44 @@
+shader_type spatial;
+render_mode cull_disabled, world_vertex_coords;
+// Grass and flowers: sways in gusts and bends away from the character.
+// ROUGHNESS 0 tells the outline pass to leave these alone.
+
+#include "res://shaders/paint_light.gdshaderinc"
+
+global uniform float wind_strength;
+global uniform vec3 player_position;
+
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+
+varying vec3 world_position;
+varying float gust;
+
+void vertex() {
+	float tip = UV.y * UV.y;
+	vec2 ground = VERTEX.xz;
+	gust = textureLod(noise, ground * 0.012 - vec2(TIME * 0.035, TIME * -0.05), 0.0).r;
+	float flutter = sin(TIME * 3.0 + ground.x * 1.3 + ground.y * 1.7) * 0.05;
+	vec2 lean = vec2(0.45, 0.8) * ((gust - 0.35) * 0.9 + flutter) * wind_strength;
+	vec2 away = VERTEX.xz - player_position.xz;
+	float near = 1.0 - smoothstep(0.2, 1.1, length(away));
+	near *= 1.0 - smoothstep(0.5, 1.5, abs(VERTEX.y - player_position.y));
+	lean += normalize(away + vec2(0.001)) * near * 0.6;
+	VERTEX.xz += lean * tip;
+	VERTEX.y -= dot(lean, lean) * tip * 0.4;
+	world_position = VERTEX;
+}
+
+void fragment() {
+	if (length(VERTEX) < 1.3) {
+		discard;
+	}
+	vec3 color = COLOR.rgb;
+	color *= mix(0.72, 1.22, UV.y);
+	color += color * vec3(0.5, 0.4, 0.1) * smoothstep(0.5, 0.85, gust) * UV.y;
+	ALBEDO = color;
+	ROUGHNESS = 0.0;
+	SPECULAR = 0.0;
+	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	band_jitter = 0.0;
+	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME);
+}

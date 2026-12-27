@@ -1,0 +1,83 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, fog_disabled, shadows_disabled;
+// Final pass over the whole picture: merges detail into dabs of paint, then adds thin outlines.
+
+uniform sampler2D picture : hint_screen_texture, repeat_disable, filter_linear;
+uniform sampler2D depth_map : hint_depth_texture, repeat_disable, filter_nearest;
+uniform sampler2D normal_map : hint_normal_roughness_texture, repeat_disable, filter_nearest;
+
+uniform float paint_amount : hint_range(0.0, 1.0) = 0.7;
+uniform int paint_radius = 3;
+uniform float outline_amount : hint_range(0.0, 1.0) = 0.5;
+uniform vec3 outline_color : source_color = vec3(0.16, 0.1, 0.17);
+
+void vertex() {
+	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+}
+
+float distance_at(vec2 uv, mat4 unproject) {
+	vec4 view = unproject * vec4(uv * 2.0 - 1.0, textureLod(depth_map, uv, 0.0).r, 1.0);
+	return min(-view.z / view.w, 6000.0);
+}
+
+// Kuwahara filter: each pixel takes the average color of its calmest neighboring corner.
+vec3 painted(vec2 uv, vec2 texel) {
+	vec3 best = vec3(0.0);
+	float calmest = 1e9;
+	for (int corner = 0; corner < 4; corner++) {
+		vec2 side = vec2(corner % 2 == 0 ? -1.0 : 1.0, corner < 2 ? -1.0 : 1.0);
+		vec3 sum = vec3(0.0);
+		float light_sum = 0.0;
+		float light_squares = 0.0;
+		for (int y = 0; y <= paint_radius; y++) {
+			for (int x = 0; x <= paint_radius; x++) {
+				vec3 dab = textureLod(picture, uv + vec2(float(x), float(y)) * side * texel, 0.0).rgb;
+				float brightness = dot(dab, vec3(0.3, 0.59, 0.11));
+				brightness = brightness / (1.0 + brightness);
+				sum += dab;
+				light_sum += brightness;
+				light_squares += brightness * brightness;
+			}
+		}
+		float count = float((paint_radius + 1) * (paint_radius + 1));
+		float mean = light_sum / count;
+		float variance = light_squares / count - mean * mean;
+		if (variance < calmest) {
+			calmest = variance;
+			best = sum / count;
+		}
+	}
+	return best;
+}
+
+void fragment() {
+	vec2 texel = 1.0 / VIEWPORT_SIZE;
+	vec3 color = textureLod(picture, SCREEN_UV, 0.0).rgb;
+	if (paint_amount > 0.0 && paint_radius > 0) {
+		// Strokes keep the same apparent size on any screen resolution.
+		color = mix(color, painted(SCREEN_UV, texel * VIEWPORT_SIZE.y / 1000.0), paint_amount);
+	}
+
+	vec2 step_size = texel * max(VIEWPORT_SIZE.y / 1080.0, 1.0);
+	vec4 surface = textureLod(normal_map, SCREEN_UV, 0.0);
+	float here = distance_at(SCREEN_UV, INV_PROJECTION_MATRIX);
+	float depth_edge = 0.0;
+	float normal_edge = 0.0;
+	float drawable = step(0.5, surface.a);
+	vec3 normal_here = surface.xyz * 2.0 - 1.0;
+	vec2 directions[2] = {vec2(1.0, 0.0), vec2(0.0, 1.0)};
+	for (int i = 0; i < 2; i++) {
+		vec2 offset = directions[i] * step_size;
+		float before = distance_at(SCREEN_UV - offset, INV_PROJECTION_MATRIX);
+		float after = distance_at(SCREEN_UV + offset, INV_PROJECTION_MATRIX);
+		depth_edge = max(depth_edge, (before + after - 2.0 * here) / here);
+		vec4 a = textureLod(normal_map, SCREEN_UV - offset, 0.0);
+		vec4 b = textureLod(normal_map, SCREEN_UV + offset, 0.0);
+		drawable *= step(0.5, a.a) * step(0.5, b.a);
+		normal_edge = max(normal_edge, 1.0 - dot(normal_here, normalize(a.xyz * 2.0 - 1.0)));
+		normal_edge = max(normal_edge, 1.0 - dot(normal_here, normalize(b.xyz * 2.0 - 1.0)));
+	}
+	float line = max(smoothstep(0.03, 0.12, depth_edge), smoothstep(0.25, 0.7, normal_edge) * 0.7 * drawable);
+	line *= step(0.5, surface.a) * exp(-here / 90.0);
+	ALBEDO = mix(color, color * outline_color, line * outline_amount);
+}

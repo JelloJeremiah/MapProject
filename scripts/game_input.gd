@@ -9,6 +9,7 @@ const KEYS: Dictionary[StringName, Array] = {
 	&"run": [KEY_SHIFT],
 	&"jump": [KEY_SPACE],
 	&"release_mouse": [KEY_ESCAPE],
+	&"toggle_look_panel": [KEY_TAB],
 }
 
 

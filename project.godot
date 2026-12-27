@@ -29,3 +29,34 @@ window/stretch/aspect="expand"
 [rendering]
 
 anti_aliasing/quality/msaa_3d=2
+
+[shader_globals]
+
+brush_strength={
+"type": "float",
+"value": 0.5
+}
+band_softness={
+"type": "float",
+"value": 0.5
+}
+rim_strength={
+"type": "float",
+"value": 0.5
+}
+cloud_shadow_strength={
+"type": "float",
+"value": 0.5
+}
+wind_strength={
+"type": "float",
+"value": 0.5
+}
+player_position={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+water_sheen={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}

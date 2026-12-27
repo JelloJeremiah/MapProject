@@ -4,12 +4,16 @@
 [ext_resource type="PackedScene" path="res://maps/valley/valley.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3"]
 [ext_resource type="Script" path="res://scripts/follow_camera.gd" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/atmosphere.tscn" id="5"]
+[ext_resource type="Script" path="res://scripts/look_panel.gd" id="6"]
 
 [sub_resource type="SphereShape3D" id="camera_shape"]
-radius = 0.25
+radius = 0.55
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
+
+[node name="Atmosphere" parent="." instance=ExtResource("5")]
 
 [node name="Map" parent="." instance=ExtResource("2")]
 
@@ -20,8 +24,8 @@ shape = SubResource("camera_shape")
 script = ExtResource("4")
 
 [node name="Camera" type="Camera3D" parent="FollowCamera"]
-fov = 65.0
-far = 1000.0
+fov = 62.0
+far = 7000.0
 current = true
 
 [node name="Hud" type="CanvasLayer" parent="."]
@@ -29,9 +33,14 @@ current = true
 [node name="Controls" type="Label" parent="Hud"]
 offset_left = 24.0
 offset_top = 18.0
-offset_right = 900.0
+offset_right = 1100.0
 offset_bottom = 50.0
 theme_override_colors/font_outline_color = Color(0.1, 0.08, 0.15, 0.8)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 18
-text = "WASD move   |   Mouse look   |   Wheel zoom   |   Shift run   |   Space jump   |   Esc free the mouse"
+text = "WASD move   |   Mouse look   |   Wheel zoom   |   Shift run   |   Space jump   |   Tab mood and look   |   Esc free the mouse"
+
+[node name="LookPanel" type="PanelContainer" parent="Hud"]
+offset_left = 24.0
+offset_top = 60.0
+script = ExtResource("6")

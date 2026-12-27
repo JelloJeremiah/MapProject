@@ -1,0 +1,82 @@
+shader_type sky;
+// A painted sky: color gradient, sun or moon, towering clouds, high wisps and stars.
+
+uniform vec3 top_color : source_color = vec3(0.25, 0.32, 0.56);
+uniform vec3 middle_color : source_color = vec3(0.8, 0.55, 0.6);
+uniform vec3 horizon_color : source_color = vec3(1.0, 0.7, 0.42);
+uniform vec3 sun_glow_color : source_color = vec3(1.0, 0.7, 0.4);
+uniform float sun_glow = 1.0;
+uniform float sun_size = 1.0;
+uniform vec3 cloud_light_color : source_color = vec3(1.0, 0.85, 0.7);
+uniform vec3 cloud_shadow_color : source_color = vec3(0.5, 0.42, 0.6);
+uniform float cloud_cover = 0.5;
+uniform float cloud_speed = 1.0;
+uniform float stars = 0.0;
+uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+
+float puffs(vec2 at) {
+	return textureLod(noise, at, 0.0).r * 0.62
+			+ textureLod(noise, at * 2.7 + 0.3, 0.0).r * 0.26
+			+ textureLod(brush, at * 3.0, 1.0).r * 0.12;
+}
+
+// Cloud banks standing on the horizon. at.x wraps once around the whole sky.
+float bank(vec2 at) {
+	float limit = mix(0.62, 0.3, cloud_cover) + smoothstep(0.05, 0.6, at.y) * 0.3;
+	return puffs(vec2(at.x * 2.0, at.y * 0.9)) - limit;
+}
+
+float hash(vec3 p) {
+	p = fract(p * vec3(443.897, 441.423, 437.195));
+	p += dot(p, p.yzx + 19.19);
+	return fract((p.x + p.y) * p.z);
+}
+
+void sky() {
+	vec3 dir = EYEDIR;
+	float up = max(dir.y, 0.0);
+	vec3 color = mix(horizon_color, middle_color, smoothstep(0.0, 0.22, up));
+	color = mix(color, top_color, smoothstep(0.12, 0.7, up));
+
+	float toward = max(dot(dir, LIGHT0_DIRECTION), 0.0);
+	float halo = pow(toward, 6.0) * 0.28 + pow(toward, 40.0) * 0.4 + pow(toward, 400.0) * 0.8;
+
+	if (stars > 0.0) {
+		vec3 cell = floor(dir * 170.0);
+		float seed = hash(cell);
+		vec3 inside = fract(dir * 170.0) - 0.5;
+		float twinkle = 0.65 + 0.35 * sin(TIME * 1.5 + seed * 900.0);
+		float star = step(0.994, seed) * smoothstep(0.45, 0.05, length(inside));
+		color += vec3(0.8, 0.9, 1.0) * star * twinkle * stars * smoothstep(0.03, 0.3, up);
+	}
+	color += sun_glow_color * halo * sun_glow;
+	float disc = smoothstep(1.0 - 0.0007 * sun_size, 1.0 - 0.0005 * sun_size, toward);
+	color += sun_glow_color * disc * 5.0 * min(sun_glow, 1.0);
+
+	// High wisps.
+	float drift = TIME * 0.0009 * cloud_speed;
+	vec2 plane = dir.xz / (up + 0.16);
+	float wisp = puffs(plane * vec2(0.05, 0.13) + vec2(drift * 2.0, 0.0));
+	wisp = smoothstep(0.62 - cloud_cover * 0.3, 0.85 - cloud_cover * 0.25, wisp);
+	wisp *= smoothstep(0.08, 0.35, up);
+	vec3 wisp_color = mix(cloud_shadow_color, cloud_light_color, 0.45 + 0.55 * toward);
+	color = mix(color, wisp_color, wisp * 0.6);
+
+	// Towering banks, lit from the side facing the sun.
+	float around = atan(dir.x, -dir.z) / TAU;
+	vec2 at = vec2(around + drift * 0.33, up);
+	float density = bank(at);
+	float body = smoothstep(0.0, 0.035, density);
+	float sun_around = atan(LIGHT0_DIRECTION.x, -LIGHT0_DIRECTION.z) / TAU;
+	vec2 to_sun = normalize(vec2(sun_around - around, LIGHT0_DIRECTION.y - up + 0.12) + 0.0001);
+	float thickness = density - bank(at + to_sun * vec2(0.008, 0.045));
+	float lit = smoothstep(-0.03, 0.07, thickness + (textureLod(brush, at * vec2(9.0, 3.0), 0.0).r - 0.5) * 0.05);
+	vec3 cloud = mix(cloud_shadow_color, cloud_light_color * 1.35, lit);
+	// Glowing edges near the sun.
+	cloud += sun_glow_color * (1.0 - smoothstep(0.0, 0.1, density)) * pow(toward, 5.0) * 0.9 * sun_glow;
+	cloud = mix(horizon_color, cloud, smoothstep(-0.05, 0.16, up));
+	color = mix(color, cloud, body);
+
+	COLOR = color;
+}
