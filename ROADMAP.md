@@ -70,7 +70,6 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - The cliff rock is kept smoother near the foot, so it never covers the character
 - Flowers and grass can poke through the boulders around the pool
 - Bushes are not solid: the character walks through them and they lean aside. They and the other small plants are not reflected in the river
-- Bushes are not solid: the character walks through them and they lean aside. They and the other small plants are not reflected in the river
 - Loading takes about 2.5 to 3 seconds, up from 1 before the cliffs and river
 - Rain and snow fall through tree canopies and the arch
 - Reflections leave out grass, pebbles, spray and falling weather, and are off on Low. The brook above the waterfall and the far lakes only mirror the sky color
