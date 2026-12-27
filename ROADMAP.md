@@ -14,8 +14,15 @@ Update it at the end of every session: tick what is done, note what the owner sa
 - Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with the cliffs built: Low 310, Medium 143, High 74 frames per second, and High 72 to 79 in fog, rain, storm and snow. Keep High above 60. The river and reshaped cliffs cost about 1 to 2 frames per second on High, but a full speed test with the game closed is still needed.
 - Not yet tried on any other computer.
 
+## Start here in a new chat
+1. Ask what the owner thinks of the reshaped cliffs, the waterfall and the river, unless they have already said. Fix what they dislike first, and mark the items below as approved once they are happy.
+2. Run the speed test with the owner's game closed. It has not had a clean run since the river was built. Ask them to close it, since an open game halves the numbers.
+3. Then build the undergrowth, the next item in group 2.
+
+Not yet looked at by anyone: the long fall over the northern cliff, and the new rock and river in rain, snow and at night.
+
 ## World and graphics: suggested order
-Do one group at a time. Show pictures, let the owner play, then commit.
+Build one item at a time, test and commit it, then let the owner look at it in the game. Do not send pictures.
 
 ### 1. Weather and living air (done, approved)
 - [x] Rain, storm with lightning, snow, and drifting fog banks, as choices separate from mood
@@ -57,6 +64,8 @@ Do one group at a time. Show pictures, let the owner play, then commit.
 - The ranger's feet slip slightly when walking
 - His face is simple up close, and his boots do not tilt on slopes
 - The cliff rock is kept smoother near the foot, so it never covers the character
+- Flowers and grass can poke through the boulders around the pool
+- Loading takes about 2.5 to 3 seconds, up from 1 before the cliffs and river
 - Rain and snow fall through tree canopies and the arch
 - The stream does not freeze in snow, and storms are silent until group 4 (sound)
 - On Low quality there are no fog banks, only thicker haze
