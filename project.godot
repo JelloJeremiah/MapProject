@@ -53,9 +53,9 @@ wind_strength={
 "type": "float",
 "value": 0.5
 }
-player_position={
-"type": "vec3",
-"value": Vector3(0, 0, 0)
+grass_press={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }
 water_sheen={
 "type": "vec3",

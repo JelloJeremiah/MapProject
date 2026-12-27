@@ -1,13 +1,13 @@
 shader_type spatial;
 render_mode cull_disabled, world_vertex_coords;
-// Grass and flowers: sways in gusts and bends away from the character.
+// Grass and flowers: sways in gusts and bends away from the character's feet.
 // ROUGHNESS 0 tells the outline pass to leave these alone.
 
 #include "res://shaders/paint_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
 
 global uniform float wind_strength;
-global uniform vec3 player_position;
+global uniform vec4 grass_press; // Where feet last touched the ground, and how hard they press.
 
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
@@ -20,10 +20,12 @@ void vertex() {
 	gust = textureLod(noise, ground * 0.012 - vec2(TIME * 0.035, TIME * -0.05), 0.0).r;
 	float flutter = sin(TIME * 3.0 + ground.x * 1.3 + ground.y * 1.7) * 0.05;
 	vec2 lean = vec2(0.45, 0.8) * ((gust - 0.35) * 0.9 + flutter) * wind_strength;
-	vec2 away = VERTEX.xz - player_position.xz;
+	// Measured from the root, so a whole plant leans one way instead of being pulled apart.
+	vec3 root = MODEL_MATRIX[3].xyz;
+	vec2 away = root.xz - grass_press.xz;
 	float near = 1.0 - smoothstep(0.2, 1.1, length(away));
-	near *= 1.0 - smoothstep(0.5, 1.5, abs(VERTEX.y - player_position.y));
-	lean += normalize(away + vec2(0.001)) * near * 0.6;
+	near *= 1.0 - smoothstep(0.5, 1.2, abs(root.y - grass_press.y));
+	lean += normalize(away + vec2(0.001)) * near * 0.6 * grass_press.w;
 	VERTEX.xz += lean * tip;
 	VERTEX.y -= dot(lean, lean) * tip * 0.4;
 	world_position = VERTEX;

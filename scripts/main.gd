@@ -23,8 +23,9 @@ func _ready() -> void:
 	create_tween().tween_property(_controls, "modulate:a", 0.0, 2.0).set_delay(12.0)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_atmosphere.follow(_player.global_position)
+	_atmosphere.press_grass(_player.global_position, _player.is_grounded(), delta)
 
 
 func _physics_process(_delta: float) -> void:

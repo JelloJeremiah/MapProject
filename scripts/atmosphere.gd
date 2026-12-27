@@ -75,6 +75,8 @@ var weather_index: int = 0
 ## How soaked and how snowed-over the world is right now, 0 to 1.
 var soaked: float = 0.0
 var snowed: float = 0.0
+## Where the grass is trodden down, and how much.
+var grass_press: Vector4 = Vector4.ZERO
 
 var _now: Mood = Mood.new()
 var _seen: Mood = Mood.new()
@@ -85,6 +87,8 @@ var _effects: WeatherEffects
 var _life: AirLife
 var _flash_light: DirectionalLight3D
 var _flashing: bool = false
+var _since_step: float = 0.0
+var _pressed_before: float = 0.0
 var _sky: ShaderMaterial
 var _finish: ShaderMaterial
 var _grade: ImageTexture
@@ -155,7 +159,21 @@ func follow(place: Vector3) -> void:
 	_motes.global_position = place + Vector3.UP * 3.0
 	_effects.follow(place)
 	_life.follow(place)
-	RenderingServer.global_shader_parameter_set(&"player_position", place)
+
+
+## Grass bends under feet. When they leave the ground it stays behind and springs back up.
+func press_grass(place: Vector3, on_ground: bool, delta: float) -> void:
+	if on_ground:
+		if _since_step > 0.0:
+			grass_press.w = 0.0 # A fresh landing, perhaps somewhere else.
+			_since_step = 0.0
+		grass_press = Vector4(place.x, place.y, place.z, move_toward(grass_press.w, 1.0, delta * 9.0))
+	else:
+		if _since_step == 0.0:
+			_pressed_before = grass_press.w
+		_since_step += delta
+		grass_press.w = _pressed_before * exp(-_since_step * 6.0) * cos(_since_step * 13.0)
+	RenderingServer.global_shader_parameter_set(&"grass_press", grass_press)
 
 
 func set_mood(index: int, immediately: bool = false) -> void:

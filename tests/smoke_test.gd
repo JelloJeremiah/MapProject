@@ -18,6 +18,7 @@ func _run() -> void:
 	var parts := OS.get_cmdline_user_args()
 	if parts.is_empty() or parts.has("moving"):
 		await _test_moving(player)
+		await _test_grass(main, player)
 		await _test_water(main, player)
 	if parts.is_empty() or parts.has("weather"):
 		await _test_weather(main.get_node("Atmosphere"))
@@ -87,6 +88,27 @@ func _test_moving(player: CharacterBody3D) -> void:
 	_check("shows the jump animation", was_in_air)
 	await _frames(60)
 	_check("returns to standing", model.call("current_state") == &"ground")
+
+
+## Grass bends under feet, and springs back instead of following a jump.
+func _test_grass(main: Node, player: CharacterBody3D) -> void:
+	var atmosphere: Node = main.get_node("Atmosphere")
+	await _frames(30)
+	var standing: Vector4 = atmosphere.get("grass_press")
+	_check("grass bends under feet", standing.w > 0.95)
+	Input.action_press(&"move_forward")
+	await _frames(20)
+	player.call("request_jump")
+	await _frames(12)
+	var early: Vector4 = atmosphere.get("grass_press")
+	await _frames(12)
+	var later: Vector4 = atmosphere.get("grass_press")
+	Input.action_release(&"move_forward")
+	_check("the player is still in the air", not player.is_on_floor())
+	_check("grass stays behind during a jump", Vector2(early.x, early.z).is_equal_approx(Vector2(later.x, later.z)))
+	_check("grass springs back during a jump (%.2f)" % later.w, absf(later.w) < 0.3)
+	await _frames(60)
+	_check("grass bends again after landing", float(atmosphere.get("grass_press").w) > 0.95)
 
 
 ## The river answers to someone wading, and stays quiet when they are on dry land.

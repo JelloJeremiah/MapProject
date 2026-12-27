@@ -41,6 +41,11 @@ func _ready() -> void:
 	add_to_group(&"wades") # Water answers to everyone in this group.
 
 
+## True when the feet are on the ground. Brief gaps, such as walking over a bump, do not count as leaving it.
+func is_grounded() -> bool:
+	return is_on_floor() or (_time_since_ground < 0.12 and velocity.y <= 0.5)
+
+
 func request_jump() -> void:
 	_jump_requested_for = JUMP_BUFFER
 
@@ -80,6 +85,4 @@ func _animate(delta: float) -> void:
 	if move_direction.length_squared() > 0.01:
 		var facing := atan2(-move_direction.x, -move_direction.z)
 		_model.rotation.y = lerp_angle(_model.rotation.y, facing, 1.0 - exp(-turn_speed * delta))
-	# Brief gaps, such as walking over a bump, should not look like a jump.
-	var grounded := is_on_floor() or (_time_since_ground < 0.12 and velocity.y <= 0.5)
-	_model.animate(Vector2(velocity.x, velocity.z).length(), grounded, delta)
+	_model.animate(Vector2(velocity.x, velocity.z).length(), is_grounded(), delta)

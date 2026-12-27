@@ -10,15 +10,16 @@ Update it at the end of every session: tick what is done, note what the owner sa
 - Group 1 (weather and living air) is done and approved by the owner. It needed no downloads.
 - Group 2 has begun. The owner found the first cliffs too terraced, so they were reshaped into buttresses and rough chunks. The waterfall, pool and river are built too. All await the owner's test. Undergrowth is next.
 - The owner said the river looked like a flat floor and ignored the player. It was rebuilt: see-through water, visible currents, and rings and splashes around characters. The owner mostly likes it, but wanted moving characters to push a wave ahead of them instead of leaving rings behind. That bow wave is built, awaiting the owner's test.
-- The owner asked for planar reflections, bloom and color grading. All three are built. The owner found the moon a fireball and the runes blinding up close but dull from afar; the moon now has a painted face and the runes glow evenly at any distance. Awaiting the owner's test. The speed figures below are from before them.
+- The owner asked for planar reflections, bloom and color grading. All three are built. The owner found the moon a fireball and the runes blinding up close but dull from afar; the moon now has a painted face and the runes glow evenly at any distance. Awaiting the owner's test.
+- Fixed at the owner's request: flowers no longer stretch into rings underfoot, and grass springs back when the character jumps.
 - The owner prefers to open the game and look, rather than be sent pictures.
 - The owner has not yet given a verdict on how the ranger looks and moves.
-- Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with the cliffs and new river built: Low 279, Medium 132, High 75 frames per second, High 77 to 80 in fog, rain, storm and snow, and High 73 running in the river. Keep High above 60.
+- Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with the cliffs and new river built: Low 276, Medium 113, High 63 frames per second, High 66 to 68 in fog, rain, storm and snow, and High 66 in the river (measured with the game closed, reflections included). Keep High above 60: there is little room left, so win some speed back before or while adding undergrowth.
 - Not yet tried on any other computer.
 
 ## Start here in a new chat
 1. Ask what the owner thinks of the new river water, the reshaped cliffs and the waterfall, unless they have already said. Fix what they dislike first, and mark the items below as approved once they are happy.
-2. Run the speed test with every Godot window closed (check with the owner). Reflections were measured only while the owner's game was open: they cost an estimated 2 ms per frame near water on High, which should leave about 60 to 65. If it is below 60, first lower `directional_shadow_max_distance` of `_mirror_sun` or turn its shadows off.
+2. If High needs speed, first lower `directional_shadow_max_distance` of `_mirror_sun` or turn its shadows off (about 1 ms per frame). Reflections are drawn whenever any part of the river within 110 m is on screen, even behind hills.
 3. Then build the undergrowth, the next item in group 2. The owner may download the free Quaternius Stylized Nature MegaKit (check that it is CC0) to their Downloads folder for this.
 
 Not yet looked at by anyone: the long fall over the northern cliff, and the new rock and river in rain, snow and at night.
