@@ -3,6 +3,10 @@ extends Node3D
 ## Grass, flowers, leafy trees, rocks and distant forest.
 
 const PATCH: float = 20.0
+## Grass patches farther than this many metres are drawn with one triangle per blade instead of three.
+const PLAIN_GRASS_FROM: float = 34.0
+## The far forest is split into squares this wide, so what is out of sight costs nothing.
+const FOREST_PATCH: float = 130.0
 
 ## Where the trees and rocks stand, as x, z and size, so the undergrowth can gather around them.
 var trees: Array[Vector3] = []
@@ -35,6 +39,7 @@ func set_grass_amount(share: float) -> void:
 func _grow_grass() -> void:
 	var tuft := _tuft_mesh(false)
 	var flower := _tuft_mesh(true)
+	var plain_tuft := _plain_tuft(tuft)
 	var look := PaintKit.material(PaintKit.GRASS, {&"translucency": 0.3, &"rim_amount": 0.0})
 	var spots: Dictionary[Vector2i, Array] = {}
 	var area := _terrain.grass_area
@@ -53,11 +58,12 @@ func _grow_grass() -> void:
 		for spot: Vector2 in spots[cell]:
 			var bloom := _terrain.detail_noise(spot.x * 2.0 + 50.0, spot.y * 2.0) > 0.22 and _random.randf() < 0.13
 			(blooms if bloom else plain).append(spot)
-		_add_patch(tuft, look, plain, false)
+		_add_patch(tuft, look, plain, false, plain_tuft)
 		_add_patch(flower, look, blooms, true)
 
 
-func _add_patch(mesh: Mesh, look: Material, spots: Array, blooming: bool) -> void:
+## `from_afar` is a simpler mesh that takes over in the distance.
+func _add_patch(mesh: Mesh, look: Material, spots: Array, blooming: bool, from_afar: Mesh = null) -> void:
 	if spots.is_empty():
 		return
 	var multimesh := MultiMesh.new()
@@ -83,6 +89,30 @@ func _add_patch(mesh: Mesh, look: Material, spots: Array, blooming: bool) -> voi
 	patch.layers = WaterMirror.UNREFLECTED
 	add_child(patch)
 	_patches.append(patch)
+	if from_afar == null:
+		return
+	var far_patch: MultiMeshInstance3D = patch.duplicate()
+	far_patch.multimesh = multimesh.duplicate()
+	far_patch.multimesh.mesh = from_afar
+	patch.visibility_range_end = PLAIN_GRASS_FROM
+	far_patch.visibility_range_begin = PLAIN_GRASS_FROM
+	add_child(far_patch)
+	_patches.append(far_patch)
+
+
+## The same tuft with each blade as a single triangle from its foot to its tip.
+func _plain_tuft(tuft: ArrayMesh) -> ArrayMesh:
+	var corners: PackedVector3Array = tuft.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for blade in range(0, corners.size(), 9): # Nine corners per blade, as laid out in _tuft_mesh.
+		for corner: int in [0, 1, 8]:
+			tool.set_uv(Vector2(0.5, 1.0 if corner == 8 else 0.0))
+			# A little wider at the foot, to cover as much as the fuller blade does.
+			var middle := (corners[blade] + corners[blade + 1]) * 0.5
+			tool.add_vertex(corners[blade + corner] if corner == 8 else middle + (corners[blade + corner] - middle) * 1.35)
+	tool.generate_normals()
+	return tool.commit()
 
 
 ## A few curved blades, or a few stems with petals.
@@ -227,16 +257,22 @@ func _grow_far_forest() -> void:
 		places.append(Transform3D(turn, Vector3(spot.x, height - 0.4, spot.y)))
 	if places.is_empty():
 		return
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = _pine_mesh()
-	multimesh.instance_count = places.size()
-	for index in places.size():
-		multimesh.set_instance_transform(index, places[index])
-	var forest := MultiMeshInstance3D.new()
-	forest.multimesh = multimesh
-	forest.material_override = PaintKit.material(PaintKit.PAINT, {&"rim_amount": 0.04, &"snow_catch": 0.3})
-	add_child(forest)
+	var pine := _pine_mesh()
+	var look := PaintKit.material(PaintKit.PAINT, {&"rim_amount": 0.04, &"snow_catch": 0.3})
+	var groves: Dictionary[Vector2i, Array] = {}
+	for place in places:
+		groves.get_or_add(Vector2i(floori(place.origin.x / FOREST_PATCH), floori(place.origin.z / FOREST_PATCH)), []).append(place)
+	for cell: Vector2i in groves:
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = pine
+		multimesh.instance_count = groves[cell].size()
+		for index in groves[cell].size():
+			multimesh.set_instance_transform(index, groves[cell][index])
+		var forest := MultiMeshInstance3D.new()
+		forest.multimesh = multimesh
+		forest.material_override = look
+		add_child(forest)
 
 
 func _pine_mesh() -> ArrayMesh:

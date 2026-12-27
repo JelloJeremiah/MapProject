@@ -28,13 +28,15 @@ void vertex() {
 	lean += normalize(away + vec2(0.001)) * near * 0.6 * grass_press.w;
 	VERTEX.xz += lean * tip;
 	VERTEX.y -= dot(lean, lean) * tip * 0.4;
+	// Tufts right in front of the camera are folded away so they never block the view.
+	// Done here because a discard in fragment() slows down all grass, near and far.
+	if (distance(root, CAMERA_POSITION_WORLD) < 1.5) {
+		VERTEX = root;
+	}
 	world_position = VERTEX;
 }
 
 void fragment() {
-	if (length(VERTEX) < 1.3) {
-		discard;
-	}
 	vec3 color = COLOR.rgb;
 	color *= mix(0.72, 1.22, UV.y);
 	color += color * vec3(0.5, 0.4, 0.1) * smoothstep(0.5, 0.85, gust) * UV.y;
