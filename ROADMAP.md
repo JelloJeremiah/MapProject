@@ -20,8 +20,9 @@ Update it at the end of every session: tick what is done, note what the owner sa
 
 ## Start here in a new chat
 The owner decided on 27 December 2026 to build things that serve every map, not only the valley. Do not fine-tune the valley unless something is broken.
-1. Ask whether the test moor works for them: Tab, then "Test moor" under Map. It is meant to be plain.
-2. Then build step 2 below, lighting for any place.
+The owner was delighted that a new map takes about 100 lines, and wants other people to bring the project to their own Claude Code and make maps quickly and easily. Keep that guide working.
+1. Ask what the owner thinks of the cave, the sunken grove and the firelight, and fix what they dislike.
+2. Then build step 3 below, the library of pieces. Add each piece to the `new-map` guide.
 3. Still waiting for the owner's verdict, if they want to give one: undergrowth, softer shadows on High, river water, reshaped cliffs, waterfall, and how the ranger looks and moves.
 4. If High needs speed, the biggest costs left are grass (about 3 ms per frame), 4x MSAA (1 ms) and undergrowth (1 ms). Reflections are drawn whenever any part of the river within 110 m is on screen, even behind hills.
 
@@ -35,16 +36,18 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - [x] The valley moved onto the kit, with all 859 of its objects checked to be the same as before
 - [x] A plain second map, the moor, and buttons in the Tab menu to change maps
 
-### 2. Lighting for any place
-- [ ] Each map says whether it is outdoors, sheltered or underground, which decides sun, sky light, weather, birds and fog heights (`atmosphere.gd` still assumes open sky and the valley's fog heights)
-- [ ] Reusable torches, campfires, lanterns and magic lights with flicker and drifting sparks, and a limit on how many cast shadows
+### 2. Lighting for any place (built, awaiting the owner's test)
+- [x] Each map says whether it is outdoors, sheltered or underground, which decides sun, sky light, weather, birds and fog heights
+- [x] Reusable torches, campfires, lanterns, crystals and shafts of light with flicker and drifting sparks, and a limit on how many cast shadows
+- [x] Cave ceilings with stalactites, a plain test cave, and a sheltered sunken grove
+- [x] For other people's Claude Code: a `new-map` guide, a map starter, a checker, a picture sheet and a `README.md`. Tried in a fresh copy: the sunken grove was made there by following the guide
 
 ### 3. A library of pieces
 - [ ] Walls, arches, pillars, stairs and floors with the same scale, paint and solidity, and settings for moss, ivy, carvings and wear. Take the arch, blocks and pillars from `valley_ruins.gd`
 - [ ] Trees, pines, dead trees, rocks and path stones from the nature pack; ask whether they replace the hand-made trees
 
 ### 4. A real second map
-- [ ] A ruin or cave lit by torches and shafts of light, using only the kit
+- [ ] A full-size ruin or cave lit by torches and shafts of light, using only the kit and the pieces from step 3
 
 ### 5. Combat grid data for every map
 - [ ] Walkable, height and cover, from `MapLand.height_at` and `can_stand`
@@ -64,7 +67,9 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 
 ## Known rough spots
 - The kit's rivers always run from south to north, and there is only one per map. Still ponds and lakes that characters can wade in are not possible yet
-- The kit builds open-air land. Rooms and caves need steps 2 to 4
+- The kit builds landscapes and caves. Built rooms and halls need step 3
+- The project is not online yet, so others can only get it as a copied folder. It has only been tried on the owner's Windows computer
+- The project itself has no license yet. Its downloaded models are CC0
 - Changing maps freezes the game for a second or three, with a "Loading" message. The fade and shared travel come in milestone 3
 - The ranger's feet slip slightly when walking
 - His face is simple up close, and his boots do not tilt on slopes

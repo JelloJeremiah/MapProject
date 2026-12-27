@@ -12,7 +12,7 @@ A map is one folder, `maps/<name>/`, built from the shared kit in `scripts/map_k
 ## Steps
 
 1. **Picture it.** From the description decide: open sky or underground, what ends the play area (walls or a drop), water or not, the colors, 5 to 12 lights, and the one sight people will remember. Fill gaps with good taste instead of asking many questions.
-2. **Copy the closest map:** `<godot> --headless --path . -s res://tools/new_map.gd -- <name> from moor` (or `from cave`). Names look like `frozen_lake`.
+2. **Copy the closest map:** `<godot> --headless --path . -s res://tools/new_map.gd -- <name> from moor` (open sky), `from sunken_grove` (sheltered, walls all around) or `from cave` (underground). Names look like `frozen_lake`.
 3. **Shape the land** in `<name>_land.gd`, then lights and landmarks in `<name>.gd`, then colors in `<name>_colors.tres`, then plant counts, `surroundings` and `SpawnPoint` in `<name>.tscn`.
 4. `<godot> --headless --path . --import` and fix any errors.
 5. **Check it:** `<godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- <name>`. Each failure says how to fix it. Repeat until all pass.

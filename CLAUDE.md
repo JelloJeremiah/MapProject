@@ -14,12 +14,18 @@ The owner wants work that serves every map, not only the valley, in the order gi
 3. The character: Quaternius hooded ranger (built, awaiting the owner's test)
 4. Hidden combat grid data for the map (walkable, height, cover), from `MapLand.height_at` and `can_stand`
 
+## Making a map
+Use the `new-map` skill (`.claude/skills/new-map/SKILL.md`). It covers the whole job and touches only `maps/<name>/`. Other people use this project with their own Claude Code to make maps, so keep that guide, `README.md`, `tools/new_map.gd` and `tests/map_check.gd` correct whenever the kit changes. The notes about "the owner" below describe the project's owner, who may not be the person asking.
+
 ## The map kit
-- `scripts/map_kit/` builds any map. A map is a folder with a `GameMap` (settings, landmarks) and a `MapLand` (the shape of the land). `maps/moor` is the smallest example to copy.
+- `scripts/map_kit/` builds any map. A map is a folder with a `GameMap` (settings, landmarks) and a `MapLand` (the shape of the land). `maps/moor` (open sky), `sunken_grove` (sheltered) and `cave` (underground) are small examples to copy.
 - `MapLand` answers the questions everything else asks: `height_at`, `edge_distance`, `from_drop`, `wall_at`, `from_water`, `color_at`. Builders must ask these and never name a particular map.
-- `GameMap._ready` sets the order: ground, lakes, river, cliffs, landmarks, foliage, undergrowth. Maps fill in `_make_land`, `_lay_cliffs` and `_build_landmarks`.
+- `GameMap._ready` sets the order: ground, lakes, river, cliffs, ceiling, landmarks and lights, foliage, undergrowth. Maps fill in `_make_land` and `_build_landmarks`. `_lay_cliffs` follows the map's edges by itself (`MapLand.trace`); only the valley overrides it.
+- A map's `Surroundings` (`surroundings/*.tres`) say how much sun, sky, weather and life reaches it. In `Atmosphere`, `_air` is the chosen weather and `_felt` is what gets in.
+- `map_lights.gd` builds every torch, fire, lantern, crystal and shaft. Only the nearest 4 (High), 2 (Medium) or 0 (Low) cast shadows. Lights flicker in brightness and never move, so their shadows stay cheap.
+- Additive sprites such as halos need `fog_disabled`, or fog shows their square edges.
 - `RiverCourse` says where a river runs, `keep_clear` keeps growth off places, `add_fence` stops falls, and `MapColors` (.tres) holds a map's colors.
-- To list a new map in the Tab menu, add it to `MAPS` in `scripts/main.gd`.
+- The Tab menu lists every folder in `maps/` that holds a scene of the same name.
 - Before changing the kit, record the valley with `map_compare.gd`, and check it afterward.
 
 ## How the look works
@@ -60,8 +66,9 @@ The owner wants work that serves every map, not only the valley, in the order gi
 - Grass and flowers underfoot, on one sheet (`test_output/small/grass.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/grass_pictures.gd`
 - Undergrowth on one sheet (`test_output/small/undergrowth.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/undergrowth_pictures.gd`
 - Prove a map did not change: `<godot> --path . -s res://tests/map_compare.gd -- save valley` before the work, `-- check valley` after
-- The test moor to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/moor_pictures.gd`
-- Speed at each quality (run alone): `<godot> --path . --quit-after 20000 -s res://tests/speed.gd` (add `-- river` for only the river)
+- Check that maps work, all or by name: `<godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- moor`
+- One sheet of pictures of a map (`test_output/small/map_<name>.jpg`): `<godot> --path . --quit-after 9000 -s res://tests/map_pictures.gd -- moor 1`
+- Speed at each quality (run alone): `<godot> --path . --quit-after 20000 -s res://tests/speed.gd` (add `-- river` for only the river, `-- map cave moor` for other maps)
 
 ## Saving context (the owner asked for this)
 - Build one roadmap item at a time, not a whole group, then stop for the owner to test. Suggest a new chat for the next item.

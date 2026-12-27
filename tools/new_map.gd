@@ -1,7 +1,7 @@
 extends SceneTree
 ## Starts a new map by copying an existing one and renaming everything in it.
 ## Usage: <godot> --headless --path . -s res://tools/new_map.gd -- frozen_lake from moor
-## Good ones to copy: moor (open sky, a drop on all sides) and cave (underground).
+## Good ones to copy: moor (open sky, a drop on all sides), sunken_grove (sheltered, walls all around) and cave (underground).
 
 
 func _initialize() -> void:

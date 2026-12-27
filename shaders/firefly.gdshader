@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never, skip_vertex_transform;
+render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never, skip_vertex_transform, fog_disabled;
 // Fireflies wander near the grass and pulse in their own time.
 
 uniform vec3 color : source_color = vec3(0.75, 1.0, 0.35);

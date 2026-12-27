@@ -1,6 +1,7 @@
 extends SceneTree
 ## Measures loading time and frames per second at each graphics quality.
-## Add `-- river` to measure only the river. Run it on its own: anything else running at the same time skews the numbers.
+## Add `-- river` to measure only the river, or `-- map cave moor` for the start of other maps.
+## Run it on its own: anything else running at the same time skews the numbers.
 
 
 func _initialize() -> void:
@@ -15,7 +16,15 @@ func _run() -> void:
 	root.add_child(main)
 	print("Loading took %.1f s" % ((Time.get_ticks_msec() - began) / 1000.0))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var only_river := OS.get_cmdline_user_args().has("river")
+	var given := OS.get_cmdline_user_args()
+	if given.size() > 1 and given[0] == "map":
+		for title in given.slice(1):
+			await _measure_map(main, title)
+		main.queue_free()
+		await process_frame
+		quit()
+		return
+	var only_river := given.has("river")
 	for level in (0 if only_river else 3):
 		main.get_node("Atmosphere").call("set_quality", level)
 		await create_timer(2.5).timeout
@@ -42,3 +51,18 @@ func _run() -> void:
 	main.queue_free()
 	await process_frame
 	quit()
+
+## The view from a map's start, looking four ways. The slowest view counts.
+func _measure_map(main: Node, title: String) -> void:
+	await main.call("change_map", title.capitalize())
+	for level in 3:
+		main.get_node("Atmosphere").call("set_quality", level)
+		var slowest := INF
+		for turn in 4:
+			(main.get_node("FollowCamera") as Node3D).rotation_degrees = Vector3(-7.0, turn * 90.0, 0.0)
+			await create_timer(0.5).timeout
+			var frames := Engine.get_frames_drawn()
+			var began := Time.get_ticks_usec()
+			await create_timer(0.8).timeout
+			slowest = minf(slowest, (Engine.get_frames_drawn() - frames) * 1000000.0 / (Time.get_ticks_usec() - began))
+		print("%s, quality %d: %d frames per second at worst" % [title, level, slowest])

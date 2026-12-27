@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never, skip_vertex_transform;
+render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never, skip_vertex_transform, fog_disabled;
 // A soft pool of light around a glowing mark. Bloom alone floods the picture up close and
 // vanishes far away, so this keeps marks glowing evenly at any distance.
 

@@ -28,7 +28,7 @@ A map contains code that runs on your computer, so only add maps from people you
 
 ## Where things are
 
-- `maps/`: each map. `moor` and `cave` are the simple examples.
+- `maps/`: each map. `moor`, `sunken_grove` and `cave` are the simple examples.
 - `scripts/map_kit/`: what builds every map.
 - `moods/`, `weather/`, `surroundings/`: light, sky and air.
 - `CLAUDE.md`: how the project works. `ROADMAP.md`: what comes next. `SPEC.md`: the whole vision.

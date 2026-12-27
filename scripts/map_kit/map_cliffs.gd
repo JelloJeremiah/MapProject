@@ -86,11 +86,26 @@ func add_all() -> void:
 	if _terrain.wall_height > 0.0:
 		var walls := _terrain.trace(_terrain.edge_distance, 1.0, 0.5)
 		if walls[0].size() > 1:
-			add_wall(walls[0], walls[1])
+			add_wall(walls[0], steadied(walls[0], walls[1], 10))
 	if _terrain.from_drop(0.0, 0.0) != INF:
 		var drops := _terrain.trace(_terrain.from_drop, 0.0, 0.9)
 		if drops[0].size() > 1:
-			add_drop(drops[0], drops[1])
+			add_drop(drops[0], steadied(drops[0], drops[1], 6))
+
+
+## Evens out which way each column leans. Where an outline wiggles, neighbors would otherwise
+## lean across each other and turn pieces of rock inside out, which then look black.
+static func steadied(path: PackedVector2Array, outward: PackedVector2Array, reach: int) -> PackedVector2Array:
+	var count := path.size()
+	var closed := path[0] == path[count - 1]
+	var result := PackedVector2Array()
+	for index in count:
+		var sum := Vector2.ZERO
+		for offset in range(-reach, reach + 1):
+			var other := posmod(index + offset, count - 1) if closed else clampi(index + offset, 0, count - 1)
+			sum += outward[other] * (reach + 1 - absi(offset))
+		result.append(sum.normalized() if sum.length() > 0.01 else outward[index])
+	return result
 
 
 func _add_face(face: Face, path: PackedVector2Array, outward: PackedVector2Array) -> void:
@@ -159,8 +174,9 @@ func _shape_column(column: int, face: Face) -> void:
 			cover = smoothstep(0.1, 0.6, above) * smoothstep(0.995, 0.93, wall) * smoothstep(-1.0, 2.0, inside)
 			# Bulge only above people's heads and beyond where they can get.
 			room = maxf(minf((_terrain.edge_distance(at.x, at.y) - REACH) * 40.0, (above - 4.0) * 1.5), 0.2)
-		if _terrain.river != null: # Stay behind the falling water.
-			room = minf(room, lerpf(0.25, 6.0, smoothstep(2.6, 7.0, absf(at.x - _terrain.river.center(at.y)))))
+		var river := _terrain.river
+		if river != null and not (river.is_spring and at.y > river.starts): # Stay behind the falling water.
+			room = minf(room, lerpf(0.25, 6.0, smoothstep(2.6, 7.0, absf(at.x - river.center(at.y)))))
 		var bulge := 0.0
 		if cover > 0.0:
 			bulge = _bulge(along / face.grain, height / face.grain)
