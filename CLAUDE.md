@@ -25,7 +25,8 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - `maps/valley/valley_water.gd` builds the brook, waterfall, pool, stream and northern fall. `ValleyTerrain` decides where they run (`stream_center`, `pool`, `fall_foot`). Vertex colors tell `river.gdshader` about depth, foam, the pool and the current. The river is see-through and drawn after the paint pass. `water.gdshader` is only for the far lakes.
 - `scripts/water_ripples.gd` makes rings (standing), a bow wave with a V-shaped wake (moving) and splashes for anyone in the group `wades`. It records each path, and `bow_waves` in `river.gdshader` draws the crest along its outer edge.
 - `scripts/water_mirror.gd` draws the river's reflections with a second, mirrored camera. Put new small or full-screen effects on layer `WaterMirror.UNREFLECTED`, or they are drawn twice. The ground has a second copy, cut off at the water, on `ONLY_REFLECTED`.
-- Bloom: a mood's `glow` is its strength and `glow_start` how bright a thing must be. Use `PaintKit.glowing` for things that should bloom.
+- Bloom: a mood's `glow` is its strength and `glow_start` how bright a thing must be. Use `PaintKit.glowing` for things that should bloom. Bloom grows with size on screen, so give anything players can walk up to a low `glow_up_close` and a `halo.gdshader` sprite (see `valley_ruins.gd`), and check it from near and far.
+- Moods with `stars` have a moon with a painted face, kept too dim to bloom.
 - Color grading: a mood's `grade_shadows`, `grade_middle` and `grade_lights`, where middle gray changes nothing.
 - The body of `paint.gdshader` is in `paint_surface.gdshaderinc`.
 - `art/brush.png` is made by `tools/make_brush_texture.gd`.
@@ -44,6 +45,7 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - Screenshots to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/screenshots.gd` (add `-- 2 6` for only some)
 - Character close-ups to `test_output/`: `<godot> --path . --quit-after 2000 -s res://tests/character_pictures.gd`
 - River close-ups to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/river_pictures.gd` (add `-- r1 r4` for only some)
+- Night glow from near, middle and far, and the moon, on one sheet (`test_output/small/glow.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/glow_pictures.gd`
 - Speed at each quality (run alone): `<godot> --path . --quit-after 20000 -s res://tests/speed.gd` (add `-- river` for only the river)
 
 ## Saving context (the owner asked for this)

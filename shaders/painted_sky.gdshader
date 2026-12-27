@@ -54,8 +54,19 @@ void sky() {
 		color += vec3(0.8, 0.9, 1.0) * star * twinkle * stars * smoothstep(0.03, 0.3, up);
 	}
 	color += sun_glow_color * halo * sun_glow;
+	float moon = min(stars, 1.0); // Moods with stars have a moon instead of a sun.
 	float disc = smoothstep(1.0 - 0.0007 * sun_size, 1.0 - 0.0005 * sun_size, toward);
-	color += sun_glow_color * disc * 5.0 * min(sun_glow, 1.0);
+	color += sun_glow_color * disc * 5.0 * min(sun_glow, 1.0) * (1.0 - moon);
+	if (moon * disc > 0.0) {
+		// A pale face with gray seas, kept just too dim to bloom. The halo above is its glow.
+		vec3 side = normalize(cross(LIGHT0_DIRECTION, vec3(0.0, 1.0, 0.0)));
+		vec2 face = vec2(dot(dir, side), dot(dir, cross(side, LIGHT0_DIRECTION))) / sqrt(0.0012 * sun_size);
+		float seas = smoothstep(0.42, 0.62, textureLod(noise, face * 0.09 + 0.37, 0.0).r);
+		float craters = textureLod(brush, face * 0.22 + 0.1, 1.0).r - 0.5;
+		vec3 surface = mix(vec3(0.94, 0.97, 1.0), sun_glow_color * 0.72, seas * 0.75) + craters * 0.12;
+		surface *= 1.0 - 0.22 * pow(min(length(face), 1.0), 4.0);
+		color = mix(color, min(surface, vec3(1.0)), disc * moon);
+	}
 
 	// High wisps.
 	float drift = TIME * 0.0009 * cloud_speed;

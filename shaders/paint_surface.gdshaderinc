@@ -9,6 +9,7 @@ global uniform vec3 water_sheen;
 uniform vec3 base_color : source_color = vec3(1.0);
 uniform vec3 glow_color : source_color = vec3(0.0);
 uniform float glow_energy = 0.0;
+uniform float glow_up_close = 1.0; // Share of the glow left when standing next to it. Below 1 keeps it from blinding.
 uniform float stroke_scale = 0.22;
 // For characters: a color picture wrapped on the model, with strokes that move along with it.
 uniform sampler2D picture : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
@@ -135,7 +136,7 @@ void fragment() {
 		shine *= 1.0 - settled;
 	}
 	ALBEDO = max(color, vec3(0.0));
-	EMISSION = glow_color * glow_energy + max(shine, vec3(0.0));
+	EMISSION = glow_color * glow_energy * mix(glow_up_close, 1.0, smoothstep(3.0, 35.0, distance_to_eye)) + max(shine, vec3(0.0));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	band_jitter = tone * 0.5 * brush_strength;

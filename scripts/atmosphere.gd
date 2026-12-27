@@ -107,7 +107,8 @@ func _ready() -> void:
 	# Only things brighter than the mood's glow_start bloom, so the glow stays around runes, fireflies and the sun.
 	_environment.glow_bloom = 0.0
 	_environment.glow_hdr_scale = 0.5
-	_environment.glow_strength = 1.25 # How well light survives the spreading. Small changes matter a lot.
+	_environment.glow_hdr_luminance_cap = 5.0
+	_environment.glow_strength = 1.12 # How well light survives the spreading. Small changes matter a lot.
 	for level in BLOOM_SPREAD.size():
 		_environment.set_glow_level(level, BLOOM_SPREAD[level])
 	# Reflections have their own sun with simpler shadows, because drawing them all twice is slow.

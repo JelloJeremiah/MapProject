@@ -2,6 +2,7 @@ class_name ValleyRuins
 extends Node3D
 ## Stone circle, broken arch and overlook in the meadow, and the colossal tower far away.
 
+const HALO: Shader = preload("res://shaders/halo.gdshader")
 const CIRCLE := Vector2(20.0, 14.0)
 const ARCH := Vector2(20.0, -44.0)
 const TOWER := Vector3(270.0, 0.0, -900.0)
@@ -17,7 +18,8 @@ func build(terrain: ValleyTerrain, map: ValleyMap) -> void:
 	_terrain = terrain
 	_random.seed = map.map_seed + 5
 	_stone = PaintKit.paint(map.stone_color)
-	_rune = PaintKit.glowing(map.rune_color.lerp(Color(0.0, 0.8, 0.9), 0.5), 6.0)
+	_rune = PaintKit.glowing(map.rune_color.lerp(Color(0.0, 0.8, 0.9), 0.5), 8.0)
+	_rune.set_shader_parameter(&"glow_up_close", 0.2)
 	_build_circle(map.rune_color)
 	_build_arch()
 	_build_overlook()
@@ -52,6 +54,7 @@ func _build_circle(rune_color: Color) -> void:
 			strip.size = Vector3([0.12, 0.42, 0.12][mark], [0.5, 0.1, 0.35][mark], 0.06)
 			var up := turn.y * (height * 0.5 - 1.0 - mark * 0.45 - 0.2)
 			PaintKit.add_mesh(self, strip, _rune, Transform3D(turn, center + up + inward * 0.34))
+		_add_halo(self, center + turn.y * (height * 0.5 - 1.65) + inward * 0.34, rune_color, 1.3, 0.4)
 	var slab := CylinderMesh.new()
 	slab.top_radius = 1.7
 	slab.bottom_radius = 1.9
@@ -69,6 +72,14 @@ func _build_circle(rune_color: Color) -> void:
 	light.position = Vector3.UP * 1.6
 	altar.add_child(light)
 	add_child(altar)
+	_add_halo(altar, Vector3.UP * 0.5, rune_color, 2.2, 0.25)
+
+
+func _add_halo(parent: Node3D, place: Vector3, color: Color, size: float, strength: float) -> void:
+	var look := PaintKit.bare_material(HALO, {&"color": color, &"size": size, &"strength": strength})
+	var halo := PaintKit.add_mesh(parent, QuadMesh.new(), look, Transform3D(Basis(), place))
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halo.extra_cull_margin = 6.0
 
 
 func _build_arch() -> void:
