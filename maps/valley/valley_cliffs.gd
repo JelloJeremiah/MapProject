@@ -1,6 +1,6 @@
 class_name ValleyCliffs
 extends Node3D
-## Rocky faces laid over the smooth valley walls: ledges, blocks, moss and hanging plants.
+## Rocky faces laid over the smooth valley walls: buttresses, split chunks, moss and hanging plants.
 ## The land underneath still decides where people can stand; only the camera bumps into these rocks.
 
 ## Physics layer that only the camera checks, so nobody can climb the ledges.
@@ -9,7 +9,7 @@ const CAMERA_LAYER: int = 2
 const PIECE: int = 80
 const PROFILE_STEP: float = 0.5
 ## The farthest anyone gets up the walls by running and jumping, as an `edge_distance`.
-const REACH: float = 0.955
+const REACH: float = 0.94
 
 
 ## One long strip of rock as a grid of points. Rows go from the foot to the top.
@@ -21,6 +21,7 @@ class Face:
 	var from: float # Profile range, in metres along `outward`.
 	var to: float
 	var grain: float = 1.0 # Size of ledges and blocks.
+	var along := PackedFloat32Array() # Metres along the strip, for each column.
 	var is_drop: bool = false # The northern cliff rather than the valley walls.
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -34,6 +35,8 @@ var _terrain: ValleyTerrain
 var _map: ValleyMap
 var _random := RandomNumberGenerator.new()
 var _wander := FastNoiseLite.new()
+var _shaped: Dictionary[int, Array] = {} # Finished columns, filled by several threads at once.
+var _lock := Mutex.new()
 
 
 func build(terrain: ValleyTerrain, map: ValleyMap) -> void:
@@ -102,77 +105,97 @@ func _northern_drop() -> Face:
 	return face
 
 
-## Places every point: evenly up the slope, then pushed out into ledges and blocks.
+## Places every point: evenly up the slope, then pushed out into chunks of rock.
+## Columns do not depend on each other, so all processor cores share the work.
 func _shape(face: Face) -> void:
-	var steps := int((face.to - face.from) / PROFILE_STEP)
-	var along := 0.0
 	for column in face.columns:
-		var base := face.bases[column]
-		var lean := face.outward[column]
-		if column > 0:
-			along += base.distance_to(face.bases[column - 1])
-		var heights := PackedFloat32Array()
-		var climbed := PackedFloat32Array()
-		for step in steps + 1:
-			var at := base + lean * (face.from + step * PROFILE_STEP)
-			heights.append(_terrain.height_at(at.x, at.y))
-			climbed.append(0.0 if step == 0 else climbed[step - 1] + absf(heights[step] - heights[step - 1]) + PROFILE_STEP * 0.3)
-		var step := 0
-		for row in face.rows:
-			var goal := climbed[steps] * row / float(face.rows - 1)
-			while step < steps - 1 and climbed[step + 1] < goal:
-				step += 1
-			var share := clampf(inverse_lerp(climbed[step], climbed[step + 1], goal), 0.0, 1.0)
-			var at := base + lean * (face.from + (step + share) * PROFILE_STEP)
-			var height := lerpf(heights[step], heights[step + 1], share)
-			var line := _terrain.cliff_line(at.x)
-			var cover := 0.0
-			var room := INF # How far the rock may stick out before it reaches people at the foot.
-			if face.is_drop:
-				cover = smoothstep(line + 0.6, line - 0.6, at.y)
-			else:
-				var edge := _terrain.edge_distance(at.x, at.y)
-				var wall := smoothstep(0.88, 1.16, edge)
-				var above := wall * _terrain.wall_height
-				cover = smoothstep(0.1, 0.6, above) * smoothstep(0.995, 0.93, wall) * smoothstep(line - 1.0, line + 2.0, at.y)
-				room = maxf((edge - REACH) * 40.0, 0.2)
-			# Leave the stream and the waterfall open.
-			cover *= smoothstep(3.0, 6.0, absf(at.x - _terrain.stream_center(at.y)))
-			var bulge := minf(_bulge(along / face.grain, height / face.grain, 0.3 if face.is_drop else 1.25) * face.grain, room) * cover
-			face.points.append(Vector3(at.x - lean.x * bulge, height - 0.45 * (1.0 - cover), at.y - lean.y * bulge))
-			face.uvs.append(Vector2(along, height))
-			face.bulge.append(bulge)
-			face.cover.append(cover)
+		face.along.append(0.0 if column == 0 else face.along[column - 1] + face.bases[column].distance_to(face.bases[column - 1]))
+	_shaped.clear()
+	WorkerThreadPool.wait_for_group_task_completion(
+		WorkerThreadPool.add_group_task(_shape_column.bind(face), face.columns, -1, true))
+	for column in face.columns:
+		var parts: Array = _shaped[column]
+		face.points.append_array(parts[0])
+		face.uvs.append_array(parts[1])
+		face.bulge.append_array(parts[2])
+		face.cover.append_array(parts[3])
 
 
-## How far the rock sticks out, in metres: uneven layers, broken into blocks, over broad buttresses.
-## `overhang` stands each layer upright, which leaves a flat ledge above it.
-func _bulge(along: float, height: float, overhang: float) -> float:
-	var layers := (height + _wander.get_noise_2d(along * 0.5, height * 0.3) * 5.0) / 2.6
-	var layer := floori(layers)
-	var in_layer := layers - layer
-	# Near its top each layer eases into the next, or slanted ledges would look like saw teeth.
-	var ease_over := smoothstep(0.7, 1.0, in_layer)
-	var out := 0.55 + _wander.get_noise_2d(along * 0.9, height * 0.35 + 400.0) * 1.7 * _map.cliff_ruggedness
-	out += lerpf(_layer_bulge(along, layer, in_layer * overhang), _layer_bulge(along, layer + 1, 0.0), ease_over)
-	out -= 0.35 * maxf(1.0 - smoothstep(0.0, 0.25, in_layer), ease_over) # Undercut at the foot of each layer.
-	return clampf(out, 0.2, 3.4)
+func _shape_column(column: int, face: Face) -> void:
+	var points := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var bulges := PackedFloat32Array()
+	var covers := PackedFloat32Array()
+	var steps := int((face.to - face.from) / PROFILE_STEP)
+	var base := face.bases[column]
+	var lean := face.outward[column]
+	var along := face.along[column]
+	var heights := PackedFloat32Array()
+	var climbed := PackedFloat32Array()
+	for step in steps + 1:
+		var at := base + lean * (face.from + step * PROFILE_STEP)
+		heights.append(_terrain.height_at(at.x, at.y))
+		climbed.append(0.0 if step == 0 else climbed[step - 1] + absf(heights[step] - heights[step - 1]) + PROFILE_STEP * 0.3)
+	var step := 0
+	for row in face.rows:
+		var goal := climbed[steps] * row / float(face.rows - 1)
+		while step < steps - 1 and climbed[step + 1] < goal:
+			step += 1
+		var share := clampf(inverse_lerp(climbed[step], climbed[step + 1], goal), 0.0, 1.0)
+		var at := base + lean * (face.from + (step + share) * PROFILE_STEP)
+		var height := lerpf(heights[step], heights[step + 1], share)
+		var line := _terrain.cliff_line(at.x)
+		var cover := 0.0
+		var room := INF # How far the rock may stick out.
+		if face.is_drop:
+			cover = smoothstep(line + 0.6, line - 0.6, at.y)
+		else:
+			var wall := _terrain.wall_at(at.x, at.y)
+			var above := wall * _terrain.wall_height
+			cover = smoothstep(0.1, 0.6, above) * smoothstep(0.995, 0.93, wall) * smoothstep(line - 1.0, line + 2.0, at.y)
+			# Bulge only above people's heads and beyond where they can get.
+			room = maxf(minf((_terrain.edge_distance(at.x, at.y) - REACH) * 40.0, (above - 4.0) * 1.5), 0.2)
+		# Stay behind the falling water.
+		room = minf(room, lerpf(0.25, 6.0, smoothstep(2.6, 7.0, absf(at.x - _terrain.stream_center(at.y)))))
+		var bulge := 0.0
+		if cover > 0.0:
+			bulge = minf(_bulge(along / face.grain, height / face.grain) * face.grain, room) * cover
+		points.append(Vector3(at.x - lean.x * bulge, height - 0.45 * (1.0 - cover), at.y - lean.y * bulge))
+		uvs.append(Vector2(along, height))
+		bulges.append(bulge)
+		covers.append(cover)
+	_lock.lock()
+	_shaped[column] = [points, uvs, bulges, covers]
+	_lock.unlock()
 
 
-func _layer_bulge(along: float, layer: int, lean: float) -> float:
-	var blocks := along / lerpf(2.6, 5.5, _chance(layer, 77)) + _chance(layer, 5) * 10.0
-	var block := floori(blocks)
-	var from_side := minf(blocks - block, 1.0 - blocks + block)
-	var out := _chance(layer, 13) * 0.75 + _chance(layer, block) * 0.75
-	# Ledges are deep in some places and fade out in others.
-	var depth := smoothstep(-0.25, 0.2, _wander.get_noise_2d(along * 0.8 + layer * 40.0, 1300.0))
-	out += lean * lerpf(0.35, 1.15, depth)
-	# Upright cracks between blocks.
-	return out * _map.cliff_ruggedness - 0.4 * (1.0 - smoothstep(0.03, 0.13, from_side))
+## How far the rock sticks out, in metres: tall buttresses and gullies, split into big chunks and small ones.
+func _bulge(along: float, height: float) -> float:
+	var gully := absf(_wander.get_noise_2d(along * 0.55, height * 0.12))
+	var out := 0.7 + minf(gully * 5.0, 1.5)
+	out += _chunks(along + height * 0.22, height, Vector2(6.5, 9.0), 2.5, 1)
+	out += _chunks(along - height * 0.15, height, Vector2(2.6, 3.4), 1.0, 2)
+	return clampf(lerpf(1.0, out, _map.cliff_ruggedness), 0.2, 6.0)
 
 
-func _chance(a: int, b: int) -> float:
-	return (hash(Vector2i(a, b)) & 0xffff) / 65535.0
+## Rough slabs of rock. Each has its own size, place and tilt, and the one that sticks out most is the one you see.
+func _chunks(along: float, height: float, size: Vector2, deep: float, kind: int) -> float:
+	var at := Vector2(along, height) / size
+	var cell := Vector2i(floori(at.x), floori(at.y))
+	var most := -INF
+	for x in range(cell.x - 1, cell.x + 2):
+		for y in range(cell.y - 1, cell.y + 2):
+			var luck := hash(Vector3i(x, y, kind))
+			var middle := Vector2(x + 0.12 + 0.76 * (luck & 0xff) / 255.0, y + 0.12 + 0.76 * (luck >> 8 & 0xff) / 255.0)
+			var from := at - middle
+			var tilt := (luck >> 16 & 0xff) / 255.0
+			var lift := (luck >> 24 & 0xff) / 255.0
+			var out := lift + from.x * (tilt - 0.5) * 1.3
+			# Leaning outward toward the top makes a steep face; a sudden end above it makes a ledge.
+			out += from.y * lerpf(0.1, 0.32, fposmod(tilt * 5.3, 1.0)) * size.y / deep
+			out -= maxf(absf(from.x) - 0.42, 0.0) * 5.0 + maxf(from.y - 0.4, 0.0) * 9.0 + maxf(-from.y - 0.5, 0.0) * 4.0
+			most = maxf(most, out)
+	return most * deep
 
 
 func _shade(face: Face) -> void:
@@ -251,10 +274,10 @@ func _add_plants(face: Face, first: int, last: int, look: Material) -> void:
 			if face.bulge[index] < face.bulge[index - 1] - 0.05:
 				continue
 			# Plants gather in some stretches of wall and leave others bare.
-			var lush := 0.5 + _wander.get_noise_2d(column * 0.7, row * 0.5 + 900.0) * 1.6
-			if _random.randf() < lush * 0.2 * _map.hanging_plants:
+			var lush := smoothstep(0.02, 0.3, _wander.get_noise_2d(column * 0.8, row * 0.5 + 900.0))
+			if _random.randf() < lush * 0.6 * _map.hanging_plants:
 				dabs += _trail(tool, face, column, row)
-			if _random.randf() < lush * 0.12 * _map.hanging_plants:
+			if _random.randf() < lush * 0.3 * _map.hanging_plants:
 				dabs += _cushion(tool, face.points[index + 1])
 	if dabs == 0:
 		return

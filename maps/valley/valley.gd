@@ -23,7 +23,14 @@ extends Node3D
 ## How much ivy hangs from the ledges. 0 means none.
 @export_range(0.0, 2.0, 0.05) var hanging_plants: float = 1.0
 
+@export_group("Water")
+## How many stones break up the stream. 0 is nearly none.
+@export_range(0.0, 3.0, 0.1) var stream_stones: float = 1.0
+## Mist and flying drops where the waterfall lands. 0 means none.
+@export_range(0.0, 2.0, 0.05) var waterfall_mist: float = 1.0
+
 @export_group("Colors")
+@export var shore_color: Color = Color("8d8069")
 @export var grass_color: Color = Color("6f9a4a")
 @export var dry_grass_color: Color = Color("b9a855")
 @export var cliff_color: Color = Color("86706c")
@@ -81,8 +88,10 @@ func _build_land() -> void:
 
 
 func _build_water() -> void:
-	var stream := PaintKit.add_mesh(self, terrain.build_stream_mesh(), PaintKit.material(PaintKit.WATER, {&"rim_amount": 0.0}))
-	stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var river := ValleyWater.new()
+	river.name = "River"
+	add_child(river)
+	river.build(terrain, self)
 	var lakes := PlaneMesh.new()
 	lakes.size = Vector2(5000.0, 5000.0)
 	var look := PaintKit.material(PaintKit.WATER, {

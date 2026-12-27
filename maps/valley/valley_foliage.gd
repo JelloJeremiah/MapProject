@@ -16,6 +16,7 @@ func build(terrain: ValleyTerrain, map: ValleyMap) -> void:
 	_random.seed = map.map_seed
 	add_to_group(&"foliage")
 	_grow_grass()
+	_random.seed = map.map_seed + 20 # So changes to the grass never move the trees.
 	_grow_trees()
 	_place_rocks()
 	_grow_far_forest()
@@ -37,7 +38,7 @@ func _grow_grass() -> void:
 		var z := _random.randf_range(-70.0, 66.0)
 		if _terrain.edge_distance(x, z) > 0.99 or z < _terrain.cliff_line(x) + 0.8:
 			continue
-		if absf(x - _terrain.stream_center(z)) < 2.5:
+		if _terrain.from_stream(x, z) < 2.6:
 			continue
 		if absf(_terrain.height_at(x + 0.5, z) - _terrain.height_at(x - 0.5, z)) > 0.7 or absf(_terrain.height_at(x, z + 0.5) - _terrain.height_at(x, z - 0.5)) > 0.7:
 			continue
@@ -196,34 +197,8 @@ func _place_rocks() -> void:
 		var body := StaticBody3D.new()
 		body.position = Vector3(spot.x, _terrain.height_at(spot.x, spot.y) + 0.15 * size, spot.y)
 		PaintKit.add_shape(body, shape)
-		PaintKit.add_mesh(body, _solid_from(shape), look)
+		PaintKit.add_mesh(body, PaintKit.faceted(shape), look)
 		add_child(body)
-
-
-## Turns a rounded cloud of points into a faceted rock.
-func _solid_from(shape: ConvexPolygonShape3D) -> ArrayMesh:
-	var faces := PackedVector3Array()
-	var points := shape.points
-	for a in points.size():
-		for b in points.size():
-			for c in points.size():
-				if a >= b or a >= c or b == c:
-					continue
-				var plane := Plane(points[a], points[b], points[c])
-				var outside := false
-				for point in points:
-					if plane.distance_to(point) > 0.0001:
-						outside = true
-						break
-				if not outside and plane.normal != Vector3.ZERO:
-					faces.append_array([points[a], points[b], points[c]])
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tool.set_smooth_group(-1)
-	for point in faces:
-		tool.add_vertex(point)
-	tool.generate_normals()
-	return tool.commit()
 
 
 func _grow_far_forest() -> void:
@@ -287,7 +262,7 @@ func _open_spot(tall: bool) -> Vector2:
 		spot = Vector2(_random.randf_range(-52.0, 52.0), _random.randf_range(-62.0, 58.0))
 		if _terrain.edge_distance(spot.x, spot.y) > 0.88 or spot.y < _terrain.cliff_line(spot.x) + 4.0:
 			continue
-		if absf(spot.x - _terrain.stream_center(spot.y)) < (4.5 if tall else 1.5):
+		if _terrain.from_stream(spot.x, spot.y) < (4.5 if tall else 1.5):
 			continue
 		if spot.distance_to(Vector2(0.0, 40.0)) < 9.0:
 			continue

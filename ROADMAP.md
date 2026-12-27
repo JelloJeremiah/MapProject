@@ -8,10 +8,10 @@ Update it at the end of every session: tick what is done, note what the owner sa
 - Built: one valley map with a vast backdrop, four moods, the Tab look menu, three quality levels, and an animated hooded ranger.
 - The owner wants the world and graphics improved before more character work, and does not want mechanics such as a free camera for now.
 - Group 1 (weather and living air) is done and approved by the owner. It needed no downloads.
-- Group 2 has begun: the cliff walls are built and await the owner's test. The waterfall is next.
+- Group 2 has begun. The owner found the first cliffs too terraced, so they were reshaped into buttresses and rough chunks. The waterfall, pool and river are built too. All await the owner's test. Undergrowth is next.
 - The owner prefers to open the game and look, rather than be sent pictures.
 - The owner has not yet given a verdict on how the ranger looks and moves.
-- Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with the cliffs built: Low 310, Medium 143, High 74 frames per second, and High 72 to 79 in fog, rain, storm and snow. Keep High above 60.
+- Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with the cliffs built: Low 310, Medium 143, High 74 frames per second, and High 72 to 79 in fog, rain, storm and snow. Keep High above 60. The river and reshaped cliffs cost about 1 to 2 frames per second on High, but a full speed test with the game closed is still needed.
 - Not yet tried on any other computer.
 
 ## World and graphics: suggested order
@@ -24,8 +24,8 @@ Do one group at a time. Show pictures, let the owner play, then commit.
 - [x] Stronger god rays through the arch and trees
 
 ### 2. Close-up beauty
-- [x] Cliff walls: ledges, cracks, moss and hanging ivy (built, awaiting the owner's test)
-- [ ] Waterfall: spray, mist and a pool (a flat ribbon now)
+- [x] Cliff walls: buttresses, cracks, moss and hanging ivy (built, awaiting the owner's test)
+- [x] Waterfall, pool and river: spray, mist, foam, stones and pebbly banks (built, awaiting the owner's test)
 - [ ] Undergrowth: bushes, ferns, mushrooms, fallen logs, more flower types
 - [ ] Ruins: moss, ivy, carved patterns, worn edges
 
@@ -56,7 +56,6 @@ Do one group at a time. Show pictures, let the owner play, then commit.
 ## Known rough spots
 - The ranger's feet slip slightly when walking
 - His face is simple up close, and his boots do not tilt on slopes
-- The waterfall is plain up close
 - The cliff rock is kept smoother near the foot, so it never covers the character
 - Rain and snow fall through tree canopies and the arch
 - The stream does not freeze in snow, and storms are silent until group 4 (sound)

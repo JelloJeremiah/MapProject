@@ -85,7 +85,7 @@ void fragment() {
 		float close_up = crag * (1.0 - smoothstep(35.0, 100.0, distance_to_eye));
 		float warp = texture(noise, UV * 0.05).r - 0.5;
 		// Thin layers of warmer and cooler stone.
-		float layers = texture(noise, vec2(UV.x * 0.004, UV.y * 0.09 + warp * 0.25)).r - 0.5;
+		float layers = texture(noise, vec2(UV.x * 0.004, UV.y * 0.07 + UV.x * 0.012 + warp * 0.5)).r - 0.5;
 		color *= 1.0 + layers * vec3(0.75, 0.55, 0.4) * crag;
 		if (close_up > 0.0) {
 			vec2 blocks = rock_blocks(UV * vec2(0.5, 0.36) + warp * vec2(2.4, 1.8) + tone * 0.12);

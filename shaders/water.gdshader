@@ -8,6 +8,7 @@ render_mode cull_disabled;
 global uniform vec3 water_sheen;
 
 uniform vec3 deep_color : source_color = vec3(0.07, 0.3, 0.4);
+uniform vec3 shallow_color : source_color = vec3(0.32, 0.48, 0.42);
 uniform float ripple_scale = 0.35;
 uniform float flow_speed = 0.12;
 uniform bool flows_along_uv = true;
@@ -34,15 +35,26 @@ void fragment() {
 
 	float sheen = clamp(grazing * 0.7 + (ripple - 0.5) * 1.1, 0.0, 1.0);
 	float foam = smoothstep(0.62, 0.7, ripple + steep * 0.28);
+	vec3 body_color = deep_color;
 	if (flows_along_uv) {
-		// Foam along the banks. UV.x runs across the stream, in metres from the middle.
-		foam = max(foam * 0.7, smoothstep(1.75, 2.15, abs(UV.x) + (first - 0.5) * 1.3) * 0.55);
+		// COLOR: red is depth in metres, green is foam from stones, blue is open pool water.
+		float calm = COLOR.b;
+		foam *= mix(0.7, 0.35, calm);
+		foam = max(foam, smoothstep(0.24, 0.06, COLOR.r + (first - 0.5) * 0.35) * 0.6);
+		foam = max(foam, smoothstep(0.4, 0.75, COLOR.g + (ripple - 0.5) * 1.3));
+		// Rings and churned foam spread from where the waterfall lands. UV2.x is metres from there.
+		float churn = smoothstep(4.2, 0.8, UV2.x + (first - 0.5) * 4.0);
+		float rings = sin(UV2.x * 3.6 - TIME * 3.0 + (second - 0.5) * 3.0) * exp(-UV2.x * 0.22);
+		foam = max(foam, max(churn, smoothstep(0.35, 0.75, rings) * 0.6));
+		sheen = clamp(sheen + rings * 0.35, 0.0, 1.0);
+		// Shallow water shows the pebbles below, deep water is darker.
+		body_color = mix(shallow_color, deep_color, smoothstep(0.05, 0.5, COLOR.r));
 	}
-	ALBEDO = mix(deep_color, vec3(0.85, 0.92, 0.95), clamp(foam, 0.0, 1.0) * 0.8);
+	ALBEDO = mix(body_color, vec3(0.85, 0.92, 0.95), clamp(foam, 0.0, 1.0) * 0.8);
 	ALBEDO *= 1.0 - sheen * 0.5;
 	EMISSION = water_sheen * sheen * 0.7 * (1.0 - foam * 0.6);
 	// A little light from within keeps the water blue-green instead of gray.
-	EMISSION += deep_color * dot(water_sheen, vec3(0.8)) * (1.0 - foam);
+	EMISSION += body_color * dot(water_sheen, vec3(0.8)) * (1.0 - foam);
 	if (rainfall > 0.0) {
 		float near = 1.0 - smoothstep(10.0, 28.0, length(VERTEX));
 		EMISSION += water_sheen * rain_rings(world_position.xz * 0.8, TIME) * near * 1.1;

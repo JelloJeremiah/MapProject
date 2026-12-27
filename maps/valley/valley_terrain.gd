@@ -9,9 +9,13 @@ const SIZE_Z: int = 176
 const FAR_RADIUS: float = 4200.0
 const LOWLAND: float = -70.0
 const LAKE_LEVEL: float = -73.0
+## Size of the deep part of the pool under the waterfall, in metres.
+const POOL_RADIUS: float = 4.5
 
 var wall_height: float = 26.0
 var floor_bumps: float = 1.6
+var fall_foot: float # Where the southern waterfall meets the ground, as z.
+var pool: Vector2 # Middle of the pool below it.
 
 var _noise := FastNoiseLite.new()
 var _broad := FastNoiseLite.new()
@@ -29,6 +33,10 @@ func _init(map_seed: int) -> void:
 	_peaks.frequency = 0.0008
 	_peaks.fractal_octaves = 4
 	_peaks.fractal_gain = 0.4
+	fall_foot = 30.0
+	while edge_distance(stream_center(fall_foot), fall_foot) < 0.965:
+		fall_foot += 0.25
+	pool = Vector2(stream_center(fall_foot - 4.5), fall_foot - 4.5)
 
 
 func detail_noise(x: float, z: float) -> float:
@@ -56,18 +64,33 @@ func stream_level(z: float) -> float:
 	return -0.7 + z * 0.008
 
 
+## Metres from the middle of the stream. The pool counts as a very wide piece of stream.
+func from_stream(x: float, z: float) -> float:
+	return minf(absf(x - stream_center(z)), maxf(Vector2(x, z).distance_to(pool) - POOL_RADIUS, 0.0))
+
+
+## 0 on the meadow and 1 on top of the valley walls. Some stretches are steeper than others.
+func wall_at(x: float, z: float) -> float:
+	var top := 1.09 + _noise.get_noise_2d(x * 0.6 + 200.0, z * 0.6 + 1500.0) * 0.14
+	var wall := smoothstep(0.885, top, edge_distance(x, z))
+	if z > 0.0 and wall > 0.0:
+		# The waterfall has worn a steep notch into the wall.
+		wall = lerpf(wall, smoothstep(fall_foot, fall_foot + 2.6, z), 1.0 - smoothstep(2.5, 11.0, from_stream(x, z)))
+	return wall
+
+
 func height_at(x: float, z: float) -> float:
 	var ground := _noise.get_noise_2d(x, z) * floor_bumps * 2.0
 	var bed := 0.0
 	if absf(x) < 90.0 and absf(z) < 110.0:
-		var from_stream := absf(x - stream_center(z))
-		bed = 1.0 - smoothstep(2.5, 11.0, from_stream)
-		var channel := stream_level(z) + 0.35 - 0.8 * (1.0 - smoothstep(1.3, 2.9, from_stream))
+		var away := from_stream(x, z)
+		bed = 1.0 - smoothstep(2.5, 11.0, away)
+		var channel := stream_level(z) + 0.35 - 0.8 * (1.0 - smoothstep(1.3, 2.9, away))
 		ground = lerpf(ground, channel, bed)
 
 	var from_middle := Vector2(x, z).length()
 	var broad := _broad.get_noise_2d(x, z)
-	var wall := smoothstep(0.88, 1.16, edge_distance(x, z))
+	var wall := wall_at(x, z)
 	ground += wall * wall_height * (1.0 + 0.55 * _noise.get_noise_2d(x, z + 900.0)) * (1.0 - 0.3 * bed)
 	ground += smoothstep(90.0, 600.0, from_middle) * (35.0 + broad * 90.0)
 
@@ -95,6 +118,10 @@ func color_at(x: float, z: float, height: float, upness: float, map: ValleyMap) 
 		dry = smoothstep(-0.25, 0.3, _broad.get_noise_2d(x * 4.0, z * 4.0))
 	var color := map.grass_color.lerp(map.dry_grass_color, dry)
 	var cliff := map.cliff_color
+	if from_middle < 110.0:
+		# Pebbles and damp earth along the water.
+		var shore := 1.0 - smoothstep(2.4, 3.9, from_stream(x, z) + _noise.get_noise_2d(x * 9.0, z * 9.0) * 1.6)
+		color = color.lerp(map.shore_color, shore * 0.85)
 	if from_middle > 700.0:
 		var far := smoothstep(700.0, 1600.0, from_middle)
 		color = color.lerp(map.far_mountain_color, far * 0.8)
@@ -173,47 +200,6 @@ func build_far_mesh(map: ValleyMap) -> ArrayMesh:
 		ring += 1
 		radius *= 1.045
 	return _mesh(points, normals, colors, indices)
-
-
-## A ribbon of water that follows the stream bed, down the south wall and over the cliff.
-func build_stream_mesh() -> ArrayMesh:
-	var points := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var indices := PackedInt32Array()
-	var travelled := 0.0
-	var previous := Vector3.ZERO
-	var count := 0
-	var z := 78.0
-	while z > cliff_line(stream_center(z)) - 9.0:
-		var x := stream_center(z)
-		var center := Vector3(x, maxf(stream_level(z), height_at(x, z) + 0.2), z)
-		if z < cliff_line(x) + 3.0:
-			center.y = height_at(x, z) + 0.2
-		if count > 0:
-			travelled += center.distance_to(previous)
-		var slope := center - previous if count > 0 else Vector3.FORWARD
-		var across := Vector3(1.0, 0.0, 0.0)
-		var normal := across.cross(slope.normalized()).normalized()
-		for side: float in [-1.0, 1.0]:
-			points.append(center + across * side * 2.6)
-			normals.append(normal if normal.y > 0.0 else -normal)
-			uvs.append(Vector2(side * 2.6, travelled))
-		if count > 0:
-			var at := count * 2
-			indices.append_array([at - 2, at, at - 1, at - 1, at, at + 1])
-		previous = center
-		count += 1
-		z -= 0.5
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
 
 
 func _mesh(points: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, indices: PackedInt32Array) -> ArrayMesh:

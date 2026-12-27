@@ -24,7 +24,7 @@ func _run() -> void:
 	if parts.is_empty() or parts.has("walls_a"):
 		directions.append_array([0, 1, 2, 3])
 	if parts.is_empty() or parts.has("walls_b"):
-		directions.append_array([4, 5, 6, 7])
+		directions.append_array([4, 5, 6, 7, 8])
 	await _test_walls(main, player, directions)
 
 	print("RESULT: ", "all passed" if _failures == 0 else "%d failed" % _failures)
@@ -88,7 +88,7 @@ func _test_moving(player: CharacterBody3D) -> void:
 	_check("returns to standing", model.call("current_state") == &"ground")
 
 
-## Run and jump at the walls in eight directions: nobody should get out.
+## Run and jump at the walls in eight directions, then at the waterfall (8): nobody should get out.
 func _test_walls(main: Node, player: CharacterBody3D, directions: Array[int]) -> void:
 	if directions.is_empty():
 		return
@@ -99,6 +99,11 @@ func _test_walls(main: Node, player: CharacterBody3D, directions: Array[int]) ->
 	for direction in directions:
 		player.call("place_at", spawn)
 		player.set("move_direction", Vector3.FORWARD.rotated(Vector3.UP, direction * TAU / 8.0))
+		if direction == 8:
+			var pool: Vector2 = (map.get("terrain") as RefCounted).get("pool")
+			var beside := Vector3(pool.x + 1.0, 1.0, pool.y - 9.0)
+			player.call("place_at", beside)
+			player.set("move_direction", Vector3(0.0, 0.0, 1.0))
 		for frame in 1200:
 			if frame % 40 == 0:
 				player.call("request_jump")

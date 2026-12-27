@@ -78,6 +78,32 @@ static func add_block(parent: Node3D, size: Vector3, place: Transform3D, look: M
 	parent.add_child(body)
 
 
+## Turns a rounded cloud of points into a faceted rock.
+static func faceted(shape: ConvexPolygonShape3D) -> ArrayMesh:
+	var faces := PackedVector3Array()
+	var points := shape.points
+	for a in points.size():
+		for b in points.size():
+			for c in points.size():
+				if a >= b or a >= c or b == c:
+					continue
+				var plane := Plane(points[a], points[b], points[c])
+				var outside := false
+				for point in points:
+					if plane.distance_to(point) > 0.0001:
+						outside = true
+						break
+				if not outside and plane.normal != Vector3.ZERO:
+					faces.append_array([points[a], points[b], points[c]])
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(-1)
+	for point in faces:
+		tool.add_vertex(point)
+	tool.generate_normals()
+	return tool.commit()
+
+
 ## A round tower or pillar whose top has crumbled unevenly.
 static func broken_column(bottom: float, top: float, height: float, crumble: float, sides: int, random: RandomNumberGenerator) -> ArrayMesh:
 	var rim := PackedFloat32Array()

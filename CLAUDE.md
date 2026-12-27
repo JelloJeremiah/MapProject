@@ -22,6 +22,7 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - `scripts/paint_kit.gd` makes painted materials and simple shapes. Use it for everything in the world.
 - `shaders/paint_light.gdshaderinc` is the shared lighting. `finish.gdshader` is the full-screen paint and outline pass. ROUGHNESS 0 marks things that get no inner outlines (grass, leaves, water).
 - `maps/valley/valley_cliffs.gd` lays rocky faces and ivy over the smooth valley walls. They are for looks: people collide with the smooth land, and only the camera collides with the rock (physics layer 2). The `crag` setting in `paint.gdshader` paints the cracks, layers and moss.
+- `maps/valley/valley_water.gd` builds the brook, waterfall, pool, stream and northern fall. `ValleyTerrain` decides where they run (`stream_center`, `pool`, `fall_foot`). Vertex colors tell `water.gdshader` about depth, foam and the pool.
 - `art/brush.png` is made by `tools/make_brush_texture.gd`.
 ## Characters
 - `scripts/character_model.gd` joins a head to an outfit, paints them, and blends animations. It holds 80+ clips by name (for example `Sword_Regular_Combo`, `Idle_Lantern`, `Sitting_Idle`).
