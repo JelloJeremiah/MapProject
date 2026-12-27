@@ -1,6 +1,6 @@
-class_name ValleyCliffs
+class_name MapCliffs
 extends Node3D
-## Rocky faces laid over the smooth valley walls: buttresses, split chunks, moss and hanging plants.
+## Rocky faces laid over smooth walls and drops: buttresses, split chunks, moss and hanging plants.
 ## The land underneath still decides where people can stand; only the camera bumps into these rocks.
 
 ## Physics layer that only the camera checks, so nobody can climb the ledges.
@@ -22,7 +22,7 @@ class Face:
 	var to: float
 	var grain: float = 1.0 # Size of ledges and blocks.
 	var along := PackedFloat32Array() # Metres along the strip, for each column.
-	var is_drop: bool = false # The northern cliff rather than the valley walls.
+	var is_drop: bool = false # Falls away from the play area, rather than closing it off.
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -31,78 +31,66 @@ class Face:
 	var cover := PackedFloat32Array() # 0 where the rock is tucked under the ground.
 
 
-var _terrain: ValleyTerrain
-var _map: ValleyMap
+var _terrain: MapLand
+var _map: GameMap
+var _rock: ShaderMaterial
+var _ivy: ShaderMaterial
 var _random := RandomNumberGenerator.new()
 var _wander := FastNoiseLite.new()
 var _shaped: Dictionary[int, Array] = {} # Finished columns, filled by several threads at once.
 var _lock := Mutex.new()
 
 
-func build(terrain: ValleyTerrain, map: ValleyMap) -> void:
-	_terrain = terrain
+## Call this first, then `add_wall` and `add_drop` for each stretch of rock.
+func build(map: GameMap) -> void:
+	_terrain = map.terrain
 	_map = map
 	_random.seed = map.map_seed + 40
 	_wander.seed = map.map_seed + 41
 	_wander.frequency = 0.05
 	_wander.fractal_octaves = 2
-	var rock := PaintKit.material(PaintKit.PAINT, {
-		&"rim_amount": 0.12, &"crag": 1.0, &"moss_color": map.moss_color, &"moss_amount": map.moss_amount})
-	var ivy := PaintKit.material(PaintKit.LEAVES, {
-		&"base_color": map.ivy_color, &"translucency": 0.35, &"rim_amount": 0.2})
-	for face: Face in [_valley_walls(), _northern_drop()]:
-		_shape(face)
-		_shade(face)
-		var column := 0
-		while column < face.columns - 1:
-			var last := mini(column + PIECE, face.columns - 1)
-			_add_piece(face, column, last, rock)
-			if not face.is_drop:
-				_add_plants(face, column, last, ivy)
-			column = last
+	_rock = PaintKit.material(PaintKit.PAINT, {
+		&"rim_amount": 0.12, &"crag": 1.0, &"moss_color": map.colors.moss_color, &"moss_amount": map.moss_amount})
+	_ivy = PaintKit.material(PaintKit.LEAVES, {
+		&"base_color": map.colors.ivy_color, &"translucency": 0.35, &"rim_amount": 0.2})
 
 
-## Up the west side, around the south end and back up the east side.
-func _valley_walls() -> Face:
+## Lays rock over a wall that closes off the map. `path` runs along its foot in steps of about
+## half a metre, and `outward` says which way each step leans into the hill.
+## The rock covers the land from `from` to `to` metres along `outward`, wherever `wall_at` rises.
+func add_wall(path: PackedVector2Array, outward: PackedVector2Array, from: float = -13.0, to: float = 19.0) -> void:
 	var face := Face.new()
 	face.rows = 120
-	face.from = -13.0
-	face.to = 19.0
-	var step := 0.5
-	var z := -68.0
-	while z < 0.0:
-		face.bases.append(Vector2(-44.0 + z * 0.16, z))
-		face.outward.append(Vector2(-1.0, 0.0))
-		z += step
-	var angle := PI
-	while angle > 0.0:
-		var spot := Vector2(cos(angle) * 44.0, sin(angle) * 62.0)
-		face.bases.append(spot)
-		face.outward.append(Vector2(cos(angle) / 44.0, sin(angle) / 62.0).normalized())
-		angle -= step / Vector2(sin(angle) * 44.0, cos(angle) * 62.0).length()
-	z = 0.0
-	while z > -68.0:
-		face.bases.append(Vector2(44.0 - z * 0.16, z))
-		face.outward.append(Vector2(1.0, 0.0))
-		z -= step
-	face.columns = face.bases.size()
-	return face
+	face.from = from
+	face.to = to
+	_add_face(face, path, outward)
 
 
-func _northern_drop() -> Face:
+## Lays rock over a cliff that falls away. `path` runs along its lip in steps of about a metre,
+## and `inward` points back toward the play area.
+func add_drop(path: PackedVector2Array, inward: PackedVector2Array) -> void:
 	var face := Face.new()
 	face.rows = 110
 	face.from = -10.5
 	face.to = 1.3
 	face.grain = 1.9
 	face.is_drop = true
-	var x := 78.0
-	while x > -78.0:
-		face.bases.append(Vector2(x, _terrain.cliff_line(x)))
-		face.outward.append(Vector2(0.0, 1.0))
-		x -= 0.9
-	face.columns = face.bases.size()
-	return face
+	_add_face(face, path, inward)
+
+
+func _add_face(face: Face, path: PackedVector2Array, outward: PackedVector2Array) -> void:
+	face.bases = path
+	face.outward = outward
+	face.columns = path.size()
+	_shape(face)
+	_shade(face)
+	var column := 0
+	while column < face.columns - 1:
+		var last := mini(column + PIECE, face.columns - 1)
+		_add_piece(face, column, last, _rock)
+		if not face.is_drop:
+			_add_plants(face, column, last, _ivy)
+		column = last
 
 
 ## Places every point: evenly up the slope, then pushed out into chunks of rock.
@@ -144,19 +132,19 @@ func _shape_column(column: int, face: Face) -> void:
 		var share := clampf(inverse_lerp(climbed[step], climbed[step + 1], goal), 0.0, 1.0)
 		var at := base + lean * (face.from + (step + share) * PROFILE_STEP)
 		var height := lerpf(heights[step], heights[step + 1], share)
-		var line := _terrain.cliff_line(at.x)
+		var inside := _terrain.from_drop(at.x, at.y)
 		var cover := 0.0
 		var room := INF # How far the rock may stick out.
 		if face.is_drop:
-			cover = smoothstep(line + 0.6, line - 0.6, at.y)
+			cover = smoothstep(0.6, -0.6, inside)
 		else:
 			var wall := _terrain.wall_at(at.x, at.y)
 			var above := wall * _terrain.wall_height
-			cover = smoothstep(0.1, 0.6, above) * smoothstep(0.995, 0.93, wall) * smoothstep(line - 1.0, line + 2.0, at.y)
+			cover = smoothstep(0.1, 0.6, above) * smoothstep(0.995, 0.93, wall) * smoothstep(-1.0, 2.0, inside)
 			# Bulge only above people's heads and beyond where they can get.
 			room = maxf(minf((_terrain.edge_distance(at.x, at.y) - REACH) * 40.0, (above - 4.0) * 1.5), 0.2)
-		# Stay behind the falling water.
-		room = minf(room, lerpf(0.25, 6.0, smoothstep(2.6, 7.0, absf(at.x - _terrain.stream_center(at.y)))))
+		if _terrain.river != null: # Stay behind the falling water.
+			room = minf(room, lerpf(0.25, 6.0, smoothstep(2.6, 7.0, absf(at.x - _terrain.river.center(at.y)))))
 		var bulge := 0.0
 		if cover > 0.0:
 			bulge = minf(_bulge(along / face.grain, height / face.grain) * face.grain, room) * cover
@@ -215,7 +203,7 @@ func _shade(face: Face) -> void:
 				around += face.bulge[clampi(column + offset.x, 0, face.columns - 1) * face.rows + clampi(row + offset.y, 0, face.rows - 1)] * 0.25
 			var light := clampf(1.0 + (face.bulge[index] - around) * 0.7, 0.55, 1.2)
 			var point := face.points[index]
-			var color := _terrain.color_at(point.x, point.z, point.y, normal.y, _map).srgb_to_linear() * light
+			var color := _terrain.color_at(point.x, point.z, point.y, normal.y, _map.colors).srgb_to_linear() * light
 			color.a = 1.0
 			face.colors.append(color)
 

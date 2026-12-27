@@ -14,7 +14,7 @@ const int RINGS = 32; // Same as WaterRipples.RINGS.
 const int WAKES = 6; // Same as WaterRipples.WAKES.
 const int TRAIL = 16; // Same as WaterRipples.TRAIL.
 const float WAKE_LIFE = 2.1;
-const float TOP_CURRENT = 2.0; // Same as ValleyWater.TOP_CURRENT.
+const float TOP_CURRENT = 2.0; // Same as MapRiver.TOP_CURRENT.
 const float CYCLE = 1.6; // Seconds before a carried pattern starts afresh.
 
 uniform sampler2D picture : hint_screen_texture, repeat_disable, filter_linear;

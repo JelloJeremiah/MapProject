@@ -1,4 +1,4 @@
-class_name ValleyFoliage
+class_name MapFoliage
 extends Node3D
 ## Grass, flowers, leafy trees, rocks and distant forest.
 
@@ -9,13 +9,13 @@ var trees: Array[Vector3] = []
 var rocks: Array[Vector3] = []
 
 var _patches: Array[MultiMeshInstance3D] = []
-var _terrain: ValleyTerrain
-var _map: ValleyMap
+var _terrain: MapLand
+var _map: GameMap
 var _random := RandomNumberGenerator.new()
 
 
-func build(terrain: ValleyTerrain, map: ValleyMap) -> void:
-	_terrain = terrain
+func build(map: GameMap) -> void:
+	_terrain = map.terrain
 	_map = map
 	_random.seed = map.map_seed
 	add_to_group(&"foliage")
@@ -37,12 +37,11 @@ func _grow_grass() -> void:
 	var flower := _tuft_mesh(true)
 	var look := PaintKit.material(PaintKit.GRASS, {&"translucency": 0.3, &"rim_amount": 0.0})
 	var spots: Dictionary[Vector2i, Array] = {}
+	var area := _terrain.grass_area
 	for index in _map.grass_tufts:
-		var x := _random.randf_range(-62.0, 62.0)
-		var z := _random.randf_range(-70.0, 66.0)
-		if _terrain.edge_distance(x, z) > 0.99 or z < _terrain.cliff_line(x) + 0.8:
-			continue
-		if _terrain.from_stream(x, z) < 2.6:
+		var x := _random.randf_range(area.position.x, area.end.x)
+		var z := _random.randf_range(area.position.y, area.end.y)
+		if not _terrain.fits(Vector2(x, z), 0.99, 0.8, 2.6):
 			continue
 		if absf(_terrain.height_at(x + 0.5, z) - _terrain.height_at(x - 0.5, z)) > 0.7 or absf(_terrain.height_at(x, z + 0.5) - _terrain.height_at(x, z - 0.5)) > 0.7:
 			continue
@@ -71,9 +70,9 @@ func _add_patch(mesh: Mesh, look: Material, spots: Array, blooming: bool) -> voi
 		var size := _random.randf_range(0.7, 1.25) * (1.0 + 0.5 * _terrain.detail_noise(spot.x * 1.5, spot.y * 1.5 + 80.0))
 		var turn := Basis(Vector3.UP, _random.randf() * TAU).scaled(Vector3.ONE * size)
 		multimesh.set_instance_transform(index, Transform3D(turn, Vector3(spot.x, _terrain.height_at(spot.x, spot.y) - 0.03, spot.y)))
-		var color := _terrain.color_at(spot.x, spot.y, 0.0, 1.0, _map)
+		var color := _terrain.color_at(spot.x, spot.y, 0.0, 1.0, _map.colors)
 		if blooming:
-			color = _map.flower_colors[_random.randi() % _map.flower_colors.size()]
+			color = _map.colors.flower_colors[_random.randi() % _map.colors.flower_colors.size()]
 		color = color.lightened(_random.randf() * 0.12)
 		multimesh.set_instance_color(index, color.srgb_to_linear())
 	var patch := MultiMeshInstance3D.new()
@@ -122,15 +121,17 @@ func _tuft_mesh(blooming: bool) -> ArrayMesh:
 
 
 func _grow_trees() -> void:
-	var bark := PaintKit.paint(_map.trunk_color)
+	var bark := PaintKit.paint(_map.colors.trunk_color)
 	var canopies: Array[ArrayMesh] = []
 	for variant in 4:
 		canopies.append(_canopy_mesh())
 	var looks: Array[ShaderMaterial] = []
-	for color in _map.leaf_colors:
+	for color in _map.colors.leaf_colors:
 		looks.append(PaintKit.material(PaintKit.LEAVES, {&"base_color": color, &"translucency": 0.45, &"rim_amount": 0.4}))
 	for index in _map.tree_count:
 		var spot := _open_spot(true)
+		if spot == Vector2.INF:
+			break
 		var size := _random.randf_range(0.85, 1.6)
 		trees.append(Vector3(spot.x, spot.y, size))
 		var body := StaticBody3D.new()
@@ -190,9 +191,11 @@ func _canopy_mesh() -> ArrayMesh:
 
 
 func _place_rocks() -> void:
-	var look := PaintKit.paint(_map.stone_color)
+	var look := PaintKit.paint(_map.colors.stone_color)
 	for index in _map.rock_count:
 		var spot := _open_spot(false)
+		if spot == Vector2.INF:
+			break
 		var size := _random.randf_range(0.4, 1.7)
 		rocks.append(Vector3(spot.x, spot.y, size))
 		var points := PackedVector3Array()
@@ -213,21 +216,17 @@ func _grow_far_forest() -> void:
 	var attempts := 0
 	while places.size() < _map.far_tree_count and attempts < _map.far_tree_count * 8:
 		attempts += 1
-		var on_lowland := _random.randf() < 0.55
-		var x := _random.randf_range(-650.0, 650.0) * (1.0 if on_lowland else 0.45)
-		var z := _random.randf_range(-1000.0, -90.0) if on_lowland else _random.randf_range(-70.0, 260.0)
-		if not on_lowland and (_terrain.edge_distance(x, z) < 1.2 or z < _terrain.cliff_line(x) + 4.0):
+		var spot := _terrain.far_tree_spot(_random)
+		if spot == Vector2.INF:
 			continue
-		if _terrain.detail_noise(x * 0.35, z * 0.35 + 60.0) < -0.05:
-			continue
-		var height := _terrain.height_at(x, z)
-		if on_lowland and (height < ValleyTerrain.LAKE_LEVEL + 1.0 or height > -20.0):
-			continue
-		if absf(_terrain.height_at(x + 2.0, z) - height) > 2.0:
+		var height := _terrain.height_at(spot.x, spot.y)
+		if absf(_terrain.height_at(spot.x + 2.0, spot.y) - height) > 2.0:
 			continue
 		var size := _random.randf_range(1.0, 2.1)
 		var turn := Basis(Vector3.UP, _random.randf() * TAU).scaled(Vector3(size, size * _random.randf_range(0.9, 1.3), size))
-		places.append(Transform3D(turn, Vector3(x, height - 0.4, z)))
+		places.append(Transform3D(turn, Vector3(spot.x, height - 0.4, spot.y)))
+	if places.is_empty():
+		return
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = _pine_mesh()
@@ -244,8 +243,8 @@ func _pine_mesh() -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var layers: Array = [
-		[0.0, 1.6, 0.3, 0.25, _map.trunk_color], [1.2, 4.2, 1.9, 0.0, _map.pine_color],
-		[2.9, 5.8, 1.5, 0.0, _map.pine_color], [4.6, 7.6, 1.05, 0.0, _map.pine_color]]
+		[0.0, 1.6, 0.3, 0.25, _map.colors.trunk_color], [1.2, 4.2, 1.9, 0.0, _map.colors.pine_color],
+		[2.9, 5.8, 1.5, 0.0, _map.colors.pine_color], [4.6, 7.6, 1.05, 0.0, _map.colors.pine_color]]
 	for layer: Array in layers:
 		var color: Color = layer[4]
 		tool.set_color(color.srgb_to_linear())
@@ -262,22 +261,14 @@ func _pine_mesh() -> ArrayMesh:
 	return tool.commit()
 
 
-## Finds somewhere on the meadow that keeps the start, the ruins and the view clear.
+## Finds somewhere that suits a tree or a rock, or Vector2.INF if the map is full.
 func _open_spot(tall: bool) -> Vector2:
-	var spot := Vector2.ZERO
+	var area := _terrain.tree_area
 	for attempt in 200:
-		spot = Vector2(_random.randf_range(-52.0, 52.0), _random.randf_range(-62.0, 58.0))
-		if _terrain.edge_distance(spot.x, spot.y) > 0.88 or spot.y < _terrain.cliff_line(spot.x) + 4.0:
+		var spot := Vector2(_random.randf_range(area.position.x, area.end.x), _random.randf_range(area.position.y, area.end.y))
+		if not _terrain.fits(spot, 0.88, 4.0, 4.5 if tall else 1.5) or not _terrain.is_clear(spot, MapLand.Growth.TREE):
 			continue
-		if _terrain.from_stream(spot.x, spot.y) < (4.5 if tall else 1.5):
+		if tall and _terrain.blocks_view(spot.x, spot.y):
 			continue
-		if spot.distance_to(Vector2(0.0, 40.0)) < 9.0:
-			continue
-		if spot.distance_to(ValleyRuins.CIRCLE) < 11.0 or spot.distance_to(ValleyRuins.ARCH) < 9.0:
-			continue
-		# Keep a wedge clear from the start toward the sun and the great tower.
-		var ahead := 40.0 - spot.y
-		if tall and ahead > 0.0 and spot.x > -5.0 - ahead * 0.17 and spot.x < 5.0 + ahead * 0.3:
-			continue
-		break
-	return spot
+		return spot
+	return Vector2.INF

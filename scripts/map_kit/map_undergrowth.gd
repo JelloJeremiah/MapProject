@@ -1,4 +1,4 @@
-class_name ValleyUndergrowth
+class_name MapUndergrowth
 extends Node3D
 ## Bushes, ferns, broad leaves, wildflowers, mushrooms and fallen logs.
 ## They gather where they would in nature: around trees and rocks, by the water and along the walls.
@@ -16,8 +16,8 @@ const SMALL_SIGHT: float = 55.0
 ## Where each fallen log lies: its middle, and the direction along it times half its length.
 var logs: Array[Transform3D] = []
 
-var _terrain: ValleyTerrain
-var _map: ValleyMap
+var _terrain: MapLand
+var _map: GameMap
 var _random := RandomNumberGenerator.new()
 var _trees: Array[Vector3] = [] # x, z and size.
 var _rocks: Array[Vector3] = []
@@ -26,8 +26,8 @@ var _small: Array[MultiMeshInstance3D] = []
 var _places: Dictionary[StringName, Array] = {} # Plant name to an array of [transform, color].
 
 
-func build(terrain: ValleyTerrain, map: ValleyMap, trees: Array[Vector3], rocks: Array[Vector3]) -> void:
-	_terrain = terrain
+func build(map: GameMap, trees: Array[Vector3], rocks: Array[Vector3]) -> void:
+	_terrain = map.terrain
 	_map = map
 	_trees = trees
 	_rocks = rocks
@@ -65,13 +65,13 @@ func _lay_logs() -> void:
 		var thick := _random.randf_range(0.24, 0.38)
 		if not _log_fits(middle, way, half):
 			continue
-		var start := _ground(middle - way * half)
-		var end := _ground(middle + way * half)
+		var start := _terrain.ground(middle - way * half)
+		var end := _terrain.ground(middle + way * half)
 		# Rest on the highest ground along the way, slightly sunk in.
 		var lift := 0.0
 		for step in 5:
 			var share := step / 4.0
-			lift = maxf(lift, _ground(middle + way * half * (share * 2.0 - 1.0)).y - lerpf(start.y, end.y, share))
+			lift = maxf(lift, _terrain.ground(middle + way * half * (share * 2.0 - 1.0)).y - lerpf(start.y, end.y, share))
 		if lift > 0.14:
 			continue
 		var along := (end - start).normalized()
@@ -92,7 +92,7 @@ func _lay_logs() -> void:
 func _log_fits(middle: Vector2, way: Vector2, half: float) -> bool:
 	for step in 5:
 		var spot := middle + way * half * (step / 2.0 - 1.0)
-		if not _free(spot, 0.86, 4.5) or spot.distance_to(Vector2(0.0, 40.0)) < 7.0:
+		if not _free(spot, 0.86, 4.5, MapLand.Growth.LOG):
 			return false
 		for tree in _trees:
 			if spot.distance_to(Vector2(tree.x, tree.y)) < 1.6:
@@ -132,7 +132,7 @@ func _add_limb(tool: SurfaceTool, middle: Vector3, lie: Basis, half: float, thic
 	for side in sides * 2:
 		ragged.append(_random.randf_range(-0.22, 0.1) * thick)
 	var offset := _random.randf() * 500.0
-	var bark := _map.trunk_color.lightened(0.2)
+	var bark := _map.colors.trunk_color.lightened(0.2)
 	var points: Array[PackedVector3Array] = []
 	var colors: Array[PackedColorArray] = []
 	for ring in rings + 1:
@@ -154,7 +154,7 @@ func _add_limb(tool: SurfaceTool, middle: Vector3, lie: Basis, half: float, thic
 			var skyward := (turned * (lie * round)).y
 			var moss := smoothstep(0.35, 0.75, skyward + _terrain.detail_noise(y * 16.0 + offset, angle * 9.0 + 70.0) * 1.3)
 			var tone := bark.darkened(clampf((1.03 - ridges[side]) * 2.6, 0.0, 0.5))
-			tones.append(tone.lerp(_map.moss_color, moss * 0.9).srgb_to_linear())
+			tones.append(tone.lerp(_map.colors.moss_color, moss * 0.9).srgb_to_linear())
 		points.append(row)
 		colors.append(tones)
 	tool.set_smooth_group(0)
@@ -202,7 +202,7 @@ func _grow_bushes() -> void:
 			if _terrain.edge_distance(spot.x, spot.y) < 0.8:
 				continue
 		var flowering := _random.randf() < 0.3
-		var color := _map.bush_colors[_random.randi() % _map.bush_colors.size()]
+		var color := _map.colors.bush_colors[_random.randi() % _map.colors.bush_colors.size()]
 		var size := _random.randf_range(0.65, 1.15)
 		for buddy in _random.randi_range(1, 3):
 			if _bush_fits(spot):
@@ -214,7 +214,7 @@ func _grow_bushes() -> void:
 
 
 func _bush_fits(spot: Vector2) -> bool:
-	if not _free(spot, 0.95, 3.6) or spot.distance_to(Vector2(0.0, 40.0)) < 5.0:
+	if not _free(spot, 0.95, 3.6, MapLand.Growth.BUSH):
 		return false
 	for place in logs:
 		if _from_log(spot, place) < 1.0:
@@ -286,7 +286,7 @@ func _grow_mushrooms() -> void:
 	for tree in _trees:
 		if _random.randf() > 0.35:
 			continue
-		var base := _ground(Vector2(tree.x, tree.y))
+		var base := _terrain.ground(Vector2(tree.x, tree.y))
 		var turn := _random.randf() * TAU
 		for shelf in _random.randi_range(2, 4):
 			var up := (0.45 + shelf * 0.38) * tree.z
@@ -310,8 +310,8 @@ func _shelf(at: Vector3, facing: float, size: float) -> void:
 
 func _put(plant: StringName, spot: Vector2, size: float, color: Color, sink: float) -> void:
 	var turn := Basis(Vector3.UP, _random.randf() * TAU).scaled(Vector3.ONE * size)
-	var tilt := Basis(Quaternion(Vector3.UP, Vector3.UP.lerp(_slope(spot), 0.6).normalized()))
-	_places.get_or_add(plant, []).append([Transform3D(tilt * turn, _ground(spot) - Vector3.UP * sink), color])
+	var tilt := Basis(Quaternion(Vector3.UP, Vector3.UP.lerp(_terrain.slope(spot), 0.6).normalized()))
+	_places.get_or_add(plant, []).append([Transform3D(tilt * turn, _terrain.ground(spot) - Vector3.UP * sink), color])
 
 
 ## Draws every plant of one kind in a patch of land together, which is far quicker than one by one.
@@ -365,7 +365,7 @@ func _painted(plant: StringName, big: bool) -> Mesh:
 			&"translucency": 0.35, &"rim_amount": 0.0, &"vanish_at": 0.0 if big else SMALL_SIGHT}
 		match part:
 			"Leaves":
-				settings.merge({&"picture": LEAVES, &"base_color": _map.fern_color, &"recolor": 0.5 if plant == &"Fern_1" else 0.0})
+				settings.merge({&"picture": LEAVES, &"base_color": _map.colors.fern_color, &"recolor": 0.5 if plant == &"Fern_1" else 0.0})
 			"Flowers":
 				settings.merge({&"picture": PETALS, &"translucency": 0.5})
 			_: # The leaves of a bush are plain white shapes, colored per bush.
@@ -392,28 +392,23 @@ func _pick_bush() -> Vector2:
 	return _anywhere() if _bushes.is_empty() else _bushes[_random.randi() % _bushes.size()]
 
 
-func _ground(spot: Vector2) -> Vector3:
-	return Vector3(spot.x, _terrain.height_at(spot.x, spot.y), spot.y)
-
-
-func _slope(spot: Vector2) -> Vector3:
-	return Vector3(
-		_terrain.height_at(spot.x - 0.5, spot.y) - _terrain.height_at(spot.x + 0.5, spot.y), 1.0,
-		_terrain.height_at(spot.x, spot.y - 0.5) - _terrain.height_at(spot.x, spot.y + 0.5)).normalized()
-
-
 func _around(spot: Vector2, nearest: float, farthest: float) -> Vector2:
 	return spot + Vector2.from_angle(_random.randf() * TAU) * _random.randf_range(nearest, farthest)
 
 
 func _anywhere() -> Vector2:
-	return Vector2(_random.randf_range(-56.0, 56.0), _random.randf_range(-62.0, 60.0))
+	var area := _terrain.plant_area
+	return Vector2(_random.randf_range(area.position.x, area.end.x), _random.randf_range(area.position.y, area.end.y))
 
 
+## Along the banks, or anywhere if the map has no river.
 func _by_water(nearest: float, farthest: float) -> Vector2:
-	var z := _random.randf_range(-56.0, _terrain.pool.y)
+	var river := _terrain.river
+	if river == null:
+		return _anywhere()
+	var z := _random.randf_range(river.banks_end, river.pool.y if river.pool_radius > 0.0 else river.starts)
 	var side := 1.0 if _random.randf() < 0.5 else -1.0
-	return Vector2(_terrain.stream_center(z) + side * _random.randf_range(nearest, farthest), z)
+	return Vector2(river.center(z) + side * _random.randf_range(nearest, farthest), z)
 
 
 ## A spot next to a log, this far from its bark.
@@ -430,11 +425,8 @@ func _from_log(spot: Vector2, place: Transform3D) -> float:
 	return spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, middle - half, middle + half))
 
 
-## Whether plants may grow here: on gentle land, out of the water and away from the ruins.
-func _free(spot: Vector2, edge: float, from_water: float) -> bool:
-	return (_terrain.edge_distance(spot.x, spot.y) < edge
-			and spot.y > _terrain.cliff_line(spot.x) + 2.0
-			and _terrain.from_stream(spot.x, spot.y) > from_water
-			and spot.distance_to(ValleyRuins.CIRCLE) > 9.0
-			and spot.distance_to(ValleyRuins.ARCH) > 5.0
-			and _slope(spot).y > 0.8)
+## Whether plants may grow here: on gentle land, out of the water and away from cleared places.
+func _free(spot: Vector2, edge: float, from_water: float, kind: MapLand.Growth = MapLand.Growth.PLANT) -> bool:
+	return (_terrain.fits(spot, edge, 2.0, from_water)
+			and _terrain.is_clear(spot, kind)
+			and _terrain.slope(spot).y > 0.8)

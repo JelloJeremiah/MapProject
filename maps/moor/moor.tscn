@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://maps/moor/moor.gd" id="1"]
+[ext_resource type="Resource" path="res://maps/moor/moor_colors.tres" id="2"]
+
+[node name="Moor" type="Node3D"]
+script = ExtResource("1")
+map_seed = 21
+colors = ExtResource("2")
+tree_count = 12
+rock_count = 18
+far_tree_count = 1500
+grass_tufts = 42000
+bush_count = 45
+fern_count = 80
+wildflower_count = 160
+mushroom_count = 25
+log_count = 3
+
+[node name="SpawnPoint" type="Marker3D" parent="."]
+position = Vector3(6, 0, 22)

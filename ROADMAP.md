@@ -5,7 +5,7 @@ Update it at the end of every session: tick what is done, note what the owner sa
 
 ## Where we are (27 December 2026)
 - The owner chose to stay with Godot and picked the painterly style.
-- Built: one valley map with a vast backdrop, four moods, the Tab look menu, three quality levels, and an animated hooded ranger.
+- Built: a shared map kit, a valley map with a vast backdrop, a plain test moor, four moods, the Tab look menu, three quality levels, and an animated hooded ranger.
 - The owner wants the world and graphics improved before more character work, and does not want mechanics such as a free camera for now.
 - Group 1 (weather and living air) is done and approved by the owner. It needed no downloads.
 - Group 2 has begun. The owner found the first cliffs too terraced, so they were reshaped into buttresses and rough chunks. The waterfall, pool and river are built too. All await the owner's test.
@@ -19,52 +19,53 @@ Update it at the end of every session: tick what is done, note what the owner sa
 - Not yet tried on any other computer.
 
 ## Start here in a new chat
-1. Ask what the owner thinks of the undergrowth, the softer shadows on High, the new river water, the reshaped cliffs and the waterfall, unless they have already said. Fix what they dislike first, and mark the items below as approved once they are happy.
-2. If High needs speed, the biggest costs left are grass (about 3 ms per frame), 4x MSAA (1 ms) and undergrowth (1 ms). Reflections are drawn whenever any part of the river within 110 m is on screen, even behind hills.
-3. Then ask whether to swap the hand-made trees for the ones in the nature pack, or go on to the ruins (moss, ivy, carvings), the last item in group 2.
+The owner decided on 27 December 2026 to build things that serve every map, not only the valley. Do not fine-tune the valley unless something is broken.
+1. Ask whether the test moor works for them: Tab, then "Test moor" under Map. It is meant to be plain.
+2. Then build step 2 below, lighting for any place.
+3. Still waiting for the owner's verdict, if they want to give one: undergrowth, softer shadows on High, river water, reshaped cliffs, waterfall, and how the ranger looks and moves.
+4. If High needs speed, the biggest costs left are grass (about 3 ms per frame), 4x MSAA (1 ms) and undergrowth (1 ms). Reflections are drawn whenever any part of the river within 110 m is on screen, even behind hills.
 
 Not yet looked at by anyone: the long fall over the northern cliff, and the new rock and river in rain, snow and at night.
 
-## World and graphics: suggested order
+## The order of work: a system for many maps
 Build one item at a time, test and commit it, then let the owner look at it in the game. Do not send pictures.
 
-### 1. Weather and living air (done, approved)
-- [x] Rain, storm with lightning, snow, and drifting fog banks, as choices separate from mood
-- [x] Wet look on ground and stone during rain, with puddles and ripples; snow settles on everything
-- [x] Leaves on the wind, birds in the distance, fireflies at night
-- [x] Stronger god rays through the arch and trees
+### 1. Shared map kit (built, awaiting the owner's test)
+- [x] Every map answers the same questions about its land, and the ground, cliffs, river, grass, trees and undergrowth build from those
+- [x] The valley moved onto the kit, with all 859 of its objects checked to be the same as before
+- [x] A plain second map, the moor, and buttons in the Tab menu to change maps
 
-### 2. Close-up beauty
-- [x] Cliff walls: buttresses, cracks, moss and hanging ivy (built, awaiting the owner's test)
-- [x] Waterfall, pool and river: spray, mist, foam, stones and pebbly banks (built, awaiting the owner's test)
-- [x] Undergrowth: bushes, ferns, mushrooms, fallen logs, more flower types (built, awaiting the owner's test)
-- [ ] Ruins: moss, ivy, carved patterns, worn edges
+### 2. Lighting for any place
+- [ ] Each map says whether it is outdoors, sheltered or underground, which decides sun, sky light, weather, birds and fog heights (`atmosphere.gd` still assumes open sky and the valley's fog heights)
+- [ ] Reusable torches, campfires, lanterns and magic lights with flicker and drifting sparks, and a limit on how many cast shadows
 
-### 3. Light and magic
-- [ ] Torches, campfires and lanterns with flickering light, most useful at night
-- [ ] Stronger rune and magic glow with drifting sparks
-- [ ] Smooth time of day (dawn to night), not only four fixed moods
+### 3. A library of pieces
+- [ ] Walls, arches, pillars, stairs and floors with the same scale, paint and solidity, and settings for moss, ivy, carvings and wear. Take the arch, blocks and pillars from `valley_ruins.gd`
+- [ ] Trees, pines, dead trees, rocks and path stones from the nature pack; ask whether they replace the hand-made trees
 
-### 4. Sound
-- [ ] Wind, water, birds, night insects, rain and thunder that follow the mood
-- [ ] Needs freely licensed recordings: show options and licenses before downloading
+### 4. A real second map
+- [ ] A ruin or cave lit by torches and shafts of light, using only the kit
 
-### 5. Cinematic tools for the DM
-- [ ] Hide-everything photo mode and a free-flying camera
-- [ ] Slow establishing shots, such as a sweep over the valley when players arrive
-- [ ] Background blur for close-ups
+### 5. Combat grid data for every map
+- [ ] Walkable, height and cover, from `MapLand.height_at` and `can_stand`
 
-### 6. A second place with a different feel
-- [ ] A ruin interior or cave lit by torches and shafts of light
-- [ ] Turn the reusable parts of the valley into a shared kit (cliffs, trees, ruins, water)
-- [ ] This also prepares milestone 3 (travel) and milestone 7 (maps from descriptions)
+## Later: works on every map, but can wait
+- Smooth time of day (dawn to night), not only four fixed moods
+- Sound: wind, water, birds, night insects, rain and thunder that follow the mood. Needs freely licensed recordings: show options and licenses before downloading
+- For the DM: photo mode, free-flying camera, slow establishing shots, background blur
+
+## Done before this order
+- Weather and living air (approved): rain, storm, snow, fog, wet and snowy surfaces, leaves, birds, fireflies, god rays
+- Close-up beauty (built, awaiting the owner's test): cliffs, waterfall, pool, river, undergrowth
 
 ## After that
-- Finish milestone 1: hidden combat grid data for the valley
 - Milestone 2: play together
 - Characters: female ranger, peasants, more outfit colors, feet that follow slopes, less foot slip when walking
 
 ## Known rough spots
+- The kit's rivers always run from south to north, and there is only one per map. Still ponds and lakes that characters can wade in are not possible yet
+- The kit builds open-air land. Rooms and caves need steps 2 to 4
+- Changing maps freezes the game for a second or three, with a "Loading" message. The fade and shared travel come in milestone 3
 - The ranger's feet slip slightly when walking
 - His face is simple up close, and his boots do not tilt on slopes
 - The cliff rock is kept smoother near the foot, so it never covers the character

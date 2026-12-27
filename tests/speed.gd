@@ -27,7 +27,7 @@ func _run() -> void:
 	# Wading, with the river filling the view.
 	main.get_node("Atmosphere").call("set_weather", 0, true)
 	var land: RefCounted = main.get_node("Map").get("terrain")
-	var x: float = land.call("stream_center", 6.0)
+	var x: float = land.get("river").call("center", 6.0)
 	main.get_node("Player").call("place_at", Vector3(x, float(land.call("height_at", x, 6.0)) + 0.1, 6.0))
 	(main.get_node("FollowCamera") as Node3D).rotation_degrees = Vector3(-28.0, 20.0, 0.0)
 	for level in 3:

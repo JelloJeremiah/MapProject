@@ -33,7 +33,7 @@ func _run() -> void:
 		if not wanted.is_empty() and not wanted.has(view.get_slice("_", 0)):
 			continue
 		var z: float = clear if views[view][3] != &"" else views[view][0]
-		var x: float = land.call("stream_center", z)
+		var x: float = land.get("river").call("center", z)
 		player.call("place_at", Vector3(x, float(land.call("height_at", x, z)) + 0.1, z))
 		camera.rotation_degrees = Vector3(views[view][1].x, views[view][1].y, 0.0)
 		atmosphere.call("set_mood", views[view][2], true)
@@ -62,7 +62,7 @@ func _clear_stretch(land: RefCounted, stones: Array[Vector3]) -> float:
 		var room := 12.0
 		for stone in stones:
 			var ahead := start - stone.y
-			if ahead > -1.5 and absf(stone.x - float(land.call("stream_center", stone.y))) < 0.9 + stone.z:
+			if ahead > -1.5 and absf(stone.x - float(land.get("river").call("center", stone.y))) < 0.9 + stone.z:
 				room = minf(room, ahead)
 		if room > longest:
 			longest = room

@@ -2,6 +2,8 @@ class_name LookPanel
 extends PanelContainer
 ## The Tab menu: mood, graphics quality and look sliders. Choices are remembered.
 
+signal map_chosen(title: String)
+
 ## Setting name on Atmosphere: label, lowest, highest.
 const SLIDERS: Dictionary[StringName, Array] = {
 	&"paint": ["Paint effect", 0.0, 1.0],
@@ -31,7 +33,7 @@ func remember_defaults(atmosphere: Atmosphere) -> void:
 		_defaults[key] = atmosphere.get(key)
 
 
-func build() -> void:
+func build(maps: Array) -> void:
 	var margin := MarginContainer.new()
 	for side: String in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 18)
@@ -39,6 +41,16 @@ func build() -> void:
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 8)
 	margin.add_child(_rows)
+
+	_add_title("Map")
+	var places := HBoxContainer.new()
+	_rows.add_child(places)
+	for title: String in maps:
+		var button := Button.new()
+		button.text = title
+		button.custom_minimum_size.x = 170.0
+		button.pressed.connect(func() -> void: map_chosen.emit(title))
+		places.add_child(button)
 
 	_add_title("Mood")
 	var moods := GridContainer.new()

@@ -1,0 +1,250 @@
+class_name MapLand
+extends RefCounted
+## The shape of a map's land. Every map extends this and answers the same few questions:
+## how high is the ground, how far is the edge, is there a cliff or water, and what color is it?
+## Everything in the map kit asks these, so what you see, what you stand on and
+## (later) the combat grid all agree.
+
+## Kinds of things that keep away from a cleared place.
+enum Growth { PLANT, BUSH, LOG, TREE }
+
+## Detailed ground, in whole metres, around the middle of the map.
+var size_x: int = 160
+var size_z: int = 176
+## How far the coarse land beyond it reaches. 0 means there is none.
+var far_radius: float = 4200.0
+## Height of the lakes far below, or NAN for none.
+var lake_level: float = NAN
+## Height of the walls that close off the map, in metres. 0 means it has none.
+var wall_height: float = 0.0
+## The river, or null.
+var river: RiverCourse
+## Where trees and rocks, smaller plants, and grass are tried. x and z.
+var tree_area: Rect2
+var plant_area: Rect2
+var grass_area: Rect2
+
+var _noise := FastNoiseLite.new() # Bumps, tens of metres wide.
+var _broad := FastNoiseLite.new() # Hills, about a kilometre wide.
+var _peaks := FastNoiseLite.new() # Mountain ridges.
+var _cleared: Array[Array] = [] # Place, and how far each kind of growth stays away.
+
+
+func _init(map_seed: int) -> void:
+	_noise.seed = map_seed
+	_noise.frequency = 0.03
+	_noise.fractal_octaves = 3
+	_broad.seed = map_seed + 1
+	_broad.frequency = 0.0011
+	_broad.fractal_octaves = 5
+	_peaks.seed = map_seed + 2
+	_peaks.frequency = 0.0008
+	_peaks.fractal_octaves = 4
+	_peaks.fractal_gain = 0.4
+	set_play_area(Rect2(-50.0, -50.0, 100.0, 100.0))
+
+
+# --- Questions each map answers ---
+
+## Height of the ground.
+func height_at(_x: float, _z: float) -> float:
+	return 0.0
+
+
+## 0 at the middle of the play area and about 1 where it ends.
+## Where a wall ends it, nobody should be able to climb past 0.94.
+func edge_distance(_x: float, _z: float) -> float:
+	return 0.0
+
+
+## Metres inward from the nearest cliff that falls away, negative beyond it. INF if there is none.
+func from_drop(_x: float, _z: float) -> float:
+	return INF
+
+
+## 0 at the foot of the walls and 1 on top of them.
+func wall_at(_x: float, _z: float) -> float:
+	return 0.0
+
+
+## Whether a tree here would spoil a view the map wants to keep open.
+func blocks_view(_x: float, _z: float) -> bool:
+	return false
+
+
+## A place for one tree of the distant forest, or Vector2.INF if this try did not work out.
+func far_tree_spot(random: RandomNumberGenerator) -> Vector2:
+	var spot := Vector2.from_angle(random.randf() * TAU) * random.randf_range(minf(size_x, size_z) * 0.5, 700.0)
+	if edge_distance(spot.x, spot.y) < 1.2 or absf(from_drop(spot.x, spot.y)) < 14.0:
+		return Vector2.INF
+	if detail_noise(spot.x * 0.35, spot.y * 0.35 + 60.0) < -0.05:
+		return Vector2.INF
+	if not is_nan(lake_level) and height_at(spot.x, spot.y) < lake_level + 1.0:
+		return Vector2.INF
+	return spot
+
+
+# --- Answers that follow from those ---
+
+func from_water(x: float, z: float) -> float:
+	return INF if river == null else river.distance(x, z)
+
+
+func can_stand(x: float, z: float) -> bool:
+	return edge_distance(x, z) < 0.9 and from_drop(x, z) > 2.5
+
+
+## Whether a spot is this far inside the edge, from the cliff and from the middle of the river.
+func fits(spot: Vector2, edge: float, drop: float, water: float) -> bool:
+	return edge_distance(spot.x, spot.y) < edge and from_drop(spot.x, spot.y) > drop and from_water(spot.x, spot.y) > water
+
+
+func ground(spot: Vector2) -> Vector3:
+	return Vector3(spot.x, height_at(spot.x, spot.y), spot.y)
+
+
+## Which way the ground faces.
+func slope(spot: Vector2) -> Vector3:
+	return Vector3(
+		height_at(spot.x - 0.5, spot.y) - height_at(spot.x + 0.5, spot.y), 1.0,
+		height_at(spot.x, spot.y - 0.5) - height_at(spot.x, spot.y + 0.5)).normalized()
+
+
+func detail_noise(x: float, z: float) -> float:
+	return _noise.get_noise_2d(x, z)
+
+
+func color_at(x: float, z: float, height: float, upness: float, colors: MapColors) -> Color:
+	var from_middle := Vector2(x, z).length()
+	var dry := smoothstep(-0.12, 0.35, _noise.get_noise_2d(x * 1.2, z * 1.2 + 300.0))
+	if from_middle > 150.0:
+		dry = smoothstep(-0.25, 0.3, _broad.get_noise_2d(x * 4.0, z * 4.0))
+	var color := colors.grass_color.lerp(colors.dry_grass_color, dry)
+	var cliff := colors.cliff_color
+	if river != null and from_middle < 110.0:
+		# Pebbles and damp earth along the water.
+		var shore := 1.0 - smoothstep(2.4, 3.9, from_water(x, z) + _noise.get_noise_2d(x * 9.0, z * 9.0) * 1.6)
+		color = color.lerp(colors.shore_color, shore * 0.85)
+	if from_middle > 700.0:
+		var far := smoothstep(700.0, 1600.0, from_middle)
+		color = color.lerp(colors.far_mountain_color, far * 0.8)
+		cliff = cliff.lerp(colors.far_mountain_color, far)
+		cliff = cliff.lerp(colors.snow_color, smoothstep(170.0, 300.0, height + dry * 60.0))
+		color = color.lerp(colors.snow_color, smoothstep(170.0, 260.0, height + dry * 60.0))
+	color = color.lerp(cliff, 1.0 - smoothstep(0.62, 0.82, upness))
+	return color
+
+
+# --- Helpers for maps ---
+
+## Sets where things may grow, all at once. Maps can still change each area.
+func set_play_area(area: Rect2) -> void:
+	tree_area = area
+	plant_area = area.grow(3.0)
+	grass_area = area.grow(9.0)
+
+
+## Keeps growth this many metres away from a place, such as the start or a ruin.
+## Grass is not affected. Leave out bushes and logs to treat them like small plants.
+func keep_clear(place: Vector2, trees: float, plants: float, bushes: float = -1.0, logs: float = -1.0) -> void:
+	_cleared.append([place, [plants, maxf(plants, bushes), maxf(plants, logs), trees]])
+
+
+func is_clear(spot: Vector2, kind: Growth) -> bool:
+	for place: Array in _cleared:
+		if spot.distance_to(place[0]) < place[1][kind]:
+			return false
+	return true
+
+
+## Height that far mountains add to the land.
+func mountains(x: float, z: float) -> float:
+	var share := smoothstep(800.0, 2300.0, Vector2(x, z).length())
+	if share <= 0.0:
+		return 0.0
+	var ridge := 1.0 - absf(_peaks.get_noise_2d(x, z)) * 1.7
+	return share * maxf(ridge, 0.0) ** 1.7 * (480.0 + _peaks.get_noise_2d(x * 0.6 + 5000.0, z * 0.6) * 520.0)
+
+
+# --- Meshes ---
+
+## Heights of the detailed ground, row by row, one metre apart.
+func sample_heights() -> PackedFloat32Array:
+	var heights := PackedFloat32Array()
+	for row in size_z + 1:
+		for column in size_x + 1:
+			heights.append(height_at(column - size_x * 0.5, row - size_z * 0.5))
+	return heights
+
+
+func build_near_mesh(heights: PackedFloat32Array, colors_used: MapColors) -> ArrayMesh:
+	var columns := size_x + 1
+	var rows := size_z + 1
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	for row in rows:
+		for column in columns:
+			var index := row * columns + column
+			var left := heights[index - 1 if column > 0 else index]
+			var right := heights[index + 1 if column < size_x else index]
+			var back := heights[index - columns if row > 0 else index]
+			var front := heights[index + columns if row < size_z else index]
+			var normal := Vector3(left - right, 2.0, back - front).normalized()
+			var x := column - size_x * 0.5
+			var z := row - size_z * 0.5
+			points.append(Vector3(x, heights[index], z))
+			normals.append(normal)
+			colors.append(color_at(x, z, heights[index], normal.y, colors_used).srgb_to_linear())
+			if row < size_z and column < size_x:
+				indices.append_array([index, index + 1, index + columns])
+				indices.append_array([index + 1, index + columns + 1, index + columns])
+	return _mesh(points, normals, colors, indices)
+
+
+## Rings that spread out toward the mountains, so far land costs little to draw.
+func build_far_mesh(colors_used: MapColors) -> ArrayMesh:
+	var spokes := 384
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var radius := minf(size_x, size_z) * 0.5 - 18.0
+	var ring := 0
+	while radius < far_radius:
+		var reach := maxf(radius * 0.012, 1.0)
+		for spoke in spokes:
+			var angle := spoke * TAU / spokes
+			var x := cos(angle) * radius
+			var z := sin(angle) * radius
+			var height := height_at(x, z)
+			var normal := Vector3(
+				height - height_at(x + reach, z), reach, height - height_at(x, z + reach)).normalized()
+			colors.append(color_at(x, z, height, normal.y, colors_used).srgb_to_linear())
+			if absf(x) < size_x * 0.5 - 0.5 and absf(z) < size_z * 0.5 - 0.5:
+				height -= 6.0 # Tuck under the detailed ground.
+			points.append(Vector3(x, height, z))
+			normals.append(normal)
+			if ring > 0:
+				var next := (spoke + 1) % spokes
+				var a := (ring - 1) * spokes + spoke
+				var b := (ring - 1) * spokes + next
+				var c := ring * spokes + spoke
+				var d := ring * spokes + next
+				indices.append_array([a, c, b, b, c, d])
+		ring += 1
+		radius *= 1.045
+	return _mesh(points, normals, colors, indices)
+
+
+func _mesh(points: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, indices: PackedInt32Array) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh

@@ -1,7 +1,7 @@
-class_name ValleyWater
+class_name MapRiver
 extends Node3D
-## The river from start to end: a brook on the heights, the waterfall and its pool,
-## the stream across the meadow, and the long fall over the northern cliff.
+## Draws the river a map describes in its RiverCourse: a brook and waterfall if it has them,
+## the pool, the stream, and the long fall where it leaves over a cliff.
 
 const WATERFALL: Shader = preload("res://shaders/waterfall.gdshader")
 const SPRAY: Shader = preload("res://shaders/spray.gdshader")
@@ -10,76 +10,80 @@ const COLUMNS: int = 18
 const TOP_CURRENT: float = 2.0 # Metres per second. Same as in river.gdshader.
 const PEBBLES: int = 1500
 
-var _terrain: ValleyTerrain
-var _map: ValleyMap
+var _terrain: MapLand
+var _course: RiverCourse
+var _map: GameMap
 var _random := RandomNumberGenerator.new()
 var _stones: Array[Vector3] = [] # Place on the ground plan, and size.
-var _north_end: float # Where the river goes over the northern cliff, as z.
-var _impact: Vector3 # Where the waterfall meets the pool.
+var _impact: Vector3 # Where the waterfall meets the pool, or a spring wells up.
 
 
-func build(terrain: ValleyTerrain, map: ValleyMap) -> void:
-	_terrain = terrain
+func build(map: GameMap) -> void:
+	_terrain = map.terrain
+	_course = _terrain.river
 	_map = map
 	_random.seed = map.map_seed + 60
-	var top := terrain.fall_foot + 2.9
-	var south_lip := Vector3(terrain.stream_center(top), _brook_level(top), top)
-	var south := _fall_path(south_lip, terrain.stream_level(terrain.pool.y), 1.7)
-	_impact = south[south.size() - 1]
+	var top := _course.fall_foot + 2.9
+	var falls: Array[PackedVector3Array] = []
+	_impact = Vector3(_course.pool.x, _course.level(_course.pool.y), _course.pool.y)
+	if _course.has_source_fall:
+		var lip := Vector3(_course.center(top), _brook_level(top), top)
+		falls.append(_fall_path(lip, _course.level(_course.pool.y), 1.7))
+		_impact = falls[0][falls[0].size() - 1]
+		_add_spray(_impact, 1.0)
 	_place_stones()
 
 	var look := PaintKit.material(PaintKit.RIVER, {
 		&"rim_amount": 0.0, &"glint": 1.1, &"murk": _map.river_murk, &"choppiness": _map.river_ripples})
 	look.render_priority = -100 # After the paint pass (-128), before mist, rain and splashes.
-	_add_water(_strip(82.0, top, true), look)
-	var edge := terrain.fall_foot + 0.6
-	var north_z := edge
-	while north_z > terrain.cliff_line(terrain.stream_center(north_z)) + 0.4:
-		north_z -= 0.1
-	_north_end = north_z
-	_add_water(_strip(edge, north_z, false), look)
-	_scatter_pebbles(edge, north_z)
+	if _course.has_source_fall:
+		_add_water(_strip(_course.brook_from, top, true), look)
+	_add_water(_strip(_course.starts, _course.ends, false), look)
+	_scatter_pebbles(_course.starts, _course.ends)
 	var ripples := WaterRipples.new()
 	ripples.name = "Ripples"
 	add_child(ripples)
 	ripples.watch(look, surface_at)
 	var spots := PackedVector3Array()
-	var z := edge
-	while z > north_z:
+	var z := _course.starts
+	while z > _course.ends:
 		for side: float in [-0.9, 0.0, 0.9]:
-			spots.append(Vector3(terrain.stream_center(z) + side * _half_width(z), terrain.stream_level(z), z))
+			spots.append(Vector3(_course.center(z) + side * _course.half_width(z), _course.level(z), z))
 		z -= 2.0
 	var mirror := WaterMirror.new()
 	mirror.name = "Mirror"
 	add_child(mirror)
-	mirror.build(terrain.river_plane(), look, spots)
+	mirror.build(_course.plane(), look, spots)
 
-	var north_lip := Vector3(terrain.stream_center(north_z), terrain.stream_level(north_z), north_z)
-	var north := _fall_path(north_lip, terrain.height_at(north_lip.x, north_z - 13.0), 2.2)
-	for path: PackedVector3Array in [south, north]:
+	if _course.has_end_fall:
+		var end := _course.ends
+		var lip := Vector3(_course.center(end), _course.level(end), end)
+		var path := _fall_path(lip, _terrain.height_at(lip.x, end - 13.0), 2.2)
+		falls.append(path)
+		_add_spray(path[path.size() - 1] + Vector3.UP, 2.6)
+	for path in falls:
 		# One full sheet, with narrower strands in front of it for depth.
 		_add_fall(path, 0.0, 2.3, 0.0, 0.0)
 		_add_fall(path, -0.75, 0.9, 0.3, 0.35)
 		_add_fall(path, 0.95, 0.7, 0.4, 0.45)
-	_add_spray(_impact, 1.0)
-	_add_spray(north[north.size() - 1] + Vector3.UP, 2.6)
 
 
 ## Stones in the stream and around the pool. The water foams around them.
 func _place_stones() -> void:
-	var look := PaintKit.paint(_map.stone_color.darkened(0.12))
-	var z := _terrain.pool.y - 11.0
-	while z > _terrain.cliff_line(_terrain.stream_center(z)) + 5.0:
+	var look := PaintKit.paint(_map.colors.stone_color.darkened(0.12))
+	var has_pool := _course.pool_radius > 0.0
+	var z := _course.pool.y - 11.0 if has_pool else _course.starts
+	while z > _course.ends and _terrain.from_drop(_course.center(z), z) > 5.0:
 		for stone in _random.randi_range(1, 3):
 			var side := _random.randf_range(-2.6, 2.6)
-			_stones.append(Vector3(_terrain.stream_center(z) + side, z + _random.randf_range(-1.5, 1.5), _random.randf_range(0.25, 0.7)))
+			_stones.append(Vector3(_course.center(z) + side, z + _random.randf_range(-1.5, 1.5), _random.randf_range(0.25, 0.7)))
 		z -= _random.randf_range(3.0, 9.0) / maxf(_map.stream_stones, 0.05)
-	for boulder in 15:
+	for boulder in (15 if has_pool else 0):
 		# All around the pool, except where the stream leaves it and where the water lands.
 		var angle := lerpf(-0.95, PI + 0.95, boulder / 14.0) + _random.randf_range(-0.1, 0.1)
-		if absf(angle - PI * 0.5) < 0.35:
+		if _course.has_source_fall and absf(angle - PI * 0.5) < 0.35:
 			continue
-		var spot := _terrain.pool + Vector2(cos(angle), sin(angle)) * _random.randf_range(5.6, 7.4)
+		var spot := _course.pool + Vector2(cos(angle), sin(angle)) * (_course.pool_radius + _random.randf_range(1.1, 2.9))
 		_stones.append(Vector3(spot.x, spot.y, _random.randf_range(0.6, 1.5)))
 	# A few shapes are shared by all stones, turned and sized differently.
 	var shapes: Array[PackedVector3Array] = []
@@ -107,20 +111,15 @@ func _place_stones() -> void:
 
 ## Height of the water a character can wade in, or WaterRipples.DRY.
 func surface_at(x: float, z: float) -> float:
-	if z > _terrain.fall_foot + 0.6 or z < _north_end or absf(x - _terrain.stream_center(z)) > _half_width(z):
+	if z > _course.starts or z < _course.ends or absf(x - _course.center(z)) > _course.half_width(z):
 		return WaterRipples.DRY
-	return _terrain.stream_level(z)
-
-
-func _half_width(z: float) -> float:
-	var reach := ValleyTerrain.POOL_RADIUS + 3.0
-	return maxf(3.0, sqrt(maxf(reach * reach - (z - _terrain.pool.y) ** 2.0, 0.0)))
+	return _course.level(z)
 
 
 ## Small stones on the bed, to be seen through the water.
 func _scatter_pebbles(from: float, to: float) -> void:
 	var kinds := 3
-	var tones: Array[Color] = [_map.stone_color, _map.stone_color.darkened(0.35), _map.shore_color.lightened(0.25), _map.stone_color.lightened(0.2)]
+	var tones: Array[Color] = [_map.colors.stone_color, _map.colors.stone_color.darkened(0.35), _map.colors.shore_color.lightened(0.25), _map.colors.stone_color.lightened(0.2)]
 	for kind in kinds:
 		var points := PackedVector3Array()
 		for point in 10:
@@ -134,7 +133,7 @@ func _scatter_pebbles(from: float, to: float) -> void:
 		pebbles.instance_count = floori(PEBBLES / float(kinds))
 		for index in pebbles.instance_count:
 			var z := _random.randf_range(to, from)
-			var x := _terrain.stream_center(z) + _random.randf_range(-0.7, 0.7) * _half_width(z)
+			var x := _course.center(z) + _random.randf_range(-0.7, 0.7) * _course.half_width(z)
 			var size := lerpf(0.05, 0.2, _random.randf() ** 2.0)
 			var turn := Basis(Vector3.UP, _random.randf() * TAU).scaled(Vector3.ONE * size)
 			pebbles.set_instance_transform(index, Transform3D(turn, Vector3(x, _terrain.height_at(x, z) + size * 0.15, z)))
@@ -149,7 +148,7 @@ func _scatter_pebbles(from: float, to: float) -> void:
 
 ## Speed and direction of the water, in metres per second east and south. It parts around stones.
 func _current(x: float, z: float, depth: float, open: float, high: bool) -> Vector2:
-	var bend := _terrain.stream_center(z - 0.5) - _terrain.stream_center(z + 0.5)
+	var bend := _course.center(z - 0.5) - _course.center(z + 0.5)
 	var flow := Vector2(bend, -1.0) * lerpf(0.15, 1.25, smoothstep(0.0, 0.4, depth))
 	if high:
 		return flow
@@ -167,7 +166,7 @@ func _current(x: float, z: float, depth: float, open: float, high: bool) -> Vect
 
 
 func _brook_level(z: float) -> float:
-	return _terrain.height_at(_terrain.stream_center(z), z) + 0.35
+	return _terrain.height_at(_course.center(z), z) + 0.35
 
 
 ## Flat water from south to north. Vertex colors tell the shader about the river:
@@ -183,9 +182,9 @@ func _strip(from: float, to: float, high: bool) -> ArrayMesh:
 	var rows := maxi(ceili((from - to) / STEP), 1)
 	for row in rows + 1:
 		var z := lerpf(from, to, row / float(rows))
-		var center := _terrain.stream_center(z)
-		var level := _brook_level(z) if high else _terrain.stream_level(z)
-		var half := 3.0 if high else _half_width(z)
+		var center := _course.center(z)
+		var level := _brook_level(z) if high else _course.level(z)
+		var half := RiverCourse.HALF_WIDTH if high else _course.half_width(z)
 		for column in COLUMNS + 1:
 			var across := lerpf(-half, half, column / float(COLUMNS))
 			var x := center + across
@@ -199,13 +198,13 @@ func _strip(from: float, to: float, high: bool) -> ArrayMesh:
 					var behind := stone.y - z
 					if behind > 0.0 and behind < 2.5:
 						foam = maxf(foam, (1.0 - behind / 2.5) * 0.7 * (1.0 - smoothstep(0.0, stone.z * 0.7 + 0.2, absf(x - stone.x))))
-			var open := 0.0 if high else 1.0 - smoothstep(4.0, 9.0, Vector2(x, z).distance_to(_terrain.pool))
+			var open := 0.0 if high or _course.pool_radius <= 0.0 else 1.0 - smoothstep(_course.pool_radius - 0.5, _course.pool_radius + 4.5, Vector2(x, z).distance_to(_course.pool))
 			var current := _current(x, z, depth, open, high)
 			points.append(Vector3(x, level, z))
 			normals.append(Vector3.UP)
 			colors.append(Color(clampf(depth, 0.0, 1.0), foam, open, clampf(-current.y / TOP_CURRENT, 0.0, 1.0)))
 			uvs.append(Vector2(across, from - z))
-			uv2s.append(Vector2(100.0 if high else Vector2(x, z).distance_to(Vector2(_impact.x, _impact.z)), current.x))
+			uv2s.append(Vector2(100.0 if high or not _course.has_source_fall else Vector2(x, z).distance_to(Vector2(_impact.x, _impact.z)), current.x))
 	_add_grid(indices, rows, COLUMNS)
 	return _mesh(points, normals, colors, uvs, uv2s, indices)
 

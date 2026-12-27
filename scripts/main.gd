@@ -1,26 +1,59 @@
 extends Node3D
 ## Starts the game: puts the player on the map and passes on keyboard and mouse input.
 
+## Maps to choose from in the Tab menu.
+const MAPS: Dictionary[String, String] = {
+	"Valley": "res://maps/valley/valley.tscn",
+	"Test moor": "res://maps/moor/moor.tscn",
+}
+
+var _changing_map: bool = false
+
 @onready var _player: Player = $Player
 @onready var _camera: FollowCamera = $FollowCamera
-@onready var _map: Node3D = $Map
+@onready var _map: GameMap = $Map
 @onready var _atmosphere: Atmosphere = $Atmosphere
 @onready var _panel: LookPanel = $Hud/LookPanel
 @onready var _controls: Label = $Hud/Controls
+@onready var _loading: Label = $Hud/Loading
 
 
 func _ready() -> void:
 	GameInput.ensure_actions()
-	var spawn: Marker3D = _map.get_node("SpawnPoint")
-	_player.place_at(spawn.global_position)
+	_enter_map()
 	_camera.follow(_player)
+	_panel.map_chosen.connect(change_map)
 	_panel.remember_defaults(_atmosphere)
 	_atmosphere.start()
-	_panel.build()
+	_panel.build(MAPS.keys())
 	_panel.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# Let the view speak for itself after a while.
 	create_tween().tween_property(_controls, "modulate:a", 0.0, 2.0).set_delay(12.0)
+
+
+## Swaps the map for another one and puts the player at its start.
+func change_map(title: String) -> void:
+	if _changing_map or _map.scene_file_path == MAPS[title]:
+		return
+	_changing_map = true
+	_loading.show()
+	# Let the word "Loading" appear before the game is busy building.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	remove_child(_map)
+	_map.queue_free()
+	_map = (load(MAPS[title]) as PackedScene).instantiate()
+	_map.name = "Map"
+	add_child(_map)
+	_enter_map()
+	_atmosphere.set_quality(_atmosphere.quality) # The new map's grass and water follow it too.
+	_loading.hide()
+	_changing_map = false
+
+
+func _enter_map() -> void:
+	_player.place_at((_map.get_node("SpawnPoint") as Marker3D).global_position)
 
 
 func _process(delta: float) -> void:

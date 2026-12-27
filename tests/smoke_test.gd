@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays the game automatically and checks that moving, running, jumping and the
 ## valley walls work. Exit code 0 means everything passed.
-## Add `-- moving`, `-- weather`, `-- walls_a` or `-- walls_b` to run one part, so parts can run side by side.
+## Add `-- moving`, `-- weather`, `-- maps`, `-- walls_a` or `-- walls_b` to run one part, so parts can run side by side.
 
 var _failures: int = 0
 
@@ -23,6 +23,8 @@ func _run() -> void:
 		await _test_water(main, player)
 	if parts.is_empty() or parts.has("weather"):
 		await _test_weather(main.get_node("Atmosphere"))
+	if parts.is_empty() or parts.has("maps"):
+		await _test_maps(main, player)
 	var directions: Array[int] = []
 	if parts.is_empty() or parts.has("walls_a"):
 		directions.append_array([0, 1, 2, 3])
@@ -149,7 +151,7 @@ func _test_water(main: Node, player: CharacterBody3D) -> void:
 	await _frames(120)
 	_check("no ripples on dry land", ripples.get("rings_made") == before)
 	var spawn: Vector3 = player.get("spawn_position")
-	var x: float = land.call("stream_center", 0.0)
+	var x: float = land.get("river").call("center", 0.0)
 	player.call("place_at", Vector3(x, float(land.call("height_at", x, 0.0)) + 0.1, 0.0))
 	await _frames(150)
 	var still := int(ripples.get("rings_made")) - before
@@ -191,7 +193,44 @@ func _test_mirror(main: Node, mirror: SubViewport) -> void:
 	camera.rotation_degrees = tilt
 
 
-## Run and jump at the walls in eight directions, then at the waterfall (8): nobody should get out.
+## The Tab menu can swap maps, and the plain test map made from the kit holds together too.
+func _test_maps(main: Node, player: CharacterBody3D) -> void:
+	await main.call("change_map", "Test moor")
+	await _frames(60)
+	var map: Node = main.get_node("Map")
+	var land: RefCounted = map.get("terrain")
+	_check("the map changes", map.scene_file_path.ends_with("moor.tscn"))
+	_check("the player stands on the new map", player.is_on_floor())
+	var grown: Node = map.get_node("Foliage")
+	_check("trees and rocks found places", grown.get("trees").size() == int(map.get("tree_count")) and grown.get("rocks").size() == int(map.get("rock_count")))
+	var ripples: Node = main.find_child("Ripples", true, false)
+	var spawn: Vector3 = player.get("spawn_position")
+	var x: float = land.get("river").call("center", 0.0)
+	player.call("place_at", Vector3(x, float(land.call("height_at", x, 0.0)) + 0.1, 0.0))
+	await _frames(150)
+	_check("its river answers to someone wading", int(ripples.get("rings_made")) >= 2)
+	main.set_physics_process(false)
+	player.set("wants_run", true)
+	for direction in 8:
+		player.call("place_at", spawn)
+		player.set("move_direction", Vector3.FORWARD.rotated(Vector3.UP, direction * TAU / 8.0))
+		for frame in 900:
+			if frame % 40 == 0:
+				player.call("request_jump")
+			await physics_frame
+		var spot := player.global_position
+		var inside: bool = float(land.call("edge_distance", spot.x, spot.z)) < 1.0 and float(land.call("from_drop", spot.x, spot.z)) > 1.0
+		_check("the moor holds, direction %d (height %.1f)" % [direction, spot.y], inside)
+	player.set("wants_run", false)
+	player.set("move_direction", Vector3.ZERO)
+	main.set_physics_process(true)
+	await main.call("change_map", "Valley")
+	await _frames(60)
+	_check("the valley comes back", main.get_node("Map").scene_file_path.ends_with("valley.tscn") and player.is_on_floor())
+
+
+## Run and jump at the walls in eight directions,
+## then at the waterfall (8): nobody should get out.
 func _test_walls(main: Node, player: CharacterBody3D, directions: Array[int]) -> void:
 	if directions.is_empty():
 		return
@@ -203,7 +242,7 @@ func _test_walls(main: Node, player: CharacterBody3D, directions: Array[int]) ->
 		player.call("place_at", spawn)
 		player.set("move_direction", Vector3.FORWARD.rotated(Vector3.UP, direction * TAU / 8.0))
 		if direction == 8:
-			var pool: Vector2 = (map.get("terrain") as RefCounted).get("pool")
+			var pool: Vector2 = map.get("terrain").get("river").get("pool")
 			var beside := Vector3(pool.x + 1.0, 1.0, pool.y - 9.0)
 			player.call("place_at", beside)
 			player.set("move_direction", Vector3(0.0, 0.0, 1.0))
@@ -214,7 +253,7 @@ func _test_walls(main: Node, player: CharacterBody3D, directions: Array[int]) ->
 		var spot := player.global_position
 		var land: RefCounted = map.get("terrain")
 		var edge: float = land.call("edge_distance", spot.x, spot.z)
-		var inside: bool = edge < 1.1 and spot.z > float(land.call("cliff_line", spot.x)) + 1.0
+		var inside: bool = edge < 1.1 and float(land.call("from_drop", spot.x, spot.z)) > 1.0
 		_check("walls hold, direction %d (edge %.2f, height %.1f)" % [direction, edge, spot.y], inside)
 		# The decorative rock has no effect on people, so it must not cover the character's chest.
 		var chest := spot + Vector3.UP * 1.2

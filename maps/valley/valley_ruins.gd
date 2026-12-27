@@ -17,10 +17,10 @@ var _rune: ShaderMaterial
 func build(terrain: ValleyTerrain, map: ValleyMap) -> void:
 	_terrain = terrain
 	_random.seed = map.map_seed + 5
-	_stone = PaintKit.paint(map.stone_color)
-	_rune = PaintKit.glowing(map.rune_color.lerp(Color(0.0, 0.8, 0.9), 0.5), 8.0)
+	_stone = PaintKit.paint(map.colors.stone_color)
+	_rune = PaintKit.glowing(map.colors.rune_color.lerp(Color(0.0, 0.8, 0.9), 0.5), 8.0)
 	_rune.set_shader_parameter(&"glow_up_close", 0.2)
-	_build_circle(map.rune_color)
+	_build_circle(map.colors.rune_color)
 	_build_arch()
 	_build_overlook()
 	_build_tower(map)
@@ -106,20 +106,15 @@ func _build_arch() -> void:
 		PaintKit.add_block(self, Vector3.ONE * _random.randf_range(0.6, 1.3), Transform3D(turn, place + Vector3.UP * 0.2), _stone, _random)
 
 
-## Broken pillars and low wall along the cliff, with an unseen barrier so nobody falls.
+## Broken pillars and low wall along the cliff.
 func _build_overlook() -> void:
-	var barrier := StaticBody3D.new()
-	add_child(barrier)
 	var x := -78.0
 	while x < 78.0:
 		var from := Vector3(x, 0.0, _terrain.cliff_line(x) + 1.6)
 		var to := Vector3(x + 4.0, 0.0, _terrain.cliff_line(x + 4.0) + 1.6)
-		var shape := BoxShape3D.new()
-		shape.size = Vector3(from.distance_to(to) + 0.6, 120.0, 0.6)
 		var turn := Basis(Vector3.UP, -atan2(to.z - from.z, to.x - from.x))
-		PaintKit.add_shape(barrier, shape, Transform3D(turn, (from + to) * 0.5))
 		var on_meadow := _terrain.edge_distance(x, from.z) < 0.95
-		var in_stream := absf(x + 2.0 - _terrain.stream_center(from.z)) < 5.0
+		var in_stream := absf(x + 2.0 - _terrain.river.center(from.z)) < 5.0
 		if on_meadow and not in_stream:
 			var middle := (from + to) * 0.5
 			var ground := _ground(middle.x, middle.z + 0.9)
@@ -140,8 +135,8 @@ func _build_overlook() -> void:
 
 
 func _build_tower(map: ValleyMap) -> void:
-	var look := PaintKit.paint(map.far_stone_color)
-	var glow := PaintKit.glowing(map.rune_color.lerp(Color(0.0, 0.8, 0.9), 0.5), 8.0)
+	var look := PaintKit.paint(map.colors.far_stone_color)
+	var glow := PaintKit.glowing(map.colors.rune_color.lerp(Color(0.0, 0.8, 0.9), 0.5), 8.0)
 	var tower := Node3D.new()
 	tower.position = Vector3(TOWER.x, ValleyTerrain.LOWLAND - 10.0, TOWER.z)
 	add_child(tower)
