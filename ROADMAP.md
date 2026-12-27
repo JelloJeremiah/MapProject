@@ -12,7 +12,7 @@ Update it at the end of every session: tick what is done, note what the owner sa
 - The owner said the river looked like a flat floor and ignored the player. It was rebuilt: see-through water, visible currents, and rings, wakes and splashes around characters. Awaiting the owner's test.
 - The owner prefers to open the game and look, rather than be sent pictures.
 - The owner has not yet given a verdict on how the ranger looks and moves.
-- Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with the cliffs built: and new river built: Low 279, Medium 132, High 75 frames per second, High 77 to 80 in fog, rain, storm and snow, and High 74 standing in the river. Keep High above 60.
+- Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with the cliffs and new river built: Low 279, Medium 132, High 75 frames per second, High 77 to 80 in fog, rain, storm and snow, and High 74 standing in the river. Keep High above 60.
 - Not yet tried on any other computer.
 
 ## Start here in a new chat
