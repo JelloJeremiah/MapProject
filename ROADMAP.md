@@ -17,6 +17,9 @@ Update it at the end of every session: tick what is done, note what the owner sa
 - The owner has not yet given a verdict on how the ranger looks and moves.
 - Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with undergrowth: Low 244, Medium 107, High 70 frames per second, High 68 to 74 in weather, and High 71 in the river (measured with the game closed). High was 61 before; shadow detail on High was halved (atlas 8192 to 4096, reach 200 to 160 m) to pay for the plants. Keep High above 60.
 - Not yet tried on any other computer.
+- Characters came forward again at the owner's request: the ranger is only a placeholder, and the table's own characters should be built from their anime art. The first is Jericho, a player character: a jaded, sarcastic, witty gunslinger from a low sci-fi world, in the spirit of FF7 (not space, not steampunk, not fantasy). Must keep: rusty copper hair, eyepatch, embroidered scarf. His outfit is free.
+- Jericho's first version is modeled in Blender 5.3 by `art/characters/jericho/make_jericho.py` (see `preview.png`), on the shared skeleton. Awaiting the owner's verdict on his look. Not in the game yet: next come export, painting with `PaintKit`, the existing animations, a swaying scarf and blinking. He has about 84,000 triangles, so measure speed when he goes in.
+- The owner rejected a VRoid Studio version. Blender guides (`blender-*` skills) are installed on the owner's computer, not in this project.
 
 ## Start here in a new chat
 The owner decided on 27 December 2026 to build things that serve every map, not only the valley. Do not fine-tune the valley unless something is broken.
