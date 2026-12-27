@@ -75,5 +75,5 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - Rain and snow fall through tree canopies and the arch
 - Reflections leave out grass, pebbles, spray and falling weather, and are off on Low. The brook above the waterfall and the far lakes only mirror the sky color
 - Sun shafts are not drawn over the river, because its water is drawn after the paint pass
-- The stream does not freeze in snow, and storms are silent until group 4 (sound)
+- The stream does not freeze in snow, and storms are silent until sound is added
 - On Low quality there are no fog banks, only thicker haze

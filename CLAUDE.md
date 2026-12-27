@@ -6,13 +6,21 @@ Read `SPEC.md` for the full spec and `ROADMAP.md` for the current status and nex
 This is a beautiful visual aid for a TTRPG the table runs itself, more than a game. Looks, atmosphere and animation come first; tight controls and game mechanics come second. Movement should be slow and scenic, but not sluggish. Maps should look vast even when the play area is modest.
 
 ## Current milestone
-The owner asked for world and graphics work next, in the order given in `ROADMAP.md`, before more character work.
+The owner wants work that serves every map, not only the valley, in the order given in `ROADMAP.md`, before more character work.
 
 **Milestone 1: Walk around.** Style chosen by the owner: painterly (soft color bands, thin outlines, brushed surfaces, rich atmosphere). Steps, each tested by the owner before the next:
 1. Moving around (done; owner asked for a slower pace)
 2. Beauty test: painterly look, vast scenery, moods, look menu, Low/Medium/High (done; owner approved it and chose to stay with Godot)
 3. The character: Quaternius hooded ranger (built, awaiting the owner's test)
-4. Hidden combat grid data for the map (walkable, height, cover), from `ValleyTerrain.height_at` and `can_stand`
+4. Hidden combat grid data for the map (walkable, height, cover), from `MapLand.height_at` and `can_stand`
+
+## The map kit
+- `scripts/map_kit/` builds any map. A map is a folder with a `GameMap` (settings, landmarks) and a `MapLand` (the shape of the land). `maps/moor` is the smallest example to copy.
+- `MapLand` answers the questions everything else asks: `height_at`, `edge_distance`, `from_drop`, `wall_at`, `from_water`, `color_at`. Builders must ask these and never name a particular map.
+- `GameMap._ready` sets the order: ground, lakes, river, cliffs, landmarks, foliage, undergrowth. Maps fill in `_make_land`, `_lay_cliffs` and `_build_landmarks`.
+- `RiverCourse` says where a river runs, `keep_clear` keeps growth off places, `add_fence` stops falls, and `MapColors` (.tres) holds a map's colors.
+- To list a new map in the Tab menu, add it to `MAPS` in `scripts/main.gd`.
+- Before changing the kit, record the valley with `map_compare.gd`, and check it afterward.
 
 ## How the look works
 - `scripts/atmosphere.gd` applies a `Mood` (`moods/*.tres`) plus the look sliders and graphics quality. It is separate from maps, so any mood works on any map.
@@ -21,8 +29,8 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - `shaders/weather.gdshaderinc` holds the shared wet and snowy look. New surface shaders should include it.
 - `scripts/paint_kit.gd` makes painted materials and simple shapes. Use it for everything in the world.
 - `shaders/paint_light.gdshaderinc` is the shared lighting. `finish.gdshader` is the full-screen paint and outline pass. ROUGHNESS 0 marks things that get no inner outlines (grass, leaves, water).
-- `maps/valley/valley_cliffs.gd` lays rocky faces and ivy over the smooth valley walls. They are for looks: people collide with the smooth land, and only the camera collides with the rock (physics layer 2). The `crag` setting in `paint_surface.gdshaderinc` paints the cracks, layers and moss.
-- `maps/valley/valley_water.gd` builds the brook, waterfall, pool, stream and northern fall. `ValleyTerrain` decides where they run (`stream_center`, `pool`, `fall_foot`). Vertex colors tell `river.gdshader` about depth, foam, the pool and the current. The river is see-through and drawn after the paint pass. `water.gdshader` is only for the far lakes.
+- `map_kit/map_cliffs.gd` lays rocky faces and ivy over smooth walls and drops. They are for looks: people collide with the smooth land, and only the camera collides with the rock (physics layer 2). The `crag` setting in `paint_surface.gdshaderinc` paints the cracks, layers and moss.
+- `map_kit/map_river.gd` builds the brook, waterfall, pool, stream and end fall. The map's `RiverCourse` decides where they run. Vertex colors tell `river.gdshader` about depth, foam, the pool and the current. The river is see-through and drawn after the paint pass. `water.gdshader` is only for the far lakes.
 - `scripts/water_ripples.gd` makes rings (standing), a bow wave with a V-shaped wake (moving) and splashes for anyone in the group `wades`. It records each path, and `bow_waves` in `river.gdshader` draws the crest along its outer edge.
 - `scripts/water_mirror.gd` draws the river's reflections with a second, mirrored camera. Put new small or full-screen effects on layer `WaterMirror.UNREFLECTED`, or they are drawn twice. The ground has a second copy, cut off at the water, on `ONLY_REFLECTED`.
 - Bloom: a mood's `glow` is its strength and `glow_start` how bright a thing must be. Use `PaintKit.glowing` for things that should bloom. Bloom grows with size on screen, so give anything players can walk up to a low `glow_up_close` and a `halo.gdshader` sprite (see `valley_ruins.gd`), and check it from near and far.
@@ -30,7 +38,7 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - Color grading: a mood's `grade_shadows`, `grade_middle` and `grade_lights`, where middle gray changes nothing.
 - The body of `paint.gdshader` is in `paint_surface.gdshaderinc`.
 - Grass and flowers bend by `grass_press` (set in `Atmosphere.press_grass`): where feet last touched the ground and how hard. Plants lean from their root, so they never stretch.
-- `maps/valley/valley_undergrowth.gd` places bushes, ferns, flowers, mushrooms and logs around the trees and rocks from `ValleyFoliage`. Logs are made in code and solid; everything else is drawn in patches by `undergrowth.gdshader`. The pack's vertex colors are baked shading, so each plant's tint travels as custom data instead.
+- `map_kit/map_undergrowth.gd` places bushes, ferns, flowers, mushrooms and logs around the trees and rocks from `MapFoliage`. Logs are made in code and solid; everything else is drawn in patches by `undergrowth.gdshader`. The pack's vertex colors are baked shading, so each plant's tint travels as custom data instead.
 - `assets/nature/` is the whole downloaded pack, ignored by Git and Godot. Add pieces to the lists in `tools/import_nature.gd` and run it to copy them in.
 - `art/brush.png` is made by `tools/make_brush_texture.gd`.
 ## Characters
@@ -43,7 +51,7 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - Godot: `.\Godot\Godot_v4.8-stable_win64_console.exe` (not in Git)
 - Import after adding files or classes: `<godot> --headless --path . --import`
 - Smoke test: `<godot> --headless --path . --fixed-fps 60 --quit-after 40000 -s res://tests/smoke_test.gd` (exit code 0 = pass)
-- The smoke test splits into parts that can run side by side: add `-- moving`, `-- weather`, `-- walls_a` or `-- walls_b`
+- The smoke test splits into parts that can run side by side: add `-- moving`, `-- weather`, `-- maps`, `-- walls_a` or `-- walls_b`
 - Weather pictures to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/weather_pictures.gd` (add `-- w3 w5` for only some)
 - Screenshots to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/screenshots.gd` (add `-- 2 6` for only some)
 - Character close-ups to `test_output/`: `<godot> --path . --quit-after 2000 -s res://tests/character_pictures.gd`
@@ -51,6 +59,8 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - Night glow from near, middle and far, and the moon, on one sheet (`test_output/small/glow.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/glow_pictures.gd`
 - Grass and flowers underfoot, on one sheet (`test_output/small/grass.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/grass_pictures.gd`
 - Undergrowth on one sheet (`test_output/small/undergrowth.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/undergrowth_pictures.gd`
+- Prove a map did not change: `<godot> --path . -s res://tests/map_compare.gd -- save valley` before the work, `-- check valley` after
+- The test moor to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/moor_pictures.gd`
 - Speed at each quality (run alone): `<godot> --path . --quit-after 20000 -s res://tests/speed.gd` (add `-- river` for only the river)
 
 ## Saving context (the owner asked for this)
