@@ -11,6 +11,9 @@ render_mode cull_disabled, depth_draw_never;
 global uniform vec3 water_sheen;
 
 const int RINGS = 32; // Same as WaterRipples.RINGS.
+const int WAKES = 6; // Same as WaterRipples.WAKES.
+const int TRAIL = 16; // Same as WaterRipples.TRAIL.
+const float WAKE_LIFE = 2.1;
 const float TOP_CURRENT = 2.0; // Same as ValleyWater.TOP_CURRENT.
 const float CYCLE = 1.6; // Seconds before a carried pattern starts afresh.
 
@@ -26,6 +29,8 @@ uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform vec4 rings[RINGS];
 uniform float now = 0.0;
 uniform float ring_life = 2.6;
+// The path of each moving character, newest point first: place x and z, moment, strength.
+uniform vec4 trails[WAKES * TRAIL];
 
 varying vec3 world_position;
 
@@ -70,6 +75,57 @@ vec3 character_rings(vec2 at, vec2 current) {
 	return total;
 }
 
+// Water pushed aside by moving characters. The crest stands just ahead of them and spreads
+// away from the path they took, which makes a bow wave with a V behind it that follows turns.
+// Returns slope (xy), crest (z) and churned water along the path (w).
+vec4 bow_waves(vec2 at, vec2 current) {
+	vec4 total = vec4(0.0);
+	for (int w = 0; w < WAKES; w++) {
+		vec4 head = trails[w * TRAIL];
+		if (now - head.z > WAKE_LIFE || distance(at, head.xy) > 15.0) {
+			continue;
+		}
+		// Only the outer edge of all the water pushed so far has a crest, so look for that edge.
+		float edge = 1e6;
+		vec4 nearest = vec4(0.0); // Way outward, age, strength.
+		for (int i = 0; i < TRAIL - 1; i++) {
+			vec4 a = trails[w * TRAIL + i];
+			vec4 b = trails[w * TRAIL + i + 1];
+			if (a.w <= 0.0 || b.w <= 0.0 || now - a.z > WAKE_LIFE) {
+				continue;
+			}
+			vec2 from = a.xy + current * (now - a.z) * 0.4;
+			vec2 to = b.xy + current * (now - b.z) * 0.4;
+			vec2 path = to - from;
+			float along = clamp(dot(at - from, path) / max(dot(path, path), 0.0001), 0.0, 1.0);
+			vec2 away = at - from - path * along;
+			float age = now - mix(a.z, b.z, along);
+			float push = mix(a.w, b.w, along);
+			float fade = clamp(1.0 - age / WAKE_LIFE, 0.0, 1.0);
+			float radius = length(away);
+			float ahead = radius - 0.55 - age * mix(0.6, 1.3, push);
+			if (ahead < edge) {
+				edge = ahead;
+				nearest = vec4(away / max(radius, 0.05), age, push);
+			}
+			total.w = max(total.w, smoothstep(0.45, 0.1, radius) * fade * fade * push);
+		}
+		if (edge > 2.0) {
+			continue;
+		}
+		float bow = exp(-nearest.z * 5.0); // Highest right in front of the character.
+		float fade = clamp(1.0 - nearest.z / WAKE_LIFE, 0.0, 1.0);
+		float width = 0.13 + nearest.z * 0.1 + bow * 0.05;
+		// Steep on the outside, with a long back.
+		float side = edge / (width * (edge > 0.0 ? 1.0 : 1.7));
+		float crest = exp(-side * side) * fade * nearest.w * (0.75 + 0.5 * bow);
+		if (crest > total.z) {
+			total.xyz = vec3(-nearest.xy * side * crest, crest);
+		}
+	}
+	return total;
+}
+
 void fragment() {
 	vec2 at = world_position.xz;
 	vec2 current = vec2(UV2.y, -COLOR.a * TOP_CURRENT);
@@ -99,6 +155,8 @@ void fragment() {
 
 	vec3 wake = character_rings(at, current);
 	slope += wake.xy * 0.8;
+	vec4 bow = bow_waves(at, current);
+	slope = slope * (1.0 - bow.z * 0.6) + bow.xy * 1.3;
 
 	vec3 up = normalize(vec3(-slope.x, 1.0, -slope.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
@@ -133,6 +191,8 @@ void fragment() {
 	foam = max(foam, smoothstep(0.55, 0.9, sin(roll) * fall_rings) * 0.4);
 	foam = max(foam, smoothstep(0.16, 0.05, straight + (specks - 0.5) * 0.18) * 0.6);
 	foam = max(foam, smoothstep(0.35, 0.95, wake.z + (specks - 0.5) * 0.5) * 0.7);
+	foam = max(foam, smoothstep(0.45, 0.95, bow.z + (specks - 0.5) * 2.2) * 0.85);
+	foam = max(foam, smoothstep(0.4, 1.0, bow.w + (specks - 0.5) * 1.3) * 0.45);
 	foam = clamp(foam, 0.0, 1.0);
 
 	float solid = 1.0 - dot(clear, vec3(0.333));
@@ -140,7 +200,7 @@ void fragment() {
 	EMISSION = bed * clear * (1.0 - mirror) * (1.0 - foam * 0.85);
 	EMISSION += water_sheen * mirror * (1.0 + clamp(slope.x + slope.y, -0.5, 0.8)) * (1.0 - foam * 0.6);
 	EMISSION += deep_color * solid * dot(water_sheen, vec3(0.5)) * (1.0 - foam);
-	EMISSION += water_sheen * clamp(wake.z, 0.0, 1.0) * 0.55;
+	EMISSION += water_sheen * clamp(wake.z + bow.z * 0.35, 0.0, 1.0) * 0.55;
 	if (rainfall > 0.0) {
 		float near = 1.0 - smoothstep(10.0, 28.0, length(VERTEX));
 		EMISSION += water_sheen * rain_rings(at * 0.8, TIME) * near * 1.1;

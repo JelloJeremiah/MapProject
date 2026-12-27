@@ -105,9 +105,12 @@ func _test_water(main: Node, player: CharacterBody3D) -> void:
 	_check("gentle rings when standing in the river (%d)" % still, still >= 2 and still <= 5)
 	Input.action_press(&"move_forward")
 	await _frames(60)
+	var wake: int = ripples.call("wake_points")
+	_check("a wake when wading (%d points)" % wake, wake >= 5)
+	_check("no rings trail behind", int(ripples.get("rings_made")) - before - still <= 1)
 	Input.action_release(&"move_forward")
-	var wake := int(ripples.get("rings_made")) - before - still
-	_check("a wake when wading (%d rings)" % wake, wake >= 5)
+	await _frames(180)
+	_check("the wake dies away after stopping", int(ripples.call("wake_points")) == 0)
 	player.call("place_at", spawn)
 	await _frames(30)
 

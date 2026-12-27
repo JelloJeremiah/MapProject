@@ -1,6 +1,6 @@
 extends SceneTree
 ## Measures loading time and frames per second at each graphics quality.
-## Run it on its own: anything else running at the same time skews the numbers.
+## Add `-- river` to measure only the river. Run it on its own: anything else running at the same time skews the numbers.
 
 
 func _initialize() -> void:
@@ -15,11 +15,12 @@ func _run() -> void:
 	root.add_child(main)
 	print("Loading took %.1f s" % ((Time.get_ticks_msec() - began) / 1000.0))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	for level in 3:
+	var only_river := OS.get_cmdline_user_args().has("river")
+	for level in (0 if only_river else 3):
 		main.get_node("Atmosphere").call("set_quality", level)
 		await create_timer(2.5).timeout
 		print("Frames per second, quality %d: %d" % [level, Engine.get_frames_per_second()])
-	for weather in range(1, 5):
+	for weather in range(1, 1 if only_river else 5):
 		main.get_node("Atmosphere").call("set_weather", weather, true)
 		await create_timer(2.5).timeout
 		print("Frames per second, High with weather %d: %d" % [weather, Engine.get_frames_per_second()])
@@ -31,7 +32,12 @@ func _run() -> void:
 	(main.get_node("FollowCamera") as Node3D).rotation_degrees = Vector3(-28.0, 20.0, 0.0)
 	for level in 3:
 		main.get_node("Atmosphere").call("set_quality", level)
-		await create_timer(2.5).timeout
+		# Run back and forth, so the wake is measured too.
+		Input.action_press(&"run")
+		for way: StringName in [&"move_forward", &"move_back", &"move_forward", &"move_back"]:
+			Input.action_press(way)
+			await create_timer(0.65).timeout
+			Input.action_release(way)
 		print("Frames per second in the river, quality %d: %d" % [level, Engine.get_frames_per_second()])
 	main.queue_free()
 	await process_frame

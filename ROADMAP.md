@@ -9,10 +9,10 @@ Update it at the end of every session: tick what is done, note what the owner sa
 - The owner wants the world and graphics improved before more character work, and does not want mechanics such as a free camera for now.
 - Group 1 (weather and living air) is done and approved by the owner. It needed no downloads.
 - Group 2 has begun. The owner found the first cliffs too terraced, so they were reshaped into buttresses and rough chunks. The waterfall, pool and river are built too. All await the owner's test. Undergrowth is next.
-- The owner said the river looked like a flat floor and ignored the player. It was rebuilt: see-through water, visible currents, and rings, wakes and splashes around characters. Awaiting the owner's test.
+- The owner said the river looked like a flat floor and ignored the player. It was rebuilt: see-through water, visible currents, and rings and splashes around characters. The owner mostly likes it, but wanted moving characters to push a wave ahead of them instead of leaving rings behind. That bow wave is built, awaiting the owner's test.
 - The owner prefers to open the game and look, rather than be sent pictures.
 - The owner has not yet given a verdict on how the ranger looks and moves.
-- Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with the cliffs and new river built: Low 279, Medium 132, High 75 frames per second, High 77 to 80 in fog, rain, storm and snow, and High 74 standing in the river. Keep High above 60.
+- Speed on the owner's laptop (RTX 5060, 2560x1600 full screen) with the cliffs and new river built: Low 279, Medium 132, High 75 frames per second, High 77 to 80 in fog, rain, storm and snow, and High 73 running in the river. Keep High above 60.
 - Not yet tried on any other computer.
 
 ## Start here in a new chat
