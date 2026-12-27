@@ -1,0 +1,79 @@
+# Speed work, 27 December 2026
+
+The goal: let the game run on weaker PCs without making it look worse.
+
+## Results
+
+Frames per second at the valley's starting point, before and after. Higher is better.
+
+| Quality | Before | After | Gain |
+|---|---|---|---|
+| Low | 215 | 249 | 16% |
+| Medium | 91 | 123 | 35% |
+| High | 59 | 92 | 56% |
+
+After the changes, the slowest of four views from the start of each other map (not measured before):
+
+| Map | Low | Medium | High |
+|---|---|---|---|
+| Moor | 304 | 118 | 83 |
+| Sunken grove | 292 | 135 | 92 |
+| Cave | 374 | 160 | 112 |
+
+Measured on a Ryzen 5 3600 with a Radeon RX 5700 XT, at 2560x1440, using Direct3D 12. It has not been tried on a weaker graphics card.
+
+## What changed
+
+### 1. Sun shadows have one fixed softness
+- **Before:** shadows grew blurrier the farther they fell from the thing casting them. This was the biggest single cost: about 4.5 of the 15.4 milliseconds each frame took on High when it was measured.
+- **Now:** all sun shadows are equally soft. In side-by-side pictures, the painted style hid the difference.
+- **Where:** `scenes/atmosphere.tscn`, on the `Sun`: `light_angular_distance` from 0.6 to 0, and `shadow_blur` from 1.3 to 0.9.
+- **Careful:** a blur of 2 looked wrong, because shadows came away from the character's feet.
+
+### 2. Distant grass is simpler
+- **Before:** every blade of grass was three triangles, however far away.
+- **Now:** patches more than about 34 metres away use one triangle per blade, slightly wider at the foot so the grass looks as full.
+- **Where:** `scripts/map_kit/map_foliage.gd`, setting `PLAIN_GRASS_FROM`.
+
+### 3. Grass close to the camera is hidden in a cheaper way
+- **Before:** every dot of grass on screen checked whether it was too close to the camera.
+- **Now:** each tuft checks once, and folds itself away if it is within 1.5 metres.
+- **Where:** `shaders/grass.gdshader`.
+
+### 4. The far forest is split into patches
+- **Before:** the whole forest was one object, so all of it was drawn even when only a corner was in view, and again for shadows and reflections.
+- **Now:** it is split into squares 130 metres wide, and those out of sight are skipped. The trees stand where they did.
+- **Where:** `scripts/map_kit/map_foliage.gd`, setting `FOREST_PATCH`.
+
+Changes 2 to 4 together took High from about 16.9 to 15.4 milliseconds a frame. They were not measured one by one.
+
+## What did not change
+Screen resolution, edge smoothing, reflections, the paint effect, amount of grass, and how far shadows reach are the same at every quality level.
+
+## How it was checked
+- The smoke test, the map checks and the check for steady light while turning all pass.
+- Pictures from before and after were compared at three places in the valley, plus three sunny views comparing only the shadows.
+
+## Known problem: the graphics card sometimes hung
+During testing, the RX 5700 XT stopped answering several times. Every crash seen in the tests was on Medium. The cause is not known. Edge smoothing, reflections and changing the quality were each tested and did not explain it.
+
+It has not happened in the tests since these changes, but that does not prove it is fixed. If the game crashes, start it with `Play safely.bat` and keep `safe_log.txt`.
+
+## If more speed is needed
+Approximate savings on High from what is left:
+
+| Idea | Saves per frame | What it would cost |
+|---|---|---|
+| Less grass | up to 2 ms | Thinner meadows |
+| No paint pass | about 2 ms | Loses the painted look and outlines |
+| No river reflections | about 1.4 ms | Plainer water |
+| Two shadow zones instead of four | about 1.3 ms | Rougher shadows |
+| 2x edge smoothing instead of 4x | about 1 ms | Slightly rougher edges |
+
+To measure again, with nothing else running:
+
+```powershell
+.\Godot_v4.8-stable_win64_console.exe --path . --rendering-driver d3d12 -s res://tests/cost.gd -- quality=2
+```
+
+Use `quality=0` for Low or `quality=1` for Medium. If Godot is in the `Godot` folder, start the command with `.\Godot\` instead.
