@@ -21,6 +21,15 @@ The painted head above is still needed as a starting point for its hair and body
 
 The result is `<work>/h2.blend`, kept as `../jericho_built_face.blend`. The `Face` object has 57 expression settings (blinking, mouth shapes, moods).
 
+## The grown-up version (current)
+
+After step 9, with its `h2.blend` in the work folder:
+
+10. Photograph the front and back: `blender -b --factory-startup -P pencil_1_passes.py -- <work>/h2.blend <work>/sheet_0 0 sheet`, and again with `sheet_180 180 sheet`. Then `python 10_paint_coat_and_scarf.py <work>` paints the coat back and the scarf's gold stitching.
+11. `blender -b --factory-startup -P 11_grown_up_and_painted.py -- -.0865 <work>` gives him a longer, leaner face, narrower eye, smaller head and tidier hair, and puts the painting on.
+
+The result is `<work>/h3.blend`, kept as `../jericho_mature.blend`. The proportions are in the `grown` function, and `HS` is the head size.
+
 ## The pencil and watercolor look
 
 A trial of the Valkyria Chronicles look, to be rebuilt as a Godot shader:

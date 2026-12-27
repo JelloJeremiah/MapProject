@@ -3,7 +3,7 @@ import sys; sys.path.append('D:/ComfyUI-3D/opencv'); import cv2,numpy as np
 W=sys.argv[1]; rg=np.random.default_rng(4); sv=lambda n,a:cv2.imwrite(f'{W}/{n}.png',np.clip(a,0,255).astype('uint8')[...,::-1] if a.shape[2]==3 else np.dstack([np.clip(a[...,2::-1],0,255),a[...,3]]).astype('uint8'))
 def streaks(h,w,s,L): n=rg.normal(size=(h,w)); n=cv2.GaussianBlur(n,(0,0),sigmaX=s,sigmaY=L); return n/n.std()
 # hair: strokes run along the lock (down the picture), dark at the tip
-h=np.ones((512,256,3))*np.array((146,69,54.)); a=streaks(512,256,5,90); b=streaks(512,256,1.6,60); h*=(1+.10*a+.05*b)[...,None]; d=np.clip((streaks(512,256,3,50)-1.25)*1.3,0,1); h=h*(1-.55*d[...,None])+np.array((70,30,28.))*.55*d[...,None]
+h=np.ones((512,256,3))*np.array((158,84,66.)); a=streaks(512,256,5,90); b=streaks(512,256,1.6,60); h*=(1+.10*a+.05*b)[...,None]; d=np.clip((streaks(512,256,3,50)-1.25)*1.3,0,1); h=h*(1-.36*d[...,None])+np.array((70,30,28.))*.36*d[...,None]
 g=np.linspace(0,1,512)[:,None,None]; h*=1.05-.38*np.clip((g-.55)/.45,0,1)**1.5; sv('lock',h)
 # headband: u goes round the head (0.5 = front, his left is u>.5), v up
 H,Wd=256,2048; e=np.ones((H,Wd,3))*np.array((82,122,96.)); u=np.linspace(0,1,Wd)[None]; v=np.linspace(1,0,H)[:,None]
