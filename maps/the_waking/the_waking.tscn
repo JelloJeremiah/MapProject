@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://maps/the_waking/the_waking.gd" id="1"]
+[ext_resource type="Resource" path="res://maps/the_waking/the_waking_colors.tres" id="2"]
+[ext_resource type="Resource" path="res://maps/the_waking/the_waking_air.tres" id="3"]
+
+[node name="TheWaking" type="Node3D"]
+script = ExtResource("1")
+map_seed = 13
+colors = ExtResource("2")
+surroundings = ExtResource("3")
+tree_count = 0
+rock_count = 12
+far_tree_count = 0
+grass_tufts = 14000
+bush_count = 0
+fern_count = 0
+wildflower_count = 0
+mushroom_count = 0
+log_count = 0
+cliff_ruggedness = 1.6
+moss_amount = 0.55
+hanging_plants = 0.0
+
+[node name="SpawnPoint" type="Marker3D" parent="."]
+position = Vector3(0, 0, 33)
