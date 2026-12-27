@@ -1,11 +1,13 @@
 # 3D Tabletop
 
-Read `SPEC.md` for the full spec. The owner does not code: explain in plain language with exact clicks.
+Read `SPEC.md` for the full spec and `ROADMAP.md` for the current status and next steps. Update `ROADMAP.md` before a session ends. The owner does not code: explain in plain language with exact clicks.
 
 ## Guiding goal (from the owner)
 This is a beautiful visual aid for a TTRPG the table runs itself, more than a game. Looks, atmosphere and animation come first; tight controls and game mechanics come second. Movement should be slow and scenic, but not sluggish. Maps should look vast even when the play area is modest.
 
 ## Current milestone
+The owner asked for world and graphics work next, in the order given in `ROADMAP.md`, before more character work.
+
 **Milestone 1: Walk around.** Style chosen by the owner: painterly (soft color bands, thin outlines, brushed surfaces, rich atmosphere). Steps, each tested by the owner before the next:
 1. Moving around (done; owner asked for a slower pace)
 2. Beauty test: painterly look, vast scenery, moods, look menu, Low/Medium/High (done; owner approved it and chose to stay with Godot)
