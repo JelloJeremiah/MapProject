@@ -4,6 +4,9 @@ extends Node3D
 
 enum Quality { LOW, MEDIUM, HIGH }
 
+## How far toward the sun, in metres, to look for things that cast shadows. Too short, and the shadow of a
+## tall cliff comes and goes as the camera turns. Check with tests/turning.gd.
+const SHADOW_REACH: float = 100.0
 const MOODS: Array[Mood] = [
 	preload("res://moods/golden_hour.tres"),
 	preload("res://moods/clear_morning.tres"),
@@ -128,6 +131,8 @@ func _ready() -> void:
 	_mirror_sun.directional_shadow_max_distance = 45.0 # Reflected shadows farther off are too faint to miss.
 	add_child(_mirror_sun)
 	_sun.layers = WaterMirror.UNREFLECTED
+	_sun.directional_shadow_pancake_size = SHADOW_REACH
+	_mirror_sun.directional_shadow_pancake_size = SHADOW_REACH
 	_effects = WeatherEffects.new()
 	add_child(_effects)
 	_life = AirLife.new()

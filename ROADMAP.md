@@ -41,6 +41,7 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - [x] Reusable torches, campfires, lanterns, crystals and shafts of light with flicker and drifting sparks, and a limit on how many cast shadows
 - [x] Cave ceilings with stalactites, a plain test cave, and a sheltered sunken grove
 - [x] For other people's Claude Code: a `new-map` guide, a map starter, a checker, a picture sheet and a `README.md`. Tried in a fresh copy: the sunken grove was made there by following the guide
+- [x] Owner's report: the light jumped when the camera turned. Cliff shadows now stay put (`SHADOW_REACH`), checked by `tests/turning.gd`
 
 ### 3. A library of pieces
 - [ ] Walls, arches, pillars, stairs and floors with the same scale, paint and solidity, and settings for moss, ivy, carvings and wear. Take the arch, blocks and pillars from `valley_ruins.gd`
@@ -66,6 +67,7 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - Characters: female ranger, peasants, more outfit colors, feet that follow slopes, less foot slip when walking
 
 ## Known rough spots
+- The sunken grove runs slower on High than the other maps (56 frames per second at worst, from 79) since cliff shadows are always drawn
 - The kit's rivers always run from south to north, and there is only one per map. Still ponds and lakes that characters can wade in are not possible yet
 - The kit builds landscapes and caves. Built rooms and halls need step 3
 - The project is not online yet, so others can only get it as a copied folder. It has only been tried on the owner's Windows computer
