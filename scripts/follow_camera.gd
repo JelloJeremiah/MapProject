@@ -34,6 +34,7 @@ func to_world_direction(input: Vector2) -> Vector3:
 
 func _ready() -> void:
 	top_level = true
+	collision_mask = 1 | 2 # 2 is rock that only the camera bumps into, such as cliff ledges.
 	rotation_degrees.x = -12.0
 	spring_length = distance
 

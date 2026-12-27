@@ -15,10 +15,20 @@ extends Node3D
 ## More tufts look lusher but need a stronger graphics card.
 @export_range(0, 150000, 1000) var grass_tufts: int = 80000
 
+@export_group("Cliff walls")
+## 0 is nearly smooth rock, 1 is craggy, 2 is wild.
+@export_range(0.0, 2.0, 0.05) var cliff_ruggedness: float = 1.0
+## How much moss grows on the rock.
+@export_range(0.0, 1.0, 0.05) var moss_amount: float = 0.5
+## How much ivy hangs from the ledges. 0 means none.
+@export_range(0.0, 2.0, 0.05) var hanging_plants: float = 1.0
+
 @export_group("Colors")
 @export var grass_color: Color = Color("6f9a4a")
 @export var dry_grass_color: Color = Color("b9a855")
 @export var cliff_color: Color = Color("86706c")
+@export var moss_color: Color = Color("6b8040")
+@export var ivy_color: Color = Color("4f7d42")
 @export var leaf_colors: Array[Color] = [Color("5f8f4a"), Color("c98a3a"), Color("b9543a"), Color("7fa04a")]
 @export var pine_color: Color = Color("3f6650")
 @export var trunk_color: Color = Color("5e4338")
@@ -40,6 +50,10 @@ func _ready() -> void:
 	terrain.floor_bumps = floor_bumps
 	_build_land()
 	_build_water()
+	var cliffs := ValleyCliffs.new()
+	cliffs.name = "Cliffs"
+	add_child(cliffs)
+	cliffs.build(terrain, self)
 	var ruins := ValleyRuins.new()
 	ruins.name = "Ruins"
 	add_child(ruins)

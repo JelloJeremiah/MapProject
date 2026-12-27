@@ -18,6 +18,9 @@ uniform float picture_brightness = 1.0;
 uniform float picture_lift = 1.0; // Below 1 brightens dark parts more than light parts.
 uniform bool strokes_follow_uv = false;
 uniform float snow_catch = 0.0; // Extra snow on things such as pine branches.
+uniform float crag = 0.0; // Cracked, layered, mossy rock. UV must be metres along and up the face.
+uniform vec3 moss_color : source_color = vec3(0.4, 0.5, 0.25);
+uniform float moss_amount = 0.5;
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
@@ -33,6 +36,30 @@ float strokes(vec3 position, vec3 weights) {
 	return texture(brush, position.zy).r * weights.x
 			+ texture(brush, position.xz).r * weights.y
 			+ texture(brush, position.xy).r * weights.z;
+}
+
+// Splits a rock face into rough blocks. Returns distance to the nearest crack and a random tone per block.
+vec2 rock_blocks(vec2 at) {
+	vec2 cell = floor(at);
+	vec2 inside = at - cell;
+	float first = 9.0;
+	float second = 9.0;
+	float tone = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 near_cell = vec2(float(x), float(y));
+			vec2 seed = fract(sin(vec2(dot(cell + near_cell, vec2(127.1, 311.7)), dot(cell + near_cell, vec2(269.5, 183.3)))) * 43758.5);
+			float away = length(near_cell + 0.1 + seed * 0.8 - inside);
+			if (away < first) {
+				second = first;
+				first = away;
+				tone = seed.x;
+			} else {
+				second = min(second, away);
+			}
+		}
+	}
+	return vec2(second - first, tone);
 }
 
 void fragment() {
@@ -54,6 +81,23 @@ void fragment() {
 	color *= 1.0 + tone * 0.85 * brush_strength;
 	// Light strokes lean warm and dark strokes lean cool, as a painter would mix them.
 	color *= mix(vec3(1.0), vec3(1.0 + tone * 0.35, 1.0, 1.0 - tone * 0.45), brush_strength);
+	if (crag > 0.0) {
+		float close_up = crag * (1.0 - smoothstep(35.0, 100.0, distance_to_eye));
+		float warp = texture(noise, UV * 0.05).r - 0.5;
+		// Thin layers of warmer and cooler stone.
+		float layers = texture(noise, vec2(UV.x * 0.004, UV.y * 0.09 + warp * 0.25)).r - 0.5;
+		color *= 1.0 + layers * vec3(0.75, 0.55, 0.4) * crag;
+		if (close_up > 0.0) {
+			vec2 blocks = rock_blocks(UV * vec2(0.5, 0.36) + warp * vec2(2.4, 1.8) + tone * 0.12);
+			float crack = 1.0 - smoothstep(0.0, 0.03 + 0.07 * texture(noise, UV * 0.11 + 0.4).r, blocks.x);
+			color *= (1.0 + (blocks.y - 0.5) * 0.22 * close_up) * (1.0 - crack * 0.42 * close_up);
+		}
+		// Moss lies on ledges and creeps down in damp streaks.
+		float damp = texture(noise, vec2(UV.x * 0.05, UV.y * 0.018) + 0.6).r - 0.5;
+		float moss = world_normal.y * 0.75 + damp * 1.5 + tone * 0.6 + moss_amount;
+		moss = smoothstep(0.85, 1.1, moss) * step(0.001, moss_amount);
+		color = mix(color, moss_color * (1.0 + tone * 0.9), moss * 0.85 * crag);
+	}
 	vec3 shine = vec3(0.0);
 	float upward = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float patches = mix(texture(noise, world_position.xz * 0.045).r, texture(noise, world_position.xz * 0.0022).r, far_mix);

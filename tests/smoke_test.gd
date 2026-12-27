@@ -108,6 +108,11 @@ func _test_walls(main: Node, player: CharacterBody3D, directions: Array[int]) ->
 		var edge: float = land.call("edge_distance", spot.x, spot.z)
 		var inside: bool = edge < 1.1 and spot.z > float(land.call("cliff_line", spot.x)) + 1.0
 		_check("walls hold, direction %d (edge %.2f, height %.1f)" % [direction, edge, spot.y], inside)
+		# The decorative rock has no effect on people, so it must not cover the character's chest.
+		var chest := spot + Vector3.UP * 1.2
+		var back: Vector3 = player.get("move_direction") * -3.0
+		var look := PhysicsRayQueryParameters3D.create(chest + back, chest, 2)
+		_check("rock does not swallow the character, direction %d" % direction, player.get_world_3d().direct_space_state.intersect_ray(look).is_empty())
 
 
 ## Typical sideways speed of whichever foot is lowest, as a share of the walking speed.

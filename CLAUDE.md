@@ -21,6 +21,7 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 - `shaders/weather.gdshaderinc` holds the shared wet and snowy look. New surface shaders should include it.
 - `scripts/paint_kit.gd` makes painted materials and simple shapes. Use it for everything in the world.
 - `shaders/paint_light.gdshaderinc` is the shared lighting. `finish.gdshader` is the full-screen paint and outline pass. ROUGHNESS 0 marks things that get no inner outlines (grass, leaves, water).
+- `maps/valley/valley_cliffs.gd` lays rocky faces and ivy over the smooth valley walls. They are for looks: people collide with the smooth land, and only the camera collides with the rock (physics layer 2). The `crag` setting in `paint.gdshader` paints the cracks, layers and moss.
 - `art/brush.png` is made by `tools/make_brush_texture.gd`.
 ## Characters
 - `scripts/character_model.gd` joins a head to an outfit, paints them, and blends animations. It holds 80+ clips by name (for example `Sword_Regular_Combo`, `Idle_Lantern`, `Sitting_Idle`).
@@ -41,10 +42,10 @@ The owner asked for world and graphics work next, in the order given in `ROADMAP
 ## Saving context (the owner asked for this)
 - Build one roadmap item at a time, not a whole group, then stop for the owner to test. Suggest a new chat for the next item.
 - Check pictures using the small copies in `test_output/small/`. Open a full-size picture only when a detail cannot be judged from the small one.
-- Take only the pictures the change affects, and look at each one as few times as possible.
+- The owner opens the game to judge looks. Do not take pictures unless one is needed to catch something broken, and look at each one as few times as possible.
 - Search first, then read only the files or line ranges needed. Do not print whole folders of code.
 - Keep command output short: show failures and results, not full logs.
-- Still run every test. Send the owner two or three full-size pictures at the end without opening them first.
+- Still run every test. Do not send pictures at the end; say where to walk in the game to see the change.
 
 ## Conventions
 - Godot 4.8 standard, GDScript with static typing, text file formats only.
