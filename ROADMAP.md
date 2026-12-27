@@ -67,7 +67,7 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - Characters: female ranger, peasants, more outfit colors, feet that follow slopes, less foot slip when walking
 
 ## Known rough spots
-- A friend's Radeon RX 5700 XT (Windows 11) times out when the game opens. Cause not known. `Play safely.bat` (Direct3D 12, Low, windowed) is the first thing to try; ask whether it worked
+- A friend's Radeon RX 5700 XT (Windows 11) times out when the game opens. Cause not known. `Play safely.bat` (Direct3D 12, Low, windowed) is the first thing to try. It now finds Godot in the main folder too, and on an RX 5700 XT it opened and ran for 300 frames without errors; a longer play is still to be tested
 - The sunken grove runs slower on High than the other maps (56 frames per second at worst, from 79) since cliff shadows are always drawn
 - The kit's rivers always run from south to north, and there is only one per map. Still ponds and lakes that characters can wade in are not possible yet
 - The kit builds landscapes and caves. Built rooms and halls need step 3
