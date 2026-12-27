@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="Surroundings" format=3]
+
+[ext_resource type="Script" path="res://scripts/map_kit/surroundings.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+daylight = 0.6
+own_light_strength = 0.1
+falling = 0.0
+wind = 0.35
+birds = 0.0
+leaves = 0.35
+fireflies = 0.5
+mist = 1.6

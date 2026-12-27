@@ -27,6 +27,7 @@ var grass_area: Rect2
 var _noise := FastNoiseLite.new() # Bumps, tens of metres wide.
 var _broad := FastNoiseLite.new() # Hills, about a kilometre wide.
 var _peaks := FastNoiseLite.new() # Mountain ridges.
+var _bare: Array[Vector3] = [] # x, z and radius.
 var _cleared: Array[Array] = [] # Place, and how far each kind of growth stays away.
 
 
@@ -65,6 +66,12 @@ func from_drop(_x: float, _z: float) -> float:
 ## 0 at the foot of the walls and 1 on top of them.
 func wall_at(_x: float, _z: float) -> float:
 	return 0.0
+
+
+## Height of a cave's roof, or INF under open sky. Let it dip below the top of the walls
+## at the edge, so that no gap shows. Keep it at least 3.5 metres above the ground elsewhere.
+func ceiling_at(_x: float, _z: float) -> float:
+	return INF
 
 
 ## Whether a tree here would spoil a view the map wants to keep open.
@@ -150,11 +157,85 @@ func keep_clear(place: Vector2, trees: float, plants: float, bushes: float = -1.
 	_cleared.append([place, [plants, maxf(plants, bushes), maxf(plants, logs), trees]])
 
 
+## Keeps grass off a place, such as a fire or a floor.
+func keep_bare(place: Vector2, radius: float) -> void:
+	_bare.append(Vector3(place.x, place.y, radius))
+
+
+func is_bare(spot: Vector2) -> bool:
+	for place in _bare:
+		if Vector2(place.x, place.y).distance_squared_to(spot) < place.z * place.z:
+			return true
+	return false
+
+
+## Walks along the line where `question` (such as `edge_distance`) has a value, starting from the
+## middle of the map. Returns the points and, for each, the direction in which the value grows.
+## A line that closes ends where it began. One that leaves the detailed ground stops there.
+func trace(question: Callable, value: float, step: float) -> Array[PackedVector2Array]:
+	var start := Vector2.ZERO
+	var side := signf(question.call(0.0, 0.0) - value)
+	for angle in 8: # The line may not lie in every direction.
+		var way := Vector2.from_angle(PI * 0.5 + angle * TAU / 8.0)
+		start = Vector2.ZERO
+		while _on_ground(start) and signf(question.call(start.x, start.y) - value) == side:
+			start += way * 0.25
+		if _on_ground(start):
+			break
+	if not _on_ground(start):
+		return [PackedVector2Array(), PackedVector2Array()]
+	var line := _follow(question, value, start, step)
+	if line[0][0] != line[0][line[0].size() - 1]:
+		# It ran off the map, so follow the other half too and join them.
+		var back := _follow(question, value, start, -step)
+		for part in 2:
+			back[part].reverse()
+			back[part].resize(back[part].size() - 1)
+			back[part].append_array(line[part])
+		return back
+	return line
+
+
+func _follow(question: Callable, value: float, start: Vector2, step: float) -> Array[PackedVector2Array]:
+	var points := PackedVector2Array()
+	var growing := PackedVector2Array()
+	var spot := start
+	for count in 6000:
+		var way := Vector2.ZERO
+		for nudge in 3: # Settle back onto the line.
+			way = Vector2(
+				question.call(spot.x + 0.1, spot.y) - question.call(spot.x - 0.1, spot.y),
+				question.call(spot.x, spot.y + 0.1) - question.call(spot.x, spot.y - 0.1)) / 0.2
+			if way.is_zero_approx():
+				break
+			spot -= (way * (question.call(spot.x, spot.y) - value) / way.length_squared()).limit_length(absf(step))
+		if way.is_zero_approx() or not _on_ground(spot):
+			break
+		if count > 8 and spot.distance_to(points[0]) < absf(step) * 0.75:
+			points.append(points[0])
+			growing.append(growing[0])
+			break
+		points.append(spot)
+		growing.append(way.normalized())
+		spot += way.normalized().orthogonal() * step
+	return [points, growing]
+
+
+func _on_ground(spot: Vector2) -> bool:
+	return absf(spot.x) < size_x * 0.5 and absf(spot.y) < size_z * 0.5
+
+
 func is_clear(spot: Vector2, kind: Growth) -> bool:
 	for place: Array in _cleared:
 		if spot.distance_to(place[0]) < place[1][kind]:
 			return false
 	return true
+
+
+## The smaller of two values, melting them together where they are close. Joins shapes into one.
+static func smooth_min(a: float, b: float, melt: float) -> float:
+	var mix := maxf(melt - absf(a - b), 0.0) / melt
+	return minf(a, b) - mix * mix * melt * 0.25
 
 
 ## Height that far mountains add to the land.

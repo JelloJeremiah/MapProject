@@ -1,0 +1,161 @@
+extends SceneTree
+## Checks that maps work: the start is safe, nobody can get out, everything found a place,
+## lights stand on solid ground and caves have no holes. Each failure says how to fix it.
+## Usage: <godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- moor
+## Name several maps, or none to check them all. Exit code 0 means everything passed.
+
+const RUN_FRAMES: int = 540
+
+var _failures: int = 0
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	await process_frame
+	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	await _frames(5)
+	var known: Dictionary = main.call("find_maps")
+	var wanted := Array(OS.get_cmdline_user_args())
+	if wanted.is_empty():
+		wanted = known.keys().map(func(title: String) -> String: return title.to_snake_case())
+	for map: String in wanted:
+		print("--- ", map)
+		if not known.has(map.capitalize()):
+			_check("the map exists", false, "make maps/%s/%s.tscn" % [map, map])
+			continue
+		await _check_map(main, map)
+	print("RESULT: ", "all passed" if _failures == 0 else "%d failed" % _failures)
+	main.queue_free()
+	await process_frame
+	quit(mini(_failures, 1))
+
+
+func _check_map(main: Node, title: String) -> void:
+	var began := Time.get_ticks_msec()
+	await main.call("change_map", title.capitalize())
+	var took := (Time.get_ticks_msec() - began) / 1000.0
+	var map: Node3D = main.get_node("Map")
+	if not map.scene_file_path.ends_with("/%s.tscn" % title) or map.get("terrain") == null:
+		_check("the map opens", false, "read the errors above")
+		return
+	_check("opens quickly enough (%.1f s)" % took, took < 8.0, "use a smaller size_x and size_z, or fewer plants")
+	var land: MapLand = map.get("terrain")
+	var player: CharacterBody3D = main.get_node("Player")
+	await _frames(60)
+	var start: Vector3 = player.get("spawn_position")
+	_check("the start is a safe place to stand", land.can_stand(start.x, start.z) and player.is_on_floor() and player.global_position.distance_to(start) < 0.6,
+			"move SpawnPoint to flat, open ground inside the edge")
+	_check("the start is out of the water", land.from_water(start.x, start.z) > 3.0, "move SpawnPoint away from the river")
+	_check_growth(map)
+	_check_lights(map, land)
+	_check_ceiling(land)
+	_check_river(land)
+	await _check_edges(main, player, land, start)
+
+
+func _check_growth(map: Node3D) -> void:
+	for pair: Array in [["trees", "tree_count"], ["rocks", "rock_count"]]:
+		var grown: int = map.get_node("Foliage").get(pair[0]).size()
+		var asked: int = map.get(pair[1])
+		_check("%s found places (%d of %d)" % [pair[0], grown, asked], grown >= asked * 0.9,
+				"lower %s, or give them more room with set_play_area" % pair[1])
+	var logs: int = map.get_node("Undergrowth").get("logs").size()
+	_check("logs found places (%d of %d)" % [logs, map.get("log_count")], logs >= int(map.get("log_count")) * 0.5, "lower log_count")
+
+
+func _check_lights(map: Node3D, land: MapLand) -> void:
+	var stray: Array[String] = []
+	var lights := map.get_node("Lights").get_children()
+	for light: Node3D in lights:
+		var x := light.position.x
+		var z := light.position.z
+		if not land.can_stand(x, z) or (land.from_water(x, z) < 2.6 and not light.name.begins_with("Shaft")):
+			stray.append("%s at (%.0f, %.0f)" % [light.name, x, z])
+	_check("lights stand on dry, open ground (%d)" % lights.size(), stray.is_empty(), "move " + ", ".join(stray))
+	_check("not too many lights", lights.size() <= 40, "keep it to 40 or fewer, for speed")
+
+
+func _check_ceiling(land: MapLand) -> void:
+	if land.ceiling_at(0.0, 0.0) == INF:
+		return
+	var lowest := INF
+	var gaps := 0
+	for x in range(-land.size_x / 2, land.size_x / 2 + 1, 2):
+		for z in range(-land.size_z / 2, land.size_z / 2 + 1, 2):
+			var room := land.ceiling_at(x, z) - land.height_at(x, z)
+			if land.can_stand(x, z):
+				lowest = minf(lowest, room)
+			var at_side: bool = absi(x) >= land.size_x / 2 - 1 or absi(z) >= land.size_z / 2 - 1
+			if at_side and room > 0.0:
+				gaps += 1
+	_check("headroom everywhere (lowest %.1f m)" % lowest, lowest > 3.0, "raise ceiling_at where people walk")
+	_check("no holes between walls and ceiling", gaps == 0, "raise wall_height, dip ceiling_at toward the edge, or make size_x and size_z bigger")
+
+
+func _check_river(land: MapLand) -> void:
+	if land.river == null:
+		return
+	var river := land.river
+	_check("the river runs north", river.starts > river.ends, "river.starts must be a higher z than river.ends")
+	var deep := 0
+	var tried := 0
+	var z := river.starts - 4.0
+	while z > river.ends + 4.0:
+		var x := river.center(z)
+		if land.can_stand(x, z):
+			tried += 1
+			if land.height_at(x, z) < river.level(z) - 0.2:
+				deep += 1
+		z -= 1.0
+	_check("the river lies in its bed", tried > 0 and deep >= tried * 0.95, "height_at must pass the ground through river.carve before adding walls")
+
+
+## Run and jump outward, from the start and from places all over the map.
+func _check_edges(main: Node, player: CharacterBody3D, land: MapLand, start: Vector3) -> void:
+	main.set_physics_process(false)
+	player.set("wants_run", true)
+	var random := RandomNumberGenerator.new()
+	random.seed = 1
+	var escapes: Array[String] = []
+	for run in 20:
+		var from := start
+		var way := Vector3.FORWARD.rotated(Vector3.UP, run * TAU / 8.0)
+		if run >= 8:
+			var spot := Vector2.INF
+			for attempt in 200:
+				spot = Vector2(random.randf_range(-0.5, 0.5) * land.size_x, random.randf_range(-0.5, 0.5) * land.size_z)
+				if land.can_stand(spot.x, spot.y):
+					break
+			if not land.can_stand(spot.x, spot.y):
+				break
+			from = land.ground(spot) + Vector3.UP * 1.5
+			way = way.rotated(Vector3.UP, random.randf() * TAU)
+		player.call("place_at", from)
+		player.set("move_direction", way)
+		for frame in RUN_FRAMES:
+			if frame % 40 == 0:
+				player.call("request_jump")
+			await physics_frame
+		var at := player.global_position
+		var out := land.edge_distance(at.x, at.z) > 1.1 or land.from_drop(at.x, at.z) < 0.8 or at.y < land.height_at(at.x, at.z) - 1.0
+		if out:
+			escapes.append("(%.0f, %.0f)" % [at.x, at.z])
+	player.set("wants_run", false)
+	player.set("move_direction", Vector3.ZERO)
+	main.set_physics_process(true)
+	_check("nobody can get out (20 tries)", escapes.is_empty(), "make the wall steeper, or fence the drop, near " + ", ".join(escapes))
+
+
+func _frames(count: int) -> void:
+	for frame in count:
+		await physics_frame
+
+
+func _check(what: String, passed: bool, fix: String) -> void:
+	print("PASS  " if passed else "FAIL  ", what, "" if passed else "  -> " + fix)
+	if not passed:
+		_failures += 1

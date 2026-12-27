@@ -1,0 +1,84 @@
+---
+name: new-map
+description: Make, change or fix a map for 3D Tabletop from a plain description, such as "a misty island with a ruined tower" or "a crystal cave". Use whenever someone asks for a new place, map, level, scene, dungeon, cave or landscape in this project, or wants one adjusted.
+---
+
+# Make a map
+
+A map is one folder, `maps/<name>/`, built from the shared kit in `scripts/map_kit/`. Change only files in that folder. The game finds the map by itself: no list to edit.
+
+`<godot>` below is `.\Godot\Godot_v4.8-stable_win64_console.exe` on Windows. Otherwise use Godot 4.8 wherever it is installed. If it is missing, see `README.md`. In a fresh copy of the project, run `<godot> --headless --path . --import` once first.
+
+## Steps
+
+1. **Picture it.** From the description decide: open sky or underground, what ends the play area (walls or a drop), water or not, the colors, 5 to 12 lights, and the one sight people will remember. Fill gaps with good taste instead of asking many questions.
+2. **Copy the closest map:** `<godot> --headless --path . -s res://tools/new_map.gd -- <name> from moor` (or `from cave`). Names look like `frozen_lake`.
+3. **Shape the land** in `<name>_land.gd`, then lights and landmarks in `<name>.gd`, then colors in `<name>_colors.tres`, then plant counts, `surroundings` and `SpawnPoint` in `<name>.tscn`.
+4. `<godot> --headless --path . --import` and fix any errors.
+5. **Check it:** `<godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- <name>`. Each failure says how to fix it. Repeat until all pass.
+6. **Look at it:** `<godot> --path . --quit-after 9000 -s res://tests/map_pictures.gd -- <name> 1`, then open `test_output/small/map_<name>.jpg`. The first picture is the plan from above, north up. Moods: 0 golden hour, 1 morning, 2 night, 3 dread. To look from chosen places: `-- <name> 1 at 12,-4,90 -20,3,180` (x, z, turn in degrees; 0 looks north, 90 looks west).
+7. Improve what looks dull or wrong, then repeat 5 and 6. One or two rounds is usually enough.
+8. Tell the person: open the project in Godot, press F5, press Tab, and click the map's name. Say where to walk.
+
+## Rules of the world
+
+- 1 unit is 1 metre. North is -Z, east is +X. The middle of the map is (0, 0), and it must be inside the play area.
+- Play areas are modest, 50 to 120 metres across. Vastness comes from far land, haze and sky.
+- A character is 1.8 m tall, jumps 1.3 m and walks 2 m/s. Slopes over 45 degrees stop them.
+
+## The land: `<name>_land.gd` extends `MapLand`
+
+Everything asks these functions, so they must agree with each other.
+
+| Function | Meaning |
+|---|---|
+| `height_at(x, z)` | Ground height. Keep play areas near 0. Add river, walls, drop and `mountains(x, z)` in that order |
+| `edge_distance(x, z)` | 0 in the middle, 1 at the edge. People must be stopped before 0.94 where a wall ends the map |
+| `wall_at(x, z)` | 0 at a wall's foot, 1 on top. Start it near `edge_distance` 0.9 and rise 12 m or more within 4 to 8 metres |
+| `from_drop(x, z)` | Metres inward from a cliff that falls away, negative beyond it. Leave out if there is none |
+| `ceiling_at(x, z)` | A cave's roof. Leave out for open sky |
+| `blocks_view(x, z)` | True where trees would hide a view you want kept |
+
+Rock faces, ivy and the safety fence are laid along these edges automatically. A map can have walls, a drop, or both.
+
+Set in `_init`, after `super(map_seed)`:
+- `size_x`, `size_z`: whole, even metres. Must reach past the walls or the foot of the drop (about 12 m beyond the edge).
+- `wall_height`, `lake_level` (far lakes; leave out for none), `far_radius` (0 for caves).
+- `set_play_area(Rect2(...))`: where trees, rocks and plants are tried.
+
+Tools: `_noise.get_noise_2d(x, z)` gives gentle bumps, about -0.5 to 0.5, tens of metres wide. `_broad` gives hills. `smooth_min(a, b, melt)` joins shapes: take each room's distance divided by its radius and join them, as `cave_land.gd` does.
+
+### Rivers
+One per map, always flowing from south (high z) to north. Extend `RiverCourse` and override `center(z)`. Set `starts`, `ends`, `banks_end`. Give it a spring (`is_spring`, `pool`, `pool_radius`), or a waterfall (`has_source_fall`, `fall_foot`, `brook_from`, as in `valley_terrain.gd`). Set `has_end_fall` if it leaves over a drop. Pass the ground through `river.carve` before adding walls. No river: leave `river` unset.
+
+## Lights and landmarks: `<name>.gd` extends `GameMap`
+
+In `_build_landmarks()`:
+
+```gdscript
+add_light(MapLights.Kind.CAMPFIRE, Vector2(9.0, 15.0))                      # x, z
+add_light(MapLights.Kind.LANTERN, Vector2(-1.5, 15.0), 140.0)                # turned, in degrees
+add_light(MapLights.Kind.CRYSTAL, Vector2(7.0, -29.0), 0.0, Color("a070ff"))
+```
+
+Kinds: `TORCH`, `CAMPFIRE`, `LANTERN`, `CRYSTAL`, and `SHAFT` (daylight through a cave roof). Mix warm and cool, leave darkness between them, and use them to lead the eye. Never make your own `OmniLight3D`: the kit limits shadows for speed.
+
+For stonework use `PaintKit`: `add_block`, `broken_column`, `arc`, `faceted`, `add_mesh`, `add_shape`, with looks from `PaintKit.paint(colors.stone_color)` or `PaintKit.glowing(...)`. `maps/valley/valley_ruins.gd` shows a stone circle, an arch and a tower. Place things with `terrain.ground(Vector2(x, z))`, and call `terrain.keep_clear(place, trees, plants)` around them, and `terrain.keep_bare(place, radius)` to keep grass off.
+
+## Settings: `<name>.tscn`
+
+- `surroundings`: leave out for open sky, or use `res://surroundings/sheltered.tres` (deep woods, roofed ruins) or `underground.tres`. Copy one into the map's folder to change its values.
+- `map_seed` rearranges everything. `grass_tufts`: about 4 to 5 per square metre of meadow, at most 80000.
+- Counts for trees, rocks, bushes, ferns, flowers, mushrooms, logs and stalactites. Zero is fine.
+- `cliff_ruggedness`, `moss_amount`, `hanging_plants`, `river_murk`, `river_ripples`.
+
+## Making it beautiful
+
+- Give the map its own palette. Two related ground colors and one accent beat many colors.
+- Put the start so the first view, looking north, shows the best sight.
+- Vary height, and hide part of the map behind a bend or a rise.
+- Judge it in the mood it is meant for, and in one other.
+
+## Not possible yet
+
+Ponds to wade in without a river, rivers that run other ways, more than one river, several floors, doors, and ready-made buildings. Say so, and offer the nearest thing that works. Do not change `scripts/map_kit/` for one map. If the kit truly needs something new, tell the person first, and prove old maps are unchanged with `tests/map_compare.gd`.

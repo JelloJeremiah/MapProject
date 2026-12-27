@@ -25,6 +25,8 @@ const BLENDED: Array[StringName] = [
 	&"god_rays", &"fireflies", &"birds",
 	&"grade_shadows", &"grade_middle", &"grade_lights",
 ]
+## Weather that needs open sky above. The rest is the light and air around it.
+const FALLING_WEATHER: Array[StringName] = [&"rain", &"snow", &"fog_banks", &"wetness", &"snow_cover"]
 const GRADE_STEPS: int = 256
 ## Rain and fog pull every mood toward this cooler, flatter grade.
 const WET_GRADE: Array[Color] = [Color(0.48, 0.5, 0.54), Color(0.48, 0.5, 0.52), Color(0.48, 0.5, 0.52)]
@@ -81,6 +83,8 @@ var grass_press: Vector4 = Vector4.ZERO
 var _now: Mood = Mood.new()
 var _seen: Mood = Mood.new()
 var _air: Weather = Weather.new()
+var _felt: Weather = Weather.new() # The weather as it reaches this place.
+var _place: Surroundings = Surroundings.new()
 var _tween: Tween
 var _weather_tween: Tween
 var _effects: WeatherEffects
@@ -137,8 +141,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var wet := move_toward(soaked, _air.wetness, delta / (soak_time if _air.wetness > soaked else dry_time))
-	var white := move_toward(snowed, _air.snow_cover, delta / (snow_settle_time if _air.snow_cover > snowed else snow_melt_time))
+	var wet := move_toward(soaked, _felt.wetness, delta / (soak_time if _felt.wetness > soaked else dry_time))
+	var white := move_toward(snowed, _felt.snow_cover, delta / (snow_settle_time if _felt.snow_cover > snowed else snow_melt_time))
 	if wet != soaked or white != snowed:
 		soaked = wet
 		snowed = white
@@ -153,6 +157,15 @@ func start() -> void:
 	set_quality(quality)
 	set_weather(weather_index, true)
 	set_mood(mood_index, true)
+
+
+## Call when a map opens: how much sky and weather reaches it. Changes at once.
+func enter(place: Surroundings) -> void:
+	_place = place if place != null else Surroundings.new()
+	apply()
+	soaked = _felt.wetness
+	snowed = _felt.snow_cover
+	_show_surfaces()
 
 
 func follow(place: Vector3) -> void:
@@ -196,8 +209,8 @@ func set_weather(index: int, immediately: bool = false) -> void:
 		_weather_tween.kill()
 	if immediately or weather_change_time <= 0.0:
 		_blend_weather(1.0, goal, goal)
-		soaked = goal.wetness
-		snowed = goal.snow_cover
+		soaked = goal.wetness * _place.falling
+		snowed = goal.snow_cover * _place.falling
 		_show_surfaces()
 		return
 	var from: Weather = _air.duplicate()
@@ -226,6 +239,7 @@ func set_quality(level: Quality) -> void:
 	_finish.set_shader_parameter(&"ray_steps", [10, 20, 32][level])
 	_motes.amount_ratio = [0.3, 0.7, 1.0][level]
 	get_tree().call_group(&"foliage", &"set_grass_amount", [0.25, 0.6, 1.0][level])
+	get_tree().call_group(&"map_lights", &"set_shadow_count", [0, 2, 4][level])
 	apply()
 
 
@@ -254,7 +268,7 @@ func apply() -> void:
 		&"sun_glow_color": _seen.sun_glow_color, &"sun_glow": _seen.sun_glow, &"sun_size": _seen.sun_size,
 		&"cloud_light_color": _seen.cloud_light, &"cloud_shadow_color": _seen.cloud_shadow,
 		&"cloud_cover": _seen.cloud_cover, &"cloud_speed": _seen.cloud_speed, &"stars": _seen.stars,
-		&"overcast": _air.overcast,
+		&"overcast": _felt.overcast,
 	}
 	for key: StringName in sky_values:
 		_sky.set_shader_parameter(key, sky_values[key])
@@ -266,8 +280,8 @@ func apply() -> void:
 	_environment.volumetric_fog_density = _seen.mist * mist_amount
 	_environment.volumetric_fog_albedo = _seen.haze_color.lerp(Color.WHITE, 0.5)
 	_environment.tonemap_exposure = _seen.exposure * brightness
-	_environment.fog_height = lerpf(-48.0, -20.0, _air.valley_fog)
-	_environment.fog_height_density = lerpf(0.022, 0.05, _air.valley_fog)
+	_environment.fog_height = lerpf(_place.low_mist_height, _place.low_mist_height_in_fog, _felt.valley_fog)
+	_environment.fog_height_density = lerpf(0.022, 0.05, _felt.valley_fog)
 	_environment.adjustment_contrast = _seen.contrast
 	_environment.adjustment_saturation = _seen.saturation
 	_environment.glow_intensity = _seen.glow * glow_amount * BLOOM_STRENGTH
@@ -276,7 +290,7 @@ func apply() -> void:
 
 	_finish.set_shader_parameter(&"paint_amount", paint)
 	_finish.set_shader_parameter(&"outline_amount", outlines)
-	_finish.set_shader_parameter(&"outline_reach", lerpf(90.0, 14.0, _air.fog_banks))
+	_finish.set_shader_parameter(&"outline_reach", lerpf(90.0, 14.0, _felt.fog_banks))
 	(_motes.material_override as StandardMaterial3D).albedo_color = _seen.mote_color
 	(_motes.material_override as StandardMaterial3D).emission = _seen.mote_color
 
@@ -284,26 +298,26 @@ func apply() -> void:
 	_finish.set_shader_parameter(&"ray_color", Vector3(glow_color.r, glow_color.g, glow_color.b))
 	_finish.set_shader_parameter(&"sun_direction", _sun.global_basis.z)
 	_finish.set_shader_parameter(&"ray_strength", _seen.god_rays * mist_amount * 0.95)
-	_motes.visible = _air.rain + _air.snow < 0.3
+	_motes.visible = _felt.rain + _felt.snow < 0.3
 
-	var falling: Weather = _air.duplicate()
-	falling.rain = minf(_air.rain * weather_strength, 1.0)
-	falling.snow = minf(_air.snow * weather_strength, 1.0)
-	falling.fog_banks = _air.fog_banks * weather_strength * mist_amount
+	var falling: Weather = _felt.duplicate()
+	falling.rain = minf(_felt.rain * weather_strength, 1.0)
+	falling.snow = minf(_felt.snow * weather_strength, 1.0)
+	falling.fog_banks = _felt.fog_banks * weather_strength * mist_amount
 	_effects.show_weather(falling, _seen.wind, [0.35, 0.7, 1.0][quality])
 	var light := _seen.shadow_tint * _seen.shadow_fill * 0.7 + _seen.sun_color * _seen.sun_energy * 0.3
 	light.a = 1.0
 	_effects.show_light(light, _seen.haze_color)
-	_life.show_life(_air.leaves * living_air, _seen.birds * _air.birds * living_air,
-			_seen.fireflies * (1.0 - minf(_air.rain + _air.snow, 1.0)) * living_air, _seen.wind)
+	_life.show_life(_felt.leaves * living_air, _seen.birds * _felt.birds * living_air,
+			_seen.fireflies * (1.0 - minf(_felt.rain + _felt.snow, 1.0)) * living_air, _seen.wind)
 	_life.show_light(light)
 
 	var sheen := _seen.sky_horizon.lerp(_seen.sky_middle, 0.4).srgb_to_linear()
 	var globals: Dictionary[StringName, Variant] = {
 		&"brush_strength": brush_strokes, &"band_softness": softness, &"rim_strength": rim_light,
-		&"wind_strength": _seen.wind, &"cloud_shadow_strength": 0.55 * (1.0 - _air.overcast),
+		&"wind_strength": _seen.wind, &"cloud_shadow_strength": 0.55 * (1.0 - _felt.overcast),
 		&"rainfall": falling.rain,
-		&"water_sheen": Vector3(sheen.r, sheen.g, sheen.b) * 0.5,
+		&"water_sheen": Vector3(sheen.r, sheen.g, sheen.b) * 0.5 * lerpf(0.15, 1.0, _place.daylight),
 	}
 	for key: StringName in globals:
 		RenderingServer.global_shader_parameter_set(key, globals[key])
@@ -344,25 +358,54 @@ func _blend_weather(amount: float, from: Weather, to: Weather) -> void:
 
 ## What you actually see: the chosen mood as the current weather leaves it.
 func _mix_mood_and_weather() -> void:
+	_feel_weather()
 	for key in BLENDED:
 		_seen.set(key, _now.get(key))
-	var cover := _air.overcast
-	var dim := 1.0 - _air.darkness
+	var cover := _felt.overcast
+	var dim := 1.0 - _felt.darkness
 	for key: StringName in [&"sky_top", &"sky_middle", &"sky_horizon", &"cloud_light", &"cloud_shadow", &"haze_color"]:
 		_seen.set(key, _clouded(_now.get(key), cover * 0.7, dim))
 	_seen.sun_color = _clouded(_now.sun_color, cover * 0.6, 1.0)
-	_seen.sun_energy *= _air.sunlight
+	_seen.sun_energy *= _felt.sunlight
 	_seen.sun_glow *= 1.0 - cover * 0.92
 	_seen.god_rays *= maxf(1.0 - cover * 1.3, 0.0)
 	_seen.stars *= 1.0 - cover
 	_seen.cloud_cover = lerpf(_now.cloud_cover, 0.9, cover)
 	_seen.shadow_tint = _clouded(_now.shadow_tint, cover * 0.4, 1.0)
 	_seen.shadow_fill *= (1.0 + cover * 0.9) * lerpf(1.0, dim, 0.5)
-	_seen.haze *= _air.haze
-	_seen.wind *= _air.wind
+	_seen.haze *= _felt.haze
+	_seen.wind *= _felt.wind
 	_seen.grade_shadows = _now.grade_shadows.lerp(WET_GRADE[0], cover * 0.6)
 	_seen.grade_middle = _now.grade_middle.lerp(WET_GRADE[1], cover * 0.6)
 	_seen.grade_lights = _now.grade_lights.lerp(WET_GRADE[2], cover * 0.6)
+	_mix_place()
+
+
+## The chosen weather, as much of it as gets in here.
+func _feel_weather() -> void:
+	var calm := Weather.new()
+	for key in Weather.BLENDED:
+		var share := _place.clouds
+		if key in FALLING_WEATHER:
+			share = _place.falling
+		_felt.set(key, lerpf(calm.get(key), _air.get(key), share))
+	_felt.leaves *= _place.leaves
+	_felt.birds *= _place.birds
+
+
+## What the place itself does to the light and air.
+func _mix_place() -> void:
+	_seen.sun_energy *= _place.sun
+	_seen.god_rays *= _place.sun
+	_seen.sun_glow *= _place.sun
+	var from_sky := _seen.shadow_fill * _place.daylight
+	var fill := from_sky + _place.own_light_strength
+	_seen.shadow_tint = _place.own_light.lerp(_seen.shadow_tint, from_sky / maxf(fill, 0.001))
+	_seen.shadow_fill = fill
+	_seen.haze_color = _seen.haze_color.lerp(_place.air_color, _place.air_color_share)
+	_seen.mist *= _place.mist
+	_seen.wind *= _place.wind
+	_seen.fireflies *= _place.fireflies
 
 
 ## Color grading: one curve each for red, green and blue, bent by the mood's tints.

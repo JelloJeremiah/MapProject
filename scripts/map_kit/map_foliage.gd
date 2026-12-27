@@ -41,7 +41,7 @@ func _grow_grass() -> void:
 	for index in _map.grass_tufts:
 		var x := _random.randf_range(area.position.x, area.end.x)
 		var z := _random.randf_range(area.position.y, area.end.y)
-		if not _terrain.fits(Vector2(x, z), 0.99, 0.8, 2.6):
+		if not _terrain.fits(Vector2(x, z), 0.99, 0.8, 2.6) or _terrain.is_bare(Vector2(x, z)):
 			continue
 		if absf(_terrain.height_at(x + 0.5, z) - _terrain.height_at(x - 0.5, z)) > 0.7 or absf(_terrain.height_at(x, z + 0.5) - _terrain.height_at(x, z - 0.5)) > 0.7:
 			continue

@@ -8,6 +8,8 @@ const CAMERA_LAYER: int = 2
 ## Columns in each piece, so the graphics card can skip pieces that are out of view.
 const PIECE: int = 80
 const PROFILE_STEP: float = 0.5
+## Metres over which the end of a closed strip blends into its beginning.
+const SEAM: float = 8.0
 ## The farthest anyone gets up the walls by running and jumping, as an `edge_distance`.
 const REACH: float = 0.94
 
@@ -22,6 +24,7 @@ class Face:
 	var to: float
 	var grain: float = 1.0 # Size of ledges and blocks.
 	var along := PackedFloat32Array() # Metres along the strip, for each column.
+	var closed: bool = false # Ends where it began.
 	var is_drop: bool = false # Falls away from the play area, rather than closing it off.
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -78,10 +81,23 @@ func add_drop(path: PackedVector2Array, inward: PackedVector2Array) -> void:
 	_add_face(face, path, inward)
 
 
+## Rock over all the walls and drops, wherever the land says they are. Suits most maps.
+func add_all() -> void:
+	if _terrain.wall_height > 0.0:
+		var walls := _terrain.trace(_terrain.edge_distance, 1.0, 0.5)
+		if walls[0].size() > 1:
+			add_wall(walls[0], walls[1])
+	if _terrain.from_drop(0.0, 0.0) != INF:
+		var drops := _terrain.trace(_terrain.from_drop, 0.0, 0.9)
+		if drops[0].size() > 1:
+			add_drop(drops[0], drops[1])
+
+
 func _add_face(face: Face, path: PackedVector2Array, outward: PackedVector2Array) -> void:
 	face.bases = path
 	face.outward = outward
 	face.columns = path.size()
+	face.closed = path[0] == path[path.size() - 1]
 	_shape(face)
 	_shade(face)
 	var column := 0
@@ -147,7 +163,12 @@ func _shape_column(column: int, face: Face) -> void:
 			room = minf(room, lerpf(0.25, 6.0, smoothstep(2.6, 7.0, absf(at.x - _terrain.river.center(at.y)))))
 		var bulge := 0.0
 		if cover > 0.0:
-			bulge = minf(_bulge(along / face.grain, height / face.grain) * face.grain, room) * cover
+			bulge = _bulge(along / face.grain, height / face.grain)
+			var past := along - (face.along[face.columns - 1] - SEAM)
+			if face.closed and past > 0.0:
+				# Ease into the shapes it began with, so the two ends meet.
+				bulge = lerpf(bulge, _bulge((past - SEAM) / face.grain, height / face.grain), smoothstep(0.0, SEAM, past))
+			bulge = minf(bulge * face.grain, room) * cover
 		points.append(Vector3(at.x - lean.x * bulge, height - 0.45 * (1.0 - cover), at.y - lean.y * bulge))
 		uvs.append(Vector2(along, height))
 		bulges.append(bulge)

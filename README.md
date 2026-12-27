@@ -1,0 +1,35 @@
+# 3D Tabletop
+
+A painterly 3D world to walk around in while your table plays its own tabletop RPG. It has moods, weather, rivers, caves and firelight, and a kit that lets Claude Code build new maps from a description.
+
+## Set it up
+
+1. Get a copy of this project folder.
+2. Download **Godot 4.8** (the standard version, free) from https://godotengine.org/download.
+3. On Windows, unzip it into a folder called `Godot` inside this one, so that `Godot\Godot_v4.8-stable_win64_console.exe` exists. On Mac or Linux, install it anywhere and tell Claude where.
+4. Open Godot, click **Import**, and choose `project.godot` in this folder. The first time takes a minute.
+5. Press **F5** to play. Press **Tab** for maps, moods, weather and look.
+
+You need a graphics card that supports Vulkan (or Metal on a Mac). There are Low, Medium and High settings in the Tab menu. So far it has only been tried on one Windows computer.
+
+## Make a map
+
+Open this folder in [Claude Code](https://claude.com/claude-code) and describe a place:
+
+> Make a map of a frozen lake at the bottom of a canyon, with a camp on the shore and blue crystals in the ice walls.
+
+Claude follows the guide in `.claude/skills/new-map/SKILL.md`: it copies a small map, reshapes it, checks that nobody can fall out, looks at pictures of it and improves it. Then press **F5**, press **Tab** and click your map's name.
+
+## Share a map
+
+A map is one folder in `maps/`. Copy that folder into someone else's copy of the project, and it appears in their Tab menu.
+
+A map contains code that runs on your computer, so only add maps from people you trust.
+
+## Where things are
+
+- `maps/`: each map. `moor` and `cave` are the simple examples.
+- `scripts/map_kit/`: what builds every map.
+- `moods/`, `weather/`, `surroundings/`: light, sky and air.
+- `CLAUDE.md`: how the project works. `ROADMAP.md`: what comes next. `SPEC.md`: the whole vision.
+- `ASSETS.md`: where models and textures come from. All are CC0, free for any use.

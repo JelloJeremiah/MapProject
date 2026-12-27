@@ -31,7 +31,7 @@ func _init(map_seed: int) -> void:
 		river.ends -= 0.1
 
 
-## How far the edge is from the middle, in a direction.
+## Distance from the middle to the edge, in a direction.
 func lip(way: Vector2) -> float:
 	return RADIUS + _noise.get_noise_2d(way.x * RADIUS, way.y * RADIUS + 400.0) * 7.0
 

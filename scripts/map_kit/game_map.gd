@@ -7,6 +7,8 @@ extends Node3D
 ## Change this number for a different arrangement of hills, trees and rocks.
 @export var map_seed: int = 7
 @export var colors: MapColors
+## How much sun, sky and weather reaches this place. Leave empty for a map under the open sky.
+@export var surroundings: Surroundings
 
 @export_group("Plants and rocks")
 @export_range(0, 200) var tree_count: int = 34
@@ -29,6 +31,10 @@ extends Node3D
 ## How much ivy hangs from the ledges. 0 means none.
 @export_range(0.0, 2.0, 0.05) var hanging_plants: float = 1.0
 
+@export_group("Cave")
+## Spikes hanging from the ceiling, on maps that have one. About half have a partner on the floor.
+@export_range(0, 400) var stalactite_count: int = 90
+
 @export_group("Water")
 ## How many stones break up the stream. 0 is nearly none.
 @export_range(0.0, 3.0, 0.1) var stream_stones: float = 1.0
@@ -40,6 +46,7 @@ extends Node3D
 @export_range(0.0, 3.0, 0.1) var river_ripples: float = 1.0
 
 var terrain: MapLand
+var lights: MapLights
 
 @onready var _spawn: Marker3D = $SpawnPoint
 
@@ -61,7 +68,19 @@ func _ready() -> void:
 	add_child(cliffs)
 	cliffs.build(self)
 	_lay_cliffs(cliffs)
+	var ceiling: MapCeiling = null
+	if terrain.ceiling_at(0.0, 0.0) != INF:
+		ceiling = MapCeiling.new()
+		ceiling.name = "Ceiling"
+		add_child(ceiling)
+		ceiling.build(self)
+	lights = MapLights.new()
+	lights.name = "Lights"
+	add_child(lights)
+	lights.build(self)
 	_build_landmarks()
+	if ceiling != null:
+		ceiling.hang_spikes()
 	var foliage := MapFoliage.new()
 	foliage.name = "Foliage"
 	add_child(foliage)
@@ -80,17 +99,33 @@ func _make_land() -> MapLand:
 	return MapLand.new(map_seed)
 
 
-## Rock over the walls and drops, with `add_wall` and `add_drop`.
-func _lay_cliffs(_cliffs: MapCliffs) -> void:
-	pass
+## Rock over the walls and drops. This suits any map whose walls and drops go all the way around
+## or run off its sides. Others can lay their own with `add_wall`, `add_drop` and `add_fence`.
+func _lay_cliffs(cliffs: MapCliffs) -> void:
+	cliffs.add_all()
+	if terrain.from_drop(0.0, 0.0) != INF:
+		add_fence(terrain.trace(terrain.from_drop, 1.6, 3.0)[0])
 
 
-## Ruins, buildings and anything else that makes the place itself.
+## Lights, ruins, buildings and anything else that makes the place itself.
 func _build_landmarks() -> void:
 	pass
 
 
 # --- Shared by all maps ---
+
+## Places a torch, campfire, lantern, crystal or shaft of light on the ground at x and z.
+## `turn` is in degrees. `color` changes crystals and shafts; leave it out for their usual color.
+func add_light(kind: MapLights.Kind, spot: Vector2, turn: float = 0.0, color: Color = Color.TRANSPARENT) -> Node3D:
+	if color == Color.TRANSPARENT:
+		color = colors.rune_color if kind == MapLights.Kind.CRYSTAL else MapLights.DAYLIGHT
+	var place := terrain.ground(spot)
+	var roof := terrain.ceiling_at(spot.x, spot.y)
+	terrain.keep_clear(spot, 3.0, 1.3)
+	if kind == MapLights.Kind.CAMPFIRE:
+		terrain.keep_bare(spot, 1.5)
+	return lights.add(kind, place, deg_to_rad(turn), color, 14.0 if roof == INF else roof - place.y)
+
 
 ## An unseen barrier along a line, so nobody falls off a cliff.
 func add_fence(path: PackedVector2Array) -> void:

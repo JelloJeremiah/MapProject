@@ -1,0 +1,36 @@
+class_name Surroundings
+extends Resource
+## What kind of place a map is, and so how much of the sky, sun and weather reaches it.
+## It adjusts whatever mood and weather are chosen, so all of them work in any place.
+## Ready-made: surroundings/outdoors.tres, sheltered.tres and underground.tres.
+
+@export_group("Light from the sky")
+## Share of the sun or moon that gets in. Roofs and walls still cast their own shadows.
+@export_range(0.0, 1.0) var sun: float = 1.0
+## Share of the soft light from the sky that fills the shadows.
+@export_range(0.0, 1.0) var daylight: float = 1.0
+## Light that is always there, whatever the mood, so a cave is dim rather than black.
+@export var own_light: Color = Color(0.35, 0.45, 0.7)
+@export_range(0.0, 2.0) var own_light_strength: float = 0.0
+
+@export_group("Weather")
+## How far rain, snow, puddles, settled snow and fog banks get in.
+@export_range(0.0, 1.0) var falling: float = 1.0
+## How far clouds and storms darken the place.
+@export_range(0.0, 1.0) var clouds: float = 1.0
+@export_range(0.0, 1.0) var wind: float = 1.0
+
+@export_group("Life")
+@export_range(0.0, 1.0) var birds: float = 1.0
+@export_range(0.0, 1.0) var leaves: float = 1.0
+@export_range(0.0, 1.0) var fireflies: float = 1.0
+
+@export_group("Air")
+## The place's own air color, and how far it replaces the mood's.
+@export var air_color: Color = Color(0.12, 0.15, 0.22)
+@export_range(0.0, 1.0) var air_color_share: float = 0.0
+## Multiplies the mist close by, which makes light beams and torch glow visible.
+@export_range(0.0, 10.0) var mist: float = 1.0
+## Height under which a sea of mist gathers, in clear weather and in thick fog.
+@export var low_mist_height: float = -48.0
+@export var low_mist_height_in_fog: float = -20.0

@@ -193,40 +193,35 @@ func _test_mirror(main: Node, mirror: SubViewport) -> void:
 	camera.rotation_degrees = tilt
 
 
-## The Tab menu can swap maps, and the plain test map made from the kit holds together too.
+## The Tab menu can swap maps, and each place lets in its own share of sun and weather.
+## Whether each map holds together is checked by map_check.gd.
 func _test_maps(main: Node, player: CharacterBody3D) -> void:
-	await main.call("change_map", "Test moor")
+	var atmosphere: Node = main.get_node("Atmosphere")
+	var weather: int = atmosphere.get("weather_index")
+	var quality: int = atmosphere.get("quality")
+	atmosphere.call("set_weather", 2, true)
+	_check("rain soaks the open valley", float(atmosphere.get("soaked")) > 0.5)
+	var sun: Light3D = atmosphere.get_node("Sun")
+	_check("the sun shines in the valley", sun.light_energy > 0.1)
+	await main.call("change_map", "Cave")
 	await _frames(60)
 	var map: Node = main.get_node("Map")
-	var land: RefCounted = map.get("terrain")
-	_check("the map changes", map.scene_file_path.ends_with("moor.tscn"))
+	_check("the map changes", map.scene_file_path.ends_with("cave.tscn"))
 	_check("the player stands on the new map", player.is_on_floor())
-	var grown: Node = map.get_node("Foliage")
-	_check("trees and rocks found places", grown.get("trees").size() == int(map.get("tree_count")) and grown.get("rocks").size() == int(map.get("rock_count")))
-	var ripples: Node = main.find_child("Ripples", true, false)
-	var spawn: Vector3 = player.get("spawn_position")
-	var x: float = land.get("river").call("center", 0.0)
-	player.call("place_at", Vector3(x, float(land.call("height_at", x, 0.0)) + 0.1, 0.0))
-	await _frames(150)
-	_check("its river answers to someone wading", int(ripples.get("rings_made")) >= 2)
-	main.set_physics_process(false)
-	player.set("wants_run", true)
-	for direction in 8:
-		player.call("place_at", spawn)
-		player.set("move_direction", Vector3.FORWARD.rotated(Vector3.UP, direction * TAU / 8.0))
-		for frame in 900:
-			if frame % 40 == 0:
-				player.call("request_jump")
-			await physics_frame
-		var spot := player.global_position
-		var inside: bool = float(land.call("edge_distance", spot.x, spot.z)) < 1.0 and float(land.call("from_drop", spot.x, spot.z)) > 1.0
-		_check("the moor holds, direction %d (height %.1f)" % [direction, spot.y], inside)
-	player.set("wants_run", false)
-	player.set("move_direction", Vector3.ZERO)
-	main.set_physics_process(true)
+	_check("no rain, puddles or sun underground", float(atmosphere.get("soaked")) == 0.0 and not atmosphere.get("_effects").get("_rain").visible and sun.light_energy == 0.0)
+	for level: int in [2, 1, 0]:
+		atmosphere.call("set_quality", level)
+		await _frames(150)
+		var shading := 0
+		for light: Light3D in map.get_node("Lights").find_children("*", "Light3D", true, false):
+			shading += 1 if light.shadow_enabled else 0
+		_check("few lights cast shadows, quality %d (%d)" % [level, shading], shading == [0, 2, 4][level])
+	atmosphere.call("set_quality", quality)
 	await main.call("change_map", "Valley")
 	await _frames(60)
 	_check("the valley comes back", main.get_node("Map").scene_file_path.ends_with("valley.tscn") and player.is_on_floor())
+	_check("the rain is back too", float(atmosphere.get("soaked")) > 0.5 and sun.light_energy > 0.05)
+	atmosphere.call("set_weather", weather, true)
 
 
 ## Run and jump at the walls in eight directions,

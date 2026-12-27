@@ -1,13 +1,8 @@
 extends Node3D
 ## Starts the game: puts the player on the map and passes on keyboard and mouse input.
 
-## Maps to choose from in the Tab menu.
-const MAPS: Dictionary[String, String] = {
-	"Valley": "res://maps/valley/valley.tscn",
-	"Test moor": "res://maps/moor/moor.tscn",
-}
-
 var _changing_map: bool = false
+var _maps: Dictionary[String, String] = {} # Name in the Tab menu, and scene.
 
 @onready var _player: Player = $Player
 @onready var _camera: FollowCamera = $FollowCamera
@@ -25,7 +20,8 @@ func _ready() -> void:
 	_panel.map_chosen.connect(change_map)
 	_panel.remember_defaults(_atmosphere)
 	_atmosphere.start()
-	_panel.build(MAPS.keys())
+	_maps = find_maps()
+	_panel.build(_maps.keys())
 	_panel.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# Let the view speak for itself after a while.
@@ -34,7 +30,7 @@ func _ready() -> void:
 
 ## Swaps the map for another one and puts the player at its start.
 func change_map(title: String) -> void:
-	if _changing_map or _map.scene_file_path == MAPS[title]:
+	if _changing_map or not _maps.has(title) or _map.scene_file_path == _maps[title]:
 		return
 	_changing_map = true
 	_loading.show()
@@ -43,7 +39,7 @@ func change_map(title: String) -> void:
 	await get_tree().process_frame
 	remove_child(_map)
 	_map.queue_free()
-	_map = (load(MAPS[title]) as PackedScene).instantiate()
+	_map = (load(_maps[title]) as PackedScene).instantiate()
 	_map.name = "Map"
 	add_child(_map)
 	_enter_map()
@@ -52,7 +48,18 @@ func change_map(title: String) -> void:
 	_changing_map = false
 
 
+## Every folder in maps/ that holds a scene of the same name is a map. Nothing else needs to list it.
+static func find_maps() -> Dictionary[String, String]:
+	var found: Dictionary[String, String] = {}
+	for folder in DirAccess.get_directories_at("res://maps"):
+		var scene := "res://maps/%s/%s.tscn" % [folder, folder]
+		if ResourceLoader.exists(scene):
+			found[folder.capitalize()] = scene
+	return found
+
+
 func _enter_map() -> void:
+	_atmosphere.enter(_map.surroundings)
 	_player.place_at((_map.get_node("SpawnPoint") as Marker3D).global_position)
 
 

@@ -43,7 +43,8 @@ func build(maps: Array) -> void:
 	margin.add_child(_rows)
 
 	_add_title("Map")
-	var places := HBoxContainer.new()
+	var places := GridContainer.new()
+	places.columns = 2
 	_rows.add_child(places)
 	for title: String in maps:
 		var button := Button.new()
