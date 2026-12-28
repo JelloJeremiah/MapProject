@@ -82,6 +82,6 @@ Tell the person: open the project in Godot, press F5, press Tab, and click the n
 
 Matters of taste are on the character's scene, `characters/<name>/<name>.tscn`, in the Inspector: `brightness`, `pencil`, `coat_stiffness`, `tail_stiffness`, `open_hands`, blinking and smirking. The scene is only made once, so building again keeps them.
 
-For a walk that suits only this character, copy `art/characters/jericho/walk/make_walk.py`, change the settings at its top, and follow the two commands it names. Then set `own_walk` and `own_walk_speed` on the scene. The `characters` test checks for sliding feet.
+For moves that suit only this character (walking, standing, running and small habits), copy `art/characters/jericho/moves/`, change the settings and habits, and follow the commands at the top of `make_moves.py`. Then set `own_walk`, `own_stand`, `own_run`, `own_walk_speed` and `habits` on the scene. The `characters` test checks for sliding feet and repeating habits.
 
 To share a character, copy the folder `characters/<name>/` into the other person's copy of the project. `art/characters/<name>/` is only needed to change them later.

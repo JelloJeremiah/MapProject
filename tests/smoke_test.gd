@@ -75,6 +75,7 @@ func _test_characters(main: Node, player: CharacterBody3D) -> void:
 			_check("%s takes the player's place" % title, main.get("_character") == title and player.global_position == before and player.get_child_count() == 2)
 		await _frames(30)
 		await _test_moving(player)
+		await _test_habits(player)
 
 
 func _test_moving(player: CharacterBody3D) -> void:
@@ -278,6 +279,35 @@ func _test_walls(main: Node, player: CharacterBody3D, directions: Array[int]) ->
 		var back: Vector3 = player.get("move_direction") * -3.0
 		var look := PhysicsRayQueryParameters3D.create(chest + back, chest, 2)
 		_check("rock does not swallow the character, direction %d" % direction, player.get_world_3d().direct_space_state.intersect_ray(look).is_empty())
+
+
+## Small habits come now and then, never the same one twice in a row, and give way when the character sets off.
+func _test_habits(player: CharacterBody3D) -> void:
+	var habits: Habits = player.get_node("Model").get("_habits")
+	if habits == null:
+		return
+	for doing: StringName in [&"stand", &"walk", &"run"]:
+		habits.stop()
+		var played: Array[StringName] = []
+		var was_busy := false
+		for step in 30 * 60 * 20:
+			habits.live(doing, 1.0 / 30.0)
+			if habits.busy() and not was_busy:
+				played.append(habits._lately[-1])
+			was_busy = habits.busy()
+		var repeats := 0
+		for index in range(1, played.size()):
+			repeats += int(played[index] == played[index - 1])
+		_check("habits vary while in a %s (%d in 20 minutes, %d repeats)" % [doing, played.size(), repeats], played.size() > 8 and played.size() < 90 and repeats == 0)
+	habits.stop()
+	await _frames(60)
+	habits.play(&"other_leg" if habits.moves.has_animation(&"other_leg") else habits.moves.get_animation_list()[0])
+	await _frames(90)
+	Input.action_press(&"move_forward")
+	await _frames(60)
+	_check("a standing habit ends when setting off", not habits.busy())
+	Input.action_release(&"move_forward")
+	await _frames(40)
 
 
 ## Typical sideways speed of whichever foot is lowest, as a share of the walking speed.

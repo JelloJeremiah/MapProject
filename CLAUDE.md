@@ -84,7 +84,9 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - All Quaternius packs share one 65-bone skeleton, so any outfit works with any clip. The importer drops `_Loop` from clip names.
 - `tools/import_quaternius.gd` copies more pieces in from unpacked packs. Add them to its lists.
 - If walk or run speed changes, rerun the smoke test: it checks for sliding feet.
-- A character can have a walk of its own: `own_walk` (a clip in its folder) and `own_walk_speed` on its scene. `Player` asks `CharacterModel.walk_speed`, and the steps keep up by themselves. The left foot must land at the start of the clip, as in the shared ones. `art/characters/jericho/walk/make_walk.py` is the example: a Blender script with taste settings at the top, turned into a clip by `tools/save_clip.gd`.
+- A character can have moves of its own: `own_walk`, `own_stand`, `own_run` and `own_walk_speed` on its scene. `Player` asks `CharacterModel.walk_speed`, and the steps keep up by themselves. The left foot must land at the start of a walk or run, as in the shared ones.
+- `habits` holds small things a character does now and then (`scripts/habits.gd`): one of many, at random, rarely, never the same twice in a row. The owner wants them varied and uncommon, or they get annoying. They play on top of the other moves, only on the bones they use, and stop for jumps and vehicles. Give each way of moving at least 3, or one keeps coming back.
+- `art/characters/jericho/moves/` is the example: Blender scripts with taste settings at the top (`make_moves.py`) and the habits as short lists of where hands, head and feet go (`habits.py`). `tools/save_clip.gd` turns them into clips. The game's rest pose has the arms straight out, but Blender shows the pose the body was shaped in, so that tool measures from the latter.
 
 ## Vehicles
 - `vehicles/motorcycle/motorcycle.tscn` can stand on any map: add it as a child of the map, as `cinder_wells.gd` does. Riding feel is in its Inspector settings.

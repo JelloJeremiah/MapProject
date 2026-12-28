@@ -65,7 +65,7 @@ func _process(delta: float) -> void:
 	_next_smirk -= delta
 	if _next_smirk <= 0.0:
 		_next_smirk = randf_range(0.6, 1.4) * smirk_every
-		if _pace < 0.3:
+		if _pace < 0.3 and (_habits == null or not _habits.busy()):
 			_show_look("smirk", 1.0, 0.5, 2.6, 0.7)
 
 

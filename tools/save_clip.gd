@@ -1,28 +1,49 @@
 extends SceneTree
-## Turns an animation written by a Blender script (see art/characters/jericho/walk/make_walk.py) into a clip for one character.
-## Usage: <godot> --headless --path . -s res://tools/save_clip.gd -- <clip.json> <character folder name> <clip name>
-## The file holds, for every bone and frame, how far it is turned from rest, and where the hips are.
+## Turns the moves written by a Blender script (see art/characters/jericho/moves/make_moves.py) into clips for one character.
+## Usage: <godot> --headless --path . -s res://tools/save_clip.gd -- <moves.json> <character folder name>
+## The file holds, for every clip, bone and frame, how far the bone is turned from rest, and where the hips are.
+## Loops become walk.tres, stand.tres and run.tres. Habits go together into habits.tres (see scripts/habits.gd).
 
 var _shaped: Array[Quaternion] = []
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var made: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
 	var folder := "res://characters/%s/" % args[1]
 	var body := (load(folder + "body.glb") as PackedScene).instantiate()
 	var skeleton := body.find_children("*", "Skeleton3D")[0] as Skeleton3D
 	_find_shape(skeleton)
 	var path := str(body.get_path_to(skeleton)) + ":"
+	var habits := AnimationLibrary.new()
+	var failed := 0
+	for made: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(args[0])):
+		var clip := _make(made, skeleton, path)
+		if made["loop"]:
+			failed += ResourceSaver.save(clip, folder + str(made["name"]).to_snake_case() + ".tres")
+		else:
+			habits.add_animation(made["name"], clip)
+	failed += ResourceSaver.save(habits, folder + "habits.tres")
+	print("Saved with %d errors: %d habits" % [failed, habits.get_animation_list().size()])
+	body.free()
+	quit(failed)
+
+
+func _make(made: Dictionary, skeleton: Skeleton3D, path: String) -> Animation:
 	var bones: Dictionary = made["bones"]
 	var frames: int = (made["hips"] as Array).size()
 	var clip := Animation.new()
-	clip.resource_name = args[2]
+	clip.resource_name = made["name"]
 	clip.length = made["length"]
-	clip.loop_mode = Animation.LOOP_LINEAR
-	clip.set_meta(&"speed", made["speed"]) # The ground speed at which the feet do not slide.
+	if made["loop"]:
+		clip.loop_mode = Animation.LOOP_LINEAR
+		clip.set_meta(&"speed", made["speed"]) # The ground speed at which the feet do not slide.
+	else:
+		clip.set_meta(&"added", PackedStringArray(made["added"])) # These bones turn on top of what they were doing.
+		for setting: String in made["settings"]:
+			clip.set_meta(setting, made["settings"][setting])
 	for bone: String in bones:
-		if bone.contains("_leaf"):
+		var added: bool = not made["loop"] and bone in made["added"]
+		if not made["loop"] and not added and not bone in made["whole"]:
 			continue
 		var index := skeleton.find_bone(bone)
 		var parent := skeleton.get_bone_parent(index)
@@ -33,10 +54,15 @@ func _initialize() -> void:
 			var turned := _turned(bones[bone][frame]) * _shaped[index]
 			if parent >= 0:
 				turned = (_turned(bones[skeleton.get_bone_name(parent)][frame]) * _shaped[parent]).inverse() * turned
+			if added:
+				turned = _local(made["base"], bone, skeleton).inverse() * turned
 			if frame > 0 and last.dot(turned) < 0.0:
 				turned = -turned
 			last = turned
 			clip.rotation_track_insert_key(track, clip.length * frame / (frames - 1), turned.normalized())
+	if not made["loop"] and not made["hips_too"]:
+		clip.optimize(0.002, 0.004)
+		return clip
 	# The game stretches hip heights to fit each character, so undo that here.
 	var hips := skeleton.find_bone("pelvis")
 	var fit := skeleton.get_bone_global_rest(hips).origin.y / InkCharacter.SHARED_HIPS
@@ -46,10 +72,16 @@ func _initialize() -> void:
 	for frame in frames:
 		var place: Array = made["hips"][frame]
 		clip.position_track_insert_key(moving, clip.length * frame / (frames - 1), root * Vector3(place[0], place[2], -place[1]) / fit)
-	body.free()
-	var error := ResourceSaver.save(clip, folder + args[2].to_snake_case() + ".tres")
-	print("Saved " if error == OK else "FAILED ", folder, args[2].to_snake_case(), ".tres")
-	quit(error)
+	if not made["loop"]:
+		clip.optimize(0.002, 0.004)
+	return clip
+
+
+## How a bone is turned from its parent, given how far both are turned from rest.
+func _local(pose: Dictionary, bone: String, skeleton: Skeleton3D) -> Quaternion:
+	var index := skeleton.find_bone(bone)
+	var parent := skeleton.get_bone_parent(index)
+	return ((_turned(pose[skeleton.get_bone_name(parent)]) * _shaped[parent]).inverse() * _turned(pose[bone]) * _shaped[index]).normalized()
 
 
 ## Blender's up is Z and Godot's is Y.

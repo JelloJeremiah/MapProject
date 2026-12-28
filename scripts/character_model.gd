@@ -32,11 +32,22 @@ const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
 ## How quickly steps speed up and slow down. Lower is weightier.
 @export_range(1.0, 20.0, 0.5) var step_response: float = 7.0
 
-@export_group("Own walk")
+@export_group("Own moves")
 ## A walk only this character has. Empty uses the walk everyone shares.
 @export var own_walk: Animation
 ## How fast this character walks with it, in metres per second. The steps keep up by themselves.
-@export_range(0.5, 3.0, 0.05) var own_walk_speed: float = 1.3
+@export_range(0.5, 3.0, 0.05) var own_walk_speed: float = 1.55
+## A way of standing only this character has. Empty uses the shared one.
+@export var own_stand: Animation
+## A run only this character has. Empty uses the shared one.
+@export var own_run: Animation
+@export_group("Habits")
+## Small things this character does now and then, such as running a hand through their hair.
+@export var habits: AnimationLibrary
+## Average seconds between habits while standing. The real gaps vary widely.
+@export_range(3.0, 120.0, 1.0) var habit_gap_standing: float = 20.0
+## Average seconds between habits while walking. Running doubles it.
+@export_range(3.0, 120.0, 1.0) var habit_gap_moving: float = 32.0
 
 static var _moves: AnimationLibrary
 static var _head: ArrayMesh
@@ -49,6 +60,8 @@ var _paces: Array[float] = PACES.duplicate()
 var _lengths: Array[float] = LENGTHS.duplicate()
 ## How fast the walk plays at walking speed.
 var _walk_rate: float = 1.0
+var _habits: Habits
+var _held: bool = false
 var _tree: AnimationTree
 var _pace: float = 0.0
 var _state: StringName = &"ground"
@@ -60,6 +73,18 @@ func _ready() -> void:
 	body.rotation.y = PI # The models face +Z, our characters face -Z.
 	add_child(body)
 	_set_up_animation(body)
+	if habits != null:
+		_habits = Habits.new()
+		_habits.name = "Habits"
+		_habits.moves = habits
+		_habits.gap_standing = habit_gap_standing
+		_habits.gap_moving = habit_gap_moving
+		_habits.expression = _show_look
+		var skeleton := body.find_children("*", "Skeleton3D")[0] as Skeleton3D
+		skeleton.add_child(_habits)
+		var cloth := skeleton.get_node_or_null("Cloth")
+		if cloth != null:
+			skeleton.move_child(_habits, cloth.get_index()) # Before cloth, so coats follow the moves.
 
 
 ## The body must hold the shared skeleton at Armature/Skeleton3D, so every animation fits it.
@@ -85,8 +110,18 @@ func animate(speed: float, on_ground: bool, delta: float) -> void:
 			_change_state(&"ground")
 	elif _state == &"land" and (_landing_left <= 0.0 or speed > 0.5):
 		_change_state(&"ground")
-	_tree.set(&"parameters/pace/blend_position", _pace)
+	if own_stand != null:
+		_tree.set(&"parameters/moving/blend_amount", smoothstep(0.05, 0.9, _pace / _paces[1]))
+	_tree.set(&"parameters/pace/blend_position", _pace if own_stand == null else maxf(_pace, _paces[1]))
 	_tree.set(&"parameters/rate/scale", _step_rate(_pace))
+	if _habits != null:
+		var gait := &"stand" if _pace < 0.2 else (&"walk" if _pace < _paces[1] + 1.0 else &"run")
+		_habits.live(&"" if _held or _state != &"ground" else gait, delta)
+
+
+## Characters with a face show an expression here.
+func _show_look(_expression: String, _amount: float, _ease_in: float, _hold: float, _ease_out: float) -> void:
+	pass
 
 
 ## How fast this character walks, where [param usual] is everyone's speed.
@@ -115,9 +150,13 @@ func hold_pose(pose: SkeletonModifier3D) -> void:
 	skeleton.add_child(pose)
 	skeleton.move_child(pose, 0) # Before cloth, so coats and scarves follow the new pose.
 	_rest_hands(skeleton, false)
+	_held = true
+	if _habits != null:
+		_habits.stop()
 
 
 func release_pose(pose: SkeletonModifier3D) -> void:
+	_held = false
 	if is_instance_valid(pose):
 		_rest_hands(pose.get_parent() as Skeleton3D, true)
 		pose.get_parent().remove_child(pose)
@@ -231,6 +270,13 @@ func _set_up_animation(body: Node3D) -> void:
 		_lengths[1] = own_walk.length
 		_walk_rate = own_walk_speed / float(own_walk.get_meta(&"speed", own_walk_speed))
 		walk_step_trim = 1.0
+	if own_run != null:
+		var own := AnimationLibrary.new()
+		own.add_animation(&"Run", own_run)
+		player.add_animation_library(&"own_run", own)
+		pace_clips[2] = &"own_run/Run"
+		_paces[2] = own_run.get_meta(&"speed", PACES[2])
+		_lengths[2] = own_run.length
 
 	var pace := AnimationNodeBlendSpace1D.new()
 	pace.min_space = 0.0
@@ -252,7 +298,18 @@ func _set_up_animation(body: Node3D) -> void:
 	graph.add_node(&"touch_down", _clip(&"Jump_Land"))
 	graph.add_node(&"state", state)
 	graph.connect_node(&"rate", 0, &"pace")
-	graph.connect_node(&"state", 0, &"rate")
+	if own_stand == null:
+		graph.connect_node(&"state", 0, &"rate")
+	else:
+		# Kept apart from the steps, so its slow breathing does not slow the feet when setting off.
+		var still := AnimationLibrary.new()
+		still.add_animation(&"Stand", own_stand)
+		player.add_animation_library(&"own_stand", still)
+		graph.add_node(&"stand", _clip(&"own_stand/Stand"))
+		graph.add_node(&"moving", AnimationNodeBlend2.new())
+		graph.connect_node(&"moving", 0, &"stand")
+		graph.connect_node(&"moving", 1, &"rate")
+		graph.connect_node(&"state", 0, &"moving")
 	graph.connect_node(&"state", 1, &"fall")
 	graph.connect_node(&"state", 2, &"touch_down")
 	graph.connect_node(&"output", 0, &"state")
