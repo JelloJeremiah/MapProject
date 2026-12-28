@@ -80,7 +80,7 @@ Two or three rounds are normal. The kit has been proven on two men, one with sho
 
 Tell the person: open the project in Godot, press F5, press Tab, and click the name under Character. Say honestly what is still rough.
 
-Matters of taste are on the character's scene, `characters/<name>/<name>.tscn`, in the Inspector: `brightness`, `pencil`, `coat_stiffness`, `tail_stiffness`, `open_hands`, blinking and smirking. The scene is only made once, so building again keeps them.
+Matters of taste are on the character's scene, `characters/<name>/<name>.tscn`, in the Inspector: `brightness`, `pencil`, `coat_stiffness`, `tail_stiffness`, `open_hands`, blinking, smirking, and `effort` (how much running shows on the face). The scene is only made once, so building again keeps them.
 
 For moves that suit only this character (walking, standing, running and small habits), copy `art/characters/jericho/moves/`, choose recordings of real people for running and standing (see `CLAUDE.md`), change the settings and habits, and follow the commands at the top of `make_moves.py`. Then set `own_walk`, `own_stand`, `own_run`, `own_walk_speed` and `habits` on the scene. The `characters` test checks for sliding feet and repeating habits.
 

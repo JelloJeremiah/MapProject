@@ -76,6 +76,7 @@ func _test_characters(main: Node, player: CharacterBody3D) -> void:
 		await _frames(30)
 		await _test_moving(player)
 		await _test_habits(player)
+		await _test_running_head(player)
 
 
 func _test_moving(player: CharacterBody3D) -> void:
@@ -307,6 +308,34 @@ func _test_habits(player: CharacterBody3D) -> void:
 	await _frames(60)
 	_check("a standing habit ends when setting off", not habits.busy())
 	Input.action_release(&"move_forward")
+	await _frames(40)
+
+
+## Someone running looks where they are going, and characters with a face show the effort.
+func _test_running_head(player: CharacterBody3D) -> void:
+	var model := player.get_node("Model") as CharacterModel
+	if model.own_run == null:
+		return
+	var skeleton := model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var head := skeleton.find_bone("Head")
+	Input.action_press(&"move_forward")
+	Input.action_press(&"run")
+	await _frames(90)
+	var tilt := 0.0
+	var turn := 0.0
+	var brow := 0.0
+	var face := model.get("_face") as MeshInstance3D
+	for frame in 90:
+		await _frames(1)
+		var way := skeleton.get_bone_global_pose(head).basis * skeleton.get_bone_global_rest(head).basis.inverse()
+		tilt += rad_to_deg(asin(clampf(way.orthonormalized().x.y, -1.0, 1.0))) / 90.0
+		turn += rad_to_deg(atan2(way.z.x, way.z.z)) / 90.0
+		if face != null and face.get("blend_shapes/focus") != null:
+			brow = maxf(brow, face.get("blend_shapes/focus"))
+	_check("the head is held straight when running (tilted %.0f, turned %.0f degrees)" % [tilt, turn], absf(tilt) < 5.0 and absf(turn) < 6.0)
+	_check("running shows on the face (%.2f)" % brow, face == null or face.get("blend_shapes/focus") == null or brow > 0.3)
+	Input.action_release(&"move_forward")
+	Input.action_release(&"run")
 	await _frames(40)
 
 

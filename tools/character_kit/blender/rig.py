@@ -209,9 +209,10 @@ for o in meshes:
         z = np.array([v.co.z for v in o.data.vertices]); h = sm(JC['head'][2] - .024, JC['head'][2] + .002, z); c = 1 - sm(JC['neck'][2] - .012, JC['neck'][2] + .010, z); M = one(n, 'Head') * h[:, None] + one(n, 'spine_03') * (c * (1 - h))[:, None] + one(n, 'neck_01') * ((1 - c) * (1 - h))[:, None]
     else: M = one(n, 'Head')
     bind(o, M)
-# ---- expressions: his resting look, plus blink, talk and smirk
+# ---- expressions: his resting look, plus blink, talk, smirk, focus, grit and brows_up
 kb = face.data.shape_keys.key_blocks; get = lambda n: np.array([d.co for d in kb[n].data]); b0 = get(kb[0].name); look = {k.name: k.value for k in kb if k.value > 0 and k != kb[0]}; base = b0 + sum(v * (get(k) - b0) for k, v in look.items()); print('LOOK', look)
-dl = lambda n: get(n) - b0; shapes = dict(blink=sum(dl('Fcl_EYE_Close_' + q) * (1 - look.get('Fcl_EYE_Close_' + q, 0)) for q in 'LR'), talk=dl('Fcl_MTH_A') * .6 - dl('Fcl_MTH_Close'), smirk=dl('Fcl_MTH_Fun') * .8 - dl('Fcl_MTH_Close'))
+dl = lambda n: get(n) - b0; shapes = dict(blink=sum(dl('Fcl_EYE_Close_' + q) * (1 - look.get('Fcl_EYE_Close_' + q, 0)) for q in 'LR'), talk=dl('Fcl_MTH_A') * .6 - dl('Fcl_MTH_Close'), smirk=dl('Fcl_MTH_Fun') * .8 - dl('Fcl_MTH_Close'),
+    focus=dl('Fcl_BRW_Angry') * .8 - dl('Fcl_BRW_Sorrow') * look.get('Fcl_BRW_Sorrow', 0) + dl('Fcl_EYE_Angry') * .55, grit=dl('Fcl_MTH_I') * .55 + dl('Fcl_MTH_Angry') * .3 - dl('Fcl_MTH_Close'), brows_up=dl('Fcl_BRW_Surprised') * .7 + dl('Fcl_EYE_Spread') * .3)
 face.shape_key_clear(); face.data.vertices.foreach_set('co', base.ravel()); face.shape_key_add(name='Basis')
 for k, v in shapes.items(): new_key = face.shape_key_add(name=k, from_mix=False); new_key.data.foreach_set('co', (base + v).ravel()); new_key.value = 0
 # the face is lit as one simple rounded form, so no patches gather round the mouth

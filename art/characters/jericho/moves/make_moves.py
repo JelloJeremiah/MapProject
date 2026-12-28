@@ -8,7 +8,7 @@ from mathutils import Vector as V, Matrix as M, Quaternion as Q
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 GAME, OUT, *REST = sys.argv[sys.argv.index('--') + 1:]
 WALK = dict(speed=1.55, length=1.0, stance=.60, lift=.065, sink=.052, bob=.014, sway=.022, turn=5, drop=4)
-RUN = dict(recording='102_10', lean=-7, chin_up=-5, look_about=.5)      # a real run; lean is degrees added to it, look_about how much of its head turning to keep
+RUN = dict(recording='102_10', lean=-7, chin=(3, 1), bob=.35)      # a real run; lean is degrees added to it. The runner held his head askew, so chin says how far down his neck and head look, and bob how much of the runner's head movement to keep
 STAND = dict(recording='77_02', start=.6, length=6.4, sway=.22, stir=.4)  # his own stance, stirred by a real person standing about: how much of their swaying and turning to keep
 LEAN_BACK, HUNCH = 5, 14                 # leaning back from the hips, rounded upper back
 CHIN_UP, HEAD_TILT, HEAD_TURN = 5, 5, 7  # looking past everyone
@@ -156,7 +156,7 @@ class Recorded:
         self.face = np.array(M.Rotation(-math.atan2(d[1], d[0]) - pi / 2, 3, 'Z'))      # so that he goes straight ahead
         self.P = {n: (t.at(n) - h[a] * (1, 1, 0)) @ self.face.T for n in t.names}; self.G = {n: self.face @ t.turned(n) for n in t.names}
         self.a, self.f, self.n = a, f, len(h); self.floor = min(np.percentile(self.P[k + 'Foot'][a:b, 2], 4) for k in ('Left', 'Right'))
-        self.drift = {n: self.G[n][a] @ self.G[n][b].T for n in t.names}; self.slip = self.P['Hips'][a] - self.P['Hips'][b]; self.phase = 0; self.fix = None; self.taste = {}
+        self.drift = {n: self.G[n][a] @ self.G[n][b].T for n in t.names}; self.slip = self.P['Hips'][a] - self.P['Hips'][b]; self.phase = 0; self.fix = None; self.taste = {}; self.level = {}
         if going: self.hold_feet()
     def pick(self, n, p):
         x = min(self.a + p * self.length * self.f, self.n - 1.001); i = int(x); u = x - i
@@ -189,6 +189,7 @@ class Recorded:
         def angles(m): e = m.to_euler('XYZ'); return (math.degrees(e.z), math.degrees(e.y), math.degrees(e.x))
         for n, src in (('pelvis', 'Hips'), ('spine_01', 'LowerBack'), ('spine_02', 'Spine'), ('spine_03', 'Spine1'), ('neck_01', 'Neck1'), ('Head', 'Head')): s[n] = angles(G[src])
         for n, (yaw, lean) in self.taste.items(): s[n] = (s[n][0] * yaw, s[n][1], s[n][2] + lean)
+        for n, (usual, wanted, keep) in self.level.items(): s[n] = tuple(float(w + (x - u) * keep) for x, u, w in zip(s[n], usual, wanted))
         off = H + self.slip * p - (self.middle if self.fix else 0)
         thigh_z = np.mean([self.pick(k + 'UpLeg', p)[1][2] for k in ('Left', 'Right')]) - self.floor - (at['thigh_l'].z - at['foot_l'].z)
         s['hips'] = (off[0], off[1], thigh_z); pel = at['pelvis'] + V(s['hips'])
@@ -214,8 +215,9 @@ def cycle(path, shortest=.55, longest=1.0):
 
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/recordings/'
 def recorded_run():
-    r = Recorded(HERE + RUN['recording'] + '.bvh', *cycle(HERE + RUN['recording'] + '.bvh')[:2]); L = RUN['lean']; look = RUN['look_about']
-    r.taste = {'spine_01': (1, L * .4), 'spine_02': (1, L * .7), 'spine_03': (1, L), 'neck_01': (look, L * .5), 'Head': (look, -RUN['chin_up'])}; return r
+    r = Recorded(HERE + RUN['recording'] + '.bvh', *cycle(HERE + RUN['recording'] + '.bvh')[:2]); L = RUN['lean']
+    q = [r(i / 48) for i in range(48)]; r.level = {n: (np.mean([x[n] for x in q], 0), (0, 0, down), RUN['bob']) for n, down in zip(('neck_01', 'Head'), RUN['chin'])}
+    r.taste = {'spine_01': (1, L * .4), 'spine_02': (1, L * .7), 'spine_03': (1, L)}; return r
 class Stand:
     """All his weight on the right leg, the other foot parked ahead, breathing slowly. The small swaying and stirring is a real person's."""
     def __init__(self):
