@@ -79,6 +79,9 @@ func _process(delta: float) -> void:
 	if not _woken and (_clock > asleep_for or prey.z < 8.0):
 		wake_now()
 	var t := fmod(_clock, HEARTBEAT)
+	for thump: Vector2 in [Vector2(0.33, 0.0), Vector2(0.93, -4.0)]: # A moment before the light, as the muscle pulls.
+		if t >= thump.x and t - delta < thump.x:
+			SoundKit.play("things/heartbeat", terrain.ground(TheWakingLand.HEART) + Vector3.UP * HEART_HEIGHT, thump.y, 1.0 if thump.y == 0.0 else 1.12, 0.3, 11.0)
 	var beat := exp(-pow((t - 0.45) / 0.2, 2.0)) + 0.65 * exp(-pow((t - 1.05) / 0.24, 2.0))
 	for look in _eyes:
 		look.set_shader_parameter(&"prey", prey)

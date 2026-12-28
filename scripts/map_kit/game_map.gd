@@ -14,6 +14,12 @@ extends Node3D
 ## What river banks and beds are made of. EARTH is fine soil; PEBBLES and ROCK suit mountain streams.
 @export var bank_surface: PaintKit.Surface = PaintKit.Surface.EARTH
 
+@export_group("Sound")
+## What footsteps sound like on this map's own ground: a name such as "mud" or "metal". Leave empty to go by what the ground is made of.
+@export var own_footing: String = ""
+## The same for things the map has built itself. Buildings from the kit have wooden floors.
+@export var built_footing: String = "rock"
+
 @export_group("Plants and rocks")
 @export_range(0, 200) var tree_count: int = 34
 @export_range(0, 200) var rock_count: int = 40
@@ -176,6 +182,19 @@ func add_light(kind: MapLights.Kind, spot: Vector2, turn: float = 0.0, color: Co
 	if kind == MapLights.Kind.CAMPFIRE:
 		terrain.keep_bare(spot, 1.5)
 	return lights.add(kind, place, deg_to_rad(turn), color, 14.0 if roof == INF else roof - place.y)
+
+
+## A place that keeps making a sound, such as a fire or a humming machine. `sound` is a name from sounds/beds,
+## `loud` goes from 0 to 1 and `reach` is how far off it can be heard, in metres. Only the nearest few are played.
+func add_sound(sound: String, place: Vector3, loud: float = 1.0, reach: float = 12.0, holder: Node3D = null) -> Node3D:
+	var spot := Marker3D.new()
+	spot.position = place
+	spot.set_meta(&"sound", sound)
+	spot.set_meta(&"loud", loud)
+	spot.set_meta(&"reach", reach)
+	spot.add_to_group(&"sound_spots")
+	(holder if holder != null else self).add_child(spot)
+	return spot
 
 
 ## An unseen barrier along a line, so nobody falls off a cliff.

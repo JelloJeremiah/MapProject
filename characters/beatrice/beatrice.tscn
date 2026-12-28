@@ -7,6 +7,8 @@
 
 [node name="Model" type="Node3D"]
 script = ExtResource("1")
+voice = 1
+step_pitch = 1.04
 tail_stiffness = 1.6
 idle_look = "smile"
 own_walk = ExtResource("2")

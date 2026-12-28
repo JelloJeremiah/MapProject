@@ -59,6 +59,7 @@ var _front_wheel := Node3D.new()
 var _rear_wheel := Node3D.new()
 var _stand := Node3D.new()
 var _pose: RiderPose
+var _sound := MotorcycleSound.new()
 var _spot: SpotLight3D
 var _halo: MeshInstance3D
 var _tail: ShaderMaterial
@@ -97,12 +98,28 @@ func _ready() -> void:
 	add_to_group(&"interactable")
 	frame.name = "Frame"
 	add_child(frame)
+	_sound.name = "Sound"
+	add_child(_sound)
 	_build_looks()
 	_dust = _puffs(46, 1.5, 1.7, 0.4)
 	_build_sand()
 	_smoke = _puffs(14, 0.9, 0.3, 0.16)
 	_home = global_transform if is_inside_tree() else transform
 	_show_bike(0.0)
+
+
+## Tells the engine and tires what the bike is doing.
+func _make_noise() -> void:
+	if state == State.RIDING or state == State.GETTING_ON and _clock > WALK_UP + SWING * 0.8:
+		_sound.start()
+	elif state != State.GETTING_ON:
+		_sound.stop()
+	_sound.throttle = maxf(rider.drive_input.y, 0.0) if state == State.RIDING else 0.0
+	_sound.speed = forward_speed
+	_sound.grounded = is_grounded
+	_sound.spin = _wheelspin
+	_sound.slide = clampf((absf(_slip) - 1.2) * 0.2, 0.0, 1.0) if is_grounded else 0.0
+	_sound.loose = _softness
 
 
 # --- Getting on and off ---
@@ -313,6 +330,7 @@ func _physics_process(delta: float) -> void:
 	_show_bike(delta)
 	if rider != null:
 		_move_rider(delta)
+	_make_noise()
 
 
 func _drive(delta: float) -> void:
@@ -408,6 +426,7 @@ func _drive(delta: float) -> void:
 		if _off_ground:
 			var hit := maxf(climb - velocity.y, 0.0)
 			if hit > 0.6:
+				_sound.bump(hit)
 				_sink_speed -= minf(hit * 0.2, 1.9)
 			if hit > 2.0:
 				_burst(hit)

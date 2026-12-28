@@ -2,6 +2,9 @@ class_name Atmosphere
 extends Node3D
 ## Controls light, sky, air, the paint effect and graphics quality.
 
+## Lightning came down: the flat direction to it and how many metres away it is.
+signal struck(way: Vector3, away: float)
+
 enum Quality { LOW, MEDIUM, HIGH }
 
 ## How far toward the sun, in metres, to look for things that cast shadows. Too short, and the shadow of a
@@ -135,6 +138,7 @@ func _ready() -> void:
 	_mirror_sun.directional_shadow_pancake_size = SHADOW_REACH
 	_effects = WeatherEffects.new()
 	add_child(_effects)
+	_effects.struck.connect(struck.emit)
 	_life = AirLife.new()
 	add_child(_life)
 	_flash_light = DirectionalLight3D.new()
@@ -198,6 +202,11 @@ func press_grass(place: Vector3, on_ground: bool, delta: float) -> void:
 	RenderingServer.global_shader_parameter_set(&"grass_press", grass_press)
 
 
+## Smears the edges of the picture away from the middle, for great speed. 0 is none.
+func streak(amount: float) -> void:
+	_finish.set_shader_parameter(&"rush", amount if amount > 0.01 else 0.0)
+
+
 func set_mood(index: int, immediately: bool = false) -> void:
 	mood_index = clampi(index, 0, MOODS.size() - 1)
 	var goal := MOODS[mood_index]
@@ -227,7 +236,15 @@ func set_weather(index: int, immediately: bool = false) -> void:
 	_weather_tween.tween_method(_blend_weather.bind(from, goal), 0.0, 1.0, weather_change_time)
 
 
-## Throws one bolt of lightning now.
+## The air as it is felt here, for whoever makes it heard.
+func heard_air() -> Dictionary[StringName, float]:
+	return {
+		&"rain": minf(_felt.rain * weather_strength, 1.0), &"wind": _seen.wind, &"birds": _seen.birds * _felt.birds,
+		&"stars": _seen.stars, &"sun_height": _seen.sun_height, &"snow_cover": snowed,
+	}
+
+
+## Throws a bolt of lightning now.
 func strike() -> void:
 	_effects.strike()
 

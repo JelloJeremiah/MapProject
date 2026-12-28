@@ -3,6 +3,9 @@ extends Node3D
 ## Everything that falls, drifts or flashes: rain, splashes, snow, fog banks and lightning.
 ## Atmosphere tells it how much of each there should be.
 
+## A bolt came down: the flat direction to it and how many metres away it is.
+signal struck(way: Vector3, away: float)
+
 const FALLING: Shader = preload("res://shaders/falling.gdshader")
 const SPLASH: Shader = preload("res://shaders/splash.gdshader")
 const FOG_BANKS: Shader = preload("res://shaders/fog_banks.gdshader")
@@ -159,6 +162,7 @@ func strike() -> void:
 	_bolt.mesh = _bolt_mesh(foot + Vector3.UP * away * 1.05, foot, flash_direction.cross(Vector3.UP), away * 0.0085)
 	_since_strike = 0.0
 	_until_strike = _random.randf_range(strike_gap.x, strike_gap.y)
+	struck.emit(flash_direction, away)
 
 
 func _process(delta: float) -> void:

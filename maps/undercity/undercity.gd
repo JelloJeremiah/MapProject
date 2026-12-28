@@ -72,7 +72,9 @@ func _process(delta: float) -> void:
 	_until_spark -= delta
 	if _until_spark <= 0.0 and not _sparks.is_empty():
 		_until_spark = randf_range(1.5, 6.0)
-		_sparks.pick_random().restart()
+		var spark: GPUParticles3D = _sparks.pick_random()
+		spark.restart()
+		SoundKit.play("things/spark", spark.global_position, -8.0, 1.0, 1.0, 3.0)
 	# Reflections are drawn once, and again only when the mood has changed the light.
 	var light := get_world_3d().environment.ambient_light_color if get_world_3d().environment != null else Color.BLACK
 	if not light.is_equal_approx(_seen_light) and _until_spark < 1.0:
@@ -264,6 +266,7 @@ func _steam(place: Vector3, size: float) -> void:
 	cloud.position = place
 	cloud.custom_aabb = AABB(Vector3(-6.0, -1.0, -6.0) * size, Vector3(12.0, 12.0, 12.0) * size)
 	cloud.visibility_range_end = 50.0
+	add_sound("steam", place, 0.35, 11.0)
 
 
 ## One home, made of whatever was found. `side` is -1 west of the street and 1 east; the front faces the street.
@@ -533,6 +536,7 @@ func _halo(place: Vector3, color: Color, size: float, strength: float) -> void:
 func _barrel_fire(spot: Vector2) -> void:
 	var foot := terrain.ground(spot)
 	terrain.keep_clear(spot, 3.0, 1.0)
+	add_sound("fire", foot + Vector3.UP * 0.9, 0.85, 15.0)
 	_scrap.put("drum", Transform3D(Basis(Vector3.UP, 1.0), foot - Vector3.UP * 0.05), Color("5a4138"))
 	_scrap.pipe(foot + Vector3.UP * 0.8, foot + Vector3.UP * 0.86, 0.25, Color.WHITE, 12, "bulb")
 	_scrap.wall(Transform3D(Basis(), foot + Vector3.UP * 0.4), Vector3(0.6, 1.0, 0.6))
@@ -573,6 +577,7 @@ func _build_air() -> void:
 
 ## Bursts into sparks now and then, one place at a time.
 func _spitting_wire(place: Vector3) -> void:
+	add_sound("neon", place, 0.3, 9.0)
 	if particles > 0.0:
 		var spit := _emitter(int(26 * particles), 0.9, Vector3.ONE * 0.03, Color(1.0, 0.66, 0.25) * 4.0, 0.022)
 		spit.position = place
@@ -768,6 +773,7 @@ func _console(spot: Vector2) -> void:
 	_scrap.box(base * Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0.0, 1.08, 0.45)), Vector3(1.1, 0.08, 0.45), STEEL)
 	_scrap.wall(base * Transform3D(Basis(), Vector3(0.0, 1.2, 0.0)), Vector3(1.3, 2.6, 0.8))
 	_colored_light(base * Vector3(0.0, 1.8, 1.0), MAKO, 0.6, 4.5)
+	add_sound("current", base * Vector3(0.0, 1.5, 0.4), 0.35, 8.0)
 
 
 # --- Both ends of the street ---
@@ -796,6 +802,7 @@ func _build_gate() -> void:
 	_scrap.pipe(hub, hub + Vector3(0.0, 0.0, 1.1), 0.7, DARK, 16)
 	_scrap.pipe(hub + Vector3(0.0, 0.0, 1.0), hub + Vector3(0.0, 0.0, 1.16), 0.5, Color.WHITE, 16, "mako")
 	_colored_light(hub + Vector3(0.0, 0.0, 3.0), MAKO, 1.5, 13.0)
+	add_sound("neon_low", hub + Vector3(0.0, 0.0, 1.2), 0.6, 24.0)
 	_halo(hub + Vector3(0.0, 0.0, 1.2), MAKO, 2.6, 0.1)
 	# Raw energy has crept up through the ground here and hardened.
 	for spot: Vector2 in [Vector2(-6.2, -37.5), Vector2(6.8, -36.6)]:

@@ -22,6 +22,10 @@ extends SpringArm3D
 ## How much wider the view gets at speed, in degrees.
 @export_range(0.0, 25.0, 0.5) var riding_widen: float = 9.0
 
+@export_group("Sprinting")
+## How much wider the view gets when a character with enhanced speed runs flat out, in degrees.
+@export_range(0.0, 25.0, 0.5) var sprint_widen: float = 9.0
+
 const MIN_PITCH: float = -70.0
 const MAX_PITCH: float = 35.0
 
@@ -30,6 +34,7 @@ var target: Player
 var _mouse_rest: float = 0.0 # Seconds since the mouse last moved.
 var _view: float = 0.0 # The normal width of the view.
 var _seen: Motorcycle
+var _rush: float = 0.0
 
 
 func follow(player: Player) -> void:
@@ -91,8 +96,14 @@ func _ride_along(delta: float) -> float:
 			var swing := 1.0 - exp(-riding_swing * delta * smoothstep(1.5, 6.0, _seen.forward_speed))
 			rotation.y = lerp_angle(rotation.y, _seen.global_rotation.y, swing)
 			rotation.x = lerp_angle(rotation.x, deg_to_rad(-9.0), swing * 0.5)
-	camera.fov = lerpf(camera.fov, _view + riding_widen * pace, 1.0 - exp(-3.0 * delta))
+	_rush = lerpf(_rush, target.rush(), 1.0 - exp(-(4.0 if target.rush() > _rush else 6.0) * delta))
+	camera.fov = lerpf(camera.fov, _view + riding_widen * pace, 1.0 - exp(-3.0 * delta)) if _seen != null or _rush < 0.001 else _view + sprint_widen * _rush
 	return 0.0 if _seen == null else riding_distance + pace * 1.2
+
+
+## How strongly the world should streak past, for the final picture.
+func rush() -> float:
+	return _rush
 
 
 func _focus_point() -> Vector3:

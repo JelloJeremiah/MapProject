@@ -1,4 +1,5 @@
-// Characters drawn in watercolor and pencil: one soft-edged shadow, with pencil lines inside it.
+// Characters in clean cel shading: one crisp shadow in a richer tone of each color, a hard edge light and simplified normals.
+// With cel at 0 they are drawn in watercolor and pencil instead, with pencil lines in a soft-edged shadow.
 // Shared by ink.gdshader and ink_cut.gdshader.
 
 #include "res://shaders/weather.gdshaderinc"
@@ -16,6 +17,13 @@ uniform float picture_lift = 1.0; // Below 1 brightens dark parts more than ligh
 uniform float hatch_amount = 0.25; // How dark the pencil lines in the shade are.
 uniform float hatch_spacing = 4.5; // Pixels between lines on a 1080p screen.
 uniform float rim_amount = 1.0;
+uniform float cel : hint_range(0.0, 1.0) = 0.0;
+uniform float cel_normals = 0.0; // How much light follows its own clean normals, which finish_head.py keeps in TANGENT.
+uniform vec3 shadow_hue : source_color = vec3(0.80, 0.74, 0.94); // What the shaded side leans toward.
+uniform float shadow_light = 0.42; // How bright the shaded side is.
+uniform float shadow_richness = 0.6; // How much purer colors get in the shade.
+uniform float shadow_step = 0.0; // Metres the shadow is cast from behind the part, so it falls on other things and not on itself.
+uniform float vividness = 1.15; // Color strength everywhere. 1 is as painted.
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
@@ -23,14 +31,45 @@ varying vec3 world_position;
 varying flat vec2 anchor; // Where the character stands on screen, so the lines move along with them.
 varying float edge_wobble;
 varying float cloud_shade;
+varying vec3 light_normal;
+varying vec3 shape_seen; // The same, turned toward the viewer on the inside of thin cloth.
+varying vec3 shade_tint;
+#ifdef METAL
+uniform float metal_shine = 1.0;
+varying float polish; // How shiny this spot is, from the picture.
+#endif
 #ifdef HAIR
 uniform vec3 depth_color : source_color = vec3(0.48, 0.32, 0.29); // What the hair tends toward where locks overlap.
+varying flat vec3 up_seen;
+#endif
+#ifdef FACE
+uniform sampler2D face_form : hint_default_black, filter_linear_mipmap_anisotropic;
+uniform sampler2D hair_shade : hint_default_black, filter_linear_mipmap; // The fringe's shadow for a light from the left, ahead and the right.
+uniform sampler2D face_light : hint_default_white, filter_linear_mipmap;
+uniform float face_depth = 1.0; // How strongly the features are painted in.
+uniform vec3 face_ahead = vec3(0.0, 0.0, 1.0); // Where the face looks, in the world.
+uniform vec3 face_left = vec3(1.0, 0.0, 0.0); // The character's own left.
+varying flat vec3 ahead;
+varying flat vec3 left;
+varying vec3 fringe;
+varying vec2 stays_lit; // How far a light can go around before this spot is in shade: from the left, from the right.
 #endif
 
 void vertex() {
+#ifdef HAIR
+	up_seen = normalize(mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
+#endif
+	if (IN_SHADOW_PASS) {
+		VERTEX -= normalize((inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 1.0, 0.0)).xyz) * shadow_step;
+	}
+	light_normal = normalize(MODELVIEW_NORMAL_MATRIX * mix(NORMAL, TANGENT, cel_normals));
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec4 middle = PROJECTION_MATRIX * VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + vec3(0.0, 1.0, 0.0), 1.0);
 	anchor = middle.xy / max(middle.w, 0.01) * 0.5 + 0.5;
+#ifdef FACE
+	ahead = normalize(mat3(VIEW_MATRIX) * face_ahead);
+	left = normalize(mat3(VIEW_MATRIX) * face_left);
+#endif
 }
 
 // One set of slightly uneven, broken pencil lines.
@@ -55,10 +94,40 @@ void fragment() {
 	color *= mix(vec3(1.0), depth_color, smoothstep(0.1, 0.9, UV2.x)) * mix(0.94, 1.05, UV2.y);
 #endif
 	float wash = texture(brush, UV * 1.3).r - 0.5;
-	color *= 1.0 + wash * 0.22 * brush_strength;
-	color = mix(vec3(dot(color, vec3(0.3, 0.59, 0.11))), color, 0.94);
+	color *= 1.0 + wash * mix(0.22, 0.05, cel) * brush_strength;
+	color = max(mix(vec3(dot(color, vec3(0.3, 0.59, 0.11))), color, mix(0.94, vividness, cel)), vec3(0.0));
 
+#ifdef FACE
+	vec4 form = texture(face_form, UV); // Shade, flush, lines and highlights.
+	color *= mix(vec3(1.0), vec3(0.70, 0.45, 0.38), form.r * face_depth);
+	color *= mix(vec3(1.0), vec3(0.98, 0.60, 0.54), form.g * face_depth);
+	color = mix(color, color * vec3(0.20, 0.09, 0.09), form.b);
+	color = mix(color, vec3(1.0, 0.95, 0.88), form.a * 0.65 * face_depth);
+	fringe = texture(hair_shade, UV).rgb;
+	stays_lit = vec2(texture(face_light, UV).r, texture(face_light, vec2(1.0 - UV.x, UV.y)).r);
+#endif
+
+	shape_seen = light_normal;
+#ifndef HAIR
+	if (!FRONT_FACING) {
+		shape_seen = -light_normal;
+	}
+#endif
 	float upward = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+#ifdef METAL
+	// Metal mirrors a simple painted world: pale sky, a bright horizon, a dark band of land below it.
+	// It is mixed into the paint, so it dims at night and in the shade like everything else.
+	polish = paint.a * metal_shine;
+	vec3 mirrored = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+	float height = mirrored.y + (texture(brush, UV * 2.3).r - 0.5) * 0.10 + mirrored.x * 0.12;
+	float sky = smoothstep(-0.04, 0.07, height);
+	float horizon = sky * (1.0 - smoothstep(0.10, 0.34, height));
+	float land = (1.0 - sky) * smoothstep(-0.62, -0.10, height);
+	float glint = smoothstep(0.52, 0.58, height) * (1.0 - smoothstep(0.70, 0.78, height));
+	vec3 world = vec3(0.74, 0.83, 0.95) * mix(0.72, 0.96, sky) + vec3(0.72, 0.69, 0.62) * horizon + vec3(0.34, 0.35, 0.36) * glint - vec3(0.36, 0.34, 0.30) * land;
+	float grazing = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	color = mix(color, color * world, clamp(polish, 0.0, 1.0)) + color * polish * grazing * 0.45 * sky;
+#endif
 	vec3 shine = vec3(0.0);
 	if (wetness > 0.0) {
 		color = mix(color, color * color * 0.55 + color * 0.38, wetness * 0.5);
@@ -75,27 +144,74 @@ void fragment() {
 	float lines = pencil(at, -0.95, 0.8) * mix(0.25, 1.0, smoothstep(0.35, 0.65, texture(noise, at * 0.011 + 0.4).r));
 	// Lines sit in the light that shade is made of, so they fade away where the sun falls.
 	float near = 1.0 - smoothstep(3.0, 10.0, length(VERTEX));
-	AO = 1.0 - clamp(lines, 0.0, 1.0) * hatch_amount * near;
+	AO = (1.0 - clamp(lines, 0.0, 1.0) * hatch_amount * near) * mix(1.0, 0.72, cel); // Less sky light, so shade keeps its own color.
+	float strongest = max(max(color.r, color.g), max(color.b, 0.02));
+	shade_tint = mix(vec3(1.0), color / strongest, shadow_richness) * shadow_hue * shadow_light;
 	AO_LIGHT_AFFECT = 0.0;
 	ALBEDO = max(color, vec3(0.0));
 	EMISSION = max(shine, vec3(0.0));
 	ROUGHNESS = 0.75; // Tells finish.gdshader to keep the fine lines.
 	SPECULAR = 0.0;
-	edge_wobble = (texture(noise, UV * 4.0).r - 0.5) * 0.16;
+	edge_wobble = (texture(noise, UV * 4.0).r - 0.5) * 0.16 * (1.0 - cel);
 	float cover = texture(noise, world_position.xz * 0.0021 + vec2(TIME * 0.0035, TIME * 0.002)).r;
 	cloud_shade = 1.0 - smoothstep(0.5, 0.64, cover) * cloud_shadow_strength;
 }
 
 void light() {
-	float facing = dot(NORMAL, LIGHT);
-	float soft = clamp(band_softness * 0.4, 0.02, 0.2);
+	vec3 shape = normalize(mix(NORMAL, shape_seen, cel_normals));
+	float facing = dot(shape, LIGHT);
+	float soft = mix(clamp(band_softness * 0.4, 0.02, 0.2), 0.035, cel);
 	float lit = smoothstep(-soft, soft, facing + edge_wobble - 0.08);
 	float shade = ATTENUATION;
 	if (LIGHT_IS_DIRECTIONAL) {
-		shade = smoothstep(0.25, 0.75, ATTENUATION + edge_wobble) * cloud_shade;
+		shade = smoothstep(mix(0.25, 0.38, cel), mix(0.75, 0.62, cel), ATTENUATION + edge_wobble) * cloud_shade;
 	}
-	DIFFUSE_LIGHT += lit * shade * LIGHT_COLOR / PI;
+#ifdef FACE
+	// Which way around the head the light stands, and whether it has passed the place where this spot goes dark.
+	vec2 around = vec2(dot(LIGHT, left), dot(LIGHT, ahead));
+	float turned = atan(abs(around.x), around.y) / PI;
+	float from_left = smoothstep(-0.12, 0.12, around.x); // Both sides blend when the light is straight ahead.
+	float room = mix(stays_lit.y, stays_lit.x, from_left) - turned + edge_wobble * 0.08;
+	// Light passes a little way into skin, so the edge of the shade glows warm: red reaches furthest.
+	vec3 skin_lit = mix(smoothstep(vec3(-0.036, -0.026, -0.024), vec3(0.028, 0.031, 0.032), vec3(room)),
+			smoothstep(vec3(-0.018, -0.010, -0.009), vec3(0.008, 0.011, 0.012), vec3(room)), cel);
+	skin_lit = mix(vec3(lit), skin_lit, smoothstep(0.12, 0.35, length(around))); // A light right overhead has no side.
+	skin_lit *= mix(0.80 + 0.14 * cel, 1.0, smoothstep(-0.1, 0.85, facing)); // Cheeks and brow still turn away softly.
+	skin_lit += vec3(0.036, 0.026, 0.026) * (1.0 - skin_lit) * (1.0 - cel);
+	float aside = clamp(around.x / max(length(around), 0.001) * 1.6, -1.0, 1.0);
+	float hair_over = mix(fringe.g, aside > 0.0 ? fringe.r : fringe.b, abs(aside));
+	vec3 lit_color = mix(vec3(lit), skin_lit, face_depth) * (1.0 - hair_over * cel);
+#else
+	vec3 lit_color = vec3(lit);
+#endif
+	if (LIGHT_IS_DIRECTIONAL) {
+		// The shaded side is not only darker: it gets a deeper, purer tone of its own. Less so out of the sun altogether.
+		vec3 deep = shade_tint * mix(0.45, 1.0, shade) * cel;
+		vec3 full = lit_color * shade;
+		vec3 calm = mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11))), 0.7); // A red sun does not make red shadows.
+		DIFFUSE_LIGHT += (full * LIGHT_COLOR + deep * (vec3(1.0) - full) * calm) / PI;
+	} else {
+		DIFFUSE_LIGHT += lit_color * shade * LIGHT_COLOR / PI;
+	}
 	float behind = pow(clamp(dot(-LIGHT, VIEW), 0.0, 1.0), 3.0);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * smoothstep(-0.35, 0.35, facing) * (0.35 + behind);
-	SPECULAR_LIGHT += rim * rim_amount * rim_strength * shade * LIGHT_COLOR / PI;
+#ifdef METAL
+	// A crisp highlight with a soft halo around it.
+	float catches = max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0);
+	SPECULAR_LIGHT += (smoothstep(0.970, 0.982, catches) * 0.55 + pow(catches, 26.0) * 0.30) * polish * smoothstep(0.0, 0.15, facing) * shade * LIGHT_COLOR / PI;
+#endif
+	// In cel shading the edge light is a clean band in a pale tone of the thing's own color.
+	float edge = 1.0 - clamp(dot(shape, VIEW), 0.0, 1.0);
+	float band = smoothstep(0.66, 0.70, edge) * smoothstep(0.05, 0.12, facing) * (0.30 + behind);
+	SPECULAR_LIGHT += mix(vec3(rim), band * mix(ALBEDO, vec3(1.0), 0.35), cel) * rim_amount * rim_strength * shade * LIGHT_COLOR / PI;
+#ifdef HAIR
+	// A zigzag band of shine lies around the head, a little above where light and eye meet halfway.
+	vec3 halfway = normalize(LIGHT + VIEW);
+	float around_head = atan(dot(shape, cross(up_seen, halfway)), dot(shape, halfway));
+	float zigzag = (abs(fract(around_head * 3.1) - 0.5) - 0.25) * 0.11 + (abs(fract(around_head * 7.3 + 0.4) - 0.5) - 0.25) * 0.07;
+	float height = dot(shape, up_seen) - dot(halfway, up_seen) + zigzag;
+	float reach = 1.0 - smoothstep(0.35, 0.75, abs(around_head)); // Thinner toward its ends.
+	float shine_band = smoothstep(0.0, 0.012, 0.055 * reach - abs(height - 0.10)) * step(0.01, reach);
+	SPECULAR_LIGHT += shine_band * cel * 0.26 * mix(ALBEDO, vec3(1.0), 0.25) * lit * shade * LIGHT_COLOR / PI;
+#endif
 }

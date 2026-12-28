@@ -8,7 +8,10 @@
 
 [node name="Model" type="Node3D"]
 script = ExtResource("1")
+voice = 3
+step_pitch = 0.95
 own_walk = ExtResource("2")
 own_stand = ExtResource("3")
 own_run = ExtResource("4")
 habits = ExtResource("5")
+hair_rim = 0.35

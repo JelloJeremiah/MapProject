@@ -7,6 +7,7 @@ var _changing_map: bool = false
 var _maps: Dictionary[String, String] = {} # Name in the Tab menu, and scene.
 var _characters: Dictionary[String, String] = {}
 var _character: String = DEFAULT_CHARACTER
+var _sound := Soundscape.new()
 
 @onready var _player: Player = $Player
 @onready var _camera: FollowCamera = $FollowCamera
@@ -20,6 +21,9 @@ var _character: String = DEFAULT_CHARACTER
 
 func _ready() -> void:
 	GameInput.ensure_actions()
+	_sound.name = "Soundscape"
+	add_child(_sound)
+	_sound.listen(_player, _atmosphere)
 	_enter_map()
 	_camera.follow(_player)
 	_panel.map_chosen.connect(change_map)
@@ -90,10 +94,12 @@ func change_character(title: String) -> void:
 func _enter_map() -> void:
 	_atmosphere.enter(_map.surroundings)
 	_player.place_at((_map.get_node("SpawnPoint") as Marker3D).global_position)
+	_sound.enter(_map)
 
 
 func _process(delta: float) -> void:
 	_atmosphere.follow(_player.global_position)
+	_atmosphere.streak(_camera.rush())
 	_atmosphere.press_grass(_player.global_position, _player.is_grounded(), delta)
 	_prompt.text = "" if _panel.visible or _changing_map else _player.prompt()
 

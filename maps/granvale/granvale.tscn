@@ -11,6 +11,7 @@ ground_surface = 2
 bank_surface = 4
 colors = ExtResource("2")
 surroundings = ExtResource("3")
+built_footing = "metal"
 tree_count = 0
 rock_count = 14
 far_tree_count = 0

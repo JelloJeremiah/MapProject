@@ -1,6 +1,6 @@
 ---
 name: new-character
-description: Turn a picture of a character into a playable 3D character in 3D Tabletop, in the watercolor-and-pencil look. Use whenever someone gives character art, a faceclaim or a posed full-body picture and wants them in the game, asks for a new character or NPC, or wants one of these characters fixed or changed.
+description: Turn a picture of a character into a playable 3D character in 3D Tabletop, in the project's cel-shaded look. Use whenever someone gives character art, a faceclaim or a posed full-body picture and wants them in the game, asks for a new character or NPC, or wants one of these characters fixed or changed.
 ---
 
 # Make a character
@@ -8,6 +8,32 @@ description: Turn a picture of a character into a playable 3D character in 3D Ta
 From one posed picture to someone walking around in the game. The person does one thing: takes the picture to an image AI and brings back a four-sided drawing. You do the rest with `tools/character_kit/`.
 
 `<kit>` below is `<python> tools/character_kit/make.py`. On the project owner's computer `<python>` is `D:/ComfyUI-3D/ComfyUI_windows_portable/python_embeded/python.exe -I`. Elsewhere it is any Python 3 with OpenCV and NumPy. Run `<kit> check` first. If something is missing, follow `tools/character_kit/SETUP.md`, and ask before downloading anything.
+
+## The short version
+
+1. The person brings a four-sided drawing (step 1). Ask only what the picture cannot show: name, age, and whether they may be shared.
+2. `<kit> start`, `sculpt`, `measure`, then correct `character.json` against the rulers (steps 2 and 3).
+3. For a grown man write `"planes": {"like": "man"}` in `character.json`. Leave `planes` out for a woman or anyone young.
+4. `<kit> build <name>` does everything else but the clothes: face, paint, skeleton, skull, clean light, face shadows, Godot's settings.
+5. `<kit> clothes <name>` turns the sculpt's smudges into flat cloth with crisp seams. A number after it is how many colors to try (36 unless given): fewer for blotches, more when a small color goes missing. Belts and boots that come out brown, or sleeves that come out black, are named in `clothes.json` (see the top of `clean_clothes.py`). `undo` brings the old picture back. Building again starts from the sculpt's picture, so run it again afterwards.
+   Hair sculpted as one smooth lump: write `hair.json` beside `planes.json` with `crown` and `tips` (places in metres on the finished body, one for each spike) and run `<kit> face <name>` again, then `clothes`. It adds detail and never moves a spike. Taste settings are at the top of `hair_detail.py`. Few, long, layered locks look like hair; many thin or wavy lines look like cracks in wood.
+6. `<kit> heads <name> <reference pictures>`, then compare the plain head with the references. Show the person this sheet **before** polishing clothes or moves.
+7. The character sheet and the `characters` test (step 4), then hand over (step 5).
+
+## What good looks like here
+
+The project's taste, learned the hard way. Check every character against it before showing anyone:
+
+- **The target** is the cel shading of Honkai Star Rail and Zenless Zone Zero: crisp shadows in rich, tinted colors, clean light, thin colored outlines. Not paper, not pencil, not realistic.
+- **Shape before shading.** If a face looks wrong, fix the head's shape first. Judge it bare, from the front, three-quarter and side, and again from as far away as players see it. A three-quarter close-up alone hides a bad jaw.
+- **The front view is a V.** Widest at the cheekbones, narrowing steadily to a small chin, never wider again on the way down. A heavy jaw makes a pear.
+- **Grown men**: straight nose, flat cheeks, long eyes with a heavy upper lash and a large iris partly under the lid, low brows, no blush. Never round cheeks, an upturned nose or small round eyes.
+- **Hair** is solid locks in one clean color, with a real skull under it, lit as one shape. No visible strands, no muddy streaks.
+- **Clothes** in clean, flat colors with crisp seams. Smudges from the sculpt look worse the cleaner the face gets.
+- **Measure, then change.** When something looks off, measure it in the references and in the model, and change that number. Do not pile up small bumps by feel.
+- **One part at a time**, shown early. Keep what the person already likes.
+
+Work live when you can: if the Blender MCP plugin answers, run `tools/character_kit/blender/show_head.py` in the open Blender (its first lines say how). The plugin needs "Allow Online Access" in Blender's preferences, or Blender started with `--online-mode`. The kit works without it too.
 
 Characters can be private. Never commit, push or upload someone's character, or put them in an outside service, unless that person says so.
 
@@ -48,6 +74,7 @@ Read positions off the rulers and edit `art/characters/<name>/character.json`. T
 | `face.mature` | 1 for adults, 0 for a rounder, younger face |
 | `face.lids` | How far the eyelids hang: 0 wide awake, 0.2 calm, 0.35 weary |
 | `face.head_scale` | 0.95 makes a big anime head smaller |
+| `face.fit_skull` | `false` when a hood or helmet dents the skull. The default fits it under the sculpted hair |
 | `face.eyepatch` | `"left"` or `"right"`, the character's own side. `null` for none |
 | `face.look` | Resting expression, such as `{"Fcl_BRW_Angry": 0.3, "Fcl_MTH_Down": 0.2}` |
 | `colours` | `skin`, `hair`, `iris`, `brow`, `eyepatch` as they are in the drawing, 0 to 255. Add `sculpt_skin` (beside `colours`, not in it): the sculpt's own cheek color, usually darker |
@@ -74,6 +101,8 @@ Read positions off the rulers and edit `art/characters/<name>/character.json`. T
    - Doubled or shifted details: a `skip` box.
    - Specks of another color at the edge of thin cloth: the layers cross. A small `cut` box around the hidden inner layer clears them.
    - Everyone looks too stern: `face.look` with `{"Fcl_BRW_Sorrow": 0.5}` or `{"Fcl_BRW_Fun": 0.4}`.
+   - Face shape wrong: change `"planes"` in `character.json`, then `<kit> face <name>` (about 20 seconds) and look at `check_heads.jpg`. `"like": "man"` starts from the ready-made grown man, and anything written beside it changes that one thing. A man's face is stretched smoothly between its edges, so it cannot get dents: change `profile`, the line down the middle seen from the side, as pairs of height and how far forward, and `nose_wide`. His resting mood is `brow_flat` (.2 is relaxed, 0 stern), `brow_down` (below 0 lifts the brow off the eye), `lids` (.25 is bored) and `mouth_down`. With `hair_hue`, `hair_color` ([red, green, blue]) recolors the hair and eyebrows. Never add hollows, planes or dimples: they look like dented clay. For a face without `smooth`, `outline` is the front view as pairs of height (0 at the eyes, -1 at the chin) and half width, both in eye-to-chin lengths: measure them off a reference and the head follows. The other numbers (`bridge` for the nose, `chin`, `brow_ridge`, `eyes_wide`, `eyes_tall`, `lash`, `iris`, `mouth_wide`) are explained at the top of `finish_head.py`.
+   - It prints `WARNING: heavy jaw` when the head would look like a pear from the front. Never ignore it.
 4. `<godot> --headless --path . --fixed-fps 60 --quit-after 40000 -s res://tests/smoke_test.gd -- characters` must pass.
 
 Two or three rounds are normal. The kit was first proven on two men, one with short hair, a long coat and a scarf, one in a hood, tunic and boots. It has also made a woman with a ponytail, goggles, a headset and an open jacket. Dresses and heavy armor should work but are untested: expect more rounds, and improve the kit rather than patching one character. Compare with the drawing each time, face first: that is what people look at.
@@ -82,11 +111,15 @@ Two or three rounds are normal. The kit was first proven on two men, one with sh
 
 Tell the person: open the project in Godot, press F5, press Tab, and click the name under Character. Say honestly what is still rough.
 
-Matters of taste are on the character's scene, `characters/<name>/<name>.tscn`, in the Inspector: `brightness`, `pencil`, `coat_stiffness`, `tail_stiffness`, `open_hands`, blinking, smirking, and `effort` (how much running shows on the face). The scene is only made once, so building again keeps them.
+Matters of taste are on the character's scene, `characters/<name>/<name>.tscn`, in the Inspector: `brightness`, `cel`, `vividness`, `shadow_hue`, `shadow_light`, `line_width`, `pencil`, `face_depth` (how strongly nose, lips, lids and cheeks are painted and shaded), `dark_lashes`, `coat_stiffness`, `tail_stiffness`, `open_hands`, blinking, smirking, and `effort` (how much running shows on the face). The scene is only made once, so building again keeps them.
+
+For sound, the same scene has `voice` (none, two female and two male), `voice_pitch`, `step_pitch` and `step_loudness`. Footsteps follow the feet by themselves. Without a `voice` the character is silent apart from steps and clothes.
 
 For moves that suit only this character (walking, standing, running and small habits), copy `art/characters/jericho/moves/`, choose recordings of real people for running and standing (see `CLAUDE.md`), change the settings and habits, and follow the commands at the top of `make_moves.py`. Then set `own_walk`, `own_stand`, `own_run`, `own_walk_speed` and `habits` on the scene. The `characters` test checks for sliding feet and repeating habits.
 
 **Stiff things** (tools, buckles, a pin in the hair): model them around the resting figure in `work/rigged.blend`, name each mesh after its bone, such as `thigh_r__spanner`, and save them as `characters/<name>/gear.glb`. They are drawn in the same ink. Those on `hand_l` or `hand_r` stay hidden until `InkCharacter.hold(["spanner"])`.
+
+**Shiny metal**: a mesh with the material `Metal` uses `characters/<name>/metal.png`, whose alpha says how shiny each spot is, and a mesh with the material `Glow` becomes a small lamp. Characters made mostly of armor or machinery come out cleaner when built from separate pieces than from one sculpt.
 
 **Somebody who lives on a map**: `scripts/helper.gd` gives them stations to work at, a way between them, and a greeting on E. The work is habits whose `when` is the station's name, and `greet` for meeting people. Check with `tests/helper_test.gd` and look with `tests/helper_pictures.gd`.
 

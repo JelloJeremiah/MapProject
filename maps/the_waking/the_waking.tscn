@@ -10,6 +10,7 @@ map_seed = 13
 ground_surface = 0
 colors = ExtResource("2")
 surroundings = ExtResource("3")
+own_footing = "mud"
 tree_count = 0
 rock_count = 12
 far_tree_count = 0

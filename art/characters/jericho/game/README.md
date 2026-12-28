@@ -8,4 +8,4 @@ Turns `../jericho_mature.blend` into the files in `characters/jericho/`. Use one
 
 `4_more_expressions.py` added focus, grit and brows_up to the finished `body.glb` later on. Run it again if step 2 is ever repeated.
 
-Then run Godot's import. How he looks and moves in the game is in `scripts/ink_character.gd` and his scene.
+Last, `python tools/character_kit/finish_head.py characters/jericho` closes his skull, shapes his face (`../planes.json`) and cleans his light. Then run Godot's import. How he looks and moves in the game is in `scripts/ink_character.gd` and his scene.

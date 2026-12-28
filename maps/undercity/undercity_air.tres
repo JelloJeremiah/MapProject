@@ -17,3 +17,10 @@ fireflies = 0.0
 air_color = Color(0.26, 0.25, 0.23, 1)
 air_color_share = 0.55
 mist = 1.8
+echo = 0.3
+insects = 0.0
+own_sounds = Dictionary[String, float]({
+"machines": 0.32,
+"cave_deep": 0.14
+})
+far_sounds = Array[String](["work/clunk", "work/creak"])

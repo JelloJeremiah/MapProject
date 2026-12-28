@@ -1,0 +1,31 @@
+shader_type spatial;
+render_mode cull_front, shadows_disabled;
+// The line around each part of a character: a slightly larger copy turned inside out, in a deep tone of the part's own color.
+
+uniform vec3 base_color : source_color = vec3(1.0);
+uniform sampler2D picture : source_color, hint_default_white, filter_linear_mipmap;
+uniform float line_width = 1.0; // In pixels on a 1080p screen.
+uniform float cel_normals = 0.0; // 1 when the model carries light's own normals, which have no gaps at sharp edges.
+uniform vec3 line_tint : source_color = vec3(0.75, 0.55, 0.62);
+
+void vertex() {
+	vec3 out_from = mix(NORMAL, TANGENT, cel_normals);
+	float away = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
+	// The same width on screen up close, thinner far away so small figures do not turn black.
+	float pixel = 2.0 * away / (PROJECTION_MATRIX[1][1] * 1080.0);
+	VERTEX += normalize(out_from) * line_width * min(pixel, 0.0035) * smoothstep(40.0, 6.0, away);
+	// A little deeper than the part itself, so thin open cloth is never covered by its own line.
+	VERTEX += normalize((inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - VERTEX) * -0.006;
+}
+
+void fragment() {
+	vec3 color = base_color * texture(picture, UV).rgb;
+	float strongest = max(max(color.r, color.g), max(color.b, 0.02));
+	ALBEDO = pow(color / strongest, vec3(1.8)) * line_tint * mix(0.05, 0.20, strongest);
+	ROUGHNESS = 0.75; // Tells finish.gdshader this is a character.
+	SPECULAR = 0.0;
+}
+
+void light() {
+	DIFFUSE_LIGHT += ATTENUATION * LIGHT_COLOR * 0.6 / PI;
+}

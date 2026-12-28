@@ -1,0 +1,8 @@
+{
+ "title": "Yuna", "height": 1.68,
+ "joints": {"hip": [0.085, -0.012, 0.885], "head": [0, 0.004, 1.428]},
+ "face": {"eye_z": 1.505, "chin_z": 1.410, "half_width": 0.0765, "front_y": -0.108, "mature": 0.1, "lids": 0, "head_scale": 1, "eyepatch": null, "fit_skull": false,
+  "look": {"Fcl_BRW_Fun": 0.35, "Fcl_BRW_Surprised": 0.35, "Fcl_BRW_Sorrow": 0.5, "Fcl_MTH_Fun": 0.75, "Fcl_MTH_Close": 0.25, "Fcl_EYE_Spread": 0.75}},
+ "colours": {"hair": [158, 147, 122], "skin": [246, 212, 190], "iris": [158, 142, 168], "brow": [116, 104, 84]},
+ "neck_from": 1.36, "keep": [], "cut": [], "skirt": null, "tails": []
+}

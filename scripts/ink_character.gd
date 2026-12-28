@@ -7,6 +7,9 @@ extends CharacterModel
 const PARTS: Dictionary[String, String] = {
 	"Face_skin": "skin", "Face_mouth": "mouth", "Face_white": "white", "Face_iris": "iris",
 	"Face_brow": "brow", "Face_line": "line"}
+## Painted features and light for every built face (made by tools/character_kit/face_maps.py).
+const FACE_FORM: Texture2D = preload("res://art/face_form.png")
+const FACE_LIGHT: Texture2D = preload("res://art/face_light.png")
 const SEE_THROUGH: Array[String] = ["Face_iris", "Face_brow", "Face_line"]
 ## Hip height in the shared animations.
 const SHARED_HIPS: float = 0.917
@@ -15,9 +18,34 @@ const SHARED_HIPS: float = 0.917
 ## Brightens him so he reads clearly in the painted world.
 @export_range(0.5, 3.0, 0.05) var brightness: float = 0.95
 ## How dark the pencil lines in the shade are. 0 turns them off.
-@export_range(0.0, 1.0, 0.05) var pencil: float = 0.3
+@export_range(0.0, 1.0, 0.05) var pencil: float = 0.0
+@export_group("Cel shading")
+## 1 is crisp cel shading with rich shadow colors. 0 is the softer watercolor look.
+@export_range(0.0, 1.0, 0.05) var cel: float = 1.0
+## How much light ignores small bumps and sees clean, simple shapes instead.
+@export_range(0.0, 1.0, 0.05) var clean_light: float = 1.0
+## Color strength. 1 is as painted.
+@export_range(0.5, 1.8, 0.05) var vividness: float = 1.2
+## What shadows on clothes and hair lean toward.
+@export var shadow_hue: Color = Color(0.80, 0.72, 0.94)
+## What shadows on skin lean toward.
+@export var skin_shadow_hue: Color = Color(1.0, 0.70, 0.68)
+## How bright shadows are.
+@export_range(0.0, 1.0, 0.02) var shadow_light: float = 0.42
+## How much purer colors get in the shade.
+@export_range(0.0, 1.0, 0.05) var shadow_richness: float = 0.6
+## Width of the colored outlines in pixels. 0 turns them off.
+@export_range(0.0, 4.0, 0.1) var line_width: float = 1.6
+## How bright the crisp light along the edge of the hair is. Less suits strong hair colors, which it turns pale.
+@export_range(0.0, 1.5) var hair_rim: float = 1.0
+@export_group("Look")
 ## Where to find pictures this character does not have, for a second version of somebody.
 @export_dir var pictures_from: String = ""
+## How strongly metal parts mirror the sky and catch the light.
+@export_range(0.0, 1.5, 0.05) var metal_shine: float = 1.0
+## Small lamps on characters that have them.
+@export var glow_color: Color = Color("5fd8f5")
+@export_range(0.0, 6.0, 0.1) var glow_energy: float = 1.6
 @export_group("Hands")
 ## How open his hands hang. 0 follows the animation exactly, which often means tight fists.
 @export_range(0.0, 1.0, 0.05) var open_hands: float = 0.5
@@ -31,6 +59,10 @@ const SHARED_HIPS: float = 0.917
 ## How far long hair streams out behind while moving.
 @export_range(0.0, 0.15, 0.005) var hair_stream: float = 0.07
 @export_group("Face")
+## How strongly the nose, lips, eyelids and cheeks are painted and shaded. 0 is the old flat face.
+@export_range(0.0, 1.0, 0.05) var face_depth: float = 1.0
+## How dark the lashes are drawn. 1 is black.
+@export_range(0.0, 1.0, 0.05) var dark_lashes: float = 0.5
 ## Average seconds between blinks.
 @export_range(1.0, 15.0, 0.5) var blink_every: float = 4.0
 ## What crosses the face now and then while standing still: smirk, smile, joy, wink or brows_up.
@@ -42,6 +74,11 @@ const SHARED_HIPS: float = 0.917
 
 var _face: MeshInstance3D
 var _folder: String
+var _face_skin: ShaderMaterial
+var _finished: bool = false # Whether tools/character_kit/finish_head.py has given this body a skull and clean normals.
+var _skeleton_now: Skeleton3D
+var _head_bone: int = -1
+var _head_bind: Transform3D
 var _open_hands: OpenHands
 var _in_hand: Dictionary[String, Node3D] = {}
 var _next_blink: float = 2.0
@@ -59,6 +96,7 @@ func _make_body() -> Node3D:
 	var body := (load(_folder + "body.glb") as PackedScene).instantiate() as Node3D
 	var skeleton := body.find_children("*", "Skeleton3D")[0] as Skeleton3D
 	skeleton.motion_scale = skeleton.get_bone_global_rest(skeleton.find_bone("pelvis")).origin.y / SHARED_HIPS
+	_finished = skeleton.has_node("Skull")
 	for part: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
 		if part.name in [&"Face", &"Neck"]:
 			# Small features and the chin would throw blotchy shadows over the face.
@@ -67,6 +105,7 @@ func _make_body() -> Node3D:
 			_face = part
 		for surface in part.mesh.get_surface_count():
 			part.set_surface_override_material(surface, _ink(part.mesh.surface_get_material(surface) as BaseMaterial3D))
+	_follow_head(skeleton)
 	_wear_gear(skeleton)
 	var hands := OpenHands.new()
 	_open_hands = hands
@@ -75,6 +114,27 @@ func _make_body() -> Node3D:
 	skeleton.add_child(hands)
 	_hang_cloth(skeleton)
 	return body
+
+
+## The face's light needs to know which way the head is turned, after every move has been applied.
+func _follow_head(skeleton: Skeleton3D) -> void:
+	if _face == null or _face_skin == null or _face.skin == null:
+		return
+	_head_bone = skeleton.find_bone("Head")
+	for bind in _face.skin.get_bind_count():
+		var bone := _face.skin.get_bind_bone(bind)
+		if (_face.skin.get_bind_name(bind) == &"Head") if bone < 0 else (bone == _head_bone):
+			_head_bind = _face.skin.get_bind_pose(bind)
+	_skeleton_now = skeleton
+	skeleton.skeleton_updated.connect(_turn_light)
+
+
+func _turn_light() -> void:
+	if not _skeleton_now.is_inside_tree():
+		return
+	var turn := (_skeleton_now.global_transform * _skeleton_now.get_bone_global_pose(_head_bone) * _head_bind).basis
+	_face_skin.set_shader_parameter(&"face_ahead", turn.z.normalized())
+	_face_skin.set_shader_parameter(&"face_left", turn.x.normalized())
 
 
 ## Stiff things worn or carried: every mesh in gear.glb is named after the bone it hangs from, such as thigh_r__spanner.
@@ -102,9 +162,9 @@ func _wear_gear(skeleton: Skeleton3D) -> void:
 		copy.mesh = piece.mesh
 		copy.transform = shaped[names[0]] * piece.transform
 		for surface in copy.mesh.get_surface_count():
-			copy.set_surface_override_material(surface, PaintKit.material(PaintKit.INK, {
+			copy.set_surface_override_material(surface, _shade_cel(PaintKit.material(PaintKit.INK, {
 				&"base_color": (copy.mesh.surface_get_material(surface) as BaseMaterial3D).albedo_color,
-				&"picture_brightness": brightness, &"picture_lift": 0.85, &"hatch_amount": pencil}))
+				&"picture_brightness": brightness, &"picture_lift": 0.85, &"hatch_amount": pencil}), "", 0.0))
 		spot.add_child(copy)
 		if names[0].begins_with("hand_"):
 			_in_hand[names[1]] = spot
@@ -172,20 +232,60 @@ func _show_effort(delta: float) -> void:
 			_face.set("blend_shapes/" + expression, faces[expression]) # Faces made before an expression existed ignore it.
 
 
+## A character with a face unlike the others can have its own painted features and light.
+func _own_or(shared: Texture2D, title: String) -> Texture2D:
+	return _picture(title) if ResourceLoader.exists(_folder + title + ".png") else shared
+
+
 func _picture(title: String) -> Texture2D:
 	var own := _folder + title + ".png"
 	return load(own if ResourceLoader.exists(own) or pictures_from.is_empty() else "%s/%s.png" % [pictures_from, title]) as Texture2D
 
 
-func _ink(made: BaseMaterial3D) -> ShaderMaterial:
+func _ink(made: BaseMaterial3D) -> Material:
+	var result := _surface_look(made)
+	var ink := result as ShaderMaterial
+	var part := made.resource_name
+	if ink == null or part == "Glow":
+		return result
+	return _shade_cel(ink, part, clean_light if _finished else 0.0)
+
+
+## Crisp shadows in rich colors, and a colored line around it. [param clean] is how much light follows its own normals.
+func _shade_cel(ink: ShaderMaterial, part: String, clean: float) -> ShaderMaterial:
+	var is_skin := part in ["Face_skin", "NeckSkin", "Face_mouth"]
+	var settings: Dictionary[StringName, Variant] = {
+		&"cel": cel, &"cel_normals": clean, &"vividness": vividness, &"shadow_light": shadow_light * (1.25 if is_skin else 1.0),
+		&"shadow_richness": shadow_richness, &"shadow_hue": skin_shadow_hue if is_skin else shadow_hue,
+		&"shadow_step": cel * (0.09 if part == "Hair" else 0.03)}
+	for setting in settings:
+		ink.set_shader_parameter(setting, settings[setting])
+	if line_width > 0.0 and cel > 0.0 and (not PARTS.has(part) or part == "Face_skin"):
+		# Hair keeps its real shape here: its light sees one big form.
+		var line: Dictionary[StringName, Variant] = {&"line_width": line_width, &"cel_normals": 0.0 if part == "Hair" else ceilf(clean)}
+		for setting: StringName in [&"base_color", &"picture"]:
+			if ink.get_shader_parameter(setting) != null:
+				line[setting] = ink.get_shader_parameter(setting)
+		ink.next_pass = PaintKit.bare_material(PaintKit.INK_OUTLINE, line)
+	return ink
+
+
+func _surface_look(made: BaseMaterial3D) -> Material:
 	var part := made.resource_name
 	var settings: Dictionary[StringName, Variant] = {
 		&"picture_brightness": brightness, &"picture_lift": 0.85, &"hatch_amount": pencil}
-	if part == "NeckSkin":
+	if part in ["NeckSkin", "Scalp"]:
 		settings[&"base_color"] = made.albedo_color
 	elif part == "Hair":
 		settings[&"picture"] = _picture("hair")
+		settings[&"rim_amount"] = hair_rim
 		return PaintKit.material(PaintKit.INK_HAIR, settings)
+	elif part == "Metal": # Polished plates: metal.png holds the color, and in its alpha how shiny each spot is.
+		settings[&"picture"] = _picture("metal")
+		settings[&"metal_shine"] = metal_shine
+		return PaintKit.material(PaintKit.INK_METAL, settings)
+	elif part == "Glow":
+		return PaintKit.glowing(glow_color, glow_energy)
 	elif part.begins_with("Extra_"): # Things with a picture of their own.
 		settings[&"picture"] = _picture(part.trim_prefix("Extra_"))
 	elif PARTS.has(part):
@@ -193,6 +293,14 @@ func _ink(made: BaseMaterial3D) -> ShaderMaterial:
 		settings[&"hatch_amount"] = pencil * 0.7
 		settings[&"picture_brightness"] = brightness * 0.92
 		settings[&"rim_amount"] = 0.4
+		if part == "Face_line":
+			settings[&"base_color"] = Color.WHITE.lerp(Color(0.12, 0.08, 0.08), dark_lashes)
+		if part == "Face_skin":
+			settings.merge({&"face_form": _own_or(FACE_FORM, "face_form"), &"face_light": _own_or(FACE_LIGHT, "face_light"), &"face_depth": face_depth})
+			if ResourceLoader.exists(_folder + "shade.png"):
+				settings[&"hair_shade"] = _picture("shade")
+			_face_skin = PaintKit.material(PaintKit.INK_FACE, settings)
+			return _face_skin
 	else:
 		settings[&"picture"] = _picture("paint")
 	return PaintKit.material(PaintKit.INK_CUT if part in SEE_THROUGH else PaintKit.INK, settings)

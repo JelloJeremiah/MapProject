@@ -79,6 +79,7 @@ func _physics_process(delta: float) -> void:
 				_greeted = true
 				if habits.moves.has_animation(&"hello"):
 					habits.play(&"hello")
+				_model.say("laugh" if randf() < 0.2 else "hello")
 	elif not _path.is_empty():
 		var ahead := _path[0] - global_position
 		ahead.y = 0.0

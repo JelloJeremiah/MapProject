@@ -222,6 +222,7 @@ func add_chimney(at: Vector2, plan: Vector2 = Vector2(1.3, 0.7)) -> void:
 func finish() -> void:
 	if _stories.is_empty():
 		add_story()
+	_body.set_meta(&"footing", "wood") # What floors and stairs sound like.
 	add_child(_body)
 	_lay_foundation()
 	for level in _stories.size():

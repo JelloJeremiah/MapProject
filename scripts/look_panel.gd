@@ -115,6 +115,10 @@ func build(maps: Array, characters: Array, current_character: String) -> void:
 		_atmosphere.save_choices())
 	_rows.add_child(levels)
 
+	_add_title("Sound")
+	for key: StringName in SoundKit.VOLUMES:
+		_add_volume(key)
+
 	_add_title("Look")
 	var sliders: Dictionary[StringName, HSlider] = {}
 	for key: StringName in SLIDERS:
@@ -134,23 +138,34 @@ func _add_title(words: String) -> void:
 	_rows.add_child(label)
 
 
+## A volume. 1 is as made. Sound keeps its own settings file, so "Reset look" leaves it alone.
+func _add_volume(key: StringName) -> void:
+	var slider := _add_row(SoundKit.VOLUMES[key][0], 0.0, 1.5, SoundKit.levels[key])
+	slider.value_changed.connect(func(value: float) -> void: SoundKit.set_level(key, value))
+
+
 func _add_slider(key: StringName) -> HSlider:
-	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = SLIDERS[key][0]
-	label.custom_minimum_size.x = 190.0
-	row.add_child(label)
-	var slider := HSlider.new()
-	slider.min_value = SLIDERS[key][1]
-	slider.max_value = SLIDERS[key][2]
-	slider.step = 0.01
-	slider.value = _atmosphere.get(key)
-	slider.custom_minimum_size = Vector2(180.0, 24.0)
-	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var slider := _add_row(SLIDERS[key][0], SLIDERS[key][1], SLIDERS[key][2], _atmosphere.get(key))
 	slider.value_changed.connect(func(value: float) -> void:
 		_atmosphere.set(key, value)
 		_atmosphere.apply()
 		_atmosphere.save_choices())
+	return slider
+
+
+func _add_row(words: String, lowest: float, highest: float, now: float) -> HSlider:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = words
+	label.custom_minimum_size.x = 190.0
+	row.add_child(label)
+	var slider := HSlider.new()
+	slider.min_value = lowest
+	slider.max_value = highest
+	slider.step = 0.01
+	slider.value = now
+	slider.custom_minimum_size = Vector2(180.0, 24.0)
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(slider)
 	_rows.add_child(row)
 	return slider

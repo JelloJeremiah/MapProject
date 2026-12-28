@@ -96,22 +96,24 @@ func _test_moving(player: CharacterBody3D) -> void:
 	var walked := await _travel(player, 60)
 	var pace: float = model.call("walk_speed", player.get("walk_speed"))
 	_check("walks forward (%.1f m in 1 s)" % walked, walked > pace * 0.75 and walked < pace * 1.05)
+	var fast: float = model.call("run_speed", player.get("run_speed"))
 	Input.action_press(&"run")
 	var ran := await _travel(player, 60)
-	_check("runs faster (%.1f m in 1 s)" % ran, ran > 3.8 and ran < 5.0)
+	_check("runs faster (%.1f m in 1 s)" % ran, ran > fast * 0.78 and ran < fast * 1.05)
 	Input.action_release(&"run")
 	await _frames(30)
 
+	var height: float = model.call("jump_height", player.get("jump_height"))
 	var ground := player.global_position.y
 	var top := ground
 	Input.action_press(&"jump")
 	var was_in_air := false
 	for frame in 60:
 		await physics_frame
-		was_in_air = was_in_air or model.call("current_state") == &"air"
+		was_in_air = was_in_air or model.call("current_state") in [&"air", &"jump"]
 		top = maxf(top, player.global_position.y)
 	Input.action_release(&"jump")
-	_check("jumps (%.2f m)" % (top - ground), top - ground > 1.0 and top - ground < 1.6)
+	_check("jumps (%.2f m)" % (top - ground), top - ground > height * 0.77 and top - ground < height * 1.24)
 	_check("lands again", player.is_on_floor())
 	_check("shows the jump animation", was_in_air)
 	await _frames(60)
@@ -360,7 +362,7 @@ func _foot_slide(player: CharacterBody3D, skeleton: Skeleton3D, run: bool) -> fl
 	slides.sort()
 	if slides.is_empty():
 		return 1.0
-	var speed := float(player.get("run_speed")) if run else float(player.get_node("Model").call("walk_speed", player.get("walk_speed")))
+	var speed := float(player.get_node("Model").call("run_speed", player.get("run_speed"))) if run else float(player.get_node("Model").call("walk_speed", player.get("walk_speed")))
 	return slides[slides.size() / 2] / speed
 
 

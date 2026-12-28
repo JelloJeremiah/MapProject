@@ -2,6 +2,7 @@ extends SceneTree
 ## Turns the moves written by a Blender script (see art/characters/jericho/moves/make_moves.py) into clips for one character.
 ## Usage: <godot> --headless --path . -s res://tools/save_clip.gd -- <moves.json> <character folder name>
 ## The file holds, for every clip, bone and frame, how far the bone is turned from rest, and where the hips are.
+## Jumps go together into jumps.tres.
 ## Loops become walk.tres, stand.tres and run.tres. Habits go together into habits.tres (see scripts/habits.gd).
 
 var _shaped: Array[Quaternion] = []
@@ -15,14 +16,19 @@ func _initialize() -> void:
 	_find_shape(skeleton)
 	var path := str(body.get_path_to(skeleton)) + ":"
 	var habits := AnimationLibrary.new()
+	var jumps := AnimationLibrary.new()
 	var failed := 0
 	for made: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(args[0])):
 		var clip := _make(made, skeleton, path)
 		if made["loop"]:
 			failed += ResourceSaver.save(clip, folder + str(made["name"]).to_snake_case() + ".tres")
+		elif made.get("jump", false):
+			jumps.add_animation(made["name"], clip)
 		else:
 			habits.add_animation(made["name"], clip)
 	failed += ResourceSaver.save(habits, folder + "habits.tres")
+	if not jumps.get_animation_list().is_empty():
+		failed += ResourceSaver.save(jumps, folder + "jumps.tres")
 	print("Saved with %d errors: %d habits" % [failed, habits.get_animation_list().size()])
 	body.free()
 	quit(failed)
@@ -72,7 +78,7 @@ func _make(made: Dictionary, skeleton: Skeleton3D, path: String) -> Animation:
 	for frame in frames:
 		var place: Array = made["hips"][frame]
 		clip.position_track_insert_key(moving, clip.length * frame / (frames - 1), root * Vector3(place[0], place[2], -place[1]) / fit)
-	if not made["loop"]:
+	if not made["loop"] and not made.get("jump", false):
 		clip.optimize(0.002, 0.004)
 	return clip
 

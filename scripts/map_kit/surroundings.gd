@@ -25,6 +25,16 @@ extends Resource
 @export_range(0.0, 1.0) var leaves: float = 1.0
 @export_range(0.0, 1.0) var fireflies: float = 1.0
 
+@export_group("Sound")
+## How much sounds ring here. 0 is open land, 0.3 a narrow street, 1 a great cave.
+@export_range(0.0, 1.0) var echo: float = 0.0
+## Crickets at night and in the evening.
+@export_range(0.0, 1.0) var insects: float = 1.0
+## Long sounds that are always there, whatever the weather: a name from sounds/beds, and how loud from 0 to 1.
+@export var own_sounds: Dictionary[String, float] = {}
+## Short sounds heard far away every now and then: folders in sounds/, such as "work/creak".
+@export var far_sounds: Array[String] = []
+
 @export_group("Color")
 ## The place's own tint of dark, middling and light tones, added to the mood's. Middle gray changes nothing.
 @export var grade_shadows: Color = Color(0.5, 0.5, 0.5)

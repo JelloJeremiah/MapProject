@@ -343,6 +343,7 @@ func _light_drum(spot: Vector2) -> void:
 	terrain.keep_clear(spot, 3.0, 1.0)
 	var drum := _draw(_meshes["drum"], _grunge, Transform3D(Basis(), foot - Vector3.UP * 0.04))
 	drum.name = "FireDrum"
+	add_sound("fire", foot + Vector3.UP * 0.9, 0.85, 15.0)
 	_block(Transform3D(Basis(), foot + Vector3.UP * 0.45), [0.5, 0.9, 0.5])
 	lights._add_flame(self, foot + Vector3.UP * 0.86, Vector2(0.75, 1.0))
 	lights._add_embers(self, foot + Vector3.UP * 1.0, 18, MapLights.FIRELIGHT, 2.8, 0.2)
@@ -376,6 +377,7 @@ func _couple_train() -> void:
 	_smoke(_engine_train, _place(funnel.at).origin + Vector3(0.0, 1.5, -5.0), 3.8, 300.0)
 	var glow := _place(_notes["loco"].glows[0].at).origin
 	lights._add_glow(_engine_train, glow, Color(1.0, 0.75, 0.42), 5.0, 0.3)
+	add_sound("train", Vector3(0.0, 1.0, -8.0), 1.0, 95.0, _engine_train)
 	_engine_train.hide()
 
 

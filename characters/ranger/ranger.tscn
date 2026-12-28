@@ -4,3 +4,4 @@
 
 [node name="Model" type="Node3D"]
 script = ExtResource("1")
+voice = 4

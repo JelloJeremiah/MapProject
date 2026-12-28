@@ -17,3 +17,10 @@ air_color_share = 1.0
 mist = 3.0
 low_mist_height = -200.0
 low_mist_height_in_fog = -200.0
+echo = 0.8
+insects = 0.0
+own_sounds = Dictionary[String, float]({
+"cave": 0.45,
+"cave_deep": 0.3,
+"drips": 0.35
+})

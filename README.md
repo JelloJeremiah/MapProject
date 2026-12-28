@@ -8,7 +8,7 @@ A painterly 3D world to walk around in while your table plays its own tabletop R
 2. Download **Godot 4.8** (the standard version, free) from https://godotengine.org/download.
 3. On Windows, unzip it into a folder called `Godot` inside this one, so that `Godot\Godot_v4.8-stable_win64_console.exe` exists. On Mac or Linux, install it anywhere and tell Claude where.
 4. Open Godot, click **Import**, and choose `project.godot` in this folder. The first time takes a minute.
-5. Press **F5** to play. Press **Tab** for maps, moods, weather and look.
+5. Press **F5** to play. Press **Tab** for maps, moods, weather, sound and look.
 
 You need a graphics card that supports Vulkan (or Metal on a Mac). There are Low, Medium and High settings in the Tab menu. So far it has only been tried on one Windows computer.
 
@@ -48,5 +48,6 @@ A map contains code that runs on your computer, so only add maps from people you
 - `scripts/map_kit/`: what builds every map.
 - `characters/`: everyone you can play as. `tools/character_kit/`: what builds them.
 - `moods/`, `weather/`, `surroundings/`: light, sky and air.
+- `sounds/`: everything heard, made by `tools/sound_kit`.
 - `CLAUDE.md`: how the project works. `ROADMAP.md`: what comes next. `SPEC.md`: the whole vision.
 - `ASSETS.md`: where models and textures come from. All are CC0, free for any use.

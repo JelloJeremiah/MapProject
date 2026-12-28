@@ -8,7 +8,7 @@ func _run() -> void:
 	root.mode = Window.MODE_WINDOWED; root.size = Vector2i(1000,1000)
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate(); root.add_child(main)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; (main.get_node("Hud") as CanvasLayer).hide()
-	main.get_node("Atmosphere").call("set_quality",2)
+	main.get_node("Atmosphere").call("set_quality",2); main.get_node("Atmosphere").call("set_weather",0,true); main.get_node("Atmosphere").call("set_mood",1,true)
 	main.call("change_character",who)
 	var player: Node3D = main.get_node("Player"); var cam := Camera3D.new(); root.add_child(cam); cam.fov = 35.0
 	if main.get("_character") != who:

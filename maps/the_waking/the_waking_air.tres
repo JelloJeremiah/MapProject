@@ -19,3 +19,10 @@ air_color_share = 0.7
 mist = 0.8
 low_mist_height = -8.0
 low_mist_height_in_fog = 4.0
+echo = 0.35
+insects = 0.0
+own_sounds = Dictionary[String, float]({
+"eerie": 0.45,
+"sea": 0.35
+})
+far_sounds = Array[String](["work/creak"])

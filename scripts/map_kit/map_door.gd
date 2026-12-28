@@ -58,6 +58,9 @@ func use() -> void:
 	if _is_moving:
 		return
 	is_open = not is_open
+	# Each door has a pitch of its own, so a house learns to be recognized by ear.
+	var own := 0.9 + 0.2 * fposmod(global_position.x * 0.31 + global_position.z * 0.57, 1.0)
+	SoundKit.play("doors/open" if is_open else "doors/close", global_transform * Vector3(_wide * 0.5, 1.0, 0.0), -6.0, own, 0.5, 3.5)
 	_is_moving = true
 	_shape.disabled = true # A moving door never pushes or traps anyone.
 	var swing := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

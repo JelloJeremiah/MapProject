@@ -41,6 +41,21 @@ const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
 @export var own_stand: Animation
 ## A run only this character has. Empty uses the shared one.
 @export var own_run: Animation
+## A faster run only this character has, for running flat out. Empty uses the shared one.
+@export var own_sprint: Animation
+## How fast this character runs, in metres per second. 0 is the same as everyone.
+@export_range(0.0, 12.0, 0.1) var own_run_speed: float = 0.0
+## How strongly the view widens and streaks past at full speed. 0 is not at all.
+@export_range(0.0, 2.0, 0.05) var speed_rush: float = 0.0
+@export_group("Own jump")
+## Jumps only this character has. Each says when it fits: "run" or "stand". One is chosen at random, never the same twice in a row.
+@export var own_jumps: AnimationLibrary
+## Jump height, in metres. 0 is the same as everyone.
+@export_range(0.0, 5.0, 0.1) var own_jump_height: float = 0.0
+## Extra speed gained when jumping while running. 0.1 is a tenth more.
+@export_range(0.0, 1.0, 0.01) var jump_push: float = 0.0
+## How much speed is kept in the air, and for a moment after landing. 0 is like everyone, 1 is all of it.
+@export_range(0.0, 1.0, 0.05) var momentum: float = 0.0
 @export_group("Habits")
 ## Small things this character does now and then, such as running a hand through their hair.
 @export var habits: AnimationLibrary
@@ -48,6 +63,18 @@ const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
 @export_range(3.0, 120.0, 1.0) var habit_gap_standing: float = 20.0
 ## Average seconds between habits while walking. Running doubles it.
 @export_range(3.0, 120.0, 1.0) var habit_gap_moving: float = 32.0
+
+@export_group("Sound")
+## Whose recordings to use for breath, effort, greetings and the rare sigh.
+@export var voice: Voice = Voice.NONE
+## Above 1 is a smaller, younger voice and below 1 a bigger one.
+@export_range(0.7, 1.4, 0.01) var voice_pitch: float = 1.0
+## Below 1 is a heavier walk, above 1 a lighter one.
+@export_range(0.6, 1.5, 0.01) var step_pitch: float = 1.0
+## Louder or quieter feet, in decibels.
+@export_range(-12.0, 6.0, 0.5) var step_loudness: float = 0.0
+
+enum Voice { NONE, FEMALE_1, FEMALE_2, MALE_1, MALE_2 }
 
 static var _moves: AnimationLibrary
 static var _head: ArrayMesh
@@ -63,11 +90,15 @@ var _walk_rate: float = 1.0
 ## What this character is busy with while standing, such as "engine". Only habits made for it then play. See scripts/helper.gd.
 var busy_with: StringName = &""
 var _habits: Habits
+var _sounds: BodySounds
 var _held: bool = false
 var _tree: AnimationTree
 var _pace: float = 0.0
 var _state: StringName = &"ground"
 var _landing_left: float = 0.0
+var _jump_clip: AnimationNodeAnimation
+var _jump_left: float = 0.0
+var _last_jump: StringName = &""
 
 
 func _ready() -> void:
@@ -87,6 +118,10 @@ func _ready() -> void:
 		var cloth := skeleton.get_node_or_null("Cloth")
 		if cloth != null:
 			skeleton.move_child(_habits, cloth.get_index()) # Before cloth, so coats follow the moves.
+	_sounds = BodySounds.new()
+	_sounds.name = "Sounds"
+	_sounds.model = self
+	add_child(_sounds)
 
 
 ## The body must hold the shared skeleton at Armature/Skeleton3D, so every animation fits it.
@@ -102,9 +137,11 @@ func _make_body() -> Node3D:
 func animate(speed: float, on_ground: bool, delta: float) -> void:
 	_pace = lerpf(_pace, speed, 1.0 - exp(-step_response * delta))
 	_landing_left = maxf(_landing_left - delta, 0.0)
+	_jump_left = maxf(_jump_left - delta, 0.0)
 	if not on_ground:
-		_change_state(&"air")
-	elif _state == &"air":
+		_change_state(&"jump" if _jump_left > 0.0 else &"air")
+	elif _state == &"air" or _state == &"jump":
+		_jump_left = 0.0
 		if speed < 0.5:
 			_landing_left = 0.75
 			_change_state(&"land")
@@ -121,10 +158,42 @@ func animate(speed: float, on_ground: bool, delta: float) -> void:
 		if gait == &"stand" and busy_with != &"":
 			gait = busy_with
 		_habits.live(&"" if _held or _state != &"ground" else gait, delta)
+	if not _held:
+		_sounds.live(speed, on_ground, delta)
+
+
+## Call when jumping, with the speed over the ground. Characters with jumps of their own choose one.
+func jumped(speed: float) -> void:
+	_sounds.leap()
+	if own_jumps == null:
+		return
+	var when := "run" if speed > _paces[1] + 1.5 else "stand"
+	var fitting: Array[StringName] = []
+	for jump in own_jumps.get_animation_list():
+		if own_jumps.get_animation(jump).get_meta(&"when") == when and jump != _last_jump:
+			fitting.append(jump)
+	if fitting.is_empty():
+		return
+	_last_jump = fitting.pick_random()
+	_jump_clip.animation = &"own_jumps/" + _last_jump
+	_jump_left = own_jumps.get_animation(_last_jump).length + 0.3 # Then an ordinary fall, if the ground is far below.
+
+
+func run_speed(usual: float) -> float:
+	return usual if own_run_speed <= 0.0 else own_run_speed
+
+
+func jump_height(usual: float) -> float:
+	return usual if own_jump_height <= 0.0 else own_jump_height
 
 
 func habits_now() -> Habits:
 	return _habits
+
+
+## Says something in this character's voice: hello, laugh, breath, jump, land or idle.
+func say(what: String) -> void:
+	_sounds.say(what)
 
 
 ## Characters with a face show an expression here.
@@ -149,7 +218,7 @@ func _step_rate(pace: float) -> float:
 			var natural := stride / lerpf(_lengths[index], _lengths[index + 1], share)
 			var trim := lerpf(walk_step_trim, 1.0, clampf((pace - 2.0) / 2.8, 0.0, 1.0))
 			return clampf(pace / natural * trim, 0.7, 2.2)
-	return pace / PACES[-1]
+	return pace / _paces[-1]
 
 
 ## Lets something else, such as a vehicle, pose the body on top of the animation.
@@ -286,9 +355,17 @@ func _set_up_animation(body: Node3D) -> void:
 		_paces[2] = own_run.get_meta(&"speed", PACES[2])
 		_lengths[2] = own_run.length
 
+	if own_sprint != null:
+		var own := AnimationLibrary.new()
+		own.add_animation(&"Sprint", own_sprint)
+		player.add_animation_library(&"own_sprint", own)
+		pace_clips[3] = &"own_sprint/Sprint"
+		_paces[3] = own_sprint.get_meta(&"speed", PACES[3])
+		_lengths[3] = own_sprint.length
+
 	var pace := AnimationNodeBlendSpace1D.new()
 	pace.min_space = 0.0
-	pace.max_space = PACES[-1]
+	pace.max_space = _paces[-1]
 	# Keeps left and right steps lined up while blending from one gait to the next.
 	pace.sync_mode = AnimationNodeBlendSpace1D.SYNC_MODE_CYCLIC_MUTABLE
 	for index in PACES.size():
@@ -296,7 +373,7 @@ func _set_up_animation(body: Node3D) -> void:
 
 	var state := AnimationNodeTransition.new()
 	state.xfade_time = blend_time
-	for input: String in ["ground", "air", "land"]:
+	for input: String in ["ground", "air", "land"] + (["jump"] if own_jumps != null else []):
 		state.add_input(input)
 
 	var graph := AnimationNodeBlendTree.new()
@@ -320,6 +397,11 @@ func _set_up_animation(body: Node3D) -> void:
 		graph.connect_node(&"state", 0, &"moving")
 	graph.connect_node(&"state", 1, &"fall")
 	graph.connect_node(&"state", 2, &"touch_down")
+	if own_jumps != null:
+		player.add_animation_library(&"own_jumps", own_jumps)
+		_jump_clip = _clip(&"own_jumps/" + own_jumps.get_animation_list()[0])
+		graph.add_node(&"own_jump", _jump_clip)
+		graph.connect_node(&"state", 3, &"own_jump")
 	graph.connect_node(&"output", 0, &"state")
 
 	_tree = AnimationTree.new()

@@ -61,8 +61,10 @@ func add(kind: Kind, place: Vector3, turn: float, color: Color, height: float) -
 	match kind:
 		Kind.TORCH:
 			_build_torch(holder)
+			_map.add_sound("fire_small", place + Vector3.UP * 1.6, 0.6, 9.0)
 		Kind.CAMPFIRE:
 			_build_campfire(holder)
+			_map.add_sound("fire", place + Vector3.UP * 0.3, 0.9, 18.0)
 		Kind.LANTERN:
 			_build_lantern(holder)
 		Kind.CRYSTAL:

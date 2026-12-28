@@ -15,6 +15,7 @@ uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
 uniform vec3 ray_color = vec3(1.0, 0.8, 0.5);
 uniform float ray_strength = 0.0;
 uniform int ray_steps = 20;
+uniform float rush = 0.0; // How strongly the edges streak past at great speed.
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -83,6 +84,27 @@ void fragment() {
 		color = mix(color, painted(SCREEN_UV, texel * VIEWPORT_SIZE.y / 1000.0), paint_amount * (1.0 - 0.9 * pencil));
 	}
 
+	// Speed: the picture is smeared away from the middle, more toward the edges. Characters stay sharp.
+	float smear = 0.0;
+	if (rush > 0.0) {
+		vec2 out_from = SCREEN_UV - vec2(0.5, 0.47);
+		smear = smoothstep(0.16, 0.62, length(out_from * vec2(1.0, 0.8))) * min(rush, 1.0);
+		smear *= step(0.08, abs(textureLod(normal_map, SCREEN_UV, 0.0).a - 0.75));
+		if (smear > 0.01) {
+			float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+			vec3 sum = vec3(0.0);
+			float weights = 0.0;
+			for (int i = 0; i < 12; i++) {
+				vec2 at = SCREEN_UV - out_from * (float(i) + jitter) / 12.0 * 0.085 * rush;
+				// Leave the character out, or they would trail over the ground.
+				float weight = step(0.08, abs(textureLod(normal_map, at, 0.0).a - 0.75)) + 0.001;
+				sum += textureLod(picture, at, 0.0).rgb * weight;
+				weights += weight;
+			}
+			color = mix(color, sum / weights, smear);
+		}
+	}
+
 	vec4 sun = PROJECTION_MATRIX * VIEW_MATRIX * vec4(sun_direction, 0.0);
 	vec3 shafts = vec3(0.0);
 	if (ray_strength > 0.0 && sun.w > 0.0) {
@@ -118,5 +140,7 @@ void fragment() {
 	}
 	float line = max(smoothstep(0.03, 0.12, depth_edge), smoothstep(0.25, 0.7, normal_edge) * 0.7 * drawable);
 	line *= step(0.5, surface.a) * exp(-here / outline_reach);
+	line *= 1.0 - smear;
+	line *= mix(1.0, 0.45, 1.0 - step(0.03, abs(surface.a - 0.75))); // Characters have outlines of their own.
 	ALBEDO = mix(color, color * outline_color, line * outline_amount) + shafts;
 }

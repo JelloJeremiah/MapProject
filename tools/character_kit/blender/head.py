@@ -106,7 +106,7 @@ for ob in [F, N] + extra:
 shell = surface(o); heart = Vector((CX, F_['front_y'] + .055 * KY, F_['eye_z'] + .010 * KZ)); pull = np.ones(len(F.data.vertices))
 for i, v in enumerate(F.data.vertices):
     d = v.co - heart; w = sm(F_['eye_z'] + .016 * KZ, F_['eye_z'] + .034 * KZ, v.co.z)
-    if w > 0 and d.length > .01:
+    if w > 0 and d.length > .01 and F_.get('fit_skull', True):
         u = d.normalized(); h = shell.ray_cast(heart + u * .4, -u)
         if h[0]: pull[i] = 1 - w * (1 - min(1, ((h[0] - heart).length - .0035) / d.length))
 E_ = edges(F)

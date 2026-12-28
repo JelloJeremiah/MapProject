@@ -26,6 +26,8 @@ const COYOTE_TIME: float = 0.1
 const JUMP_BUFFER: float = 0.12
 ## How close something must be to use it, in metres.
 const REACH: float = 2.4
+## How long momentum lasts after touching down, in seconds, for characters who have it.
+const CARRY_TIME: float = 0.35
 const FALL_LIMIT: float = -30.0
 
 ## Flat direction to move in, with a length from 0 to 1.
@@ -40,6 +42,7 @@ var spawn_position: Vector3 = Vector3.ZERO
 
 var _jump_requested_for: float = 0.0
 var _time_since_ground: float = 0.0
+var _carry_left: float = 0.0
 
 @onready var _model: CharacterModel = $Model
 
@@ -115,6 +118,14 @@ func end_ride() -> void:
 	($Collision as CollisionShape3D).disabled = false
 
 
+## 0 at everyone's running speed or below, 1 when a faster character is at full speed.
+func rush() -> float:
+	var fast := _model.run_speed(run_speed)
+	if vehicle != null or fast <= run_speed or _model.speed_rush <= 0.0:
+		return 0.0
+	return smoothstep(run_speed * 0.9, fast * 0.98, Vector2(velocity.x, velocity.z).length()) * _model.speed_rush
+
+
 func request_jump() -> void:
 	_jump_requested_for = JUMP_BUFFER
 
@@ -137,15 +148,25 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravity * delta
 
 	if _jump_requested_for > 0.0 and _time_since_ground <= COYOTE_TIME:
-		velocity.y = sqrt(2.0 * gravity * jump_height)
+		velocity.y = sqrt(2.0 * gravity * _model.jump_height(jump_height))
+		var pace := Vector2(velocity.x, velocity.z).length()
+		_model.jumped(pace)
+		if pace > _model.walk_speed(walk_speed) + 0.5:
+			velocity.x *= 1.0 + _model.jump_push
+			velocity.z *= 1.0 + _model.jump_push
 		_jump_requested_for = 0.0
 		_time_since_ground = COYOTE_TIME + 1.0
 	_jump_requested_for = maxf(_jump_requested_for - delta, 0.0)
 
-	var speed := run_speed if wants_run else _model.walk_speed(walk_speed)
+	var speed := _model.run_speed(run_speed) if wants_run else _model.walk_speed(walk_speed)
 	var target := move_direction.limit_length(1.0) * speed
 	var rate := acceleration * (1.0 if on_ground else air_control) * delta
-	var flat := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, rate)
+	var before := Vector3(velocity.x, 0.0, velocity.z)
+	var flat := before.move_toward(target, rate)
+	_carry_left = CARRY_TIME if not on_ground else maxf(_carry_left - delta, 0.0)
+	if _carry_left > 0.0 and _model.momentum > 0.0 and target.dot(before) >= 0.0 and flat.length() < before.length():
+		# Turning is allowed, but the speed stays. Pulling back still brakes.
+		flat = flat.normalized() * lerpf(flat.length(), before.length(), _model.momentum)
 	velocity.x = flat.x
 	velocity.z = flat.z
 	move_and_slide()

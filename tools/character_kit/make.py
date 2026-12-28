@@ -7,6 +7,9 @@
   python make.py look <name>                 the measuring pictures again, after editing character.json
   python make.py head <name>                 only the face, for checking (15 seconds)
   python make.py build <name>                everything, into characters/<name>/ (1 minute)
+  python make.py face <name>                 only the finished face again, after changing "planes" (20 seconds). Works for every character in characters/
+  python make.py clothes <name> [colors]     flat, clean cloth instead of the sculpt's smudges (15 seconds). `clothes <name> undo` brings the old picture back
+  python make.py heads <name> [pictures]     the plain head from four sides, beside pictures to compare with (10 seconds)
 
 Everything about a character stays in art/characters/<name>/ and characters/<name>/."""
 import sys, os, json, glob, shutil, subprocess, time, urllib.request
@@ -34,6 +37,26 @@ def plain_face():
     if not f: stop('there is no plain face yet. SETUP.md says how to export one from VRoid Studio into tools/character_kit/base/')
     shutil.copy(f, KIT + '/base/face.glb') if not f.endswith('face.glb') else None; blender('base_face.py', KIT, KIT + '/base/face.glb', KIT + '/base')
 def server(path, body=None): return json.load(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8199' + path, body), timeout=5))
+def finish(name, out):
+    """Skull, planes, light and, for grown men, face pictures of their own."""
+    print('skull, planes and light'); python('finish_head.py', out); here = f'{GAME}/art/characters/{name}'; planes = {}
+    if os.path.exists(here + '/character.json'): planes = json.load(open(here + '/character.json', encoding='utf-8')).get('planes', {})
+    elif os.path.exists(here + '/planes.json'): planes = json.load(open(here + '/planes.json', encoding='utf-8'))
+    if planes.get('like') == 'man': python('face_maps.py', out + '/body.glb', 'man')
+    if os.path.exists(here + '/hair.json'): print('hair detail'); python('hair_detail.py', out, here + '/hair.json', here + '/work')
+def settle(out):
+    """Godot's import, with the settings characters need."""
+    if not PATHS['godot']: return
+    godot = lambda: subprocess.run([PATHS['godot'], '--headless', '--path', GAME, '--import'], capture_output=True); godot(); changed = False
+    for f in glob.glob(out + '/*.png.import'):      # pictures for 3D: packed for the graphics card, with small copies for distance
+        t = open(f).read(); n = t.replace('mipmaps/generate=false', 'mipmaps/generate=true').replace('detect_3d/compress_to=1', 'detect_3d/compress_to=0')
+        if os.path.basename(f).split('.')[0] not in ('face_light', 'face_form', 'shade'): n = n.replace('compress/mode=0', 'compress/mode=2')      # those three are measurements, which packing would spoil
+        if n != t: open(f, 'w', newline='').write(n); changed = True
+    f = out + '/body.glb.import'; t = open(f).read() if os.path.exists(f) else ''; n = t.replace('force_disable_compression=false', 'force_disable_compression=true')      # or light's own normals are lost
+    if n != t: open(f, 'w', newline='').write(n); changed = True
+    if changed: godot()
+def heads(name, out, pictures):
+    w = f'{GAME}/art/characters/{name}/work'; os.makedirs(w, exist_ok=True); open(w + '/.gitignore', 'w').write('*\n'); blender('show_head.py', out, w); python('sheet.py', w + '/check_heads.jpg', '4', *[f'{w}/h_{i}.png' for i in range(7)], *pictures); print('Look at', w + '/check_heads.jpg')
 def awake():
     try: server('/system_stats'); return True
     except OSError: return False
@@ -51,6 +74,20 @@ def main():
     if step == 'start':
         if os.path.exists(HERE + '/character.json'): stop(f'{name} already exists')
         os.makedirs(W, exist_ok=True); open(W + '/.gitignore', 'w').write('*\n'); shutil.copy(a[2], HERE + '/drawing' + os.path.splitext(a[2])[1]); python('1_cut_sheet.py', a[2], W, *a[3:4]); print('Look at', W + '/check_cut.jpg'); return
+    if step == 'clothes':
+        now, first = OUT + '/paint.png', HERE + '/paint_unfinished.png'
+        if not os.path.exists(now): stop(f'{name} has no paint.png')
+        if a[2:] == ['undo']:
+            if not os.path.exists(first): stop('nothing to undo')
+            shutil.copy(first, now); os.remove(first)
+        else:
+            if not os.path.exists(first): shutil.copy(now, first)
+            python('clean_clothes.py', first, now, *a[2:3], *([HERE + '/clothes.json', OUT + '/body.glb'] if os.path.exists(HERE + '/clothes.json') else []))
+        settle(OUT); return
+    if step in ('face', 'heads'):
+        if not os.path.exists(OUT + '/body.glb'): stop(f'{name} is not in the game yet')
+        if step == 'face': finish(name, OUT); settle(OUT)
+        heads(name, OUT, a[2:]); return
     if not os.path.exists(W): os.makedirs(W); open(W + '/.gitignore', 'w').write('*\n')
     if step == 'sculpt':
         C = PATHS['comfyui']; seed = a[2] if len(a) > 2 else '123'; mine = None
@@ -72,15 +109,11 @@ def main():
     if step in ('head', 'build'):
         plain_face(); print('face'); python('face_pictures.py', HERE); blender('head.py', HERE); python('sheet.py', W + '/check_face.jpg', '3', *[f'{W}/n_{i}.png' for i in range(6)]); print('Look at', W + '/check_face.jpg')
         if step == 'head': return
-        print('paint'); blender('light.py', HERE); python('sheet.py', W + '/check_paint.jpg', '3', *[f'{W}/p_{i}.png' for i in ('front', 'side', 'back')]); print('skeleton'); os.makedirs(OUT, exist_ok=True); blender('rig.py', HERE, PATHS['animations'], OUT + '/body.glb'); shutil.copy(W + '/paint.png', OUT)
+        print('paint'); blender('light.py', HERE); python('sheet.py', W + '/check_paint.jpg', '3', *[f'{W}/p_{i}.png' for i in ('front', 'side', 'back')]); print('skeleton'); os.makedirs(OUT, exist_ok=True); blender('rig.py', HERE, PATHS['animations'], OUT + '/body.glb'); shutil.copy(W + '/paint.png', OUT); [os.remove(f) for f in glob.glob(HERE + '/paint_unfinished.png')]
         for k in ('skin', 'mouth', 'iris', 'white', 'brow', 'line'): shutil.copy(f'{W}/face_{k}.png', f'{OUT}/{k}.png')
+        finish(name, OUT)
         if not os.path.exists(f'{OUT}/{name}.tscn'): shutil.copy(KIT + '/character.tscn.txt', f'{OUT}/{name}.tscn')
-        if PATHS['godot']:
-            godot = lambda: subprocess.run([PATHS['godot'], '--headless', '--path', GAME, '--import'], capture_output=True); godot(); changed = False
-            for f in glob.glob(OUT + '/*.png.import'):      # pictures for 3D: packed for the graphics card, with small copies for distance
-                t = open(f).read(); n = t.replace('compress/mode=0', 'compress/mode=2').replace('mipmaps/generate=false', 'mipmaps/generate=true').replace('detect_3d/compress_to=1', 'detect_3d/compress_to=0')
-                if n != t: open(f, 'w', newline='').write(n); changed = True
-            if changed: godot()
+        settle(OUT); heads(name, OUT, [])
         print(f'Done: {name.replace("_", " ").title()} is in the Tab menu, under Character'); return
     print(__doc__)
 def python_has_cv2():
