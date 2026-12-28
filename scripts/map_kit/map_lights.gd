@@ -109,8 +109,8 @@ func _choose_shadows() -> void:
 
 
 func _build_torch(holder: StaticBody3D) -> void:
-	var wood := PaintKit.paint(_map.colors.trunk_color, PaintKit.Surface.BARK)
-	var iron := PaintKit.paint(Color(0.2, 0.19, 0.22))
+	var wood := PaintKit.paint(_map.colors.trunk_color, PaintKit.Surface.WOOD, PaintKit.Grain.Y)
+	var iron := PaintKit.metal(Color(0.2, 0.19, 0.22), 0.3, PaintKit.Grain.Y)
 	var lean := Basis(Vector3.BACK, _random.randf_range(-0.05, 0.05))
 	PaintKit.add_mesh(holder, _cone(0.045, 0.065, 2.1, 7), wood, Transform3D(lean, Vector3.UP * 0.85)).name = "Post"
 	PaintKit.add_mesh(holder, _cone(0.14, 0.07, 0.24, 8), iron, Transform3D(lean, lean * Vector3.UP * 1.95))
@@ -143,8 +143,8 @@ func _build_campfire(holder: StaticBody3D) -> void:
 
 
 func _build_lantern(holder: StaticBody3D) -> void:
-	var wood := PaintKit.paint(_map.colors.trunk_color, PaintKit.Surface.BARK)
-	var iron := PaintKit.paint(Color(0.2, 0.19, 0.22))
+	var wood := PaintKit.paint(_map.colors.trunk_color, PaintKit.Surface.WOOD, PaintKit.Grain.Y)
+	var iron := PaintKit.metal(Color(0.2, 0.19, 0.22), 0.3, PaintKit.Grain.Y)
 	PaintKit.add_mesh(holder, _cone(0.05, 0.075, 2.5, 7), wood, Transform3D(Basis(), Vector3.UP * 1.1)).name = "Post"
 	PaintKit.add_mesh(holder, _cone(0.035, 0.045, 0.62, 6), wood, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(0.24, 2.25, 0.0)))
 	_add_post_shape(holder, 0.12, 2.4)

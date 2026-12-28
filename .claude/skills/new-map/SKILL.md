@@ -65,7 +65,9 @@ Kinds: `TORCH`, `CAMPFIRE`, `LANTERN`, `CRYSTAL`, and `SHAFT` (daylight through 
 
 For stonework use `PaintKit`: `add_block`, `broken_column`, `arc`, `faceted`, `add_mesh`, `add_shape`, with looks from `PaintKit.paint(colors.stone_color, PaintKit.Surface.STONE)` or `PaintKit.glowing(...)`. `maps/valley/valley_ruins.gd` shows a stone circle, an arch and a tower. Place things with `terrain.ground(Vector2(x, z))`, and call `terrain.keep_clear(place, trees, plants)` around them, and `terrain.keep_bare(place, radius)` to keep grass off.
 
-Always say what a thing is made of, or it looks flat: `ROCK`, `STONE` (worked and worn), `EARTH`, `TURF`, `PEBBLES` or `BARK` (also for wood).
+Always say what a thing is made of, or it looks flat: `ROCK`, `STONE` (worked and worn), `EARTH`, `TURF`, `PEBBLES`, `BARK` (trees and rough logs), `WOOD` (beams, posts, single boards), `PLANKS` (floors, walls, crates, doors), `CLOTH`, `BONE`, or metal through `PaintKit.metal(color, rust)`, where rust runs from 0 to 1.
+
+Wood has a grain. For anything that leans, turns or lies down, say which way its length runs: `PaintKit.paint(color, PaintKit.Surface.WOOD, PaintKit.Grain.X)`. `X`, `Y` and `Z` are the thing's own directions, and the pattern then turns with it. The camp in `maps/moor/moor.gd` uses wood, planks, cloth and metal.
 
 The ground mixes materials by itself: bare earth wherever `keep_bare` is used, melting into the grass, pebbles along the river, rock where it is steep. To add a path or a muddy spot, override `ground_mix(x, z, upness)` in the land and return earth, pebbles and rock, each from 0 to 1.
 

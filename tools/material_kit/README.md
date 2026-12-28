@@ -1,6 +1,6 @@
 # Material kit
 
-Makes the materials every map is built from: rock, worn stone, earth, turf, pebbles and bark. Each has its own pattern, bumps, shine and hollows. `make_materials.gd` holds the recipes and runs them through [Material Maker](https://github.com/RodZill4/material-maker) (MIT license).
+Makes the materials every map is built from: rock, worn stone, earth, turf, pebbles, bark, wood, planks, metal, cloth and bone. Each has its own pattern, bumps, shine and hollows. `make_materials.gd` holds the recipes and runs them through [Material Maker](https://github.com/RodZill4/material-maker) (MIT license).
 
 You only need this to change a material or add one. The finished pictures are in `art/materials/` and come with the project.
 
@@ -35,6 +35,8 @@ Use the source as above, not the downloadable program: its command line crashed 
 
 1. Write a recipe function that returns height, roughness and tint, and add its name to `ORDER` and `DEPTH`.
 2. Set `slices/vertical` in both `.import` files in `art/materials/` to the new count.
-3. Add it to `PaintKit.Surface`, and its width in metres to `SURFACE_WIDTH` in `shaders/paint_surface.gdshaderinc` (which also has the array's length). Keep the same order everywhere.
+3. Add it to `PaintKit.Surface`, and its width and depth in metres to `SURFACE_WIDTH` and `SURFACE_RELIEF` in `shaders/paint_surface.gdshaderinc` (which also have the arrays' length). Keep the same order everywhere.
+
+Grain must run up and down. Recipes that are easier to write lying down go in `LYING`, which turns them.
 
 Tips: grain finer than about 100 lumps across turns to static. `_bend` stops patterns looking like a grid. Tint is only light and dark, because each map brings its own colors.

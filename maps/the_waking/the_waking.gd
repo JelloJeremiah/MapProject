@@ -303,7 +303,7 @@ func _build_ribs() -> void:
 			shapes.tube(path, 10, Color.WHITE.darkened(_random.randf() * 0.18))
 			WakingShapes.add_solid(body, path.slice(0, 11), 4.0)
 			terrain.keep_clear(Vector2(foot.x, foot.z), 2.5, 1.0)
-	PaintKit.add_mesh(self, shapes.take_mesh(), PaintKit.paint(BONE))
+	PaintKit.add_mesh(self, shapes.take_mesh(), PaintKit.paint(BONE, PaintKit.Surface.BONE))
 
 
 ## A heart as big as a house, held in claws, and the veins that run from it under everything.
@@ -343,7 +343,7 @@ func _build_heart() -> void:
 		var path := WakingShapes.smooth(rough, 5)
 		shapes.tube(path, 9)
 		WakingShapes.add_solid(body, path, 4.0)
-	PaintKit.add_mesh(self, shapes.take_mesh(), PaintKit.paint(BONE.darkened(0.15)))
+	PaintKit.add_mesh(self, shapes.take_mesh(), PaintKit.paint(BONE.darkened(0.15), PaintKit.Surface.BONE))
 	terrain.keep_clear(TheWakingLand.HEART, 9.0, 6.0)
 	terrain.keep_bare(TheWakingLand.HEART, 8.0)
 	_build_veins()
@@ -436,7 +436,7 @@ func _build_maw() -> void:
 			WakingShapes.add_solid(body, path.slice(0, 7), 40.0)
 		ring.append(ring[0])
 		gums.tube(WakingShapes.smooth(ring, 3), 8)
-	PaintKit.add_mesh(self, shapes.take_mesh(), PaintKit.paint(Color("b0a283")))
+	PaintKit.add_mesh(self, shapes.take_mesh(), PaintKit.paint(Color("b0a283"), PaintKit.Surface.BONE))
 	PaintKit.add_mesh(self, gums.take_mesh(), _flesh({&"base_color": Color("8a3a44"), &"deep_color": Color("401a26"), &"pattern": 0.5, &"throb": 0.07}))
 	terrain.keep_clear(TheWakingLand.MAW, 13.0, 11.0)
 	terrain.keep_bare(TheWakingLand.MAW, 11.0)

@@ -55,7 +55,7 @@ func finish() -> bool:
 	var glass := _draw_glass(_clear, clear)
 	if glass != null:
 		glass.layers = WaterMirror.UNREFLECTED
-	var wood := PaintKit.paint(Color.WHITE, PaintKit.Surface.BARK)
+	var wood := PaintKit.paint(Color.WHITE, PaintKit.Surface.WOOD)
 	for cell in _frames:
 		PaintKit.add_mesh(self, _frames[cell].commit(), wood).visibility_range_end = 90.0
 	add_to_group(&"windows")

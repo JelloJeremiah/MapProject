@@ -22,10 +22,14 @@ uniform float crag = 0.0; // Cracked, layered, mossy rock. UV must be metres alo
 uniform vec3 moss_color : source_color = vec3(0.4, 0.5, 0.25);
 uniform float moss_amount = 0.5;
 // Real materials, made by tools/material_kit. -1 is plain paint. Otherwise a layer of the two pictures below:
-// 0 rock, 1 worn stone, 2 earth, 3 turf, 4 pebbles, 5 bark (PaintKit.Surface).
+// 0 rock, 1 worn stone, 2 earth, 3 turf, 4 pebbles, 5 bark, 6 wood, 7 planks, 8 metal, 9 cloth, 10 bone (PaintKit.Surface).
 uniform int surface_kind = -1;
 uniform float surface_scale = 1.0; // Above 1 makes the pattern bigger.
 uniform float surface_depth = 1.0; // How strongly bumps show.
+// -1 lays the material over the world. 0, 1 or 2 makes it turn with the thing, grain along its own x, y or z.
+uniform int grain_axis = -1;
+uniform float rust = 0.0; // Metal only: how much of it has rusted.
+uniform vec3 rust_color : source_color = vec3(0.42, 0.2, 0.1);
 uniform bool blends_ground = false; // Ground: UV.x is bare earth, UV.y pebbles, UV2.x rock, over surface_kind.
 global uniform int parallax_steps; // 0 on Low.
 global uniform float wind_strength;
@@ -41,10 +45,19 @@ uniform vec4 water_plane = vec4(0.0, 1.0, 0.0, -1000.0);
 
 varying vec3 world_position;
 varying vec3 world_normal;
+varying flat mat3 own_axes; // Only used with grain_axis: the thing's directions, its grain second.
+varying flat vec3 own_middle;
 
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	own_axes = mat3(1.0);
+	own_middle = vec3(0.0);
+	if (grain_axis >= 0) {
+		mat3 turn = mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));
+		own_axes = grain_axis == 0 ? mat3(turn[1], turn[0], turn[2]) : (grain_axis == 1 ? turn : mat3(turn[0], turn[2], turn[1]));
+		own_middle = MODEL_MATRIX[3].xyz;
+	}
 }
 
 float strokes(vec3 position, vec3 weights) {
@@ -54,7 +67,7 @@ float strokes(vec3 position, vec3 weights) {
 }
 
 // Metres before each material repeats, in the order of surface_kind.
-const float SURFACE_WIDTH[6] = {4.5, 2.4, 2.2, 1.7, 1.5, 1.3};
+const float SURFACE_WIDTH[11] = {4.5, 2.4, 2.2, 1.7, 1.5, 1.3, 0.8, 1.5, 1.1, 0.55, 1.0};
 
 struct Skin {
 	vec4 look; // Height, roughness, tint, openness.
@@ -88,7 +101,7 @@ Skin skin_at(int kind, vec3 at, vec3 along, vec3 down, vec3 sides) {
 }
 
 // How deep each material's hollows are, in metres. Turf has none, because grass hides it.
-const float SURFACE_RELIEF[6] = {0.09, 0.03, 0.045, 0.0, 0.06, 0.035};
+const float SURFACE_RELIEF[11] = {0.09, 0.03, 0.045, 0.0, 0.06, 0.035, 0.0, 0.014, 0.0, 0.0, 0.0};
 const float PARALLAX_REACH = 14.0;
 
 // Looks into the hollows: follows the eye's line into the surface until it meets the bumps.
@@ -148,9 +161,22 @@ void fragment() {
 	if (real) {
 		vec3 along = dFdx(world_position);
 		vec3 down = dFdy(world_position);
-		vec3 sides = max(weights - 0.06, vec3(0.0));
-		sides /= sides.x + sides.y + sides.z;
 		vec3 place = world_position;
+		vec3 eye = CAMERA_POSITION_WORLD;
+		vec3 facing_out = world_normal;
+		vec3 shares = weights;
+		if (grain_axis >= 0) {
+			// Measured from the thing itself. Adding where it stands gives every board its own piece of the pattern.
+			place = (world_position - own_middle) * own_axes + own_middle;
+			eye = (eye - own_middle) * own_axes + own_middle;
+			along = along * own_axes;
+			down = down * own_axes;
+			facing_out = world_normal * own_axes;
+			shares = pow(abs(facing_out), vec3(4.0));
+			shares /= shares.x + shares.y + shares.z;
+		}
+		vec3 sides = max(shares - 0.06, vec3(0.0));
+		sides /= sides.x + sides.y + sides.z;
 		if (parallax_steps > 0 && crag <= 0.0 && distance_to_eye < PARALLAX_REACH) {
 			int deep_kind = surface_kind;
 			float sure = 1.0;
@@ -164,7 +190,7 @@ void fragment() {
 			}
 			float relief = SURFACE_RELIEF[deep_kind] * sure * surface_depth * (1.0 - smoothstep(PARALLAX_REACH * 0.5, PARALLAX_REACH, distance_to_eye));
 			if (relief > 0.002) {
-				place = deeper_place(deep_kind, relief, CAMERA_POSITION_WORLD, world_position, world_normal, sides, along, down);
+				place = deeper_place(deep_kind, relief, eye, place, facing_out, sides, along, down);
 			}
 		}
 		if (crag > 0.0) {
@@ -181,6 +207,9 @@ void fragment() {
 			}
 		} else {
 			skin = skin_at(surface_kind, place, along, down, sides);
+			if (grain_axis >= 0) {
+				skin.tilt = own_axes * skin.tilt;
+			}
 		}
 		if (blends_ground) {
 			if (surface_kind == 3) {
@@ -222,6 +251,15 @@ void fragment() {
 		color *= 1.0 + shade_of * vec3(1.25, 1.15, 1.0);
 		color *= mix(0.68, 1.08, skin.look.a);
 	}
+	float bare_metal = 0.0;
+	if (real && surface_kind == 8) {
+		// Rust starts in the roughest places and spreads from there.
+		float rusted = smoothstep(-0.2, 0.2, skin.look.g - mix(0.95, 0.15, rust)) * step(0.001, rust);
+		color = mix(color, rust_color * (0.6 + skin.look.b * 0.8), rusted * 0.9);
+		skin.look.g = mix(skin.look.g * 0.75, 0.95, rusted);
+		bare_metal = 1.0 - rusted;
+		color *= mix(1.0, 0.72, bare_metal); // Metal reflects more than it glows with color of its own.
+	}
 	if (crag > 0.0) {
 		float warp = texture(noise, UV * 0.05).r - 0.5;
 		// Thin layers of warmer and cooler stone.
@@ -237,13 +275,18 @@ void fragment() {
 	vec3 shine = vec3(0.0);
 	float upward = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float patches = mix(texture(noise, world_position.xz * 0.045).r, texture(noise, world_position.xz * 0.0022).r, far_mix);
+	if (bare_metal > 0.0) {
+		// Bare metal picks up a little of the sky, most at a slant.
+		float slant = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		shine = water_sheen * bare_metal * (1.0 - skin.look.g) * (0.05 + slant * 0.6);
+	}
 	if (wetness > 0.0) {
 		// Wet things are darker and richer, and catch the sky at a glancing angle.
 		float soak = wetness * (strokes_follow_uv ? 0.5 : 1.0);
 		color = mix(color, color * color * 0.55 + color * 0.38, soak);
 		float grazing = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		float close = 1.0 - smoothstep(50.0, 130.0, distance_to_eye);
-		shine = water_sheen * soak * grazing * close * (0.35 + tone * 0.7);
+		shine += water_sheen * soak * grazing * close * (0.35 + tone * 0.7);
 		if (!strokes_follow_uv) {
 			float puddle = smoothstep(0.93, 0.98, upward) * smoothstep(0.6, 0.64, patches + tone * 0.06) * soak * close;
 			color *= 1.0 - puddle * 0.65;

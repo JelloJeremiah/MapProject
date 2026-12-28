@@ -16,7 +16,11 @@ const SURFACES: CompressedTexture2DArray = preload("res://art/materials/surface.
 const BUMPS: CompressedTexture2DArray = preload("res://art/materials/bumps.png")
 
 ## What a thing is made of. Each has its own pattern, bumps and shine (see tools/material_kit).
-enum Surface { PLAIN = -1, ROCK, STONE, EARTH, TURF, PEBBLES, BARK }
+enum Surface { PLAIN = -1, ROCK, STONE, EARTH, TURF, PEBBLES, BARK, WOOD, PLANKS, METAL, CLOTH, BONE }
+
+## Which way the grain runs. WORLD lays the pattern over everything alike, with the grain upright.
+## X, Y and Z follow the thing itself, for boards, beams, doors and anything that leans or turns.
+enum Grain { WORLD = -1, X, Y, Z }
 
 
 static func material(shader: Shader, settings: Dictionary[StringName, Variant] = {}) -> ShaderMaterial:
@@ -43,8 +47,13 @@ static func bare_material(shader: Shader, settings: Dictionary[StringName, Varia
 
 
 ## A solid look in one color. Say what it is made of, or it stays plain.
-static func paint(color: Color, surface: Surface = Surface.PLAIN) -> ShaderMaterial:
-	return material(PAINT, {&"base_color": color, &"surface_kind": surface})
+static func paint(color: Color, surface: Surface = Surface.PLAIN, grain: Grain = Grain.WORLD) -> ShaderMaterial:
+	return material(PAINT, {&"base_color": color, &"surface_kind": surface, &"grain_axis": grain})
+
+
+## Metal, from clean (rust 0) to rusted through (rust 1).
+static func metal(color: Color, rust: float = 0.3, grain: Grain = Grain.WORLD) -> ShaderMaterial:
+	return material(PAINT, {&"base_color": color, &"surface_kind": Surface.METAL, &"grain_axis": grain, &"rust": rust})
 
 
 static func glowing(color: Color, energy: float) -> ShaderMaterial:

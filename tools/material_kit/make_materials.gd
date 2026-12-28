@@ -4,10 +4,14 @@ extends SceneTree
 ## Usage: <godot> --path <Material Maker source> --resolution 320x200 -s <this file> -- <project folder> [names] [small]
 ## Naming materials, or adding `small`, only makes a preview sheet. The game's files need all of them at full size.
 
-const ORDER: Array[String] = ["rock", "stone", "earth", "turf", "pebbles", "bark"]
+const ORDER: Array[String] = ["rock", "stone", "earth", "turf", "pebbles", "bark", "wood", "planks", "metal", "cloth", "bone"]
 
 ## How deep each material's bumps are, compared with its width.
-const DEPTH: Dictionary[String, float] = {"rock": 0.075, "stone": 0.022, "earth": 0.035, "turf": 0.03, "pebbles": 0.05, "bark": 0.05}
+const DEPTH: Dictionary[String, float] = {"rock": 0.075, "stone": 0.022, "earth": 0.035, "turf": 0.03, "pebbles": 0.05, "bark": 0.05,
+	"wood": 0.014, "planks": 0.02, "metal": 0.014, "cloth": 0.02, "bone": 0.018}
+
+## Recipes written lying down. Their grain is turned upright, because the game runs grain up and down.
+const LYING: Array[String] = ["wood", "planks"]
 
 var _size: int = 1024
 var _nodes: Array = []
@@ -150,6 +154,88 @@ func _bark() -> Array:
 	return [height, rough, tint]
 
 
+## Lines and fibers of sawn timber, running sideways. `shift` gives another piece of the same tree.
+func _timber(shift: float) -> Array:
+	var bend := _noise(2, 4, 4, 0.5, 0, shift)
+	var broad := _bend(_noise(1, 5, 2, 0.4, 0, shift + 0.2), bend, 0.06)
+	# Dark growth lines: the same soft slope, cut into steps.
+	var teeth := []
+	for index in 11:
+		teeth.append([index * 0.09, 1.0])
+		teeth.append([index * 0.09 + 0.07, 0.15])
+	var lines := _curve(broad, teeth)
+	var fibers := _bend(_noise(2, 34, 3, 0.55, 0, shift + 0.5), bend, 0.03)
+	return [lines, fibers, broad]
+
+
+## Sawn timber with no joints, for beams, posts, frames and single boards.
+func _wood() -> Array:
+	var timber := _timber(0.0)
+	var splits := _curve(_bend(_noise(2, 16, 3, 0.5, 0, 0.7), _noise(3, 3, 3), 0.06), [[0.0, 0.0], [0.27, 0.0], [0.34, 1.0], [1.0, 1.0]])
+	var height := _add(_add(_times(timber[0], 0.2), _times(timber[1], 0.4)), _add(_times(timber[2], 0.15), _times(splits, 0.3)))
+	var rough := _curve(timber[1], [[0.0, 0.95], [1.0, 0.62]])
+	var tint := _add(_add(_times(timber[0], 0.35), _times(timber[1], 0.35)), _add(_times(timber[2], 0.3), _times(splits, 0.15)))
+	return [height, rough, tint]
+
+
+## Boards laid side by side, each its own shade, with gaps, worn edges and butted ends.
+func _planks() -> Array:
+	var boards := _node("bricks", {"pattern": 0, "repeat": 1, "rows": 8, "columns": 1, "row_offset": 0.37, "mortar": 0.022, "bevel": 0.07, "round": 0.0, "corner": 0.1})
+	var shade := _curve(_port(boards, 1), [[0.0, 0.0], [1.0, 1.0]])
+	var picked := _curve(shade, [[0.0, 0.0], [0.49, 0.0], [0.51, 1.0], [1.0, 1.0]])
+	var other := _curve(picked, [[0.0, 1.0], [1.0, 0.0]])
+	var one := _timber(0.0)
+	var two := _timber(0.43)
+	var lines := _add(_times(one[0], picked), _times(two[0], other))
+	var fibers := _add(_times(one[1], picked), _times(two[1], other))
+	var face := _add(_add(_times(lines, 0.08), _times(fibers, 0.14)), _add(_times(shade, 0.12), _times(_noise(3, 4, 3), 0.1)))
+	var height := _add(_times(boards, 0.6), face)
+	var rough := _less(_curve(fibers, [[0.0, 1.0], [1.0, 0.68]]), _times(boards, 0.06))
+	var tint := _add(_add(_times(lines, 0.2), _times(fibers, 0.22)), _add(_times(shade, 0.35), _times(boards, 0.2)))
+	return [height, rough, tint]
+
+
+## Worked iron: shallow hammer marks, scratches and rough patches. The game puts rust where it is roughest.
+func _metal() -> Array:
+	var bend := _noise(6, 6, 5, 0.6)
+	var dents := _curve(_bend(_port(_cells(9, 9), 0), _noise(5, 5, 3), 0.15), [[0.0, 0.0], [0.35, 0.45], [0.7, 0.9], [1.0, 1.0]])
+	var blotches := _curve(_bend(_noise(4, 4, 6, 0.62, 0, 0.35), bend, 0.2), [[0.0, 0.0], [0.42, 0.0], [0.6, 1.0], [1.0, 1.0]])
+	var scratches := _node("scratches", {"length": 0.35, "width": 0.25, "layers": 5, "waviness": 0.35, "angle": 20, "randomness": 0.9})
+	var pits := _times(_noise(28, 28, 3, 0.55), blotches)
+	var height := _less(_add(_add(_times(dents, 0.4), _times(_noise(3, 3, 3), 0.3)), _add(_times(blotches, 0.06), _times(pits, 0.24))), _times(scratches, 0.05))
+	var rough := _add(_add(_times(blotches, 0.45), _times(bend, 0.22)), _add(_times(pits, 0.2), _times(scratches, 0.08)))
+	rough = _add(rough, _times(_curve(dents, [[0.0, 1.0], [1.0, 1.0]]), 0.12))
+	var tint := _add(_add(_times(bend, 0.4), _times(scratches, 0.12)), _less(_times(dents, 0.12), _times(pits, 0.3)))
+	return [height, rough, tint]
+
+
+## Coarse woven cloth: threads over and under, thick and thin, with soft creases and faded places.
+func _cloth() -> Array:
+	var uneven := _noise(10, 10, 4, 0.6)
+	var weave := _bend(_node("weave2", {"columns": 48, "rows": 48, "width_x": 0.85, "width_y": 0.85, "stitch": 1}), uneven, 0.012)
+	var slubs := _add(_times(_noise(4, 40, 2, 0.5), 0.5), _times(_noise(40, 4, 2, 0.5, 0, 0.4), 0.5))
+	var creases := _bend(_noise(3, 3, 4, 0.45, 1), _noise(3, 3, 3), 0.25)
+	var height := _add(_add(_times(weave, 0.3), _times(slubs, 0.2)), _times(creases, 0.5))
+	var rough := _curve(weave, [[0.0, 1.0], [1.0, 0.9]])
+	var tint := _add(_add(_times(weave, 0.16), _times(slubs, 0.4)), _add(_times(_noise(2, 2, 5, 0.6, 0, 0.6), 0.35), _times(creases, 0.1)))
+	return [height, rough, tint]
+
+
+## Old bone: smooth and faintly polished, with pores, hairline cracks and stains in the low places.
+func _bone() -> Array:
+	var bend := _noise(4, 3, 4, 0.55)
+	var swell := _noise(3, 3, 3, 0.45)
+	var pores := _curve(_bend(_port(_cells(30, 18), 0), bend, 0.08), [[0.0, 0.0], [0.14, 0.2], [0.3, 1.0], [1.0, 1.0]])
+	var where := _curve(_noise(4, 4, 4, 0.5, 0, 0.3), [[0.0, 1.0], [0.42, 1.0], [0.56, 0.0], [1.0, 0.0]])
+	var pitted := _node("math", {"op": 0, "clamp": true}, [pores, where])
+	var cracks := _curve(_bend(_port(_cells(4, 2), 1), _noise(5, 4, 3, 0.45), 0.1), [[0.0, 0.0], [0.012, 0.6], [0.035, 1.0], [1.0, 1.0]])
+	var fibers := _bend(_noise(22, 3, 3, 0.5), bend, 0.12)
+	var height := _add(_add(_times(swell, 0.4), _times(pitted, 0.22)), _add(_times(cracks, 0.25), _times(fibers, 0.13)))
+	var rough := _curve(_add(_times(swell, 0.5), _times(fibers, 0.5)), [[0.0, 0.9], [0.5, 0.62], [1.0, 0.42]])
+	var tint := _add(_add(_times(_noise(2, 3, 5, 0.6, 0, 0.6), 0.45), _times(cracks, 0.25)), _add(_times(pitted, 0.15), _times(fibers, 0.25)))
+	return [height, rough, tint]
+
+
 # --- Making the pictures ---
 
 func _run() -> void:
@@ -182,6 +268,8 @@ func _run() -> void:
 				printerr("Material Maker could not draw %s, piece %s" % [title, end])
 				quit(1)
 				return
+			if title in LYING:
+				picture.rotate_90(CLOCKWISE)
 			picture.convert(Image.FORMAT_RF)
 			layers.append(picture.get_data().to_float32_array())
 		fields[title] = layers

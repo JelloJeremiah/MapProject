@@ -36,7 +36,8 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 
 ## Real materials
 - The owner found the old brush streaks overdone: everything looked the same. The style is now painterly color on real materials. Never give a surface only a flat color or streaks.
-- `PaintKit.paint(color, PaintKit.Surface.STONE)` says what a thing is made of: `ROCK`, `STONE` (worked, worn), `EARTH`, `TURF`, `PEBBLES`, `BARK`. `PLAIN` is only for small or odd things.
+- `PaintKit.paint(color, PaintKit.Surface.STONE)` says what a thing is made of: `ROCK`, `STONE` (worked, worn), `EARTH`, `TURF`, `PEBBLES`, `BARK`, `WOOD`, `PLANKS`, `METAL`, `CLOTH`, `BONE`. `PLAIN` is only for small or odd things. Use `PaintKit.metal(color, rust)` for metal.
+- `PaintKit.Grain` X, Y or Z makes a pattern follow the thing instead of the world (`grain_axis`), for boards, beams, doors and anything that turns. The pattern stays put on things that turn in place, but slides on things that travel.
 - The pictures in `art/materials/` are made by `tools/material_kit` (see its README). `surface.png` holds height, roughness, tint and openness, `bumps.png` the bumps, one layer per material.
 - `skin_at` in `paint_surface.gdshaderinc` wraps a material around a thing from three sides. Cliffs (`crag`) use the rock twice, huge and fine.
 - Bumps go in `bumpy_normal` and roughness in `roughness_here`, not NORMAL and ROUGHNESS: `finish.gdshader` reads those two to place outlines.
@@ -94,6 +95,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Night glow from near, middle and far, and the moon, on one sheet (`test_output/small/glow.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/glow_pictures.gd`
 - Grass and flowers underfoot, on one sheet (`test_output/small/grass.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/grass_pictures.gd`
 - Undergrowth on one sheet (`test_output/small/undergrowth.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/undergrowth_pictures.gd`
+- Wood, planks, metal, cloth and bone on one sheet (`test_output/small/materials_in_game.jpg`): `<godot> --path . --quit-after 2500 -s res://tests/material_pictures.gd`
 - Windows in every state on one sheet (`test_output/small/windows.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/window_pictures.gd`
 - Prove a map did not change: `<godot> --path . -s res://tests/map_compare.gd -- save valley` before the work, `-- check valley` after
 - Check that maps work, all or by name: `<godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- moor`
