@@ -1,0 +1,45 @@
+class_name MapBuildings
+extends Node3D
+## Every building on a map that people can walk into. Maps add them in `_build_landmarks`:
+## see maps/crossroads for an inn with four floors, a stone tower and a cabin.
+
+var all: Array[MapBuilding] = []
+
+var _map: GameMap
+
+
+func build(map: GameMap) -> void:
+	_map = map
+
+
+## A building with its middle at x and z on the map, and `size` metres wide and deep.
+## Its FRONT faces south, or is turned by `turn` degrees: 90 east, 180 north, -90 west.
+## It stands level on uneven ground, with a foundation and steps to its doors.
+func add(title: String, spot: Vector2, turn: float, size: Vector2, style: MapBuilding.Style) -> MapBuilding:
+	var made := MapBuilding.new()
+	made.name = title
+	made.set_up(_map, spot, deg_to_rad(turn), size, style)
+	add_child(made)
+	all.append(made)
+	return made
+
+
+## Called by GameMap once the landmarks are described. False if the map has no buildings.
+func finish() -> bool:
+	for one in all:
+		one.finish()
+	if all.is_empty():
+		return false
+	add_to_group(&"roofs")
+	return true
+
+
+## The insides nearest to a place, for keeping rain and snow out. See MapBuilding.dry_space.
+func nearest_dry(place: Vector3, count: int) -> Array[Transform3D]:
+	var near := all.duplicate()
+	near.sort_custom(func(a: MapBuilding, b: MapBuilding) -> bool:
+		return a.position.distance_squared_to(place) < b.position.distance_squared_to(place))
+	var spaces: Array[Transform3D] = []
+	for one: MapBuilding in near.slice(0, count):
+		spaces.append(one.dry_space())
+	return spaces

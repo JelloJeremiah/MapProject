@@ -1,0 +1,66 @@
+extends SceneTree
+## Buildings on one sheet: outside, each kind of room, a stairwell, a terrace, and rain at a window.
+## Saves test_output/small/buildings.jpg.
+## Usage: <godot> --path . --quit-after 6000 -s res://tests/building_pictures.gd
+
+const TILE := Vector2i(640, 360)
+const STORM: int = 3
+const SNOW: int = 4 # Places in Atmosphere.WEATHERS.
+## Each view: building ("" for the map itself), where the camera is, what it looks at, and the weather.
+## Inside a building, places are its own: x to the right, height, and z toward the front.
+const VIEWS: Array[Array] = [
+	["", Vector3(2.0, 3.0, 17.0), Vector3(0.0, 4.5, -8.0), 0],
+	["", Vector3(6.0, 4.0, 2.0), Vector3(20.0, 4.5, -14.0), 0],
+	["", Vector3(-10.0, 2.6, 8.0), Vector3(-19.0, 1.8, 2.0), 0],
+	["", Vector3(8.0, 3.0, 3.0), Vector3(18.0, 2.0, 7.0), 0],
+	["Inn", Vector3(5.2, 1.9, 3.9), Vector3(-4.5, 1.0, -3.0), 0],
+	["Inn", Vector3(-6.0, 5.0, -1.6), Vector3(2.0, 4.6, -3.4), 0],
+	["Inn", Vector3(-2.6, 4.9, 3.8), Vector3(-6.0, 3.7, 0.0), 0],
+	["Inn", Vector3(-5.6, 11.0, 1.2), Vector3(4.0, 10.2, -0.6), 0],
+	["Tower", Vector3(-3.0, 1.8, 3.0), Vector3(2.0, 2.0, -3.0), 0],
+	["Tower", Vector3(-2.8, 11.5, 2.4), Vector3(4.0, 9.6, -3.0), 0],
+	["Inn", Vector3(-1.0, 1.7, 0.6), Vector3(-3.9, 1.5, 6.0), STORM],
+	["Inn", Vector3(2.0, 1.8, 2.0), Vector3(-6.0, 1.0, -3.0), SNOW],
+]
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	await process_frame
+	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	await create_timer(0.3).timeout
+	await main.call("change_map", "Crossroads")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	(main.get_node("Hud") as CanvasLayer).hide()
+	var atmosphere: Node = main.get_node("Atmosphere")
+	atmosphere.call("set_quality", 2)
+	atmosphere.call("set_mood", 1, true)
+	var buildings: Node3D = main.get_node("Map/Buildings")
+	var camera := Camera3D.new()
+	main.add_child(camera)
+	camera.fov = 75.0
+	camera.current = true
+	var sheet := Image.create_empty(TILE.x * 2, TILE.y * ceili(VIEWS.size() / 2.0), false, Image.FORMAT_RGB8)
+	for index in VIEWS.size():
+		var view := VIEWS[index]
+		atmosphere.call("set_weather", view[3], true)
+		var frame := Transform3D() if view[0] == "" else (buildings.get_node(view[0] as String) as Node3D).global_transform
+		camera.look_at_from_position(frame * (view[1] as Vector3), frame * (view[2] as Vector3))
+		main.get_node("Player").call("place_at", Vector3(0.0, 1.0, 24.0))
+		await create_timer(1.0).timeout
+		await RenderingServer.frame_post_draw
+		var picture := root.get_texture().get_image()
+		picture.convert(Image.FORMAT_RGB8)
+		picture.resize(TILE.x, TILE.y, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(picture, Rect2i(Vector2i.ZERO, TILE), Vector2i(index % 2 * TILE.x, index / 2 * TILE.y))
+	DirAccess.make_dir_recursive_absolute("res://test_output/small")
+	sheet.save_jpg("res://test_output/small/buildings.jpg", 0.85)
+	print("Saved test_output/small/buildings.jpg")
+	main.queue_free()
+	await process_frame
+	quit()
+

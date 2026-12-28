@@ -11,6 +11,8 @@ uniform vec2 piece = vec2(0.01, 0.5);
 uniform vec3 tint = vec3(1.0);
 uniform float strength = 1.0;
 uniform float flash = 0.0;
+uniform int roof_count = 0;
+uniform mat4 roofs[4]; // Turns a place into where it lies in a building, from -0.5 to 0.5 inside.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 
@@ -28,6 +30,11 @@ void vertex() {
 	}
 	place = eye + mod(place - eye, box) - box * 0.5;
 	float away = distance(place, eye);
+	bool indoors = false;
+	for (int index = 0; index < roof_count; index++) {
+		vec3 within = abs((roofs[index] * vec4(place, 1.0)).xyz);
+		indoors = indoors || max(within.x, max(within.y, within.z)) < 0.5;
+	}
 	vec2 corner = UV - 0.5;
 	shade = tint;
 	fade = strength * smoothstep(0.8, kind == 0 ? 5.0 : 2.5, away) * (1.0 - smoothstep(box.x * 0.38, box.x * 0.5, away));
@@ -49,6 +56,9 @@ void vertex() {
 		vec3 across = normalize(cross(along, vec3(sin(spin), 1.0, cos(spin * 0.7))));
 		VERTEX = place + (normalize(along) * corner.y * piece.y + across * corner.x * piece.x) * (0.6 + luck.w * 0.8);
 		shade = COLOR.rgb * tint * (0.7 + 0.5 * abs(across.y));
+	}
+	if (indoors) {
+		VERTEX = eye; // Shrinks it to nothing.
 	}
 }
 
