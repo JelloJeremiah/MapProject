@@ -13,8 +13,8 @@ uniform vec3 base_color : source_color = vec3(1.0);
 uniform sampler2D picture : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
 uniform float picture_brightness = 1.0;
 uniform float picture_lift = 1.0; // Below 1 brightens dark parts more than light parts.
-uniform float hatch_amount = 0.5; // How dark the pencil lines in the shade are.
-uniform float hatch_spacing = 6.0; // Pixels between lines on a 1080p screen.
+uniform float hatch_amount = 0.25; // How dark the pencil lines in the shade are.
+uniform float hatch_spacing = 4.5; // Pixels between lines on a 1080p screen.
 uniform float rim_amount = 1.0;
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
@@ -37,7 +37,7 @@ float pencil(vec2 at, float angle, float width) {
 	float line = floor(across);
 	float chance = fract(sin(line * 12.9898) * 43758.5453);
 	float gaps = smoothstep(0.15, 0.45, fract(dot(at, along) * 0.06 + chance * 7.0) + chance * 0.35);
-	return smoothstep(1.0 - width, 1.0 - width * 0.35, abs(fract(across) - 0.5) * 2.0) * gaps;
+	return smoothstep(1.0 - width, 1.0, abs(fract(across) - 0.5) * 2.0) * gaps * (0.55 + 0.45 * chance);
 }
 
 void fragment() {
@@ -65,9 +65,10 @@ void fragment() {
 
 	float screen = VIEWPORT_SIZE.y / 1080.0;
 	vec2 at = (SCREEN_UV - anchor) * VIEWPORT_SIZE / (hatch_spacing * max(screen, 0.7));
-	float lines = pencil(at, -0.95, 0.62) + pencil(at * 0.9 + 31.0, 0.35, 0.5) * 0.35;
+	// The hand presses harder in some places than others, so the lines come and go.
+	float lines = pencil(at, -0.95, 0.8) * mix(0.25, 1.0, smoothstep(0.35, 0.65, texture(noise, at * 0.011 + 0.4).r));
 	// Lines sit in the light that shade is made of, so they fade away where the sun falls.
-	float near = 1.0 - smoothstep(9.0, 22.0, length(VERTEX));
+	float near = 1.0 - smoothstep(3.0, 10.0, length(VERTEX));
 	AO = 1.0 - clamp(lines, 0.0, 1.0) * hatch_amount * near;
 	AO_LIGHT_AFFECT = 0.0;
 	ALBEDO = max(color, vec3(0.0));
