@@ -19,7 +19,10 @@ const HIP_RATIO: float = 0.924 / 0.917
 ## Brightens him so he reads clearly in the painted world.
 @export_range(0.5, 3.0, 0.05) var brightness: float = 0.95
 ## How dark the pencil lines in the shade are. 0 turns them off.
-@export_range(0.0, 1.0, 0.05) var pencil: float = 0.55
+@export_range(0.0, 1.0, 0.05) var pencil: float = 0.3
+@export_group("Hands")
+## How open his hands hang. 0 follows the animation exactly, which often means tight fists.
+@export_range(0.0, 1.0, 0.05) var open_hands: float = 0.5
 @export_group("Cloth")
 ## How firmly the coat keeps its shape. Lower swings more.
 @export_range(0.2, 6.0, 0.1) var coat_stiffness: float = 1.8
@@ -48,6 +51,10 @@ func _make_body() -> Node3D:
 			_face = part
 		for surface in part.mesh.get_surface_count():
 			part.set_surface_override_material(surface, _ink(part.mesh.surface_get_material(surface).resource_name))
+	var hands := OpenHands.new()
+	hands.name = "OpenHands"
+	hands.influence = open_hands
+	skeleton.add_child(hands)
 	_hang_cloth(skeleton)
 	return body
 
@@ -120,3 +127,19 @@ func _add_bump(cloth: SpringBoneSimulator3D, bone: String, radius: float, height
 	bump.radius = radius
 	bump.height = height
 	bump.position_offset = Vector3(0.0, along, 0.0)
+
+
+## Eases the fingers part of the way back to straight, after the animation has moved them.
+class OpenHands extends SkeletonModifier3D:
+	const FINGERS: Array[String] = ["index", "middle", "ring", "pinky"]
+	## The little finger curls most and the first finger least, as in a resting hand.
+	const EASE: Array[float] = [1.0, 0.9, 0.8, 0.7]
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		var skeleton := get_skeleton()
+		for finger in FINGERS.size():
+			for joint: int in [1, 2, 3]:
+				for side: String in ["l", "r"]:
+					var bone := skeleton.find_bone("%s_%02d_%s" % [FINGERS[finger], joint, side])
+					var straight := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+					skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(straight, EASE[finger]))

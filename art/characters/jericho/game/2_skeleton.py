@@ -16,6 +16,31 @@ J = {'root': (0, -YF, -.5), 'pelvis': (0, -.010, -.004), 'spine_01': (0, -.028, 
 for d, g in (('l', 1), ('r', -1)):
     J.update({'clavicle_' + d: (.012 * g, -.050, .284), 'upperarm_' + d: (.104 * g, -.016, .262), 'lowerarm_' + d: (.192 * g, -.016, .176), 'hand_' + d: (.283 * g, -.020, .083),
         'thigh_' + d: (.046 * g, -.036, .006), 'calf_' + d: (.060 * g, -.030, -.232), 'foot_' + d: (.069 * g, -.014, -.440), 'ball_' + d: (.090 * g, -.078, -.486)})
+# fingers: find each one in the mesh, and put three joints along it
+def pieces(E, mask):
+    lab = np.arange(len(mask)); e = E[mask[E].all(1)]
+    while True:
+        l = lab.copy(); np.minimum.at(l, e[:, 0], lab[e[:, 1]]); np.minimum.at(l, e[:, 1], lab[e[:, 0]]); l = l[l]
+        if (l == lab).all(): return lab
+        lab = l
+me = bpy.data.objects['part_Jericho'].data; P0 = np.array([v.co for v in me.vertices]); E0 = np.array([e.vertices for e in me.edges])
+WR = np.array((.283, -.020, .083)); HU = np.array((.091, 0, -.093)) / np.linalg.norm((.091, 0, -.093)); HV = np.array((0, 1., 0)); HW = np.cross(HU, HV)
+KNUCKLE = dict(index=.040, middle=.040, ring=.037, pinky=.030); BEND = (0, .42, .72); hands = {}
+def in_hand(P, g): q = P * (g, 1, 1) - WR; return np.stack([q @ HU, q @ HV, q @ HW], 1)
+def finger_parts(P, E, g):
+    q = in_hand(P, g); box = (np.abs(q[:, 1:]) < .05).all(1) & (q[:, 0] > .02) & (P[:, 0] * g > .27); out = {}
+    lab = pieces(E, box & (q[:, 0] > .055)); m = box & (q[:, 0] > .055); ids = sorted((k for k in np.unique(lab[m]) if (lab[m] == k).sum() > 9), key=lambda k: q[m & (lab == k), 1].mean()); assert len(ids) == 4, ids
+    for n, k in zip(('index', 'middle', 'ring', 'pinky'), ids): out[n] = m & (lab == k)
+    m = box & (q[:, 0] > .036); lab = pieces(E, m); k = [k for k in np.unique(lab[m]) if q[m & (lab == k), 2].mean() < -.02 and (lab[m] == k).sum() > 9]; assert len(k) == 1, k
+    out['thumb'] = m & (lab == k[0]); return q, out
+for d, g in (('l', 1), ('r', -1)):
+    q, parts = finger_parts(P0, E0, g); hands[d] = {}
+    for n, m in parts.items():
+        p = q[m]; t = p[:, 0]; tip = p[t > t.max() - .006].mean(0); a = p[t < t.min() + .008].mean(0); u = (tip - a) / np.linalg.norm(tip - a)
+        if n == 'thumb': a = np.array((.012, -.014, -.013)); tip = tip + u * .002; u = (tip - a) / np.linalg.norm(tip - a)
+        else: a = a - u * (a[0] - KNUCKLE[n]) / u[0]; tip = tip + u * .002
+        L = np.linalg.norm(tip - a); hands[d][n] = (a, u, L)
+        for i, f in enumerate(BEND): v = a + u * L * f; v = WR + v[0] * HU + v[1] * HV + v[2] * HW; J[f'{n}_0{i + 1}_{d}'] = (v[0] * g, v[1], v[2])
 fit = {k: G(v) for k, v in J.items()}
 aim = {'upperarm': 'lowerarm', 'lowerarm': 'hand', 'thigh': 'calf', 'calf': 'foot', 'foot': 'ball'}
 B = {}
@@ -23,8 +48,13 @@ for n in order:
     r = rest[n]; b = n[:-2]; side = n[-2:]
     if b in aim:
         have = (rest[aim[b] + side].translation - r.translation).normalized(); want = (fit[aim[b] + side] - fit[n]).normalized(); q = have.rotation_difference(want).to_matrix()
-    elif b == 'hand': q = turned['lowerarm' + side]
-    elif parent[n] and (b.startswith(('ball', 'index', 'middle', 'pinky', 'ring', 'thumb'))): q = turned[parent[n]]
+    elif b == 'hand':        # match both where the fingers point and which way the palm faces
+        def frame(at): x = (at['middle_01' + side] - at['hand' + side]).normalized(); z = x.cross(at['pinky_01' + side] - at['index_01' + side]).normalized(); return Matrix((x, z.cross(x), z)).transposed()
+        q = frame(fit) @ frame({k: v.translation for k, v in rest.items()}).inverted()
+    elif b.startswith(('index', 'middle', 'pinky', 'ring', 'thumb')) and b[-3:] in ('_01', '_02', '_03'):
+        q = turned[parent[n]]
+        if b[-3:] != '_03': k = b[:-1] + str(int(b[-1]) + 1) + side; q = (q @ (rest[k].translation - r.translation)).rotation_difference(fit[k] - fit[n]).to_matrix() @ q
+    elif parent[n] and b.startswith(('ball', 'index', 'middle', 'pinky', 'ring', 'thumb')): q = turned[parent[n]]
     else: q = Matrix.Identity(3)
     if n == order[0]: turned = {}
     turned[n] = q
@@ -57,13 +87,37 @@ im = bpy.data.images.load(W + '/jericho_paint.png'); w_, h_ = im.size; px = np.e
 def colours(o):
     me = o.data; uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); vi = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', vi)
     c = np.zeros((len(me.vertices), 3)); n = np.zeros(len(me.vertices)); k = px[(uv[:, 1] * h_).astype(int) % h_, (uv[:, 0] * w_).astype(int) % w_, :3]; np.add.at(c, vi, k); np.add.at(n, vi, 1); return c / n[:, None]
+def find_tail(o):
+    # The hanging scarf: its red cloth, plus the gold stitching and dark hems that the red surrounds. It is then cut free
+    # from the coat, so the two can move apart without stretching anything between them.
+    import bmesh
+    me = o.data; P = np.array([v.co for v in me.vertices]); x, y, z = P.T; r, g, b = colours(o).T; E = np.array([e.vertices for e in me.edges])
+    red = (r - g > .20 * r) & (b - g > -.01) & (r > .28) & (y > .024) & (x < -.02) & (z < .300)
+    def grow(m, times):
+        for _ in range(times): h = m[E]; m = m.copy(); m[E[h[:, 0], 1]] = True; m[E[h[:, 1], 0]] = True
+        return m
+    m = grow(red, 4); m = ~grow(~m, 4) | red; lab = pieces(E, m); ids, ct = np.unique(lab[m], return_counts=True); m = m & (lab == ids[ct.argmax()])
+    hole = ~m & (z < .300); lab = pieces(E, hole); ids, ct = np.unique(lab[hole], return_counts=True); m = m | (hole & np.isin(lab, ids[ct < 150]) & (y > .024) & (x < -.02))
+    bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); tag = bm.verts.layers.int.new('tail')
+    mine = {f for f in bm.faces if sum(m[v.index] for v in f.verts) * 2 > len(f.verts) and f.calc_center_median().z < .285}
+    seam = [e for e in bm.edges if len({f in mine for f in e.link_faces}) == 2 and e.calc_length() and (e.verts[0].co.z + e.verts[1].co.z) / 2 < .262]
+    bmesh.ops.split_edges(bm, edges=seam)
+    for f in mine:
+        for v in f.verts: v[tag] = 1
+    bm.to_mesh(me); bm.free(); me.update(); t = np.empty(len(me.vertices), np.int32); me.attributes['tail'].data.foreach_get('value', t); t = t > 0
+    # trim the long pointed corners at both ends, which look like torn spikes when the scarf flies
+    P = np.array([v.co for v in me.vertices]); E = np.array([e.vertices for e in me.edges]); low = t & (P[:, 2] < .145); lab = pieces(E, low)
+    for k in np.unique(lab[low]):
+        q = low & (lab == k)
+        if q.sum() > 40: hem = P[q, 2].min() + .014; c = q & (P[:, 2] < hem); P[c, 2] = hem - (hem - P[c, 2]) * .2; print('LOOK hem', q.sum(), round(hem, 3), c.sum())
+    me.vertices.foreach_set('co', P.ravel()); me.update(); print('LOOK tail', int(t.sum()), 'of', int(red.sum()), 'red; seam', len(seam)); return t
 def spine(z):
     out = {}; seq = [('pelvis', -9), ('spine_01', .068), ('spine_02', .134), ('spine_03', .207)]; left = np.ones_like(z)
     for n, at in seq[::-1]:
         a = left * (sm(at - .030, at + .022, z) if at > -9 else 1); out[n] = a; left = left - a
     return out
 def body(o):
-    P = np.array([v.co for v in o.data.vertices]); x, y, z = P.T; n = len(P); c = colours(o); r, g, b = c.T; Wt = {k: np.zeros(n) for k in order}
+    loose = find_tail(o); P = np.array([v.co for v in o.data.vertices]); x, y, z = P.T; n = len(P); c = colours(o); r, g, b = c.T; Wt = {k: np.zeros(n) for k in order}
     pink = (r - g > .20 * r) & (b - g > -.01) & (r > .28); hair = ((r - g) / (r + .01) > .30) & ~pink
     base = spine(z)
     for k, v in base.items(): Wt[k] += v
@@ -83,7 +137,7 @@ def body(o):
         for k in ('spine_01', 'spine_02', 'spine_03'): Wt[k] *= 1 - q * hip
         Wt['thigh_' + d] += q * th; Wt['calf_' + d] += q * ca; Wt['foot_' + d] += q * ft; Wt['ball_' + d] += q * toe * hip
     # coat skirt
-    coat = ~inside & (z < .075) & (ax < .215) & (z > -.19) & ~(pink & (y > .02)); a = np.degrees(np.arctan2(x, -(y + .018))) % 360; k1 = coat * (1 - sm(.015, .070, z)); low = 1 - sm(-.085, -.010, z)
+    coat = ~inside & (z < .075) & (ax < .215) & (z > -.19) & ~loose; a = np.degrees(np.arctan2(x, -(y + .018))) % 360; k1 = coat * (1 - sm(.015, .070, z)); low = 1 - sm(-.085, -.010, z)
     A = np.array(SK + [SK[0] + 360]); a2 = np.where(a < SK[0], a + 360, a); i = np.clip(np.searchsorted(A, a2, 'right') - 1, 0, len(SK) - 1); f = (a2 - A[i]) / (A[i + 1] - A[i]); f = f * f * (3 - 2 * f)
     f = np.where((i == len(SK) - 1), np.round(f), f)          # the coat is open at the front
     for k in list(Wt): Wt[k] *= 1 - k1
@@ -94,10 +148,20 @@ def body(o):
         X = x * s_; sh, el, wr = [np.array((abs(J[q + '_' + d][0]), J[q + '_' + d][2])) for q in ('upperarm', 'lowerarm', 'hand')]; u = (wr - sh) / np.linalg.norm(wr - sh); q = np.stack([X, z], 1) - sh; t = q @ u; perp = q @ np.array((-u[1], u[0])) * -1      # perp > 0 is below the arm
         onarm = (X > .055) & (y < .034) & (z < .33) & (z > -.02) & ~((X < .215) & (z < .07))
         w = onarm * sm(-.040, .040, t) * (1 - sm(.040, .062, np.abs(perp)) * (X < .16)); clav = (X > .03) * (y < .05) * sm(.225, .275, z) * sm(.03, .095, X) * (z < .325) * .7
-        move(clav * (1 - w), {'clavicle_' + d: 1}); L1 = np.linalg.norm(el - sh); L2 = np.linalg.norm(wr - sh); lo = sm(L1 - .026, L1 + .026, t); ha = sm(L2 - .010, L2 + .012, t); f1 = sm(L2 + .036, L2 + .052, t); f2 = sm(L2 + .060, L2 + .074, t)
-        move(w, {'upperarm_' + d: 1 - lo, 'lowerarm_' + d: lo * (1 - ha), 'hand_' + d: lo * ha * (1 - f1), 'middle_01_' + d: lo * ha * f1 * (1 - f2), 'middle_02_' + d: lo * ha * f1 * f2})
+        move(clav * (1 - w), {'clavicle_' + d: 1}); L1 = np.linalg.norm(el - sh); L2 = np.linalg.norm(wr - sh); lo = sm(L1 - .026, L1 + .026, t); ha = sm(L2 - .010, L2 + .012, t); 
+        qh, parts = finger_parts(P, np.array([e.vertices for e in o.data.edges]), s_); F = {}; own = {}; near = []
+        a_, u_, L_ = hands[d]['thumb']; sT = (qh - a_) @ u_; off = np.linalg.norm(qh - a_ - np.clip(sT, 0, L_)[:, None] * u_, axis=1); anyf = parts['index'] | parts['middle'] | parts['ring'] | parts['pinky']
+        own['thumb'] = np.where(parts['thumb'], 1, np.where(anyf | (qh[:, 2] > 0), 0, (1 - sm(.008, .018, off)) * (1 - sm(.030, .042, qh[:, 0]) * (qh[:, 2] > -.014))))
+        for n_ in KNUCKLE: a_, u_, L_ = hands[d][n_]; v_ = qh - a_; near.append(np.exp(-(((v_ - (v_ @ u_)[:, None] * u_)[:, 1]) / .0055) ** 2) + 1e-9)
+        near = np.array(near) / np.sum(near, 0)
+        for n_, k_ in zip(KNUCKLE, near): own[n_] = np.where(anyf, parts[n_], k_ * (1 - own['thumb']))
+        F['hand_' + d] = np.ones(n)
+        for n_, k_ in own.items():
+            a_, u_, L_ = hands[d][n_]; s1 = (qh - a_) @ u_; j1 = sm(-.007, .009, s1); j2 = sm(L_ * BEND[1] - .005, L_ * BEND[1] + .005, s1); j3 = sm(L_ * BEND[2] - .004, L_ * BEND[2] + .004, s1)
+            F['hand_' + d] = F['hand_' + d] - k_ * j1; F[f'{n_}_01_{d}'] = k_ * j1 * (1 - j2); F[f'{n_}_02_{d}'] = k_ * j1 * j2 * (1 - j3); F[f'{n_}_03_{d}'] = k_ * j1 * j2 * j3
+        move(w, {'upperarm_' + d: 1 - lo, 'lowerarm_' + d: lo * (1 - ha), **{k_: lo * ha * v_ for k_, v_ in F.items()}})
     # scarf tail
-    tail = pink & (y > .024) & (x < -.02) & (z < .275); zs = [t[2] for t in TAIL]; keep = tail.astype(float) * (1 - sm(.245, .275, z)); parts = {}; left = np.ones(n)
+    tail = loose; zs = [t[2] for t in TAIL]; keep = tail.astype(float) * (1 - sm(.245, .275, z)); parts = {}; left = np.ones(n)
     for i in range(3, 0, -1): q = left * (1 - sm(zs[i] - .022, zs[i] + .022, z)); parts[f'scarf_{i + 1}'] = q; left = left - q
     parts['scarf_1'] = left; move(keep, parts)
     # neck, collar, hair
@@ -135,11 +199,15 @@ def proxy(o, c, flat, mix):
     for v in me.vertices: p = (v.co - Vector(c)); p.z *= flat; N.append((p.normalized() * (1 - mix) + v.normal * mix).normalized())
     me.normals_split_custom_set_from_vertices(N)
 proxy(face, (0, -.012, .385), .22, .22); proxy(neck, (0, -.030, .392), 1, .3)
+# light reads the clothes as broad folds, or low sun picks out every small facet
+cloth = bpy.data.objects['part_Jericho']; me = cloth.data; me.update(); N = np.array([v.normal for v in me.vertices]); E = np.array([e.vertices for e in me.edges]); own_n = N.copy()
+for _ in range(5): a = N.copy(); np.add.at(a, E[:, 0], N[E[:, 1]]); np.add.at(a, E[:, 1], N[E[:, 0]]); N = a / np.maximum(np.linalg.norm(a, axis=1), 1e-6)[:, None]
+N = np.where((N * own_n).sum(1)[:, None] > .2, N, own_n); me.normals_split_custom_set_from_vertices([tuple(v) for v in N])
 for o in meshes:
     co = np.array([v.co for v in o.data.vertices]); f = lambda c: (c + np.array((0, YF, .5))) * S
     if o.data.shape_keys:
         for k in o.data.shape_keys.key_blocks: q = np.array([d.co for d in k.data]); k.data.foreach_set('co', f(q).ravel())
-    nn = [tuple(l.vector) for l in o.data.corner_normals] if o in (face, neck) else None
+    nn = [tuple(l.vector) for l in o.data.corner_normals] if o in (face, neck, cloth) else None
     o.data.vertices.foreach_set('co', f(co).ravel())
     if nn: o.data.update(); o.data.normals_split_custom_set(nn)
     o.parent = arm; m = o.modifiers.new('Armature', 'ARMATURE'); m.object = arm
