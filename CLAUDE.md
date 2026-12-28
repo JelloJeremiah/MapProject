@@ -136,3 +136,4 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Input actions are defined in `scripts/game_input.gd`.
 - Record every outside asset in `ASSETS.md`.
 - Commit after each working step with a plain-English message.
+- Pushing is not a release: add a version to `CHANGELOG.md`, or a version tag, only when the owner says so.
