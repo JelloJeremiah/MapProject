@@ -70,7 +70,7 @@ func build(map: GameMap) -> void:
 
 ## Stones in the stream and around the pool. The water foams around them.
 func _place_stones() -> void:
-	var look := PaintKit.paint(_map.colors.stone_color.darkened(0.12))
+	var look := PaintKit.paint(_map.colors.stone_color.darkened(0.12), PaintKit.Surface.STONE)
 	var has_pool := _course.pool_radius > 0.0
 	var z := _course.pool.y - 11.0 if has_pool else _course.starts
 	while z > _course.ends and _terrain.from_drop(_course.center(z), z) > 5.0:

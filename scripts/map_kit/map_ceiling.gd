@@ -14,7 +14,7 @@ func build(map: GameMap) -> void:
 	_land = map.terrain
 	_map = map
 	_random.seed = map.map_seed + 90
-	var look := PaintKit.material(PaintKit.PAINT, {&"rim_amount": 0.05, &"crag": 1.0, &"moss_amount": 0.0})
+	var look := PaintKit.material(PaintKit.PAINT, {&"rim_amount": 0.05, &"crag": 1.0, &"moss_amount": 0.0, &"surface_kind": PaintKit.Surface.ROCK})
 	var columns := int(_land.size_x / STEP) + 1
 	var rows := int(_land.size_z / STEP) + 1
 	var points := PackedVector3Array()
@@ -54,7 +54,7 @@ func build(map: GameMap) -> void:
 
 ## Call after the landmarks, so the spikes keep clear of them.
 func hang_spikes() -> void:
-	var look := PaintKit.paint(_map.colors.cliff_color)
+	var look := PaintKit.paint(_map.colors.cliff_color, PaintKit.Surface.ROCK)
 	var area := _land.tree_area
 	for index in _map.stalactite_count:
 		var spot := Vector2(_random.randf_range(area.position.x, area.end.x), _random.randf_range(area.position.y, area.end.y))

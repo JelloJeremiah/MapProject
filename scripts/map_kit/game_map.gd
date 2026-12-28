@@ -9,6 +9,8 @@ extends Node3D
 @export var colors: MapColors
 ## How much sun, sky and weather reaches this place. Leave empty for a map under the open sky.
 @export var surroundings: Surroundings
+## What open ground is made of, between the patches of bare earth, pebbles and rock.
+@export var ground_surface: PaintKit.Surface = PaintKit.Surface.TURF
 
 @export_group("Plants and rocks")
 @export_range(0, 200) var tree_count: int = 34
@@ -142,7 +144,9 @@ func add_fence(path: PackedVector2Array) -> void:
 
 func _build_ground() -> void:
 	var heights := terrain.sample_heights()
-	var look := PaintKit.material(PaintKit.PAINT, {&"rim_amount": 0.12})
+	var settings: Dictionary[StringName, Variant] = {
+		&"rim_amount": 0.12, &"surface_kind": ground_surface, &"blends_ground": true, &"earth_color": colors.earth_color}
+	var look := PaintKit.material(PaintKit.PAINT, settings)
 	var shape := HeightMapShape3D.new()
 	shape.map_width = terrain.size_x + 1
 	shape.map_depth = terrain.size_z + 1
@@ -154,8 +158,8 @@ func _build_ground() -> void:
 	if terrain.river != null:
 		# Reflections get their own copy of the ground, cut off at the water.
 		var surface := terrain.river.plane()
-		var cut := PaintKit.material(PaintKit.PAINT_MIRRORED, {
-			&"rim_amount": 0.12, &"water_plane": Vector4(surface.normal.x, surface.normal.y, surface.normal.z, surface.d)})
+		var cut := PaintKit.material(PaintKit.PAINT_MIRRORED, settings)
+		cut.set_shader_parameter(&"water_plane", Vector4(surface.normal.x, surface.normal.y, surface.normal.z, surface.d))
 		var mirrored := PaintKit.add_mesh(body, near, cut)
 		mirrored.layers = WaterMirror.ONLY_REFLECTED
 		mirrored.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

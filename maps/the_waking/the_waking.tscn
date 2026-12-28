@@ -7,6 +7,7 @@
 [node name="TheWaking" type="Node3D"]
 script = ExtResource("1")
 map_seed = 13
+ground_surface = 0
 colors = ExtResource("2")
 surroundings = ExtResource("3")
 tree_count = 0

@@ -142,6 +142,17 @@ func color_at(x: float, z: float, height: float, upness: float, colors: MapColor
 	return color
 
 
+## What the ground is made of here: bare earth, pebbles and rock, each from 0 to 1. The rest is the map's own ground.
+func ground_mix(x: float, z: float, upness: float) -> Vector3:
+	var bare := smoothstep(0.1, 0.26, _noise.get_noise_2d(x * 2.6 + 70.0, z * 2.6))
+	if is_bare(Vector2(x, z)):
+		bare = 1.0
+	var pebbles := 0.0
+	if river != null and Vector2(x, z).length() < 110.0:
+		pebbles = 1.0 - smoothstep(2.4, 4.4, from_water(x, z) + _noise.get_noise_2d(x * 9.0, z * 9.0) * 1.6)
+	return Vector3(bare, pebbles, 1.0 - smoothstep(0.66, 0.84, upness))
+
+
 # --- Helpers for maps ---
 
 ## Sets where things may grow, all at once. Maps can still change each area.
@@ -264,6 +275,7 @@ func build_near_mesh(heights: PackedFloat32Array, colors_used: MapColors) -> Arr
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var mixes := PackedVector3Array()
 	var indices := PackedInt32Array()
 	for row in rows:
 		for column in columns:
@@ -278,10 +290,11 @@ func build_near_mesh(heights: PackedFloat32Array, colors_used: MapColors) -> Arr
 			points.append(Vector3(x, heights[index], z))
 			normals.append(normal)
 			colors.append(color_at(x, z, heights[index], normal.y, colors_used).srgb_to_linear())
+			mixes.append(ground_mix(x, z, normal.y))
 			if row < size_z and column < size_x:
 				indices.append_array([index, index + 1, index + columns])
 				indices.append_array([index + 1, index + columns + 1, index + columns])
-	return _mesh(points, normals, colors, indices)
+	return _mesh(points, normals, colors, mixes, indices)
 
 
 ## Rings that spread out toward the mountains, so far land costs little to draw.
@@ -290,6 +303,7 @@ func build_far_mesh(colors_used: MapColors) -> ArrayMesh:
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var mixes := PackedVector3Array()
 	var indices := PackedInt32Array()
 	var radius := minf(size_x, size_z) * 0.5 - 18.0
 	var ring := 0
@@ -303,6 +317,7 @@ func build_far_mesh(colors_used: MapColors) -> ArrayMesh:
 			var normal := Vector3(
 				height - height_at(x + reach, z), reach, height - height_at(x, z + reach)).normalized()
 			colors.append(color_at(x, z, height, normal.y, colors_used).srgb_to_linear())
+			mixes.append(ground_mix(x, z, normal.y))
 			if absf(x) < size_x * 0.5 - 0.5 and absf(z) < size_z * 0.5 - 0.5:
 				height -= 6.0 # Tuck under the detailed ground.
 			points.append(Vector3(x, height, z))
@@ -316,15 +331,22 @@ func build_far_mesh(colors_used: MapColors) -> ArrayMesh:
 				indices.append_array([a, c, b, b, c, d])
 		ring += 1
 		radius *= 1.045
-	return _mesh(points, normals, colors, indices)
+	return _mesh(points, normals, colors, mixes, indices)
 
 
-func _mesh(points: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, indices: PackedInt32Array) -> ArrayMesh:
+func _mesh(points: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, mixes: PackedVector3Array, indices: PackedInt32Array) -> ArrayMesh:
+	var soft := PackedVector2Array() # Bare earth and pebbles.
+	var hard := PackedVector2Array() # Rock.
+	for mix in mixes:
+		soft.append(Vector2(mix.x, mix.y))
+		hard.append(Vector2(mix.z, 0.0))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = soft
+	arrays[Mesh.ARRAY_TEX_UV2] = hard
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

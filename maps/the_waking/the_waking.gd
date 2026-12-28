@@ -446,7 +446,7 @@ func _build_maw() -> void:
 func _build_altar() -> void:
 	var foot := terrain.ground(TheWakingLand.ALTAR)
 	var middle := foot + Vector3.UP * 5.6
-	var stone := PaintKit.paint(colors.stone_color.darkened(0.15))
+	var stone := PaintKit.paint(colors.stone_color.darkened(0.15), PaintKit.Surface.STONE)
 	var runes := PaintKit.glowing(SICKLY, 1.5)
 	runes.set_shader_parameter(&"glow_up_close", 0.4)
 	PaintKit.add_mesh(self, QuadMesh.new(), PaintKit.bare_material(ABSENCE, {&"noise": PaintKit.NOISE, &"size": 4.6, &"ring_color": Color("bff5de")}),

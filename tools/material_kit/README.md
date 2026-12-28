@@ -1,0 +1,40 @@
+# Material kit
+
+Makes the materials every map is built from: rock, worn stone, earth, turf, pebbles and bark. Each has its own pattern, bumps, shine and hollows. `make_materials.gd` holds the recipes and runs them through [Material Maker](https://github.com/RodZill4/material-maker) (MIT license).
+
+You only need this to change a material or add one. The finished pictures are in `art/materials/` and come with the project.
+
+## Setting up, once
+
+Run these from the project folder. The `MaterialMaker` folder is ignored by Git and Godot.
+
+```powershell
+git clone --depth 1 --branch 1.8 https://github.com/RodZill4/material-maker.git MaterialMaker
+```
+```powershell
+New-Item -ItemType File MaterialMaker/.gdignore
+```
+```powershell
+.\Godot\Godot_v4.8-stable_win64_console.exe --headless --path MaterialMaker --import
+```
+
+Use the source as above, not the downloadable program: its command line crashed here in versions 1.7 and 1.8.
+
+## Making materials
+
+```powershell
+.\Godot\Godot_v4.8-stable_win64_console.exe --path MaterialMaker --resolution 320x200 -s C:/MapProject/tools/material_kit/make_materials.gd -- C:/MapProject small
+```
+
+- Write both paths in full, with your own project folder.
+- `small` only draws a preview, `test_output/small/materials.jpg`, in a few seconds. Each row shows height, roughness, tint, hollows, and the surface lit from the top left. Add names, such as `rock small`, for only some.
+- Leave out `small` and names to write the game's files. Then import the project as usual.
+- Red lines about Steam, `gen_graph.gd` and threads are harmless. It worked if it says `Made`.
+
+## Adding a material
+
+1. Write a recipe function that returns height, roughness and tint, and add its name to `ORDER` and `DEPTH`.
+2. Set `slices/vertical` in both `.import` files in `art/materials/` to the new count.
+3. Add it to `PaintKit.Surface`, and its width in metres to `SURFACE_WIDTH` in `shaders/paint_surface.gdshaderinc` (which also has the array's length). Keep the same order everywhere.
+
+Tips: grain finer than about 100 lumps across turns to static. `_bend` stops patterns looking like a grid. Tint is only light and dark, because each map brings its own colors.

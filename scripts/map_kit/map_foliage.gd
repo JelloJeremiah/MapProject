@@ -166,7 +166,7 @@ func _tuft_mesh(blooming: bool) -> ArrayMesh:
 
 
 func _grow_trees() -> void:
-	var bark := PaintKit.paint(_map.colors.trunk_color)
+	var bark := PaintKit.paint(_map.colors.trunk_color, PaintKit.Surface.BARK)
 	var canopies: Array[ArrayMesh] = []
 	for variant in 4:
 		canopies.append(_canopy_mesh())
@@ -236,7 +236,7 @@ func _canopy_mesh() -> ArrayMesh:
 
 
 func _place_rocks() -> void:
-	var look := PaintKit.paint(_map.colors.stone_color)
+	var look := PaintKit.paint(_map.colors.stone_color, PaintKit.Surface.ROCK)
 	for index in _map.rock_count:
 		var spot := _open_spot(false)
 		if spot == Vector2.INF:

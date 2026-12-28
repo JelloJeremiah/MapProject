@@ -12,6 +12,11 @@ const WATER: Shader = preload("res://shaders/water.gdshader")
 const RIVER: Shader = preload("res://shaders/river.gdshader")
 const BRUSH: Texture2D = preload("res://art/brush.png")
 const NOISE: Texture2D = preload("res://art/soft_noise.tres")
+const SURFACES: CompressedTexture2DArray = preload("res://art/materials/surface.png")
+const BUMPS: CompressedTexture2DArray = preload("res://art/materials/bumps.png")
+
+## What a thing is made of. Each has its own pattern, bumps and shine (see tools/material_kit).
+enum Surface { PLAIN = -1, ROCK, STONE, EARTH, TURF, PEBBLES, BARK }
 
 
 static func material(shader: Shader, settings: Dictionary[StringName, Variant] = {}) -> ShaderMaterial:
@@ -20,6 +25,9 @@ static func material(shader: Shader, settings: Dictionary[StringName, Variant] =
 	if shader != GRASS:
 		result.set_shader_parameter(&"brush", BRUSH)
 	result.set_shader_parameter(&"noise", NOISE)
+	if shader == PAINT or shader == PAINT_MIRRORED:
+		result.set_shader_parameter(&"surfaces", SURFACES)
+		result.set_shader_parameter(&"bumps", BUMPS)
 	for setting: StringName in settings:
 		result.set_shader_parameter(setting, settings[setting])
 	return result
@@ -34,8 +42,9 @@ static func bare_material(shader: Shader, settings: Dictionary[StringName, Varia
 	return result
 
 
-static func paint(color: Color) -> ShaderMaterial:
-	return material(PAINT, {&"base_color": color})
+## A solid look in one color. Say what it is made of, or it stays plain.
+static func paint(color: Color, surface: Surface = Surface.PLAIN) -> ShaderMaterial:
+	return material(PAINT, {&"base_color": color, &"surface_kind": surface})
 
 
 static func glowing(color: Color, energy: float) -> ShaderMaterial:

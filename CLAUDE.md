@@ -31,6 +31,14 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - The Tab menu lists every folder in `maps/` that holds a scene of the same name.
 - Before changing the kit, record the valley with `map_compare.gd`, and check it afterward.
 
+## Real materials
+- The owner found the old brush streaks overdone: everything looked the same. The style is now painterly color on real materials. Never give a surface only a flat color or streaks.
+- `PaintKit.paint(color, PaintKit.Surface.STONE)` says what a thing is made of: `ROCK`, `STONE` (worked, worn), `EARTH`, `TURF`, `PEBBLES`, `BARK`. `PLAIN` is only for small or odd things.
+- The pictures in `art/materials/` are made by `tools/material_kit` (see its README). `surface.png` holds height, roughness, tint and openness, `bumps.png` the bumps, one layer per material.
+- `skin_at` in `paint_surface.gdshaderinc` wraps a material around a thing from three sides. Cliffs (`crag`) use the rock twice, huge and fine.
+- Bumps go in `bumpy_normal` and roughness in `roughness_here`, not NORMAL and ROUGHNESS: `finish.gdshader` reads those two to place outlines.
+- The ground blends materials by `MapLand.ground_mix` (bare earth, pebbles, rock) over the map's `ground_surface`.
+
 ## How the look works
 - `scripts/atmosphere.gd` applies a `Mood` (`moods/*.tres`) plus the look sliders and graphics quality. It is separate from maps, so any mood works on any map.
 - `scripts/weather.gd` (`weather/*.tres`) is chosen separately and adjusts whatever mood is on. `Atmosphere._now` is the mood, `_seen` is the mood after weather.

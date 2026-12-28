@@ -6,6 +6,8 @@ extends Resource
 @export var shore_color: Color = Color("8d8069")
 @export var grass_color: Color = Color("6f9a4a")
 @export var dry_grass_color: Color = Color("b9a855")
+## Bare patches between the grass.
+@export var earth_color: Color = Color("6b5644")
 @export var cliff_color: Color = Color("86706c")
 
 @export_group("Plants")

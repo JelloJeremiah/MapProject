@@ -11,6 +11,12 @@ uniform float glint = 0.0; // Sparkles where ripples catch the light.
 
 varying float band_jitter;
 varying float cloud_shade;
+#ifdef HAS_SURFACE
+// Real materials set these in fragment(). NORMAL stays smooth, so bumps never draw stray outlines.
+varying vec3 bumpy_normal;
+varying float roughness_here;
+varying float realness; // 0 is flat paint, 1 is a real material.
+#endif
 
 float cloud_shadow_at(sampler2D noise, vec2 ground, float time) {
 	float cover = texture(noise, ground * 0.0021 + vec2(time * 0.0035, time * 0.002)).r;
@@ -25,6 +31,13 @@ void light() {
 	float second_band = smoothstep(-soft, soft, tone - 0.5);
 	float lit = first_band * 0.68 + second_band * 0.32;
 
+#ifdef HAS_SURFACE
+	// Real materials shade more smoothly, and every bump catches the light.
+	lit = mix(lit, pow(max(facing, 0.0), 0.45), 0.35 * realness); // The power keeps a low sun bright.
+	float bumped = dot(bumpy_normal, LIGHT);
+	lit = max(lit + (bumped - facing) * smoothstep(-0.2, 0.25, facing), 0.0);
+#endif
+
 	float shade = ATTENUATION;
 	if (LIGHT_IS_DIRECTIONAL) {
 		shade = smoothstep(0.1, 0.9, ATTENUATION + band_jitter * 0.5) * cloud_shade;
@@ -37,6 +50,13 @@ void light() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	rim *= smoothstep(-0.35, 0.35, facing) * (0.35 + behind);
 	SPECULAR_LIGHT += rim * rim_amount * rim_strength * shade * LIGHT_COLOR / PI;
+#ifdef HAS_SURFACE
+	if (realness > 0.0) {
+		float polish = 1.0 - roughness_here;
+		float shine = pow(max(dot(bumpy_normal, normalize(LIGHT + VIEW)), 0.0), mix(6.0, 120.0, polish * polish));
+		SPECULAR_LIGHT += shine * polish * polish * 1.6 * smoothstep(-0.05, 0.2, facing) * shade * LIGHT_COLOR / PI;
+	}
+#endif
 	if (glint > 0.0) {
 		float sparkle = smoothstep(0.99, 0.999, dot(NORMAL, normalize(LIGHT + VIEW)));
 		SPECULAR_LIGHT += sparkle * glint * shade * LIGHT_COLOR / PI;

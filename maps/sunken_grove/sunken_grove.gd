@@ -17,7 +17,7 @@ func _build_landmarks() -> void:
 	add_light(MapLights.Kind.LANTERN, Vector2(9.0, 20.0), 180.0)
 	var random := RandomNumberGenerator.new()
 	random.seed = map_seed
-	var stone := PaintKit.paint(colors.stone_color)
+	var stone := PaintKit.paint(colors.stone_color, PaintKit.Surface.STONE)
 	for index in 7:
 		var spot := SHRINE + Vector2.from_angle(index * TAU / 7.0) * 5.0
 		var tall := random.randf_range(1.5, 4.5)

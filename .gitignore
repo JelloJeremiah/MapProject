@@ -2,6 +2,8 @@
 .godot/
 # The Godot program itself
 /Godot/
+# Material Maker, used by tools/material_kit
+/MaterialMaker/
 /Godot_v*.exe
 # Exported games
 /builds/

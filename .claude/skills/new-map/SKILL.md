@@ -63,9 +63,15 @@ add_light(MapLights.Kind.CRYSTAL, Vector2(7.0, -29.0), 0.0, Color("a070ff"))
 
 Kinds: `TORCH`, `CAMPFIRE`, `LANTERN`, `CRYSTAL`, and `SHAFT` (daylight through a cave roof). Mix warm and cool, leave darkness between them, and use them to lead the eye. Never make your own `OmniLight3D`: the kit limits shadows for speed.
 
-For stonework use `PaintKit`: `add_block`, `broken_column`, `arc`, `faceted`, `add_mesh`, `add_shape`, with looks from `PaintKit.paint(colors.stone_color)` or `PaintKit.glowing(...)`. `maps/valley/valley_ruins.gd` shows a stone circle, an arch and a tower. Place things with `terrain.ground(Vector2(x, z))`, and call `terrain.keep_clear(place, trees, plants)` around them, and `terrain.keep_bare(place, radius)` to keep grass off.
+For stonework use `PaintKit`: `add_block`, `broken_column`, `arc`, `faceted`, `add_mesh`, `add_shape`, with looks from `PaintKit.paint(colors.stone_color, PaintKit.Surface.STONE)` or `PaintKit.glowing(...)`. `maps/valley/valley_ruins.gd` shows a stone circle, an arch and a tower. Place things with `terrain.ground(Vector2(x, z))`, and call `terrain.keep_clear(place, trees, plants)` around them, and `terrain.keep_bare(place, radius)` to keep grass off.
+
+Always say what a thing is made of, or it looks flat: `ROCK`, `STONE` (worked and worn), `EARTH`, `TURF`, `PEBBLES` or `BARK` (also for wood).
+
+The ground mixes materials by itself: bare earth in patches and wherever `keep_bare` is used, pebbles along the river, rock where it is steep. To add a path or a muddy spot, override `ground_mix(x, z, upness)` in the land and return earth, pebbles and rock, each from 0 to 1.
 
 ## Settings: `<name>.tscn`
+
+- `ground_surface`: what open ground is made of. Leave out for turf. Use 2 (earth) for caves and towns, 0 for bare rock, 4 for pebbles. `earth_color` in the colors file tints the bare patches.
 
 - `surroundings`: leave out for open sky, or use `res://surroundings/sheltered.tres` (deep woods, roofed ruins) or `underground.tres`. Copy one into the map's folder to change its values.
 - `map_seed` rearranges everything. `grass_tufts`: about 4 to 5 per square metre of meadow, at most 80000.
@@ -76,6 +82,7 @@ For stonework use `PaintKit`: `add_block`, `broken_column`, `arc`, `faceted`, `a
 
 - Give the map its own palette. Two related ground colors and one accent beat many colors.
 - Put the start so the first view, looking north, shows the best sight.
+- Neighboring things should differ in material, not only in color.
 - Vary height, and hide part of the map behind a bend or a rise.
 - Judge it in the mood it is meant for, and in one other.
 

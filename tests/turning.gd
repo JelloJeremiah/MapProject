@@ -38,6 +38,10 @@ func _run() -> void:
 		for child in main.get_node("Map").get_children():
 			if child is MapFoliage or child is MapUndergrowth:
 				child.queue_free() # Plants and rocks near the camera would spoil the measurement.
+		# The measured patch is only half a metre wide, so clumps and hollows in the ground's pattern would count as light.
+		for mesh: MeshInstance3D in main.get_node("Map").find_children("*", "MeshInstance3D", true, false):
+			if mesh.material_override is ShaderMaterial and (mesh.material_override as ShaderMaterial).get_shader_parameter(&"blends_ground") == true:
+				(mesh.material_override as ShaderMaterial).set_shader_parameter(&"surface_kind", -1)
 		(main.get_node("Player") as Node3D).hide()
 		for mood in 4:
 			atmosphere.call("set_mood", mood, true)

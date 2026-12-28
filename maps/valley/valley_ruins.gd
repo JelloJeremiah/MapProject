@@ -17,7 +17,7 @@ var _rune: ShaderMaterial
 func build(terrain: ValleyTerrain, map: ValleyMap) -> void:
 	_terrain = terrain
 	_random.seed = map.map_seed + 5
-	_stone = PaintKit.paint(map.colors.stone_color)
+	_stone = PaintKit.paint(map.colors.stone_color, PaintKit.Surface.STONE)
 	_rune = PaintKit.glowing(map.colors.rune_color.lerp(Color(0.0, 0.8, 0.9), 0.5), 8.0)
 	_rune.set_shader_parameter(&"glow_up_close", 0.2)
 	_build_circle(map.colors.rune_color)

@@ -53,7 +53,7 @@ func set_grass_amount(share: float) -> void:
 
 
 func _lay_logs() -> void:
-	var look := PaintKit.material(PaintKit.PAINT, {&"rim_amount": 0.3, &"snow_catch": 0.15})
+	var look := PaintKit.material(PaintKit.PAINT, {&"rim_amount": 0.3, &"snow_catch": 0.15, &"surface_kind": PaintKit.Surface.BARK})
 	for attempt in 3000:
 		if logs.size() >= _map.log_count:
 			break

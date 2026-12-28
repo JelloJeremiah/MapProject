@@ -53,7 +53,7 @@ func build(map: GameMap) -> void:
 	_wander.frequency = 0.05
 	_wander.fractal_octaves = 2
 	_rock = PaintKit.material(PaintKit.PAINT, {
-		&"rim_amount": 0.12, &"crag": 1.0, &"moss_color": map.colors.moss_color, &"moss_amount": map.moss_amount})
+		&"rim_amount": 0.12, &"crag": 1.0, &"surface_kind": PaintKit.Surface.ROCK, &"moss_color": map.colors.moss_color, &"moss_amount": map.moss_amount})
 	_ivy = PaintKit.material(PaintKit.LEAVES, {
 		&"base_color": map.colors.ivy_color, &"translucency": 0.35, &"rim_amount": 0.2})
 

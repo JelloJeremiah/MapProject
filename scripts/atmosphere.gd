@@ -51,7 +51,7 @@ const SAVE_PATH: String = "user://look.cfg"
 
 @export_group("Look")
 ## How much fine detail melts into dabs of paint.
-@export_range(0.0, 1.0, 0.05) var paint: float = 0.75
+@export_range(0.0, 1.0, 0.05) var paint: float = 0.3
 ## How strongly brush strokes show on surfaces.
 @export_range(0.0, 1.5, 0.05) var brush_strokes: float = 0.7
 ## Darkness of the thin outlines.
