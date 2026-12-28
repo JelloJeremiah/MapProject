@@ -32,6 +32,10 @@ This needs some free programs once: see `tools/character_kit/SETUP.md`. The scul
 
 To share a character, copy their folder from `characters/` into someone else's copy of the project.
 
+## What is new
+
+See the patch notes in [CHANGELOG.md](CHANGELOG.md).
+
 ## Share a map
 
 A map is one folder in `maps/`. Copy that folder into someone else's copy of the project, and it appears in their Tab menu.
