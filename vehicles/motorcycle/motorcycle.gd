@@ -8,27 +8,30 @@ enum State { PARKED, GETTING_ON, RIDING, GETTING_OFF }
 
 @export_group("Speed")
 ## Speed with the throttle open, in metres per second.
-@export_range(4.0, 30.0, 0.5) var cruise_speed: float = 14.0
-## Speed while holding the run key.
-@export_range(8.0, 50.0, 0.5) var top_speed: float = 25.0
+@export_range(4.0, 40.0, 0.5) var cruise_speed: float = 18.0
+## Speed on level ground while holding the run key. Downhill it goes faster still.
+@export_range(8.0, 70.0, 0.5) var top_speed: float = 36.0
 ## How hard it pulls away.
-@export_range(2.0, 15.0, 0.1) var acceleration: float = 6.0
-@export_range(4.0, 25.0, 0.5) var braking: float = 12.0
+@export_range(2.0, 25.0, 0.1) var acceleration: float = 9.0
+@export_range(4.0, 25.0, 0.5) var braking: float = 14.0
 ## Walking the bike backward, in metres per second.
 @export_range(0.5, 5.0, 0.1) var reverse_speed: float = 2.2
 @export_group("Handling")
 ## How hard it can corner. Higher turns tighter at speed and leans further.
-@export_range(3.0, 16.0, 0.5) var cornering: float = 8.5
+@export_range(3.0, 16.0, 0.5) var cornering: float = 13.0
 ## The tightest turn, in metres, when going slowly.
 @export_range(1.5, 8.0, 0.1) var tightest_turn: float = 2.8
 ## How firmly the tires hold sideways. Lower slides more.
 @export_range(1.0, 15.0, 0.5) var grip: float = 7.0
-@export_range(5.0, 30.0, 0.5) var gravity: float = 15.0
+## Pulls it down hills and back to earth. Lower gives longer jumps.
+@export_range(5.0, 30.0, 0.5) var gravity: float = 11.0
 @export_group("Looks")
 ## How far it leans in turns. 1 is true to life.
 @export_range(0.0, 1.5, 0.05) var lean_amount: float = 1.0
-## Dust thrown up by the back wheel.
+## Dust and sand thrown up by the back wheel.
 @export_range(0.0, 2.0, 0.1) var dust: float = 1.0
+## How deep the tires press into soft ground. 0 leaves no tracks.
+@export_range(0.0, 2.0, 0.1) var tracks: float = 1.0
 @export_range(0.0, 10.0, 0.1) var headlight: float = 3.0
 
 const FOLDER: String = "res://vehicles/motorcycle/"
@@ -60,6 +63,17 @@ var _spot: SpotLight3D
 var _halo: MeshInstance3D
 var _tail: ShaderMaterial
 var _dust: GPUParticles3D
+var _plume: GPUParticles3D # The great cloud behind a fast or sliding bike.
+var _sheet: GPUParticles3D # Sand flung out in a fan.
+var _grains: GPUParticles3D # Single clods and grains.
+var _ring: GPUParticles3D # Kicked up by a hard landing.
+var _rear_track: TireTracks
+var _front_track: TireTracks
+var _land: MapLand
+var _softness: float = 0.0 # How loose the ground under the back wheel is, from 0 to 1.
+var _wheelspin: float = 0.0
+var _slip: float = 0.0 # Sideways speed.
+var _off_ground: bool = false # The wheels have truly let go, even if only for a moment.
 var _smoke: GPUParticles3D
 var _side: float = -1.0 # Which side the rider gets on or off: -1 is left.
 var _clock: float = 0.0
@@ -85,6 +99,7 @@ func _ready() -> void:
 	add_child(frame)
 	_build_looks()
 	_dust = _puffs(46, 1.5, 1.7, 0.4)
+	_build_sand()
 	_smoke = _puffs(14, 0.9, 0.3, 0.16)
 	_home = global_transform if is_inside_tree() else transform
 	_show_bike(0.0)
@@ -316,31 +331,43 @@ func _drive(delta: float) -> void:
 	var sideways := velocity.dot(right)
 	_turning = move_toward(_turning, wish.x, delta * (3.0 if absf(wish.x) > 0.1 else 4.5))
 
+	_wheelspin = move_toward(_wheelspin, 0.0, delta * 2.5)
 	if is_grounded:
 		var goal := top_speed if fast else cruise_speed
+		var push := 0.0
 		if skid:
-			forward_speed = move_toward(forward_speed, 0.0, braking * 0.6 * delta)
+			forward_speed = move_toward(forward_speed, 0.0, braking * 0.45 * delta)
+			if wish.y > 0.05: # Throttle and brake together: the back wheel digs in and spins.
+				push = acceleration * 0.75
+				_wheelspin = 1.0
 		elif wish.y > 0.05:
-			if forward_speed < goal * wish.y:
-				# Pulls hard at first and less near the top.
-				var pull := acceleration * (1.35 if fast else 1.0) * (1.0 - 0.6 * clampf(forward_speed / goal, 0.0, 1.0))
-				forward_speed = minf(forward_speed + (pull if forward_speed >= 0.0 else braking) * delta, goal * wish.y)
+			if forward_speed < 0.0:
+				push = braking
 			else:
-				forward_speed = move_toward(forward_speed, goal * wish.y, 3.0 * delta)
+				# The engine pulls nearly full strength until close to its top speed, so it can climb.
+				push = acceleration * (1.35 if fast else 1.0) * wish.y * maxf(1.0 - pow(forward_speed / goal, 3.0), 0.0)
+				if fast and forward_speed < 9.0:
+					_wheelspin = 1.0
 		elif wish.y < -0.05:
 			if forward_speed > 0.3:
 				forward_speed = maxf(forward_speed - braking * -wish.y * delta, 0.0)
 			else:
 				forward_speed = move_toward(forward_speed, -reverse_speed, 3.0 * delta)
+		elif state != State.RIDING:
+			forward_speed = move_toward(forward_speed, 0.0, 14.0 * delta)
 		else:
-			forward_speed = move_toward(forward_speed, 0.0, (1.1 + absf(forward_speed) * 0.09) * delta if state == State.RIDING else 14.0 * delta)
-		if absf(forward_speed) > 0.6 or absf(_pitch) > 0.3 and state == State.RIDING:
-			forward_speed -= sin(_pitch) * gravity * 0.45 * delta
-		sideways *= exp(-(grip * 0.22 if skid else grip) * delta)
+			forward_speed = move_toward(forward_speed, 0.0, (0.5 + absf(forward_speed) * 0.05) * delta)
+		# Air holds it back above its own top speed, so a long hill still makes it faster.
+		if forward_speed > goal:
+			push -= (forward_speed * forward_speed - goal * goal) * 0.011
+		# The full weight of the bike, down every slope.
+		if state == State.RIDING and (absf(forward_speed) > 0.4 or absf(_pitch) > 0.12 or push > 0.0):
+			push -= sin(_pitch) * gravity
+		forward_speed += push * delta
 
 	# Slow turns are as tight as the bars allow. Fast ones are as tight as the lean allows.
 	var bend := _turning / (tightest_turn + forward_speed * forward_speed / cornering)
-	var turned := forward_speed * bend * (1.75 if skid else 1.0) * (1.0 if is_grounded else 0.25)
+	var turned := forward_speed * bend * (1.9 if skid else 1.0) * (1.0 if is_grounded else 0.25)
 	heading -= turned * delta
 	ahead = Vector3(-sin(heading), 0.0, -cos(heading))
 	right = Vector3(-ahead.z, 0.0, ahead.x)
@@ -352,9 +379,8 @@ func _drive(delta: float) -> void:
 	else:
 		forward_speed = velocity.dot(ahead)
 		sideways = velocity.dot(right)
-	var fall := velocity.y - gravity * delta
 	velocity = ahead * forward_speed + right * sideways
-	velocity.y = fall if not is_grounded else before.y
+	velocity.y = before.y - gravity * delta
 
 	# Feel for the ground under both wheels.
 	var front := _feel(global_position + ahead * 0.735, 0.75, 1.0)
@@ -374,25 +400,32 @@ func _drive(delta: float) -> void:
 	elif not front.is_empty() or not rear.is_empty():
 		under = (front if rear.is_empty() else rear).position.y
 	var climb := forward_speed * tan(clampf(slope, -1.0, 1.0))
-	var was_up := not is_grounded
 	var gap := global_position.y - under
-	if gap <= 0.02 or (not was_up and gap < 0.07 + absf(forward_speed) * 0.007 and before.y - climb < 1.7):
-		if was_up:
+	# The wheels hold on only while gravity and the springs can bend the bike's path down fast enough.
+	# Over a crest at speed they cannot, and it flies.
+	var holds := (not _off_ground or gap < 0.05) and gap < 0.2 and before.y - climb < gravity * 2.4 * delta + 0.05
+	if gap <= 0.0 or holds:
+		if _off_ground:
 			var hit := maxf(climb - velocity.y, 0.0)
-			_sink_speed -= minf(hit * 0.2, 1.9)
+			if hit > 0.6:
+				_sink_speed -= minf(hit * 0.2, 1.9)
 			if hit > 2.0:
 				_burst(hit)
+		_off_ground = false
 		is_grounded = true
 		_air_time = 0.0
 		_smooth_y = clampf(_smooth_y + global_position.y - under, -0.28, 0.28)
 		global_position.y = under
 		velocity.y = climb
 	else:
-		if not was_up:
-			velocity.y = maxf(velocity.y, before.y) - gravity * delta
-		is_grounded = false
-		_air_time += delta
-		slope = atan2(velocity.y, maxf(absf(forward_speed), 4.0)) * 0.55
+		_off_ground = true
+		# Small hops do not count as flying: the rider keeps control.
+		is_grounded = gap < 0.16 and _air_time <= 0.0
+		if not is_grounded:
+			_air_time += delta
+			slope = atan2(velocity.y, maxf(absf(forward_speed), 4.0)) * 0.6
+	_slip = velocity.dot(right)
+	_press_ground(front, rear)
 	if is_grounded and absf(forward_speed) < 0.1 and state == State.PARKED:
 		velocity = Vector3.ZERO
 	_pitch = lerp_angle(_pitch, clampf(slope, -0.95, 0.95), 1.0 - exp(-(16.0 if is_grounded else 2.5) * delta))
@@ -415,6 +448,7 @@ func _go_home() -> void:
 	global_transform = _home
 	velocity = Vector3.ZERO
 	_pitch = 0.0
+	_off_ground = false
 
 
 func _heading() -> float:
@@ -457,9 +491,7 @@ func _show_bike(delta: float) -> void:
 	_halo.visible = _spot.visible
 	var stopping := ridden and rider != null and (rider.wants_brake or rider.drive_input.y < -0.05)
 	_tail.set_shader_parameter(&"glow", Color(1.0, 0.06, 0.03) * (0.0 if not ridden else (2.4 if stopping else 0.7)))
-	var sliding := absf(velocity.dot(global_basis.x))
-	_dust.emitting = dust > 0.0 and is_grounded and (absf(forward_speed) > 2.0 or sliding > 1.0)
-	_dust.amount_ratio = clampf((pace * 0.9 + sliding * 0.12) * dust, 0.05, 1.0)
+	_throw_sand(pace)
 	_smoke.emitting = ridden and absf(forward_speed) < 6.0
 
 
@@ -531,13 +563,13 @@ func _puffs(count: int, life: float, size: float, strength: float) -> GPUParticl
 	how.angle_max = 360.0
 	var grow := CurveTexture.new()
 	grow.curve = Curve.new()
-	grow.curve.add_point(Vector2(0.0, 0.22))
+	grow.curve.add_point(Vector2(0.0, 0.38))
 	grow.curve.add_point(Vector2(1.0, 1.0))
 	how.scale_curve = grow
 	var fade := GradientTexture1D.new()
 	fade.gradient = Gradient.new()
-	fade.gradient.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.0), Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
-	fade.gradient.offsets = PackedFloat32Array([0.0, 0.12, 1.0])
+	fade.gradient.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.0), Color.WHITE, Color(1.0, 1.0, 1.0, 0.75), Color(1.0, 1.0, 1.0, 0.0)])
+	fade.gradient.offsets = PackedFloat32Array([0.0, 0.07, 0.45, 1.0])
 	how.color_ramp = fade
 	puffs.process_material = how
 	var soft := GradientTexture2D.new()
@@ -546,23 +578,18 @@ func _puffs(count: int, life: float, size: float, strength: float) -> GPUParticl
 	soft.fill_to = Vector2(1.0, 0.5)
 	soft.gradient = Gradient.new()
 	soft.gradient.colors = PackedColorArray([Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
-	var look := StandardMaterial3D.new()
-	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	look.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	look.vertex_color_use_as_albedo = true
-	look.albedo_texture = soft
-	look.proximity_fade_enabled = true
-	look.proximity_fade_distance = 0.5
+	var look := ShaderMaterial.new()
+	look.shader = preload("res://shaders/dust.gdshader")
+	look.set_shader_parameter(&"picture", soft)
 	# Dust takes the color of the ground it came from.
 	var color := Color(0.6, 0.58, 0.55)
 	var map := get_parent() as GameMap
 	if size > 1.0 and map != null and map.colors != null:
-		color = map.colors.earth_color.lerp(map.colors.dry_grass_color, 0.6).lightened(0.12)
+		color = map.colors.earth_color.lerp(map.colors.dry_grass_color, 0.6).lightened(0.05)
 	color.a = strength
-	look.albedo_color = color
+	look.set_shader_parameter(&"tint", color)
 	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * size
+	quad.size = Vector2.ONE * size * 1.3
 	quad.material = look
 	puffs.draw_pass_1 = quad
 	puffs.position = Vector3(0.0, 0.12, 0.85) if size > 1.0 else Vector3(0.19, 0.26, 0.95)
@@ -570,7 +597,143 @@ func _puffs(count: int, life: float, size: float, strength: float) -> GPUParticl
 	return puffs
 
 
-## A heavy landing kicks up a ring of dust.
-func _burst(_strength: float) -> void:
-	_dust.amount_ratio = 1.0
-	_dust.emitting = dust > 0.0
+## A heavy landing kicks up a ring of sand.
+func _burst(strength: float) -> void:
+	if dust > 0.0:
+		_ring.amount_ratio = clampf(strength * 0.14, 0.2, 1.0)
+		_ring.restart()
+
+
+# --- Sand ---
+
+## Tracks where the ground is soft. Hard floors, bridges and grass keep their looks.
+func _press_ground(front: Dictionary, rear: Dictionary) -> void:
+	if _land == null:
+		return
+	var touching := not rear.is_empty() and not _off_ground
+	# Skipping over ripples should not cut the spray short.
+	_softness = _soft_at(rear.position) if touching else move_toward(_softness, 0.0, get_physics_process_delta_time() * 2.5)
+	if tracks <= 0.0:
+		return
+	var slide := absf(_slip)
+	var spin := clampf(slide * 0.12 + _wheelspin * 0.4, 0.0, 1.0)
+	if touching and _softness > 0.3 and state != State.PARKED:
+		_rear_track.press(rear.position, 0.066 + spin * 0.15, (0.021 + spin * 0.032) * tracks)
+	else:
+		_rear_track.lift()
+	# The front wheel only leaves a line of its own when it does not run ahead of the back one.
+	var apart := slide > 1.2 or absf(_turning) > 0.5 and absf(forward_speed) < 9.0
+	if apart and state != State.PARKED and not front.is_empty() and not _off_ground and _soft_at(front.position) > 0.3:
+		_front_track.press(front.position, 0.058, 0.018 * tracks)
+	else:
+		_front_track.lift()
+
+
+func _soft_at(place: Vector3) -> float:
+	if absf(_land.surface_at(place.x, place.z) - place.y) > 0.4:
+		return 0.0 # Standing on something built.
+	var map := get_parent() as GameMap
+	var mix := _land.ground_mix(place.x, place.z, 1.0)
+	return (1.0 if map.ground_surface == PaintKit.Surface.EARTH else mix.x) * (1.0 - mix.z)
+
+
+func _throw_sand(pace: float) -> void:
+	var slide := clampf(absf(_slip) * 0.16, 0.0, 1.0)
+	var loose := lerpf(0.3, 1.0, _softness)
+	var on := dust > 0.0 and (is_grounded or _softness > 0.4) and state != State.PARKED
+	var rush := clampf(maxf(maxf(pace * 0.75, slide * 1.2), _wheelspin * 0.9), 0.0, 1.0) * loose
+	# Sand flies away from where the wheel is going: straight back, or out to the side in a slide.
+	var turn := clampf(atan2(_slip, maxf(absf(forward_speed), 3.0)) * 1.5, -1.3, 1.3)
+	for puffs: GPUParticles3D in [_plume, _sheet, _grains]:
+		puffs.rotation.y = turn
+	# Dust takes the color of the ground it is torn from.
+	if _land != null and on and Engine.get_physics_frames() % 8 == 0:
+		var ground := _land.color_at(global_position.x, global_position.z, global_position.y, 1.0, (get_parent() as GameMap).colors).darkened(0.2)
+		for puffs: GPUParticles3D in [_dust, _plume, _sheet, _grains, _ring]:
+			var look := (puffs.draw_pass_1 as QuadMesh).material as ShaderMaterial
+			var was: Color = look.get_shader_parameter(&"tint")
+			var tone := was.lerp(ground.darkened(0.12) if puffs == _grains else ground, 0.35)
+			look.set_shader_parameter(&"tint", Color(tone, was.a))
+	_dust.emitting = on and absf(forward_speed) > 1.5
+	_dust.amount_ratio = clampf(rush * dust, 0.06, 1.0)
+	_plume.emitting = on and rush > 0.18
+	_plume.amount_ratio = clampf((rush * 0.55 + slide * 0.6) * dust, 0.05, 1.0)
+	var fling := clampf(maxf(maxf(slide * 1.3, _wheelspin), (pace - 0.25) * 0.55) * _softness * dust, 0.0, 1.0)
+	_sheet.emitting = on and fling > 0.05
+	_sheet.amount_ratio = maxf(fling, 0.05)
+	_grains.emitting = _sheet.emitting
+	_grains.amount_ratio = maxf(fling, 0.05)
+	var force := 0.55 + 0.6 * maxf(slide, pace)
+	_sheet.speed_scale = force
+	_grains.speed_scale = force
+
+
+func _build_sand() -> void:
+	_plume = _spray(240, 3.2, 6.0, 0.6, Vector2(1.0, 3.6), 26.0, Vector3(0.0, 0.25, 0.0), 0.55)
+	_sheet = _spray(200, 0.8, 1.9, 0.85, Vector2(3.5, 8.5), 17.0, Vector3(0.0, -8.5, 0.0), 0.8)
+	_grains = _spray(420, 0.95, 0.06, 1.0, Vector2(3.5, 10.5), 21.0, Vector3(0.0, -9.8, 0.0), 0.75)
+	_ring = _spray(90, 1.5, 2.8, 0.5, Vector2(2.0, 5.0), 180.0, Vector3(0.0, -1.2, 0.0), 0.2)
+	_ring.one_shot = true
+	_ring.explosiveness = 0.95
+	_ring.position = Vector3.ZERO
+	(_ring.process_material as ParticleProcessMaterial).flatness = 0.8
+	var map := get_parent() as GameMap
+	if map == null or map.terrain == null:
+		return
+	_land = map.terrain
+	_rear_track = TireTracks.new()
+	_front_track = TireTracks.new()
+	for track: TireTracks in [_front_track, _rear_track]:
+		add_child(track)
+		track.start(map)
+
+
+## Sand in the air. `throw` is its slowest and fastest speed, `up` how steeply it rises.
+func _spray(count: int, life: float, size: float, strength: float, throw: Vector2, spread: float, pull: Vector3, up: float) -> GPUParticles3D:
+	var puffs := _puffs(count, life, maxf(size, 1.01), strength)
+	var how := puffs.process_material as ParticleProcessMaterial
+	how.direction = Vector3(0.0, up, 1.0)
+	how.spread = spread
+	how.initial_velocity_min = throw.x
+	how.initial_velocity_max = throw.y
+	how.gravity = pull
+	how.damping_min = 0.2 if pull.y < -2.0 else 1.2
+	how.damping_max = 0.6 if pull.y < -2.0 else 2.2
+	how.angular_velocity_min = -40.0
+	how.angular_velocity_max = 40.0
+	var quad := puffs.draw_pass_1 as QuadMesh
+	quad.size = Vector2.ONE * size
+	var look := quad.material as ShaderMaterial
+	look.set_shader_parameter(&"picture", _cloud())
+	if size < 0.1: # Grains stay small and solid.
+		how.scale_curve = null
+		how.scale_min = 0.35
+		how.scale_max = 1.5
+		var tint: Color = look.get_shader_parameter(&"tint")
+		look.set_shader_parameter(&"melt", 0.0)
+		look.set_shader_parameter(&"tint", Color(tint.darkened(0.18), 1.0))
+	puffs.position = Vector3(0.0, 0.1, 0.78)
+	return puffs
+
+
+static var _cloud_picture: ImageTexture
+
+
+## A ragged puff, so clouds of dust do not look like soft balls.
+static func _cloud() -> ImageTexture:
+	if _cloud_picture == null:
+		var lumps := FastNoiseLite.new()
+		lumps.seed = 4
+		lumps.frequency = 0.035
+		lumps.fractal_octaves = 4
+		var picture := Image.create_empty(128, 128, true, Image.FORMAT_RGBA8)
+		for y in 128:
+			for x in 128:
+				var away := Vector2(x - 63.5, y - 63.5).length() / 63.5
+				var lump := lumps.get_noise_2d(x, y)
+				var thick := clampf((1.0 - away) * 1.5 + lump * 1.3 * (1.0 - away * 0.5) - 0.12, 0.0, 1.0) * smoothstep(1.0, 0.75, away)
+				var light := clampf(0.86 + lump * 0.5 - (y - 64.0) / 640.0, 0.0, 1.0)
+				picture.set_pixel(x, y, Color(light, light, light, thick))
+		picture.generate_mipmaps()
+		_cloud_picture = ImageTexture.create_from_image(picture)
+	return _cloud_picture

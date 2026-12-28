@@ -47,6 +47,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Parallax (`deeper_place`) gives materials real-looking depth within 14 m: 12 steps on High, 6 on Medium, none on Low. `SURFACE_RELIEF` is each material's depth. Turf has none, because grass hides it.
 - Beyond the real grass, the turf paints tufts and the same rolling gusts as `grass.gdshader`. Change both together.
 - The ground blends materials by `MapLand.ground_mix` (bare earth, river bank, rock) over the map's `ground_surface`. `bank_surface` says what banks and river beds are made of, soil unless a map asks for something else.
+- Sand is opt-in: a ground shader that defines `SAND` before including `paint_surface.gdshaderinc` gets wind ripples and cracked clay from `sand.gdshaderinc` (see `maps/cinder_wells/desert_ground.gdshader`). `MapLand.loose_at` and `clay_at` say where, and `surface_at` gives the height of the drawn ground, between its grid points.
 - Soil is granular (a rule from the owner): fine crumbs with shallow bumps, never big or sharp clumps.
 
 ## How the look works
@@ -68,7 +69,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - `SHADOW_REACH` in `atmosphere.gd` is how far toward the sun to look for things that cast shadows. Too short, and a tall cliff's shadow comes and goes as the camera turns.
 - Bloom: a mood's `glow` is its strength and `glow_start` how bright a thing must be. Use `PaintKit.glowing` for things that should bloom. Bloom grows with size on screen, so give anything players can walk up to a low `glow_up_close` and a `halo.gdshader` sprite (see `valley_ruins.gd`), and check it from near and far.
 - Moods with `stars` have a moon with a painted face, kept too dim to bloom.
-- Color grading: a mood's `grade_shadows`, `grade_middle` and `grade_lights`, where middle gray changes nothing.
+- Color grading: a mood's `grade_shadows`, `grade_middle` and `grade_lights`, where middle gray changes nothing. A map's `Surroundings` has the same three plus `saturation`, added on top of any mood.
 - The body of `paint.gdshader` is in `paint_surface.gdshaderinc`.
 - Grass and flowers bend by `grass_press` (set in `Atmosphere.press_grass`): where feet last touched the ground and how hard. Plants lean from their root, so they never stretch.
 - `map_kit/map_undergrowth.gd` places bushes, ferns, flowers, mushrooms and logs around the trees and rocks from `MapFoliage`. Logs are made in code and solid; everything else is drawn in patches by `undergrowth.gdshader`. The pack's vertex colors are baked shading, so each plant's tint travels as custom data instead.
@@ -88,6 +89,8 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - `vehicles/motorcycle/motorcycle.tscn` can stand on any map: add it as a child of the map, as `cinder_wells.gd` does. Riding feel is in its Inspector settings.
 - Anything in the group `interactable` with `prompt_for(player)` and `interact(player)` answers the E key. `main.gd` reads the keys and passes wishes to `Player` (`drive_input`, `wants_brake`); vehicles read those, never the keyboard.
 - While riding, the vehicle moves the player and `RiderPose` places hips, hands and feet on top of the animation, for any character on the shared skeleton. The skeleton shows that pose only inside `modification_processed`.
+- `vehicles/tire_tracks.gd` presses tracks into soft ground and works on any map: it asks `MapLand` for the ground's height, color and materials. `shaders/dust.gdshader` draws all dust and flying sand; light passes through it, so it never turns dark against the sun.
+- The bike leaves the ground when it falls away faster than gravity can follow (`holds` in `motorcycle.gd`). Do not glue it down again, or jumps stop working.
 - To change the bike's shape, edit the scripts in `art/models/bike/`, then run `make_game.py` in Blender. Its header has the command.
 
 ## Commands (PowerShell, from this folder)

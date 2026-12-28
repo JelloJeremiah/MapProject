@@ -25,6 +25,14 @@ extends Resource
 @export_range(0.0, 1.0) var leaves: float = 1.0
 @export_range(0.0, 1.0) var fireflies: float = 1.0
 
+@export_group("Color")
+## The place's own tint of dark, middling and light tones, added to the mood's. Middle gray changes nothing.
+@export var grade_shadows: Color = Color(0.5, 0.5, 0.5)
+@export var grade_middle: Color = Color(0.5, 0.5, 0.5)
+@export var grade_lights: Color = Color(0.5, 0.5, 0.5)
+## Multiplies how strong colors are.
+@export_range(0.0, 1.5) var saturation: float = 1.0
+
 @export_group("Air")
 ## The place's own air color, and how far it replaces the mood's.
 @export var air_color: Color = Color(0.12, 0.15, 0.22)

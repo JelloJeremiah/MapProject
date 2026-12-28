@@ -69,7 +69,7 @@ Always say what a thing is made of, or it looks flat: `ROCK`, `STONE` (worked an
 
 Wood has a grain. For anything that leans, turns or lies down, say which way its length runs: `PaintKit.paint(color, PaintKit.Surface.WOOD, PaintKit.Grain.X)`. `X`, `Y` and `Z` are the thing's own directions, and the pattern then turns with it. The camp in `maps/moor/moor.gd` uses wood, planks, cloth and metal.
 
-The ground mixes materials by itself: bare earth wherever `keep_bare` is used, melting into the grass, damp soil along the river (or whatever `bank_surface` says, such as `PEBBLES` for a mountain stream), rock where it is steep. To add a path or a muddy spot, override `ground_mix(x, z, upness)` in the land and return earth, river bank and rock, each from 0 to 1.
+The ground mixes materials by itself: bare earth wherever `keep_bare` is used, melting into the grass, damp soil along the river (or whatever `bank_surface` says, such as `PEBBLES` for a mountain stream), rock where it is steep. To add a path or a muddy spot, override `ground_mix(x, z, upness)` in the land and return earth, river bank and rock, each from 0 to 1. For a desert, copy how `maps/cinder_wells` does wind ripples and cracked clay (`desert_ground.gdshader`, `loose_at`, `clay_at`).
 
 Banks, stones and anything else made with `PaintKit` get wet beside the river by themselves, and the water laps against them. Build things right into the water's edge: piers, steps and walls will look soaked at the foot.
 
@@ -100,7 +100,7 @@ Then make the glass suit the place, in `<name>.tscn`. Snow, frost and raindrops 
 
 - `ground_surface`: what open ground is made of. Leave out for turf. Use 2 (earth) for caves and towns, 0 for bare rock, 4 for pebbles. `earth_color` in the colors file tints the bare patches.
 
-- `surroundings`: leave out for open sky, or use `res://surroundings/sheltered.tres` (deep woods, roofed ruins) or `underground.tres`. Copy one into the map's folder to change its values.
+- `surroundings`: leave out for open sky, or use `res://surroundings/sheltered.tres` (deep woods, roofed ruins) or `underground.tres`. Copy one into the map's folder to change its values. Its Color group (`grade_shadows`, `grade_middle`, `grade_lights`, `saturation`) tints the whole place in every mood; middle gray changes nothing.
 - `map_seed` rearranges everything. `grass_type`: leave out for a mixed meadow, 1 for a short lawn, 2 for wild and tall, 3 for dry and wiry. `lushness`: how thick the grass is, 0 for none, 0.4 for sparse, 1 for a full meadow. The size of the map does not matter.
 - Counts for trees, rocks, bushes, ferns, flowers, mushrooms, logs and stalactites. Zero is fine.
 - Far scenery, on maps with land beyond them: `far_woods` (0 to 2), `far_towns`, `far_castles`, `far_peaks` (0 to 2). They cost very little, so leave them on unless the place should feel empty. Towns go where players can see them. Leave an open side in the map, or nobody will see any of it.

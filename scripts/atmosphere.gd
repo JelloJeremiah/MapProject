@@ -418,6 +418,11 @@ func _mix_place() -> void:
 	_seen.shadow_fill = fill
 	_seen.haze_color = _seen.haze_color.lerp(_place.air_color, _place.air_color_share)
 	_seen.mist *= _place.mist
+	var gray := Color(0.5, 0.5, 0.5, 0.0)
+	_seen.grade_shadows += _place.grade_shadows - gray - Color(0.0, 0.0, 0.0, 1.0)
+	_seen.grade_middle += _place.grade_middle - gray - Color(0.0, 0.0, 0.0, 1.0)
+	_seen.grade_lights += _place.grade_lights - gray - Color(0.0, 0.0, 0.0, 1.0)
+	_seen.saturation *= _place.saturation
 	_seen.wind *= _place.wind
 	_seen.fireflies *= _place.fireflies
 

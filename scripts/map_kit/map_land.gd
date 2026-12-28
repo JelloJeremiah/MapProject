@@ -11,6 +11,8 @@ enum Growth { PLANT, BUSH, LOG, TREE }
 ## Detailed ground, in whole metres, around the middle of the map.
 var size_x: int = 160
 var size_z: int = 176
+## Metres between the points of the drawn ground. Only maps that build their own ground change it.
+var grid: float = 1.0
 ## How far the coarse land beyond it reaches. 0 means there is none.
 var far_radius: float = 4200.0
 ## Height of the lakes far below, or NAN for none.
@@ -27,6 +29,7 @@ var grass_area: Rect2
 var _noise := FastNoiseLite.new() # Bumps, tens of metres wide.
 var _broad := FastNoiseLite.new() # Hills, about a kilometre wide.
 var _peaks := FastNoiseLite.new() # Mountain ridges.
+var _corners: Dictionary[Vector2i, float] = {}
 var _bare: Array[Vector3] = [] # x, z and radius.
 var _cleared: Array[Array] = [] # Place, and how far each kind of growth stays away.
 
@@ -118,6 +121,29 @@ func fits(spot: Vector2, edge: float, drop: float, water: float) -> bool:
 	return edge_distance(spot.x, spot.y) < edge and from_drop(spot.x, spot.y) > drop and from_water(spot.x, spot.y) > water
 
 
+## Height of the ground as it is drawn: flat triangles between points measured `grid` metres apart.
+## Use it for things that must lie exactly on the ground, such as tracks.
+func surface_at(x: float, z: float) -> float:
+	var corner := Vector2i(floori(x / grid), floori(z / grid))
+	var u := x / grid - corner.x
+	var v := z / grid - corner.y
+	var east := _corner(corner + Vector2i(1, 0))
+	var south := _corner(corner + Vector2i(0, 1))
+	if u + v <= 1.0:
+		var here := _corner(corner)
+		return here + (east - here) * u + (south - here) * v
+	var across := _corner(corner + Vector2i(1, 1))
+	return across + (south - across) * (1.0 - u) + (east - across) * (1.0 - v)
+
+
+func _corner(place: Vector2i) -> float:
+	if not _corners.has(place):
+		if _corners.size() > 600:
+			_corners.clear()
+		_corners[place] = height_at(place.x * grid, place.y * grid)
+	return _corners[place]
+
+
 func ground(spot: Vector2) -> Vector3:
 	return Vector3(spot.x, height_at(spot.x, spot.y), spot.y)
 
@@ -152,6 +178,16 @@ func color_at(x: float, z: float, height: float, upness: float, colors: MapColor
 		color = color.lerp(colors.snow_color, smoothstep(170.0, 260.0, height + dry * 60.0))
 	color = color.lerp(cliff, 1.0 - smoothstep(0.62, 0.82, upness))
 	return color
+
+
+## How loose the sand is, from 0 (firm) to 1 (wind ripples). Only maps whose ground shader defines SAND show it.
+func loose_at(_x: float, _z: float) -> float:
+	return 0.0
+
+
+## How far dried clay covers the ground, from 0 to 1. Like `loose_at`, it needs a ground shader with SAND.
+func clay_at(_x: float, _z: float) -> float:
+	return 0.0
 
 
 ## What the ground is made of here: bare earth, river bank (the map's `bank_surface`) and rock, each from 0 to 1. The rest is the map's own ground.

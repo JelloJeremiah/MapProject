@@ -4,11 +4,11 @@
 
 [resource]
 script = ExtResource("1")
-shore_color = Color(0.71, 0.55, 0.4, 1)
-grass_color = Color(0.72, 0.47, 0.3, 1)
-dry_grass_color = Color(0.82, 0.62, 0.4, 1)
-earth_color = Color(0.53, 0.37, 0.26, 1)
-cliff_color = Color(0.66, 0.38, 0.26, 1)
+shore_color = Color(0.66, 0.54, 0.43, 1)
+grass_color = Color(0.68, 0.49, 0.35, 1)
+dry_grass_color = Color(0.75, 0.6, 0.43, 1)
+earth_color = Color(0.5, 0.39, 0.31, 1)
+cliff_color = Color(0.58, 0.36, 0.3, 1)
 moss_color = Color(0.6, 0.45, 0.3, 1)
 bush_colors = Array[Color]([Color(0.55, 0.52, 0.33, 1), Color(0.62, 0.5, 0.3, 1), Color(0.45, 0.47, 0.34, 1), Color(0.66, 0.44, 0.27, 1)])
 trunk_color = Color(0.45, 0.35, 0.28, 1)

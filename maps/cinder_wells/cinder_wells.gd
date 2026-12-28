@@ -5,6 +5,7 @@ extends UndercityMap
 ## The city they left stands on the horizon to the north, on its great steel plate.
 
 const MOTORCYCLE: String = "res://vehicles/motorcycle/motorcycle.tscn"
+const GROUND: Shader = preload("res://maps/cinder_wells/desert_ground.gdshader")
 const PLASTER: Array[Color] = [Color("c99a6c"), Color("b98460"), Color("d6b489"), Color("a8745a"), Color("c4a684")]
 const TIMBER := Color("5c4433")
 const SAGE: Array[Color] = [Color("7c8255"), Color("6c7a50"), Color("8f8a58")]
@@ -16,7 +17,7 @@ const CHUNK: int = 34 # Squares along each side of a piece of ground.
 
 var _land: CinderWellsLand
 var _walls := ScrapBuilder.new() # Plaster, which needs a material of its own.
-var _bones := ScrapBuilder.new()
+var _bone_look: ShaderMaterial
 var _dust: Array[GPUParticles3D] = []
 var _devils: Array[GPUParticles3D] = []
 var _time: float = 0.0
@@ -31,13 +32,16 @@ func _build_landmarks() -> void:
 	_random.seed = map_seed
 	_add_looks(_scrap)
 	_walls.add_look("paint", PaintKit.paint(Color.WHITE, PaintKit.Surface.STONE))
-	_bones.add_look("paint", PaintKit.paint(Color.WHITE, PaintKit.Surface.BONE))
 	_model_props()
 	_model_desert_props()
 	_build_town()
+	for ramp in CinderWellsLand.RAMPS: # Nothing may grow or lie where riders take off and land.
+		for step in 10:
+			var spot := Vector2(ramp.x, ramp.y) + Vector2(-sin(ramp.z), -cos(ramp.z)) * (step * 10.0 - 50.0)
+			terrain.keep_clear(spot, 9.0, 6.0)
 	_build_roads()
 	_build_rocks()
-	_build_titan(Vector2(-62.0, -212.0), 0.5)
+	_build_titan(Vector2(CinderWellsLand.TITAN.x, CinderWellsLand.TITAN.z), CinderWellsLand.TITAN.y)
 	_build_airship(Vector2(128.0, 52.0), 0.7)
 	_build_pipeline()
 	_build_fuel_stop(Vector2(_land.road_x(196.0) - 13.0, 196.0))
@@ -45,7 +49,7 @@ func _build_landmarks() -> void:
 	_build_machines()
 	_scatter_desert()
 	_build_city()
-	for builder: ScrapBuilder in [_scrap, _walls, _bones]:
+	for builder: ScrapBuilder in [_scrap, _walls]:
 		builder.finish(self)
 	_build_dust()
 	_build_probe()
@@ -88,7 +92,8 @@ func _build_ground() -> void:
 	var shape_piece := func(index: int) -> void:
 		meshes[index] = _ground_piece(heights, count, Vector2i(index % pieces, index / pieces) * CHUNK)
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(shape_piece, meshes.size(), -1, true))
-	var look := PaintKit.material(PaintKit.PAINT, {
+	var look := PaintKit.material(GROUND, {
+		&"surfaces": PaintKit.SURFACES, &"bumps": PaintKit.BUMPS,
 		&"rim_amount": 0.12, &"surface_kind": ground_surface, &"blends_ground": true, &"earth_color": colors.earth_color, &"bank_kind": bank_surface})
 	var body := StaticBody3D.new()
 	body.name = "Ground"
@@ -111,7 +116,8 @@ func _ground_piece(heights: PackedFloat32Array, count: int, corner: Vector2i) ->
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var tones := PackedColorArray()
-	var mixes := PackedVector3Array()
+	var soft := PackedVector2Array()
+	var hard := PackedVector2Array()
 	var indices := PackedInt32Array()
 	for row in range(corner.y, corner.y + CHUNK + 1):
 		for column in range(corner.x, corner.x + CHUNK + 1):
@@ -123,12 +129,26 @@ func _ground_piece(heights: PackedFloat32Array, count: int, corner: Vector2i) ->
 			var z := row * step - terrain.size_z * 0.5
 			points.append(Vector3(x, heights[index], z))
 			normals.append(normal)
-			tones.append(terrain.color_at(x, z, heights[index], normal.y, colors).srgb_to_linear())
-			mixes.append(terrain.ground_mix(x, z, normal.y))
+			var tone := terrain.color_at(x, z, heights[index], normal.y, colors).srgb_to_linear()
+			tone.a = 1.0 - terrain.loose_at(x, z)
+			tones.append(tone)
+			var mix := terrain.ground_mix(x, z, normal.y)
+			soft.append(Vector2(mix.x, mix.y))
+			hard.append(Vector2(mix.z, terrain.clay_at(x, z)))
 			if row < corner.y + CHUNK and column < corner.x + CHUNK:
 				var here := (row - corner.y) * (CHUNK + 1) + column - corner.x
 				indices.append_array([here, here + 1, here + CHUNK + 1, here + 1, here + CHUNK + 2, here + CHUNK + 1])
-	return terrain._mesh(points, normals, tones, mixes, indices)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = tones
+	arrays[Mesh.ARRAY_TEX_UV] = soft
+	arrays[Mesh.ARRAY_TEX_UV2] = hard
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 ## No walls here: an unseen fence stands on top of the rim.
@@ -607,50 +627,128 @@ func _build_rocks() -> void:
 		rocks.mesa(self, terrain.ground(spot) - Vector3.UP * 6.0, 46.0 * size, 52.0 * size * _random.randf_range(0.7, 1.4), 56, false)
 
 
-## The bones of something that was far too large to live here.
+## The bones of something that was far too large to live here, sculpted in art/models/titan.
+## It lies on its belly along the old riverbank, half swallowed by the sand. `turn` 0 points its head north.
 func _build_titan(spot: Vector2, turn: float) -> void:
-	var base := Transform3D(Basis(Vector3.UP, turn), terrain.ground(spot))
-	var bone := Color("d8c8a6")
-	terrain.keep_clear(spot, 27.0, 5.0)
-	var on_ground := func(place: Vector3) -> Vector3: # Rides over the bumps of the land.
-		var at := base * Vector3(place.x, 0.0, place.z)
-		return Vector3(at.x, terrain.height_at(at.x, at.z) + place.y, at.z)
+	for step in 9:
+		terrain.keep_clear(spot + Vector2(0.0, step * 9.0 - 36.0).rotated(-turn), 15.0, 3.0)
+	var pieces: Dictionary[String, Mesh] = {}
+	var model := (load("res://maps/cinder_wells/models/titan.glb") as PackedScene).instantiate()
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D"):
+		pieces[String(part.name)] = part.mesh
+	model.free()
+	var base := Basis(Vector3.UP, turn)
+	var middle := Vector3(spot.x, 0.0, spot.y)
+	# Puts a bone at x, z along the body, `high` above the sand, turned by `lean` (in the body's directions).
+	var lay := func(piece: String, x: float, high: float, z: float, lean: Basis, size: float = 1.0, mirrored: bool = false) -> void:
+		var at := middle + base * Vector3(x, 0.0, z)
+		at.y = terrain.height_at(at.x, at.z) + high
+		var turned := base * lean * Basis.from_scale(Vector3(-size if mirrored else size, size, size))
+		_lay_bone(pieces[piece], Transform3D(turned, at))
+	# The skull rests on its chin and leans to one side. Its jaw has come away and lies beside it.
+	lay.call("Skull", 0.6, -0.75, -27.0, Basis(Vector3.UP, 0.16) * Basis(Vector3.BACK, 0.13) * Basis(Vector3.RIGHT, 0.03), 1.12)
+	lay.call("Jaw", -7.2, 0.35, -26.0, Basis(Vector3.UP, -0.5) * Basis(Vector3.BACK, -0.3), 1.12)
+	# The back rises over the ribs, dips at the hips and trails off into the sand.
+	var line: Array[Vector3] = []
+	for step in 48:
+		var z := -20.5 + step * 1.72
+		var share := step / 47.0
+		var high := 1.0 + 5.6 * pow(sin(clampf((share - 0.02) / 0.52, 0.0, 1.0) * PI), 0.75) if share < 0.54 else lerpf(1.3, -0.75, (share - 0.54) / 0.46)
+		line.append(Vector3(sin(share * 5.0) * 1.1 + maxf(share - 0.6, 0.0) * maxf(share - 0.6, 0.0) * 46.0, high, z))
+	for step in line.size() - 1:
+		if step in [27, 33, 40, 41]:
+			continue # Gone.
+		var way := (line[step + 1] - line[maxi(step - 1, 0)]).normalized()
+		var fallen := step in [4, 25, 30, 37]
+		var along := Basis.looking_at(-way)
+		along = along * Basis(Vector3.BACK, _random.randf_range(-0.09, 0.09) + (1.3 if fallen else 0.0)) * Basis(Vector3.UP, _random.randf_range(-0.05, 0.05))
+		var size := 1.06 if step < 26 else lerpf(1.0, 0.42, (step - 26) / 21.0)
+		if step < 5:
+			size = lerpf(0.8, 1.05, step / 5.0)
+		lay.call("Spine3" if step < 5 or step > 30 else ("Spine1" if step % 3 != 1 else "Spine2"), line[step].x + (2.2 if fallen else 0.0), minf(line[step].y, 0.25) if fallen else line[step].y, line[step].z, along, size)
+	# Ribs, longest in the middle. Some have snapped, and a few have dropped into the sand.
 	for rib in 10:
-		var z := rib * 4.1 - 18.0
-		var size := 8.6 * sin(0.55 + rib * 0.235)
-		var spine: Vector3 = on_ground.call(Vector3(0.0, size * 0.98, z))
-		_bones.pipe(spine - base.basis.z * 1.2, spine + base.basis.z * 1.2, 0.62, bone.darkened(0.08), 9)
-		_bones.pipe(spine, spine + Vector3.UP * 1.7 + base.basis.z * 0.7, 0.34, bone, 7, "paint", 0.1)
-		for side: float in [-1.0, 1.0]:
-			if rib == 6 and side > 0.0:
-				continue # Long since fallen.
-			var before := spine
-			for part in range(1, 9):
-				var bend := part / 8.0 * PI * 0.62
-				var next: Vector3 = on_ground.call(Vector3(side * sin(bend) * size * 0.78, cos(bend) * size - 0.4, z + part * 0.12))
-				_bones.pipe(before, next, 0.4 - part * 0.028, bone.darkened(part * 0.012), 8, "paint", 0.4 - (part + 1) * 0.028)
-				if part >= 5:
-					_bones.wall(Transform3D(Basis(), next), Vector3(0.8, 1.6, 0.8))
-				before = next
-	for tail in 9:
-		var at: Vector3 = on_ground.call(Vector3(sin(tail * 0.4) * 2.0, 2.6 - tail * 0.3, 24.0 + tail * 2.3))
-		_bones.pipe(at - base.basis.z * 0.8, at + base.basis.z * 0.8, 0.55 - tail * 0.045, bone, 8)
-	# The skull, half buried, with great tusks. Smooth, unlike the boxy scrap.
-	var head: Vector3 = on_ground.call(Vector3(-1.0, 1.4, -27.5))
-	var skull := SphereMesh.new()
-	skull.radial_segments = 28
-	skull.rings = 16
-	var look := PaintKit.paint(bone, PaintKit.Surface.BONE)
-	PaintKit.add_mesh(self, skull, look, Transform3D(base.basis.scaled(Vector3(5.0, 4.4, 6.4)), head))
-	PaintKit.add_mesh(self, skull, look, Transform3D(base.basis * Basis(Vector3.RIGHT, 0.2) * Basis.from_scale(Vector3(3.1, 2.3, 6.0)), head + base.basis * Vector3(0.0, -0.7, -4.2)))
+		var step := 6 + rib * 2
+		var reach := 0.62 + 0.4 * sin((rib + 1.0) / 11.0 * PI)
+		for side in 2:
+			var right := side == 1
+			var how := (rib * 7 + side * 5) % 11
+			if how == 3:
+				lay.call("Rib2", (7.5 if right else -7.5), 0.1, line[step].z + 1.2, Basis(Vector3.UP, _random.randf() * TAU) * Basis(Vector3.BACK, PI * 0.5 + 0.12) , reach * 0.9, right)
+				continue
+			var lean := Basis(Vector3.UP, _random.randf_range(-0.09, 0.09)) * Basis(Vector3.BACK, (0.05 if right else -0.05) + _random.randf_range(-0.06, 0.06)) * Basis(Vector3.RIGHT, _random.randf_range(-0.05, 0.05))
+			lay.call("Rib3" if how in [1, 6] else ("Rib1" if rib % 2 == 0 else "Rib2"), line[step].x + (0.25 if right else -0.25), line[step].y - 0.15, line[step].z, lean, reach, not right)
+	# One arm reaches forward, claws dug in. The other has fallen apart.
+	lay.call("Blade", 5.4, 1.9, -11.0, Basis(Vector3.UP, 0.25) * Basis(Vector3.BACK, -0.5) * Basis(Vector3.RIGHT, 0.35), 1.15)
+	lay.call("Bone", 6.0, 1.5, -13.4, Basis(Vector3.UP, -0.75) * Basis(Vector3.RIGHT, -0.12), 1.1)
+	lay.call("Bone", 9.6, 0.65, -16.6, Basis(Vector3.UP, 0.12) * Basis(Vector3.RIGHT, -0.06), 0.95)
+	lay.call("Bone", 10.5, 0.5, -16.5, Basis(Vector3.UP, 0.04), 0.86)
+	for finger in 4:
+		var spread := 0.42 - finger * 0.27
+		var from := Vector3(10.1, 0.0, -21.3) + Vector3((finger - 1.5) * 0.55, 0.0, 0.0)
+		for joint in 3:
+			lay.call("Finger", from.x, 0.42 - joint * 0.06, from.z, Basis(Vector3.UP, spread), 1.15 - joint * 0.14)
+			from += Basis(Vector3.UP, spread) * Vector3(0.0, 0.0, -1.62 + joint * 0.16)
+		lay.call("Claw", from.x, 0.2, from.z, Basis(Vector3.UP, spread), 0.95)
+	lay.call("Blade", -6.6, 0.3, -9.0, Basis(Vector3.UP, 2.3) * Basis(Vector3.BACK, 1.3), 1.15)
+	lay.call("Bone", -9.5, 0.3, -13.0, Basis(Vector3.UP, 1.1), 1.1)
+	lay.call("Bone", -8.2, 0.12, -17.5, Basis(Vector3.UP, -0.4) * Basis(Vector3.BACK, 0.6), 0.9)
+	lay.call("Claw", -11.4, 0.1, -19.0, Basis(Vector3.UP, 2.0) * Basis(Vector3.BACK, 1.4), 0.95)
+	# Hips and hind legs.
 	for side: float in [-1.0, 1.0]:
-		PaintKit.add_mesh(self, skull, PaintKit.paint(Color("2c211b")), Transform3D(base.basis.scaled(Vector3(1.0, 1.05, 1.2)), head + base.basis * Vector3(side * 1.95, 0.75, -1.7)))
-		var before := head + base.basis * Vector3(side * 1.2, -0.9, -5.6)
-		for part in range(1, 8):
-			var next := head + base.basis * Vector3(side * (1.2 + part * 0.42), -1.1 + part * part * 0.075, -5.6 - part * 0.75)
-			_bones.pipe(before, next, 0.36 - part * 0.042, bone.lightened(0.15), 8, "paint", 0.36 - (part + 1) * 0.042)
-			before = next
-	_bones.wall(Transform3D(base.basis, head), Vector3(3.6, 4.0, 11.0))
+		lay.call("Blade", side * 2.0, 1.5, 24.0, Basis(Vector3.UP, side * 0.5 + PI) * Basis(Vector3.BACK, side * 0.7), 1.2)
+		lay.call("Bone", side * 3.0, 0.9, 23.0, Basis(Vector3.UP, -side * 1.0) * Basis(Vector3.RIGHT, -0.1), 1.25)
+		lay.call("Bone", side * 7.2, 0.3, 20.5, Basis(Vector3.UP, side * (1.9 + _random.randf() * 0.4)), 1.05)
+
+
+## One bone, solid, with sand clinging to whatever lies near the ground.
+func _lay_bone(piece: Mesh, place: Transform3D) -> void:
+	var arrays := piece.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var tones: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var shape := PackedVector3Array()
+	var foot := terrain.height_at(place.origin.x, place.origin.z)
+	var sand := terrain.color_at(place.origin.x, place.origin.z, foot, 1.0, colors).srgb_to_linear()
+	var wide := piece.get_aabb().size.length() > 5.0
+	for index in points.size():
+		var at := place * points[index]
+		var ground := foot
+		if wide and at.y < foot + 3.0:
+			ground = terrain.surface_at(at.x, at.z)
+		var buried := 1.0 - smoothstep(0.02, 0.65, at.y - ground + terrain.detail_noise(at.x * 9.0, at.z * 9.0) * 0.6)
+		var bleached := Color(tones[index].r * 1.38, tones[index].g * 1.28, tones[index].b * 1.08)
+		tones[index] = bleached.lerp(sand, buried * 0.85)
+	arrays[Mesh.ARRAY_COLOR] = tones
+	arrays[Mesh.ARRAY_TANGENT] = null
+	if place.basis.determinant() < 0.0: # A mirrored bone would be inside out.
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for index in points.size():
+			points[index].x = -points[index].x
+			normals[index].x = -normals[index].x
+		for index in range(0, indices.size(), 3):
+			var kept := indices[index]
+			indices[index] = indices[index + 1]
+			indices[index + 1] = kept
+		arrays[Mesh.ARRAY_VERTEX] = points
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_INDEX] = indices
+		place.basis = place.basis * Basis.from_scale(Vector3(-1.0, 1.0, 1.0))
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if _bone_look == null:
+		_bone_look = PaintKit.material(PaintKit.PAINT, {&"surface_kind": PaintKit.Surface.BONE, &"surface_scale": 1.7, &"rim_amount": 0.3})
+	var body := StaticBody3D.new()
+	body.transform = Transform3D(place.basis.orthonormalized(), place.origin)
+	var size := Basis.from_scale(place.basis.get_scale())
+	PaintKit.add_mesh(body, mesh, _bone_look, Transform3D(size, Vector3.ZERO))
+	for corner in (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array):
+		shape.append(size * points[corner])
+	var solid := ConcavePolygonShape3D.new()
+	solid.backface_collision = true
+	solid.set_faces(shape)
+	PaintKit.add_shape(body, solid)
+	add_child(body)
 
 
 ## A cloth-skinned airship that came down long ago and broke its back.

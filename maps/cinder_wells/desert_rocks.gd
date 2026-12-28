@@ -2,7 +2,7 @@ class_name DesertRocks
 extends RefCounted
 ## Layered desert rock: mesas, arches and thin spires, each one solid mesh.
 
-const BANDS: Array[Color] = [Color("b5673f"), Color("c98253"), Color("9c5238"), Color("d49c6a"), Color("a85c3e"), Color("c07a50")]
+const BANDS: Array[Color] = [Color("a4573f"), Color("c98a62"), Color("84473c"), Color("c99d78"), Color("93564c"), Color("b8785a"), Color("6f4a4a"), Color("bd8a68")]
 
 var _bumps := FastNoiseLite.new()
 var _look: ShaderMaterial
@@ -26,13 +26,13 @@ func mesa(parent: Node3D, foot: Vector3, radius: float, height: float, columns: 
 		for column in columns:
 			var way := Vector2.from_angle(column * TAU / columns)
 			var place := Vector2(foot.x, foot.z) + way * radius
-			var gully := absf(_bumps.get_noise_2d(place.x * 40.0 / maxf(radius, 10.0), place.y * 40.0 / maxf(radius, 10.0)))
+			var gully := absf(_bumps.get_noise_3d(place.x * 40.0 / maxf(radius, 10.0), up * height * 0.35, place.y * 40.0 / maxf(radius, 10.0)))
 			var out := radius * (1.0 + _bumps.get_noise_2d(place.x * 0.35, place.y * 0.35) * 0.55 - gully * 0.3)
 			# Skirt, then walls that step back at each hard layer.
 			out *= 1.0 + 0.34 * pow(1.0 - minf(up / 0.3, 1.0), 1.6)
-			var step := up * 5.0 + _bumps.get_noise_2d(way.x * 9.0, way.y * 9.0) * 0.5
+			var step := up * 5.0 + _bumps.get_noise_2d(way.x * 26.0, way.y * 26.0) * 2.6
 			out *= 1.0 - 0.055 * (floorf(step) + smoothstep(0.72, 1.0, step - floorf(step)))
-			out += _bumps.get_noise_3d(place.x * 4.0, up * height * 6.0, place.y * 4.0) * 1.5
+			out += _bumps.get_noise_3d(place.x * 1.3, up * height * 0.8, place.y * 1.3) * 2.2
 			if level > levels:
 				out *= 1.0 - (level - levels) / 4.0 * 0.97
 			var high := up * height * (1.0 + _bumps.get_noise_2d(way.x * 14.0 + 40.0, way.y * 14.0) * 0.16)

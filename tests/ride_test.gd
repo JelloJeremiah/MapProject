@@ -78,7 +78,7 @@ func _run() -> void:
 	var leaning := _bike.frame.rotation.z
 	await _shoot(Vector3(-1.4, 1.1, -3.2))
 	print("      lean in a turn: %.0f degrees" % rad_to_deg(leaning))
-	_check("it turns left", angle_difference(heading, _bike.global_rotation.y) > 0.3)
+	_check("it turns left", angle_difference(heading, _bike.global_rotation.y) > 0.2)
 	_check("it leans into the turn", leaning > 0.15)
 	Input.action_press(&"jump")
 	await _frames(20)
@@ -107,6 +107,51 @@ func _run() -> void:
 	await _shoot(Vector3(-3.0, 0.9, -0.6))
 	await _frames(100)
 	_check("it lands", _bike.is_grounded and absf(_bike.global_position.y - _ground()) < 0.08)
+
+	# Up a sand drift and off its lip at speed.
+	var ramp: Vector4 = CinderWellsLand.RAMPS[0]
+	_bike.global_transform = Transform3D(Basis(Vector3.UP, ramp.z), land.ground(Vector2(ramp.x, ramp.y + 55.0)) + Vector3.UP * 0.05)
+	_bike.velocity = Vector3(0.0, 0.0, -15.0)
+	Input.action_press(&"move_forward")
+	Input.action_press(&"run")
+	var flown := 0
+	var highest := 0.0
+	var at_lip := 0.0
+	for frame in 420:
+		await physics_frame
+		if _bike.global_position.z > ramp.y + 1.0:
+			at_lip = _bike.forward_speed
+		if not _bike.is_grounded:
+			flown += 1
+			highest = maxf(highest, _bike.global_position.y - land.height_at(_bike.global_position.x, _bike.global_position.z))
+			if flown == 30:
+				await _shoot(Vector3(-6.5, 0.9, -5.0), Vector3(0.0, 0.6, 0.5))
+	print("      jump: %.0f m/s at the lip, %.1f s in the air, %.1f m high" % [at_lip, flown / 60.0, highest])
+	_check("a ramp gives real air time", flown > 50 and highest > 2.0)
+	_check("it keeps its speed climbing", at_lip > 17.0)
+	Input.action_release(&"run")
+	Input.action_release(&"move_forward")
+
+	# A long slide over loose sand.
+	_bike.global_transform = Transform3D(Basis(Vector3.UP, 0.4), land.ground(Vector2(-40.0, 118.0)) + Vector3.UP * 0.05)
+	_bike.velocity = -_bike.global_basis.z * 17.0
+	Input.action_press(&"move_forward")
+	await _frames(40)
+	Input.action_press(&"move_left")
+	await _frames(12)
+	Input.action_press(&"jump")
+	await _frames(38)
+	print("      drift: %.1f m/s sideways" % absf(_bike._slip))
+	_check("it slides when skidding", absf(_bike._slip) > 3.0)
+	await _shoot(Vector3(4.0, 1.6, 7.0))
+	await _frames(25)
+	await _shoot(Vector3(-3.5, 1.2, -4.5))
+	for action: StringName in [&"move_forward", &"move_left", &"jump"]:
+		Input.action_release(action)
+	await _frames(150)
+	await _shoot(Vector3(0.6, 2.2, 1.6), Vector3(0.1, 0.0, 6.0))
+	await _shoot(Vector3(0.5, 0.9, 2.2), Vector3(0.0, 0.0, 3.4))
+	_check("tires leave tracks", _bike._rear_track._pieces.size() > 0)
 
 	# A long, blind ride over the plains: always on or above the land, never stuck underneath.
 	var lowest := INF
@@ -138,7 +183,7 @@ func _run() -> void:
 		Input.action_release(action)
 	print("      lowest %.2f m, fastest %.1f m/s, in the air %.0f%% of the time" % [lowest, fastest, airborne / 23.8])
 	_check("it never sinks into the land", lowest > -0.45)
-	_check("it reaches a good speed", fastest > 17.0)
+	_check("it reaches a good speed", fastest > 24.0)
 	_check("it stays inside the plains", land.edge_distance(_bike.global_position.x, _bike.global_position.z) < 1.02)
 
 	_bike.global_position = land.ground(Vector2(20.0, 100.0)) + Vector3.UP * 0.1

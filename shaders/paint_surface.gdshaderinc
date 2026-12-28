@@ -4,6 +4,9 @@
 #include "res://shaders/paint_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
 #include "res://shaders/shore.gdshaderinc"
+#ifdef SAND
+#include "res://shaders/sand.gdshaderinc"
+#endif
 
 global uniform float brush_strength;
 global uniform vec3 water_sheen;
@@ -49,10 +52,16 @@ varying vec3 world_position;
 varying vec3 world_normal;
 varying flat mat3 own_axes; // Only used with grain_axis: the thing's directions, its grain second.
 varying flat vec3 own_middle;
+#ifdef TIRE_TRACK
+varying vec3 pressed; // Metres along the track, place across it, and half its width.
+#endif
 
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+#ifdef TIRE_TRACK
+	pressed = CUSTOM0.xyz;
+#endif
 	own_axes = mat3(1.0);
 	own_middle = vec3(0.0);
 	if (grain_axis >= 0) {
@@ -246,6 +255,52 @@ void fragment() {
 				}
 			}
 		}
+#ifdef SAND
+		float loose = 1.0 - COLOR.a;
+		float flat_here = smoothstep(0.8, 0.95, world_normal.y);
+		if (loose > 0.02) {
+			float seen = length(along.xz) + length(down.xz); // Metres covered by one pixel.
+			// Small ripples up close, long ones farther out.
+			float small = loose * flat_here * (1.0 - smoothstep(0.015, 0.05, seen));
+			float large = loose * (1.0 - smoothstep(0.2, 0.7, seen));
+			if (small > 0.01) {
+				vec3 wave = ripples(noise, world_position.xz, 0.17);
+				skin.tilt.xz -= wave.xy * 0.13 * small;
+				color *= 1.0 + wave.z * vec3(0.22, 0.25, 0.27) * small;
+				skin.look.a *= 1.0 + min(wave.z, 0.0) * 0.45 * small;
+			}
+			if (large > 0.01) {
+				vec3 wave = ripples(noise, world_position.xz + 31.0, 2.3);
+				skin.tilt.xz -= wave.xy * 0.07 * large;
+				color *= 1.0 + wave.z * vec3(0.09, 0.11, 0.13) * large;
+			}
+		}
+		float clay = UV2.y * (1.0 - smoothstep(45.0, 90.0, distance_to_eye));
+		if (clay > 0.02) {
+			vec2 wander = (texture(noise, world_position.xz * 0.11).rg - 0.5) * 0.7;
+			vec4 plate = clay_plates(world_position.xz * 1.25 + wander);
+			float blur = (length(along.xz) + length(down.xz)) * 1.25;
+			float open = 0.022 + 0.03 * plate.w;
+			float crack = (1.0 - smoothstep(open * 0.5, open + blur, plate.z)) * clay * (1.0 - smoothstep(0.1, 0.5, blur));
+			// Plates curl up at their edges and differ a little in color.
+			float curl = smoothstep(0.26, 0.06, plate.z) * (1.0 - crack) * clay;
+			skin.tilt.xz -= plate.xy * (curl * 0.4 - crack * 0.9);
+			color *= 1.0 + ((plate.w - 0.5) * 0.24 + curl * 0.1) * clay;
+			color *= mix(vec3(1.0), vec3(0.38, 0.31, 0.29), crack);
+			skin.look.a *= 1.0 - crack * 0.6;
+		}
+#endif
+#ifdef TIRE_TRACK
+		// Slanted blocks of tread, meeting in the middle like arrowheads. A sliding tire smears them.
+		float inner = 1.0 - smoothstep(0.75, 1.0, abs(pressed.y));
+		float crisp = inner * (1.0 - smoothstep(0.1, 0.17, pressed.z)) * (1.0 - smoothstep(9.0, 24.0, distance_to_eye)) * (1.0 - UV.y);
+		float block = fract(pressed.x * 11.0 + abs(pressed.y) * 0.9);
+		float stamped = smoothstep(0.0, 0.14, block) * (1.0 - smoothstep(0.5, 0.64, block)) * smoothstep(0.03, 0.12, abs(pressed.y));
+		color *= mix(1.0, mix(1.22, 0.72, stamped), crisp);
+		float scraped = texture(noise, vec2(pressed.x * 0.15, pressed.y * 0.9)).r - 0.5;
+		color *= 1.0 + scraped * 0.7 * inner * (1.0 - crisp);
+		skin.look.a *= mix(1.0, 0.8, inner);
+#endif
 		float fade = 1.0 - smoothstep(120.0, 220.0, distance_to_eye);
 		skin.look = mix(vec4(0.5, 1.0, 0.5, 1.0), skin.look, fade);
 		skin.tilt *= fade * surface_depth;
