@@ -12,23 +12,21 @@ float lap_at(sampler2D noise_picture, vec2 at, float time) {
 	return LAP_REACH * (0.62 * sin(time * 1.15 + own_time) + 0.38 * sin(time * 1.9 + own_time * 1.7 + at.x * 0.8));
 }
 
-// What the water does to land at this place. x is how soaked it is, y is the shining film
-// a wave has just left. z is 1 above the water and 0 under it.
-vec3 shore_at(sampler2D noise_picture, vec3 place, float time) {
+// What the water does to land at this place. x is how soaked it is: 1 under water and at its edge,
+// less and less above it. y is how much it can shine: only damp ground clear of the waves.
+vec2 shore_at(sampler2D noise_picture, vec3 place) {
 	vec2 uv = (place.xz - shore_area.xy) * shore_area.zw;
 	if (shore_area.z <= 0.0 || any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
-		return vec3(0.0, 0.0, 1.0);
+		return vec2(0.0);
 	}
 	vec2 water = textureLod(shore_map, uv, 0.0).rg;
 	if (water.g <= 0.0) {
-		return vec3(0.0, 0.0, 1.0);
+		return vec2(0.0);
 	}
 	float above = place.y - water.r;
-	// Damp creeps up unevenly: soaked where waves reach, then fading through moist ground to dry.
+	// Damp creeps up unevenly.
 	float uneven = (textureLod(noise_picture, place.xz * 0.21, 0.0).r - 0.5) * 0.3 + (textureLod(noise_picture, place.xz * 0.9, 0.0).r - 0.5) * 0.12;
-	float height = above + uneven * smoothstep(0.02, 0.2, above);
-	float soaked = smoothstep(0.42, 0.13, height) * water.g;
-	float lap = lap_at(noise_picture, place.xz, time);
-	float film = smoothstep(LAP_REACH * 2.4, LAP_REACH * 0.8, above - max(lap, 0.0) * 0.8) * water.g;
-	return vec3(soaked, film, smoothstep(-0.02, 0.02, above - lap));
+	float height = above + uneven * smoothstep(LAP_REACH, 0.25, above);
+	float soaked = (1.0 - smoothstep(LAP_REACH, 0.4, height)) * water.g;
+	return vec2(soaked, soaked * smoothstep(LAP_REACH, LAP_REACH * 3.0, above));
 }

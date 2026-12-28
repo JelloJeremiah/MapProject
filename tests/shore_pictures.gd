@@ -1,6 +1,6 @@
 extends SceneTree
-## Saves one sheet of the water's edge to test_output/small/shore.jpg: close and low by day, the same place two
-## seconds later, stones, night, snow, and the moor's pool.
+## Saves one sheet of the water's edge to test_output/small/shore.jpg: close and low at golden hour, the same place
+## by day, stones, night, snow, and the moor's pool.
 ## Usage: <godot> --path . --quit-after 3000 -s res://tests/shore_pictures.gd
 
 const TILE := Vector2i(900, 506)
@@ -26,9 +26,9 @@ func _run() -> void:
 	camera.fov = 55.0
 	main.add_child(camera)
 	camera.current = true
-	atmosphere.call("set_mood", 1, true)
 	_look(main, camera, 6.0, 1.6, 1.3)
 	await _shoot(1.0)
+	atmosphere.call("set_mood", 1, true)
 	await _shoot(2.0)
 	_look(main, camera, -14.0, 4.0, 1.4)
 	await _shoot(1.0)

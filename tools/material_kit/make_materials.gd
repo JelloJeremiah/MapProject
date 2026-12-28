@@ -7,7 +7,7 @@ extends SceneTree
 const ORDER: Array[String] = ["rock", "stone", "earth", "turf", "pebbles", "bark", "wood", "planks", "metal", "cloth", "bone"]
 
 ## How deep each material's bumps are, compared with its width.
-const DEPTH: Dictionary[String, float] = {"rock": 0.075, "stone": 0.022, "earth": 0.035, "turf": 0.03, "pebbles": 0.05, "bark": 0.05,
+const DEPTH: Dictionary[String, float] = {"rock": 0.075, "stone": 0.022, "earth": 0.009, "turf": 0.03, "pebbles": 0.05, "bark": 0.05,
 	"wood": 0.014, "planks": 0.02, "metal": 0.014, "cloth": 0.02, "bone": 0.018}
 
 ## Recipes written lying down. Their grain is turned upright, because the game runs grain up and down.
@@ -100,20 +100,23 @@ func _stone() -> Array:
 	return [height, rough, tint]
 
 
-## Trodden soil: lumps, crumbs and a scatter of small stones.
+## Soil: fine crumbs and grit on soft, shallow swells, with a few small stones. Never big lumps.
 func _earth() -> Array:
-	var bend := _noise(6, 6, 5, 0.6)
-	var lumps := _curve(_bend(_port(_cells(9, 9), 0), bend, 0.35), [[0.0, 1.0], [0.5, 0.55], [1.0, 0.0]])
-	var crumbs := _curve(_bend(_port(_cells(28, 28), 0), bend, 0.12), [[0.0, 1.0], [0.6, 0.35], [1.0, 0.0]])
-	var grit := _noise(24, 24, 3, 0.5)
-	var broad := _noise(3, 3, 4)
-	var stones := _curve(_port(_cells(11, 11), 0), [[0.0, 1.0], [0.1, 0.9], [0.17, 0.0], [1.0, 0.0]])
-	var where := _curve(_noise(5, 5, 3, 0.5, 0, 0.8), [[0.0, 0.0], [0.52, 0.0], [0.58, 1.0], [1.0, 1.0]])
-	var scattered := _times(stones, where)
-	var soil := _add(_add(_times(lumps, 0.32), _times(crumbs, 0.17)), _add(_times(grit, 0.07), _times(broad, 0.3)))
-	var height := _add(soil, _times(scattered, 0.18))
-	var rough := _less(_curve(broad, [[0.0, 0.8], [1.0, 1.0]]), _times(scattered, 0.4))
-	var tint := _add(_add(_times(broad, 0.4), _times(grit, 0.3)), _add(_times(crumbs, 0.12), _times(scattered, 0.3)))
+	var bend := _noise(6, 6, 4, 0.5)
+	var swells := _noise(3, 3, 3, 0.4)
+	var crumbs := _curve(_bend(_port(_cells(46, 46), 0), bend, 0.05), [[0.0, 1.0], [0.35, 0.8], [0.7, 0.2], [1.0, 0.0]])
+	var grit_bend := _noise(24, 24, 3, 0.6, 0, 0.2)
+	var grains := _curve(_bend(_port(_cells(90, 90), 0), grit_bend, 0.03), [[0.0, 1.0], [0.4, 0.75], [0.8, 0.1], [1.0, 0.0]])
+	var grit := _noise(32, 32, 3, 0.55)
+	# Crumbs gather in some places and finer soil in others.
+	var where := _curve(_noise(5, 5, 4, 0.55, 0, 0.5), [[0.0, 0.25], [0.4, 0.35], [0.62, 1.0], [1.0, 1.0]])
+	var stones := _curve(_port(_cells(16, 16), 0), [[0.0, 1.0], [0.08, 0.92], [0.15, 0.45], [0.19, 0.0], [1.0, 0.0]])
+	var few := _curve(_noise(6, 6, 3, 0.5, 0, 0.8), [[0.0, 0.0], [0.58, 0.0], [0.63, 1.0], [1.0, 1.0]])
+	var scattered := _times(stones, few)
+	var soil := _add(_add(_times(_times(crumbs, where), 0.22), _times(grains, 0.11)), _add(_times(grit, 0.27), _times(swells, 0.3)))
+	var height := _add(soil, _times(scattered, 0.16))
+	var rough := _less(_curve(swells, [[0.0, 0.88], [1.0, 1.0]]), _times(scattered, 0.35))
+	var tint := _add(_add(_times(_noise(3, 3, 5, 0.6, 0, 0.3), 0.45), _times(grit, 0.25)), _add(_times(grains, 0.18), _times(scattered, 0.2)))
 	return [height, rough, tint]
 
 

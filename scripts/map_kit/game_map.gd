@@ -11,6 +11,8 @@ extends Node3D
 @export var surroundings: Surroundings
 ## What open ground is made of, between the patches of bare earth, pebbles and rock.
 @export var ground_surface: PaintKit.Surface = PaintKit.Surface.TURF
+## What river banks and beds are made of. EARTH is fine soil; PEBBLES and ROCK suit mountain streams.
+@export var bank_surface: PaintKit.Surface = PaintKit.Surface.EARTH
 
 @export_group("Plants and rocks")
 @export_range(0, 200) var tree_count: int = 34
@@ -184,7 +186,7 @@ func _build_ground() -> void:
 	_shore.lay(terrain)
 	var heights := terrain.sample_heights()
 	var settings: Dictionary[StringName, Variant] = {
-		&"rim_amount": 0.12, &"surface_kind": ground_surface, &"blends_ground": true, &"earth_color": colors.earth_color}
+		&"rim_amount": 0.12, &"surface_kind": ground_surface, &"blends_ground": true, &"earth_color": colors.earth_color, &"bank_kind": bank_surface}
 	var look := PaintKit.material(PaintKit.PAINT, settings)
 	var shape := HeightMapShape3D.new()
 	shape.map_width = terrain.size_x + 1

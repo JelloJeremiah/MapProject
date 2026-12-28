@@ -189,26 +189,28 @@ void fragment() {
 	vec2 floor_at = at + looking.xz * through;
 	float web = texture(noise, floor_at * 0.2 + vec2(TIME * 0.025, -TIME * 0.05)).r
 			- texture(noise, floor_at * 0.23 - vec2(TIME * 0.03, TIME * 0.02) + 0.5).r;
-	bed *= 0.92 + 0.75 * smoothstep(0.07, 0.0, abs(web)) * smoothstep(0.05, 0.3, through) * (1.0 - smoothstep(12.0, 30.0, surface));
+	bed *= 0.92 + 0.75 * smoothstep(0.07, 0.0, abs(web)) * smoothstep(0.15, 0.6, through) * (1.0 - smoothstep(12.0, 30.0, surface));
 
 	// Foam: threads on the current, around stones, under the waterfall, and wherever something breaks the surface.
 	float foam = smoothstep(0.63, 0.72, threads + speed * 0.05) * 0.32 * (1.0 - calm * 0.6);
 	foam = max(foam, smoothstep(0.45, 0.8, COLOR.g + (specks - 0.5) * 1.4) * 0.9);
 	foam = max(foam, smoothstep(4.2, 0.8, UV2.x + (specks - 0.5) * 4.0));
 	foam = max(foam, smoothstep(0.55, 0.9, sin(roll) * fall_rings) * 0.4);
-	foam = max(foam, smoothstep(0.16, 0.05, straight + (specks - 0.5) * 0.18) * 0.3);
+	foam = max(foam, smoothstep(0.16, 0.05, straight + (specks - 0.5) * 0.18) * 0.12);
 	// Small waves roll in over the shallows, break into lace, and leave a thin edge of it on the land.
 	float shallow = max(straight, 0.0) * length(VERTEX) / max(surface, 0.01) * max(-looking.y, 0.0);
 	float lace = texture(brush, at * 0.9 + slope * 0.12).r * 0.6 + texture(noise, at * 1.7).r * 0.4;
 	float roller = sin(shallow * 34.0 + TIME * 1.7 + texture(noise, at * 0.045).r * 16.0);
-	float breaking = smoothstep(0.45, 1.0, roller) * smoothstep(0.24, 0.08, shallow) * smoothstep(0.42, 0.62, lace) * 0.5;
-	breaking = max(breaking, smoothstep(0.06, 0.012, shallow) * smoothstep(0.38, 0.6, lace) * 0.6);
+	float breaking = smoothstep(0.45, 1.0, roller) * smoothstep(0.24, 0.08, shallow) * smoothstep(0.5, 0.66, lace) * 0.4;
+	breaking = max(breaking, smoothstep(0.035, 0.008, shallow) * smoothstep(0.5, 0.66, lace) * 0.4);
 	foam = max(foam, breaking * (1.0 - smoothstep(30.0, 60.0, surface)));
 	foam = max(foam, smoothstep(0.35, 0.95, wake.z + (specks - 0.5) * 0.5) * 0.7);
 	foam = max(foam, smoothstep(0.45, 0.95, bow.z + (specks - 0.5) * 2.2) * 0.85);
 	foam = max(foam, smoothstep(0.4, 1.0, bow.w + (specks - 0.5) * 1.3) * 0.45);
 	foam = clamp(foam, 0.0, 1.0);
 
+	// A thin sheet of water shows the dark, wet bed rather than the sky.
+	mirror *= mix(0.35, 1.0, smoothstep(0.02, 0.25, shallow));
 	float solid = 1.0 - dot(clear, vec3(0.333));
 	ALBEDO = mix(deep_color * solid * (1.0 - mirror), vec3(0.85, 0.92, 0.95), foam * 0.85);
 	EMISSION = bed * clear * (1.0 - mirror) * (1.0 - foam * 0.85);

@@ -69,7 +69,7 @@ Always say what a thing is made of, or it looks flat: `ROCK`, `STONE` (worked an
 
 Wood has a grain. For anything that leans, turns or lies down, say which way its length runs: `PaintKit.paint(color, PaintKit.Surface.WOOD, PaintKit.Grain.X)`. `X`, `Y` and `Z` are the thing's own directions, and the pattern then turns with it. The camp in `maps/moor/moor.gd` uses wood, planks, cloth and metal.
 
-The ground mixes materials by itself: bare earth wherever `keep_bare` is used, melting into the grass, pebbles along the river, rock where it is steep. To add a path or a muddy spot, override `ground_mix(x, z, upness)` in the land and return earth, pebbles and rock, each from 0 to 1.
+The ground mixes materials by itself: bare earth wherever `keep_bare` is used, melting into the grass, damp soil along the river (or whatever `bank_surface` says, such as `PEBBLES` for a mountain stream), rock where it is steep. To add a path or a muddy spot, override `ground_mix(x, z, upness)` in the land and return earth, river bank and rock, each from 0 to 1.
 
 Banks, stones and anything else made with `PaintKit` get wet beside the river by themselves, and the water laps against them. Build things right into the water's edge: piers, steps and walls will look soaked at the foot.
 

@@ -154,7 +154,7 @@ func color_at(x: float, z: float, height: float, upness: float, colors: MapColor
 	return color
 
 
-## What the ground is made of here: bare earth, pebbles and rock, each from 0 to 1. The rest is the map's own ground.
+## What the ground is made of here: bare earth, river bank (the map's `bank_surface`) and rock, each from 0 to 1. The rest is the map's own ground.
 func ground_mix(x: float, z: float, upness: float) -> Vector3:
 	var bare := bareness(Vector2(x, z))
 	var pebbles := 0.0

@@ -31,7 +31,8 @@ uniform float surface_depth = 1.0; // How strongly bumps show.
 uniform int grain_axis = -1;
 uniform float rust = 0.0; // Metal only: how much of it has rusted.
 uniform vec3 rust_color : source_color = vec3(0.42, 0.2, 0.1);
-uniform bool blends_ground = false; // Ground: UV.x is bare earth, UV.y pebbles, UV2.x rock, over surface_kind.
+uniform int bank_kind = 2; // What river banks and beds are made of.
+uniform bool blends_ground = false; // Ground: UV.x is bare earth, UV.y river bank, UV2.x rock, over surface_kind.
 global uniform int parallax_steps; // 0 on Low.
 global uniform float wind_strength;
 uniform vec3 earth_color : source_color = vec3(0.4, 0.32, 0.25);
@@ -68,7 +69,7 @@ float strokes(vec3 position, vec3 weights) {
 }
 
 // Metres before each material repeats, in the order of surface_kind.
-const float SURFACE_WIDTH[11] = {4.5, 2.4, 2.2, 1.7, 1.5, 1.3, 0.8, 1.5, 1.1, 0.55, 1.0};
+const float SURFACE_WIDTH[11] = {4.5, 2.4, 1.6, 1.7, 1.5, 1.3, 0.8, 1.5, 1.1, 0.55, 1.0};
 
 struct Skin {
 	vec4 look; // Height, roughness, tint, openness.
@@ -102,7 +103,7 @@ Skin skin_at(int kind, vec3 at, vec3 along, vec3 down, vec3 sides) {
 }
 
 // How deep each material's hollows are, in metres. Turf has none, because grass hides it.
-const float SURFACE_RELIEF[11] = {0.09, 0.03, 0.045, 0.0, 0.06, 0.035, 0.0, 0.014, 0.0, 0.0, 0.0};
+const float SURFACE_RELIEF[11] = {0.09, 0.03, 0.01, 0.0, 0.06, 0.035, 0.0, 0.014, 0.0, 0.0, 0.0};
 const float PARALLAX_REACH = 14.0;
 
 // Looks into the hollows: follows the eye's line into the surface until it meets the bumps.
@@ -185,7 +186,7 @@ void fragment() {
 				// Whichever material covers most, going flat where two meet so no seam shows.
 				float most = max(UV.x, max(UV.y, UV2.x));
 				if (most > 0.5) {
-					deep_kind = UV2.x == most ? 0 : (UV.y == most ? 4 : 2);
+					deep_kind = UV2.x == most ? 0 : (UV.y == most ? bank_kind : 2);
 				}
 				sure = smoothstep(0.0, 0.3, abs(most - 0.5));
 			}
@@ -230,12 +231,12 @@ void fragment() {
 			}
 			// Taller bits of each material poke through where two meet, instead of fading like mist.
 			vec3 cover = vec3(UV, UV2.x);
-			ivec3 kinds = ivec3(2, 4, 0);
+			ivec3 kinds = ivec3(2, bank_kind, 0);
 			for (int index = 0; index < 3; index++) {
 				if (cover[index] > 0.01 && kinds[index] != surface_kind) {
 					Skin over = skin_at(kinds[index], place, along, down, sides);
-					// Earth melts into the grass. Pebbles and rock have a crisper edge.
-					float melt = index == 0 ? 0.45 : 0.12;
+					// Soil melts into the grass. Pebbles and rock have a crisper edge.
+					float melt = kinds[index] == 2 ? 0.45 : 0.12;
 					float share = smoothstep(-melt, melt, cover[index] * 1.5 - 0.75 + (over.look.r - skin.look.r) * 0.5);
 					skin.look = mix(skin.look, over.look, share);
 					skin.tilt = mix(skin.tilt, over.tilt, share);
@@ -281,16 +282,12 @@ void fragment() {
 		float slant = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		shine = water_sheen * bare_metal * (1.0 - skin.look.g) * (0.05 + slant * 0.6);
 	}
-	// Land beside water: dark and rich where it is soaked, with a film that shines as each wave slips back.
-	vec3 shore = strokes_follow_uv || distance_to_eye > 90.0 ? vec3(0.0, 0.0, 1.0) : shore_at(noise, world_position, TIME);
-	float shore_shine = 0.0;
-	if (shore.x + shore.y > 0.0) {
-		// Hollows drink the most, so the high grains dry first.
-		float soak = clamp(shore.x * (1.25 - skin.look.r * 0.5), 0.0, 1.0);
-		color = mix(color, color * color * 0.3 + color * 0.13, soak * mix(0.6, 1.0, shore.z) * (1.0 - wetness * 0.7));
-		skin.look.g = mix(skin.look.g, 0.3, max(soak * 0.7, shore.y * 0.95) * shore.z);
-		skin.tilt *= 1.0 - shore.y * 0.6;
-		shore_shine = max(soak * 0.4, shore.y) * shore.z;
+	// Land beside water: darkest under it and at its edge, drying as it rises. Nothing here follows
+	// the moving waterline, or a line would seem to chase it.
+	vec2 shore = strokes_follow_uv || distance_to_eye > 90.0 ? vec2(0.0) : shore_at(noise, world_position);
+	if (shore.x > 0.0) {
+		color = mix(color, color * color * 0.3 + color * 0.2, shore.x * (1.0 - wetness * 0.6));
+		skin.look.g = mix(skin.look.g, skin.look.g * 0.72, shore.x);
 	}
 	if (wetness > 0.0) {
 		// Wet things are darker and richer, and catch the sky at a glancing angle.
@@ -315,14 +312,14 @@ void fragment() {
 			settled = max(settled, smoothstep(0.52, 0.66, ledges + tone * 0.22) * smoothstep(-0.05, 0.25, upward) * snow_cover * 0.85);
 		}
 		settled *= strokes_follow_uv ? 0.45 : 1.0;
-		settled *= 1.0 - clamp(max(shore.x * 1.3, shore.y), 0.0, 1.0); // Lapping water melts it.
+		settled *= 1.0 - smoothstep(0.1, 0.6, shore.x); // Lapping water melts it.
 		color = mix(color, SNOW_COLOR * (1.0 + tone * 0.2), settled);
 		shine *= 1.0 - settled;
 	}
-	if (shore_shine > 0.0) {
-		vec3 lean = normalize(world_normal * (FRONT_FACING ? 1.0 : -1.0) + skin.tilt * 0.8);
-		float slant = 1.0 - clamp(dot(normalize((VIEW_MATRIX * vec4(lean, 0.0)).xyz), VIEW), 0.0, 1.0);
-		shine += water_sheen * shore_shine * (0.06 + 0.75 * pow(slant, 3.0)) * (1.0 - smoothstep(50.0, 90.0, distance_to_eye));
+	if (shore.y > 0.0) {
+		// Seen at a slant, damp ground catches a little of the sky.
+		float slant = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		shine += water_sheen * shore.y * pow(slant, 4.0) * 0.3 * skin.look.a * (1.0 - smoothstep(50.0, 90.0, distance_to_eye));
 	}
 	ALBEDO = max(color, vec3(0.0));
 	EMISSION = glow_color * glow_energy * mix(glow_up_close, 1.0, smoothstep(3.0, 35.0, distance_to_eye)) + max(shine, vec3(0.0));
