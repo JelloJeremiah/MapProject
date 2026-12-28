@@ -27,6 +27,10 @@ log_count = 0
 cliff_ruggedness = 1.3
 moss_amount = 0.6
 hanging_plants = 0.0
+lit_windows = 0.45
+window_dust = 0.65
+broken_windows = 0.3
+boarded_windows = 0.15
 
 [node name="SpawnPoint" type="Marker3D" parent="."]
 position = Vector3(2.5, 0, 34)

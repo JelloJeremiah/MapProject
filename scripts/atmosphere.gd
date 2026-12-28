@@ -320,6 +320,8 @@ func apply() -> void:
 	var light := _seen.shadow_tint * _seen.shadow_fill * 0.7 + _seen.sun_color * _seen.sun_energy * 0.3
 	light.a = 1.0
 	_effects.show_light(light, _seen.haze_color)
+	var darkness := maxf(maxf(_seen.stars, 1.0 - _place.daylight), maxf(_felt.overcast * 0.5, smoothstep(30.0, 5.0, _seen.sun_height) * 0.3))
+	get_tree().call_group(&"windows", &"set_light", light, darkness)
 	_life.show_life(_felt.leaves * living_air, _seen.birds * _felt.birds * living_air,
 			_seen.fireflies * (1.0 - minf(_felt.rain + _felt.snow, 1.0)) * living_air, _seen.wind)
 	_life.show_light(light)

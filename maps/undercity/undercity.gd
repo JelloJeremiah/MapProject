@@ -26,8 +26,6 @@ const MAKO := Color("5fe0a0")
 const LAMP := Color("ffb45c")
 const RED := Color("d8452f")
 
-## Share of the homes' windows with somebody home.
-@export_range(0.0, 1.0) var lit_windows: float = 0.45
 ## Loose scrap lying about. Lower it for slow computers.
 @export_range(0.0, 2.0, 0.1) var litter: float = 1.0
 ## Drifting ash, sparks and drips.
@@ -375,8 +373,8 @@ func _openings(here: Transform3D, w: float, tall: float, face: float, level: int
 		x += 1.35 * (-1.0 if x > 0.0 else 1.0)
 	var size := Vector2(_random.randf_range(0.4, 0.75), _random.randf_range(0.35, 0.65))
 	var place := here * Transform3D(Basis(Vector3.BACK, _random.randf_range(-0.09, 0.09)), Vector3(x, _random.randf_range(1.35, 1.65), face + 0.05))
-	var lit := _random.randf() < lit_windows
-	_scrap.box(place, Vector3(size.x, size.y, 0.06), Color.WHITE if lit else Color("25282b"), "window" if lit else "paint")
+	_random.randf() # Kept, so the rest of the slum stays where it was.
+	windows.add_window(place.translated_local(Vector3.BACK * 0.03), size, MapWindows.Room.ANY, 1.0, Color.TRANSPARENT)
 	_scrap.stuff = ScrapBuilder.WOOD
 	var frame := _pick(BOARDS).darkened(0.3)
 	for edge: float in [-0.5, 0.5]:
@@ -728,7 +726,8 @@ func _train(spot: Vector2, turn: float) -> void:
 				continue
 			_scrap.box(base * Transform3D(Basis(), Vector3(side * 1.36, 2.45, z)), Vector3(0.06, 0.95, 1.15), DARK)
 			var lit := window != 4 and window != 7
-			_scrap.box(base * Transform3D(Basis(), Vector3(side * 1.39, 2.45, z)), Vector3(0.05, 0.78, 0.98), Color.WHITE if lit else STEEL, "window" if lit else "paint")
+			windows.add_window(base * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(side * 1.415, 2.45, z)), Vector2(0.98, 0.78),
+					MapWindows.Room.HOME, 1.0, Color.TRANSPARENT, Vector2i(2, 1), 1.0 if lit else 0.0)
 		for axle: float in [-4.8, -3.6, 3.6, 4.8]:
 			_scrap.pipe(base * Vector3(side * 0.65, 0.5, axle), base * Vector3(side * 0.85, 0.5, axle), 0.42, Color("4a3a34"), 14)
 	for lamp: float in [-0.8, 0.8]:
@@ -927,8 +926,8 @@ func _build_far_slums() -> void:
 			var here := Transform3D(Basis(Vector3.UP, to_middle + _random.randf_range(-0.25, 0.25)), foot + Vector3(_random.randf_range(-0.8, 0.8), up + size.y * 0.5 - 0.5, 0.0))
 			_scrap.box(here, size + Vector3.UP, RUST[_random.randi() % RUST.size()].darkened(0.4))
 			for window in _random.randi_range(0, 2):
-				var at := Vector3(_random.randf_range(-0.38, 0.38) * size.x, _random.randf_range(-0.2, 0.25) * size.y, size.z * 0.5 + 0.03)
-				_scrap.box(here * Transform3D(Basis(), at), Vector3(0.9, 0.8, 0.08), Color.WHITE, "window")
+				var at := Vector3(_random.randf_range(-0.38, 0.38) * size.x, _random.randf_range(-0.2, 0.25) * size.y, size.z * 0.5 + 0.07)
+				windows.add_window(here * Transform3D(Basis(), at), Vector2(0.9, 0.8), MapWindows.Room.ANY, 1.0, Color.TRANSPARENT, Vector2i(2, 2), 1.0)
 			up += size.y
 		if _random.randf() < 0.4:
 			_scrap.pipe(foot + Vector3.UP * up, foot + Vector3.UP * (up + _random.randf_range(3.0, 9.0)), 0.3, PIPE_COLORS[_random.randi() % 4], 7)

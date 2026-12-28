@@ -44,6 +44,20 @@ extends Node3D
 ## How much ivy hangs from the ledges. 0 means none.
 @export_range(0.0, 2.0, 0.05) var hanging_plants: float = 1.0
 
+@export_group("Windows")
+## Share of windows with a lamp inside. Fewer are lit by day, all of them at night.
+@export_range(0.0, 1.0, 0.05) var lit_windows: float = 0.6
+## 0 is freshly washed, 0.3 is lived in, 1 can hardly be seen through.
+@export_range(0.0, 1.0, 0.05) var window_dust: float = 0.2
+## Share of windows with broken panes.
+@export_range(0.0, 1.0, 0.05) var broken_windows: float = 0.0
+## Share of windows with planks nailed across them.
+@export_range(0.0, 1.0, 0.05) var boarded_windows: float = 0.0
+## Frost and snow that never leave, for frozen places. Snowy weather brings its own.
+@export_range(0.0, 1.0, 0.05) var window_frost: float = 0.0
+## Moss creeping in from the edges, for damp and forgotten places.
+@export_range(0.0, 1.0, 0.05) var window_moss: float = 0.0
+
 @export_group("Cave")
 ## Spikes hanging from the ceiling, on maps that have one. About half have a partner on the floor.
 @export_range(0, 400) var stalactite_count: int = 90
@@ -60,6 +74,7 @@ extends Node3D
 
 var terrain: MapLand
 var lights: MapLights
+var windows: MapWindows
 
 @onready var _spawn: Marker3D = $SpawnPoint
 
@@ -91,7 +106,14 @@ func _ready() -> void:
 	lights.name = "Lights"
 	add_child(lights)
 	lights.build(self)
+	windows = MapWindows.new()
+	windows.name = "Windows"
+	windows.build(self)
 	_build_landmarks()
+	if windows.finish(): # A map without windows gets nothing extra.
+		add_child(windows)
+	else:
+		windows.free()
 	if ceiling != null:
 		ceiling.hang_spikes()
 	var foliage := MapFoliage.new()

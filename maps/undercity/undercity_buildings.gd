@@ -168,14 +168,13 @@ func _engine(place: Transform3D) -> void:
 func _build_workshop(base: Transform3D) -> void:
 	var tall := 4.6
 	_floor(base, 10.4, 9.0, Color("54504a"))
-	_wall(base, Vector2(-5.2, 0.0), Vector2(5.2, 0.0), tall, [Vector3(5.2, 2.6, 3.0)], 0.35)
+	_wall(base, Vector2(-5.2, 0.0), Vector2(5.2, 0.0), tall,
+			[Vector4(1.9, 1.7, 2.4, 1.2), Vector3(5.2, 2.6, 3.0), Vector4(8.5, 1.7, 2.4, 1.2)], 0.35)
 	_wall(base, Vector2(-5.2, -9.0), Vector2(5.2, -9.0), tall, [], 0.35)
 	_wall(base, Vector2(-5.2, -9.0), Vector2(-5.2, 0.0), tall, [], 0.35)
 	_wall(base, Vector2(5.2, -9.0), Vector2(5.2, 0.0), tall, [], 0.35)
 	_roof(base, 10.4, 9.0, tall)
 	_board(base, "ENGINEERING", Vector3(0.0, 3.75, 0.24))
-	for side: float in [-1.0, 1.0]:
-		_window(base * Transform3D(Basis(), Vector3(side * 3.3, 1.8, 0.0)), Vector2(1.7, 1.2))
 
 	# A boiler in the corner drives everything. Its firebox glows.
 	var boiler := Vector3(-3.7, 0.0, -7.4)
@@ -269,8 +268,11 @@ func _lathe(place: Transform3D) -> void:
 func _build_inn(base: Transform3D) -> void:
 	var tall := 3.9
 	_scrap.planks(base * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0.0, 0.015, -6.5)), 15.0, 13.0, Color("6a5844"), _random)
-	_wall(base, Vector2(-7.5, 0.0), Vector2(7.5, 0.0), tall, [Vector3(6.0, 1.9, 2.8)], 0.75)
-	_wall(base, Vector2(-7.5, -13.0), Vector2(7.5, -13.0), tall, [], 0.75)
+	_wall(base, Vector2(-7.5, 0.0), Vector2(7.5, 0.0), tall,
+			[Vector4(1.9, 1.2, 2.25, 1.25), Vector3(6.0, 1.9, 2.8), Vector4(8.9, 1.2, 2.25, 1.25), Vector4(12.9, 1.2, 2.25, 1.25)], 0.75, 0.4)
+	# A window for each bedroom.
+	_wall(base, Vector2(7.5, -13.0), Vector2(-7.5, -13.0), tall,
+			[Vector4(2.1, 0.9, 2.25, 1.55), Vector4(7.1, 0.9, 2.25, 1.55), Vector4(12.1, 0.9, 2.25, 1.55)], 0.75, 0.4)
 	_wall(base, Vector2(-7.5, -13.0), Vector2(-7.5, 0.0), tall, [], 0.75)
 	_wall(base, Vector2(7.5, -13.0), Vector2(7.5, 0.0), tall, [], 0.75)
 	# Inside walls: the bedrooms, then the kitchen.
@@ -280,8 +282,6 @@ func _build_inn(base: Transform3D) -> void:
 	_wall(base, Vector2(3.0, -7.0), Vector2(3.0, 0.0), tall, [Vector3(1.5, 1.5, 2.6)], 0.95)
 	_roof(base, 15.0, 13.0, tall)
 	_board(base, "INN", Vector3(-1.5, 3.35, 0.24))
-	for x: float in [-5.6, 1.4, 5.4]:
-		_window(base * Transform3D(Basis(), Vector3(x, 1.75, 0.0)), Vector2(1.2, 1.0))
 	_porch(base)
 
 	# The common room: a counter, tables, and a stove everybody sits around.
@@ -324,7 +324,6 @@ func _build_inn(base: Transform3D) -> void:
 			_table(base * Transform3D(Basis(Vector3.UP, 0.4), Vector3(middle + 1.4, 0.0, -11.3)), 1)
 		_scrap.put("crate", base * Transform3D(Basis(Vector3.UP, 0.1).scaled(Vector3(1.0, 0.75, 0.8)), Vector3(middle - 0.45, 0.02, -12.5)), UndercityMap.BOARDS[room])
 		_rug(base * Transform3D(Basis(Vector3.UP, _random.randf_range(-0.2, 0.2)), Vector3(middle + 0.2, 0.05, -9.6)), Vector2(1.5, 1.1), UndercityMap.CLOTHS[(room + 2) % 5].darkened(0.15))
-		_window(base * Transform3D(Basis(), Vector3(middle + 0.4, 1.9, -13.0)), Vector2(0.9, 0.7))
 		_bulb(base, Vector3(middle, 3.75, -9.9), 0.75, 1.4, 5.5)
 		# A curtain tied back over each doorway.
 		var top := Vector3(middle - 0.72, 2.55, -6.82)
@@ -405,19 +404,30 @@ func _floor(base: Transform3D, wide: float, deep: float, color: Color) -> void:
 
 
 ## A wall of patchwork on both sides, from one corner of the plan to another. Each opening is
-## its middle, in metres along the wall, then its width and height. `boards` is the share of wood.
-func _wall(base: Transform3D, from: Vector2, to: Vector2, tall: float, openings: Array, boards: float) -> void:
+## its middle, in metres along the wall, then its width and height. A fourth number is the height of its
+## sill, and makes it a window with true glass. Walk such walls so that outdoors is on the right-hand side.
+## `boards` is the share of wood. `wear` is how dusty and broken the glass is, against the rest of the map.
+func _wall(base: Transform3D, from: Vector2, to: Vector2, tall: float, openings: Array, boards: float, wear: float = 0.7) -> void:
 	var along := Vector3(to.x - from.x, 0.0, to.y - from.y)
 	var length := along.length()
 	along /= length
 	var line := base * Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP)), Vector3(from.x, 0.0, from.y))
 	var x := 0.0
-	for opening: Vector3 in openings:
+	for gap: Variant in openings:
+		var is_window := gap is Vector4
+		var opening := Vector3(gap.x, gap.y, gap.z)
+		var sill: float = gap.w if is_window else 0.0
+		if is_window:
+			var size := Vector2(opening.y, opening.z - sill)
+			var hole := line * Transform3D(Basis(), Vector3(opening.x, sill + size.y * 0.5, 0.0))
+			_panel(line, opening.x - opening.y * 0.5, opening.x + opening.y * 0.5, -0.2, sill, boards)
+			_scrap.wall(hole, Vector3(size.x, size.y, 0.1)) # Glass stops people.
+			_map.windows.add_clear_window(hole, size, wear, MapWindows.FRAME, Vector2i(2, 2))
 		_panel(line, x, opening.x - opening.y * 0.5, -0.2, tall, boards)
 		_panel(line, opening.x - opening.y * 0.5, opening.x + opening.y * 0.5, opening.z, tall, boards)
 		for side: float in [-0.5, 0.5]:
 			_scrap.stuff = WOOD
-			_scrap.box(line * Transform3D(Basis(), Vector3(opening.x + side * opening.y, opening.z * 0.5, 0.0)), Vector3(0.14, opening.z + 0.1, 0.3), Color("4a3c32"))
+			_scrap.box(line * Transform3D(Basis(), Vector3(opening.x + side * opening.y, (sill + opening.z) * 0.5, 0.0)), Vector3(0.14, opening.z - sill + 0.1, 0.3), Color("4a3c32"))
 		_scrap.box(line * Transform3D(Basis(), Vector3(opening.x, opening.z, 0.0)), Vector3(opening.y + 0.3, 0.16, 0.32), Color("4a3c32"))
 		_scrap.stuff = METAL
 		x = opening.x + opening.y * 0.5
@@ -446,16 +456,6 @@ func _panel(line: Transform3D, from: float, to: float, low: float, high: float, 
 			else:
 				_scrap.sheet(place, piece + 0.06, high - low, UndercityMap.RUST[_random.randi() % 9].lightened(0.08))
 			x += piece
-
-
-## Seen from both sides, so it is lit from inside at night and lets a little glow in by day.
-func _window(place: Transform3D, size: Vector2) -> void:
-	_scrap.box(place, Vector3(size.x, size.y, 0.28), Color.WHITE, "window")
-	_scrap.stuff = WOOD
-	for edge: float in [-0.5, 0.0, 0.5]:
-		_scrap.box(place * Transform3D(Basis(), Vector3(edge * size.x, 0.0, 0.0)), Vector3(0.09, size.y + 0.1, 0.36), Color("4a3c32"))
-		_scrap.box(place * Transform3D(Basis(), Vector3(0.0, edge * size.y, 0.0)), Vector3(size.x + 0.1, 0.09, 0.36), Color("4a3c32"))
-	_scrap.stuff = METAL
 
 
 func _roof(base: Transform3D, wide: float, deep: float, tall: float) -> void:

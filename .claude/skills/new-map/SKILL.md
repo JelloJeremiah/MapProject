@@ -69,6 +69,29 @@ Always say what a thing is made of, or it looks flat: `ROCK`, `STONE` (worked an
 
 The ground mixes materials by itself: bare earth wherever `keep_bare` is used, melting into the grass, pebbles along the river, rock where it is steep. To add a path or a muddy spot, override `ground_mix(x, z, upness)` in the land and return earth, pebbles and rock, each from 0 to 1.
 
+### Windows
+Any building needs windows from the kit, never a plain glowing or dark box. Call these in `_build_landmarks()`:
+
+```gdscript
+var place := Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3(4.02, 1.7, -8.0))  # turned to face out, 2 cm in front of the wall
+windows.add_window(place, Vector2(1.1, 1.3))                                            # nobody can go in: a painted room behind glass
+windows.add_window(place, Vector2(1.1, 1.3), MapWindows.Room.EMPTY, 3.0)                # an abandoned house, 3 times as worn as the rest
+windows.add_clear_window(place, Vector2(1.1, 1.3), 0.4)                                 # people can go in: true glass
+```
+
+Rooms: `HOME`, `STORE`, `WORKSHOP`, `EMPTY`, `ANY`. Frames and sills are included. True glass needs a real hole in the wall, with an unseen block across it so nobody climbs through: see `_wall` in `maps/undercity/undercity_buildings.gd`.
+
+Then make the glass suit the place, in `<name>.tscn`. Snow, frost and raindrops from the weather come by themselves.
+
+| Place | `window_dust` | `broken_windows` | `boarded_windows` | `window_frost` | `window_moss` | `lit_windows` |
+|---|---|---|---|---|---|---|
+| Lively town | 0.15 | 0 | 0 | 0 | 0 | 0.7 |
+| Slum, mine or factory | 0.65 | 0.3 | 0.15 | 0 | 0 | 0.45 |
+| Abandoned or haunted | 0.8 | 0.6 | 0.3 | 0 | 0.3 | 0.05 |
+| Frozen north | 0.15 | 0.05 | 0.05 | 0.7 | 0 | 0.6 |
+| Swamp or deep forest | 0.4 | 0.15 | 0.1 | 0 | 0.6 | 0.4 |
+| Desert | 0.75 | 0.1 | 0.1 | 0 | 0 | 0.4 |
+
 ## Settings: `<name>.tscn`
 
 - `ground_surface`: what open ground is made of. Leave out for turf. Use 2 (earth) for caves and towns, 0 for bare rock, 4 for pebbles. `earth_color` in the colors file tints the bare patches.
