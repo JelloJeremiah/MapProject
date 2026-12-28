@@ -37,6 +37,8 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - The pictures in `art/materials/` are made by `tools/material_kit` (see its README). `surface.png` holds height, roughness, tint and openness, `bumps.png` the bumps, one layer per material.
 - `skin_at` in `paint_surface.gdshaderinc` wraps a material around a thing from three sides. Cliffs (`crag`) use the rock twice, huge and fine.
 - Bumps go in `bumpy_normal` and roughness in `roughness_here`, not NORMAL and ROUGHNESS: `finish.gdshader` reads those two to place outlines.
+- Only one thing may draw blades of grass at any spot: the 3D grass. The turf material is soft moss and soil, never blades. Grass takes the ground's exact color and slope at its root (`_grow_grass`), so the two belong together.
+- No random patches of bare earth. Earth shows only where `keep_bare` or a map's `ground_mix` asks for it, and melts into the grass (`bareness`).
 - The ground blends materials by `MapLand.ground_mix` (bare earth, pebbles, rock) over the map's `ground_surface`.
 
 ## How the look works
@@ -51,6 +53,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - `scripts/water_ripples.gd` makes rings (standing), a bow wave with a V-shaped wake (moving) and splashes for anyone in the group `wades`. It records each path, and `bow_waves` in `river.gdshader` draws the crest along its outer edge.
 - `scripts/water_mirror.gd` draws the river's reflections with a second, mirrored camera. Put new small or full-screen effects on layer `WaterMirror.UNREFLECTED`, or they are drawn twice. The ground has a second copy, cut off at the water, on `ONLY_REFLECTED`.
 - The sun's `light_angular_distance` stays 0: shadows that blur with distance cost 4.5 ms on High and look the same once painted. `shadow_blur` above 1 pulls shadows away from feet.
+- `GRASS_SHAPES` in `map_foliage.gd` describes the kinds of tuft. A map's `grass_type` decides how they mix, in clumps.
 - Grass has no `discard`, and patches beyond `PLAIN_GRASS_FROM` use a simpler tuft. The far forest is one patch per `FOREST_PATCH` square.
 - `SHADOW_REACH` in `atmosphere.gd` is how far toward the sun to look for things that cast shadows. Too short, and a tall cliff's shadow comes and goes as the camera turns.
 - Bloom: a mood's `glow` is its strength and `glow_start` how bright a thing must be. Use `PaintKit.glowing` for things that should bloom. Bloom grows with size on screen, so give anything players can walk up to a low `glow_up_close` and a `halo.gdshader` sprite (see `valley_ruins.gd`), and check it from near and far.

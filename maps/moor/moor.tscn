@@ -10,6 +10,7 @@ colors = ExtResource("2")
 tree_count = 12
 rock_count = 18
 far_tree_count = 1500
+grass_type = 2
 grass_tufts = 42000
 bush_count = 45
 fern_count = 80

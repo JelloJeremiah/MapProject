@@ -134,13 +134,20 @@ void fragment() {
 			skin = skin_at(surface_kind, world_position, along, down, sides);
 		}
 		if (blends_ground) {
+			if (surface_kind == 3) {
+				// Shade between the blades. Far off, where blades blur together, it brightens to their color.
+				color *= mix(0.8, 1.12, smoothstep(20.0, 75.0, distance_to_eye));
+				skin.tilt *= 0.55;
+			}
 			// Taller bits of each material poke through where two meet, instead of fading like mist.
 			vec3 cover = vec3(UV, UV2.x);
 			ivec3 kinds = ivec3(2, 4, 0);
 			for (int index = 0; index < 3; index++) {
 				if (cover[index] > 0.01 && kinds[index] != surface_kind) {
 					Skin over = skin_at(kinds[index], world_position, along, down, sides);
-					float share = smoothstep(-0.12, 0.12, cover[index] * 1.5 - 0.75 + (over.look.r - skin.look.r) * 0.5);
+					// Earth melts into the grass. Pebbles and rock have a crisper edge.
+					float melt = index == 0 ? 0.45 : 0.12;
+					float share = smoothstep(-melt, melt, cover[index] * 1.5 - 0.75 + (over.look.r - skin.look.r) * 0.5);
 					skin.look = mix(skin.look, over.look, share);
 					skin.tilt = mix(skin.tilt, over.tilt, share);
 					if (index == 0) {

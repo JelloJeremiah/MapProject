@@ -144,9 +144,7 @@ func color_at(x: float, z: float, height: float, upness: float, colors: MapColor
 
 ## What the ground is made of here: bare earth, pebbles and rock, each from 0 to 1. The rest is the map's own ground.
 func ground_mix(x: float, z: float, upness: float) -> Vector3:
-	var bare := smoothstep(0.1, 0.26, _noise.get_noise_2d(x * 2.6 + 70.0, z * 2.6))
-	if is_bare(Vector2(x, z)):
-		bare = 1.0
+	var bare := bareness(Vector2(x, z))
 	var pebbles := 0.0
 	if river != null and Vector2(x, z).length() < 110.0:
 		pebbles = 1.0 - smoothstep(2.4, 4.4, from_water(x, z) + _noise.get_noise_2d(x * 9.0, z * 9.0) * 1.6)
@@ -178,6 +176,17 @@ func is_bare(spot: Vector2) -> bool:
 		if Vector2(place.x, place.y).distance_squared_to(spot) < place.z * place.z:
 			return true
 	return false
+
+
+## 1 on a place kept bare, melting into the grass around it over a metre or two.
+func bareness(spot: Vector2) -> float:
+	var most := 0.0
+	for place in _bare:
+		var beyond := Vector2(place.x, place.y).distance_to(spot) - place.z
+		if beyond < 3.0:
+			beyond += _noise.get_noise_2d(spot.x * 7.0, spot.y * 7.0 + 40.0) * 1.2
+			most = maxf(most, 1.0 - smoothstep(-0.4, 2.0, beyond))
+	return most
 
 
 ## Walks along the line where `question` (such as `edge_distance`) has a value, starting from the

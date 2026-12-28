@@ -71,6 +71,9 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 
 ### 6. The next level of looks (chosen with the owner, one at a time)
 - [x] Materials: stone, rock, earth, turf, pebbles, bark
+- [x] Grass that belongs to the ground: soft turf without drawn blades, curved clumps in four kinds, no random brown patches (awaiting the owner's look)
+- [ ] Grass density: tufts per square metre instead of per map, dense near, thinning with distance, shrinking away along a noisy line into flat turf
+- [ ] Parallax depth close up on pebbles, earth, rock and stone
 - [ ] More materials: wood planks, metal, cloth, bone. The undercity has its own scrap material that could move here
 - [ ] Ground that tells a story: worn paths, mud, earth under trees, stones around rocks
 - [ ] Light: Godot 4.8 contact shadows and colored ambient occlusion, cheap bounced light (SSIL, about 0.5 ms). Full global illumination (SDFGI, about 1 to 2 ms) looks lovely in the cave and undercity but turns shade nearly black, so moods need retuning

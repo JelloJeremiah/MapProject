@@ -113,18 +113,15 @@ func _earth() -> Array:
 	return [height, rough, tint]
 
 
-## Short matted grass seen from above: crossing blades over soft clumps.
+## The soft ground between grass: moss, soil and old leaf litter. It must never look like blades,
+## or it fights with the real grass that grows on it.
 func _turf() -> Array:
-	var blades: Array = []
-	for layer in 4:
-		blades.append(_node("scratches2", {"length": 0.16, "width": 0.75, "layers": 10, "waviness": 0.35, "angle": [90.0, 65.0, 115.0, 20.0][layer], "randomness": 0.45}))
-	var low := _node("math", {"op": 0, "clamp": true}, [blades[0], blades[3]])
-	var high := _node("math", {"op": 0, "clamp": true}, [blades[1], blades[2]])
-	var clumps := _curve(_bend(_port(_cells(7, 7), 0), _noise(6, 6, 4), 0.4), [[0.0, 1.0], [1.0, 0.0]])
-	var fuzz := _noise(26, 26, 3, 0.5)
-	var height := _add(_add(_times(low, 0.22), _times(high, 0.34)), _add(_times(clumps, 0.34), _times(fuzz, 0.08)))
-	var rough := _curve(high, [[0.0, 1.0], [1.0, 0.72]])
-	var tint := _add(_add(_times(high, 0.3), _times(low, 0.15)), _add(_times(_noise(4, 4, 5, 0.6, 0, 0.4), 0.4), _times(fuzz, 0.15)))
+	var mounds := _noise(5, 5, 4, 0.5)
+	var cushions := _curve(_bend(_port(_cells(9, 9), 0), _noise(7, 7, 4), 0.4), [[0.0, 1.0], [0.6, 0.35], [1.0, 0.0]])
+	var fuzz := _noise(30, 30, 3, 0.5)
+	var height := _add(_add(_times(mounds, 0.5), _times(cushions, 0.3)), _times(fuzz, 0.2))
+	var rough := _curve(fuzz, [[0.0, 1.0], [1.0, 0.9]])
+	var tint := _add(_add(_times(_noise(3, 3, 4, 0.55), 0.5), _times(mounds, 0.25)), _times(fuzz, 0.25))
 	return [height, rough, tint]
 
 

@@ -67,14 +67,14 @@ For stonework use `PaintKit`: `add_block`, `broken_column`, `arc`, `faceted`, `a
 
 Always say what a thing is made of, or it looks flat: `ROCK`, `STONE` (worked and worn), `EARTH`, `TURF`, `PEBBLES` or `BARK` (also for wood).
 
-The ground mixes materials by itself: bare earth in patches and wherever `keep_bare` is used, pebbles along the river, rock where it is steep. To add a path or a muddy spot, override `ground_mix(x, z, upness)` in the land and return earth, pebbles and rock, each from 0 to 1.
+The ground mixes materials by itself: bare earth wherever `keep_bare` is used, melting into the grass, pebbles along the river, rock where it is steep. To add a path or a muddy spot, override `ground_mix(x, z, upness)` in the land and return earth, pebbles and rock, each from 0 to 1.
 
 ## Settings: `<name>.tscn`
 
 - `ground_surface`: what open ground is made of. Leave out for turf. Use 2 (earth) for caves and towns, 0 for bare rock, 4 for pebbles. `earth_color` in the colors file tints the bare patches.
 
 - `surroundings`: leave out for open sky, or use `res://surroundings/sheltered.tres` (deep woods, roofed ruins) or `underground.tres`. Copy one into the map's folder to change its values.
-- `map_seed` rearranges everything. `grass_tufts`: about 4 to 5 per square metre of meadow, at most 80000.
+- `map_seed` rearranges everything. `grass_type`: leave out for a mixed meadow, 1 for a short lawn, 2 for wild and tall, 3 for dry and wiry. `grass_tufts`: about 4 to 5 per square metre of meadow, at most 80000.
 - Counts for trees, rocks, bushes, ferns, flowers, mushrooms, logs and stalactites. Zero is fine.
 - `cliff_ruggedness`, `moss_amount`, `hanging_plants`, `river_murk`, `river_ripples`.
 

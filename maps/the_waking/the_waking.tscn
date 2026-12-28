@@ -13,6 +13,7 @@ surroundings = ExtResource("3")
 tree_count = 0
 rock_count = 12
 far_tree_count = 0
+grass_type = 3
 grass_tufts = 14000
 bush_count = 0
 fern_count = 0
