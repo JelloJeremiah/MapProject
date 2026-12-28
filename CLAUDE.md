@@ -98,7 +98,8 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - The owner opens the game to judge looks. Do not take pictures unless one is needed to catch something broken, and look at each one as few times as possible.
 - Search first, then read only the files or line ranges needed. Do not print whole folders of code.
 - Keep command output short: show failures and results, not full logs.
-- Still run every test. Do not send pictures at the end; say where to walk in the game to see the change.
+- Test once, at the end: the smoke test parts and `map_check` side by side (about 15 seconds). If something fails, fix it and rerun only that part. Run the speed, turning, map comparison or picture scripts only when the change could plainly break what they measure, once each. Do not test the tests or chase side questions: the owner checks the game anyway.
+- Do not send pictures at the end; say where to walk in the game to see the change.
 
 ## Conventions
 - Godot 4.8 standard, GDScript with static typing, text file formats only.
