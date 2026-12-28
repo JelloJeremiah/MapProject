@@ -84,12 +84,19 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - `tools/import_quaternius.gd` copies more pieces in from unpacked packs. Add them to its lists.
 - If walk or run speed changes, rerun the smoke test: it checks for sliding feet.
 
+## Vehicles
+- `vehicles/motorcycle/motorcycle.tscn` can stand on any map: add it as a child of the map, as `cinder_wells.gd` does. Riding feel is in its Inspector settings.
+- Anything in the group `interactable` with `prompt_for(player)` and `interact(player)` answers the E key. `main.gd` reads the keys and passes wishes to `Player` (`drive_input`, `wants_brake`); vehicles read those, never the keyboard.
+- While riding, the vehicle moves the player and `RiderPose` places hips, hands and feet on top of the animation, for any character on the shared skeleton. The skeleton shows that pose only inside `modification_processed`.
+- To change the bike's shape, edit the scripts in `art/models/bike/`, then run `make_game.py` in Blender. Its header has the command.
+
 ## Commands (PowerShell, from this folder)
 - Godot: `.\Godot\Godot_v4.8-stable_win64_console.exe` (not in Git)
 - Import after adding files or classes: `<godot> --headless --path . --import`
 - Smoke test: `<godot> --headless --path . --fixed-fps 60 --quit-after 40000 -s res://tests/smoke_test.gd` (exit code 0 = pass)
 - The smoke test splits into parts that can run side by side: add `-- moving`, `-- characters`, `-- weather`, `-- maps`, `-- walls_a` or `-- walls_b`
 - Weather pictures to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/weather_pictures.gd` (add `-- w3 w5` for only some)
+- Riding test: `<godot> --headless --path . --fixed-fps 60 --quit-after 12000 -s res://tests/ride_test.gd` (without `--headless` and with `-- pictures`, it saves `test_output/small/ride.jpg`)
 - Screenshots to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/screenshots.gd` (add `-- 2 6` for only some)
 - Character close-ups to `test_output/`: `<godot> --path . --quit-after 2000 -s res://tests/character_pictures.gd` (add a name such as `-- Ranger` to choose who)
 - One sheet of a character's face, hand, front, back, walk and run (`test_output/small/character_<name>.jpg`): `<godot> --path . -s res://tests/character_sheet.gd -- Ranger`

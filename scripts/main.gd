@@ -14,6 +14,7 @@ var _character: String = DEFAULT_CHARACTER
 @onready var _atmosphere: Atmosphere = $Atmosphere
 @onready var _panel: LookPanel = $Hud/LookPanel
 @onready var _controls: Label = $Hud/Controls
+@onready var _prompt: Label = $Hud/Prompt
 @onready var _loading: Label = $Hud/Loading
 
 
@@ -43,6 +44,8 @@ func change_map(title: String) -> void:
 	# Let the word "Loading" appear before the game is busy building.
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if _player.vehicle != null:
+		_player.vehicle.release_rider() # The vehicle belongs to the map that is leaving.
 	remove_child(_map)
 	_map.queue_free()
 	_map = (load(_maps[title]) as PackedScene).instantiate()
@@ -92,14 +95,19 @@ func _enter_map() -> void:
 func _process(delta: float) -> void:
 	_atmosphere.follow(_player.global_position)
 	_atmosphere.press_grass(_player.global_position, _player.is_grounded(), delta)
+	_prompt.text = "" if _panel.visible or _changing_map else _player.prompt()
 
 
 func _physics_process(_delta: float) -> void:
 	var keys := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	_player.move_direction = _camera.to_world_direction(keys)
+	_player.drive_input = Vector2(keys.x, -keys.y)
+	_player.wants_brake = Input.is_action_pressed(&"jump")
 	_player.wants_run = Input.is_action_pressed(&"run")
 	if Input.is_action_just_pressed(&"jump") and not _panel.visible:
 		_player.request_jump()
+	if Input.is_action_just_pressed(&"interact") and not _panel.visible:
+		_player.interact()
 
 
 func _input(event: InputEvent) -> void:

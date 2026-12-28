@@ -10,6 +10,10 @@ def mat(name):
     return m
 
 
+DETAIL = 1.0   # make_game.py lowers this for the copy used in the game
+def few(n, least=8): return n if DETAIL >= 1 or n <= least else max(least, 2 * round(n * DETAIL / 2))
+
+
 LOW = .05   # how far the tank, seat and side panels sit below where they are first drawn
 
 
@@ -35,7 +39,7 @@ def put(name, bm, m, bevel=0, seg=2, angle=40, smooth=True):
     o = bpy.data.objects.new(name, me); coll().objects.link(o)
     if smooth: me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(angle))
     if bevel:
-        b = o.modifiers.new("Bevel", "BEVEL"); b.width = bevel; b.segments = seg; b.limit_method = "ANGLE"; b.angle_limit = math.radians(angle); b.harden_normals = True
+        b = o.modifiers.new("Bevel", "BEVEL"); b.width = bevel; b.segments = seg if DETAIL >= 1 else 1; b.limit_method = "ANGLE"; b.angle_limit = math.radians(angle); b.harden_normals = True
     return o
 
 
@@ -52,7 +56,7 @@ def basis(axis):
 
 def lathe(name, prof, at, axis, m, sides=64, bevel=0, loop=False, angle=40, caps=True):
     """Spins an outline (radius, distance along the axis)."""
-    bm = bmesh.new(); q = basis(axis)
+    sides = few(sides); bm = bmesh.new(); q = basis(axis)
     skin(bm, [[V(at) + q @ V((r * math.cos(i * tau / sides), r * math.sin(i * tau / sides), h)) for i in range(sides)] for r, h in prof], loop, caps)
     return put(name, bm, m, bevel, 2, angle)
 
@@ -70,7 +74,7 @@ def box(name, c, size, m, bevel=.002, turn=None, seg=3):
 
 def smooth_path(pts, fillet, steps=10):
     """Bent pipe: straight runs joined by round bends."""
-    pts = [V(p) for p in pts]; out = [pts[0]]
+    steps = few(steps, 4); pts = [V(p) for p in pts]; out = [pts[0]]
     for a, b, c in zip(pts, pts[1:], pts[2:]):
         u, w = (a - b), (c - b); k = min(fillet, u.length * .49, w.length * .49); p, q = b + u.normalized() * k, b + w.normalized() * k
         out += [(p * (1 - t) ** 2 + b * 2 * t * (1 - t) + q * t * t) for t in [i / steps for i in range(steps + 1)]]
@@ -79,7 +83,7 @@ def smooth_path(pts, fillet, steps=10):
 
 def curve_path(pts, steps=10):
     """Loose cable through every point."""
-    p = [V(x) for x in pts]; p = [p[0] * 2 - p[1]] + p + [p[-1] * 2 - p[-2]]; out = []
+    steps = few(steps, 4); p = [V(x) for x in pts]; p = [p[0] * 2 - p[1]] + p + [p[-1] * 2 - p[-2]]; out = []
     for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
         for i in range(steps):
             t = i / steps; out.append(.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
@@ -88,7 +92,7 @@ def curve_path(pts, steps=10):
 
 def sweep(name, path, r, m, sides=20, flat=1.0, caps=True, bevel=0):
     """Carries a circle along a path without twisting. r may be a function of 0..1."""
-    path = [V(p) for p in path]; path = [p for i, p in enumerate(path) if i == 0 or (p - path[i - 1]).length > 1e-5]; n = len(path); rings = []; up = None
+    sides = few(sides, 6); path = [V(p) for p in path]; path = [p for i, p in enumerate(path) if i == 0 or (p - path[i - 1]).length > 1e-5]; n = len(path); rings = []; up = None
     for i, p in enumerate(path):
         t = (path[min(i + 1, n - 1)] - path[max(i - 1, 0)]).normalized()
         if up is None: up = V((1, 0, 0)) if abs(t.x) < .9 else V((0, 0, 1))
@@ -112,7 +116,7 @@ def spline(st, n):
 
 def body(name, st, m, n=80, sides=72, square=2.6, pinch=.12, x0=0, ripple=None):
     """A soft closed form along Y. Slices are (y, half width, top, bottom)."""
-    rings = []
+    n, sides = few(n), few(sides); rings = []
     for y, w, zt, zb in spline(st, n):
         c, h = (zt + zb) / 2, (zt - zb) / 2; ring = []
         for i in range(sides):
@@ -195,7 +199,7 @@ def fin(name, c, sx, sy, r, z0, z1, m, bevel=.0008):
 
 def patch(name, on, side, shape, off, m, nu=70, nv=26, ribs=None, thick=.003):
     """A skin lying on another object. shape(u, v) gives (y, z) for u, v in -1..1."""
-    from mathutils.bvhtree import BVHTree
+    nu, nv = few(nu), few(nv); from mathutils.bvhtree import BVHTree
     dg = bpy.context.evaluated_depsgraph_get(); tree = BVHTree.FromObject(on, dg); bm = bmesh.new(); top = []; low = []
     for i in range(nu + 1):
         a, b = [], []

@@ -8,6 +8,7 @@ const KEYS: Dictionary[StringName, Array] = {
 	&"move_right": [KEY_D, KEY_RIGHT],
 	&"run": [KEY_SHIFT],
 	&"jump": [KEY_SPACE],
+	&"interact": [KEY_E],
 	&"release_mouse": [KEY_ESCAPE],
 	&"toggle_look_panel": [KEY_TAB],
 }

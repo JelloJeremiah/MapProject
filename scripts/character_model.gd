@@ -92,6 +92,28 @@ func _step_rate(pace: float) -> float:
 	return pace / PACES[-1]
 
 
+## Lets something else, such as a vehicle, pose the body on top of the animation.
+func hold_pose(pose: SkeletonModifier3D) -> void:
+	var skeleton := find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	skeleton.add_child(pose)
+	skeleton.move_child(pose, 0) # Before cloth, so coats and scarves follow the new pose.
+	_rest_hands(skeleton, false)
+
+
+func release_pose(pose: SkeletonModifier3D) -> void:
+	if is_instance_valid(pose):
+		_rest_hands(pose.get_parent() as Skeleton3D, true)
+		pose.get_parent().remove_child(pose)
+		pose.queue_free()
+
+
+## Characters whose hands hang open must close them to hold on to something.
+func _rest_hands(skeleton: Skeleton3D, relaxed: bool) -> void:
+	var hands := skeleton.get_node_or_null("OpenHands") as SkeletonModifier3D
+	if hands != null:
+		hands.active = relaxed
+
+
 func current_state() -> StringName:
 	return _state
 

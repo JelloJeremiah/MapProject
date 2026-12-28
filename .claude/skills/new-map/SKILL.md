@@ -23,7 +23,7 @@ A map is one folder, `maps/<name>/`, built from the shared kit in `scripts/map_k
 ## Rules of the world
 
 - 1 unit is 1 metre. North is -Z, east is +X. The middle of the map is (0, 0), and it must be inside the play area.
-- Play areas are modest, 50 to 120 metres across. Vastness comes from far land, haze and sky.
+- Play areas are modest, 50 to 120 metres across (`maps/cinder_wells` shows how to go up to 600, by building its own ground in pieces). Vastness comes from far land, haze and sky.
 - A character is 1.8 m tall, jumps 1.3 m and walks 2 m/s. Slopes over 45 degrees stop them.
 
 ## The land: `<name>_land.gd` extends `MapLand`

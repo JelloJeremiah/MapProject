@@ -24,11 +24,18 @@ extends CharacterBody3D
 ## Forgiveness windows, in seconds, for pressing jump slightly late or early.
 const COYOTE_TIME: float = 0.1
 const JUMP_BUFFER: float = 0.12
+## How close something must be to use it, in metres.
+const REACH: float = 2.4
 const FALL_LIMIT: float = -30.0
 
 ## Flat direction to move in, with a length from 0 to 1.
 var move_direction: Vector3 = Vector3.ZERO
 var wants_run: bool = false
+## While riding: x steers from -1 (left) to 1 (right), y is the throttle, negative to brake.
+var drive_input: Vector2 = Vector2.ZERO
+var wants_brake: bool = false
+## What the character is riding, if anything.
+var vehicle: Motorcycle
 var spawn_position: Vector3 = Vector3.ZERO
 
 var _jump_requested_for: float = 0.0
@@ -43,6 +50,8 @@ func _ready() -> void:
 
 ## True when the feet are on the ground. Brief gaps, such as walking over a bump, do not count as leaving it.
 func is_grounded() -> bool:
+	if vehicle != null:
+		return vehicle.is_grounded
 	return is_on_floor() or (_time_since_ground < 0.12 and velocity.y <= 0.5)
 
 
@@ -55,6 +64,55 @@ func wear(character: PackedScene) -> void:
 	_model = next
 	_model.name = "Model"
 	add_child(_model)
+	if vehicle != null:
+		vehicle.seat_rider()
+
+
+func model() -> CharacterModel:
+	return _model
+
+
+## The nearest thing in the group "interactable" within reach, or what is being ridden.
+func _usable() -> Node3D:
+	if vehicle != null:
+		return vehicle
+	var best: Node3D = null
+	var nearest := REACH
+	for thing: Node3D in get_tree().get_nodes_in_group(&"interactable"):
+		var away := thing.global_position.distance_to(global_position)
+		if away < nearest:
+			nearest = away
+			best = thing
+	return best
+
+
+## What the screen should offer to do here. Empty when there is nothing.
+func prompt() -> String:
+	var thing := _usable()
+	return thing.call(&"prompt_for", self) if thing != null else ""
+
+
+func interact() -> void:
+	var thing := _usable()
+	if thing != null:
+		thing.call(&"interact", self)
+
+
+## The vehicle moves the character from here on, until [method end_ride].
+func begin_ride(what: Motorcycle) -> void:
+	vehicle = what
+	velocity = Vector3.ZERO
+	drive_input = Vector2.ZERO
+	wants_brake = false
+	($Collision as CollisionShape3D).disabled = true
+
+
+func end_ride() -> void:
+	var facing := _model.global_basis.get_euler().y
+	vehicle = null
+	velocity = Vector3.ZERO
+	_model.transform = Transform3D(Basis(Vector3.UP, facing), Vector3.ZERO)
+	($Collision as CollisionShape3D).disabled = false
 
 
 func request_jump() -> void:
@@ -62,12 +120,17 @@ func request_jump() -> void:
 
 
 func place_at(point: Vector3) -> void:
+	if vehicle != null:
+		vehicle.release_rider()
 	spawn_position = point
 	global_position = point
 	velocity = Vector3.ZERO
 
 
 func _physics_process(delta: float) -> void:
+	if vehicle != null:
+		_jump_requested_for = 0.0
+		return
 	var on_ground := is_on_floor()
 	_time_since_ground = 0.0 if on_ground else _time_since_ground + delta
 	if not on_ground:

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="Surroundings" format=3]
+
+[ext_resource type="Script" path="res://scripts/map_kit/surroundings.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+falling = 0.35
+clouds = 0.7
+birds = 0.4
+leaves = 0.0
+fireflies = 0.0
+air_color = Color(0.86, 0.62, 0.42, 1)
+air_color_share = 0.35
+mist = 1.0
