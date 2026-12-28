@@ -72,7 +72,9 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 ### 6. The next level of looks (chosen with the owner, one at a time)
 - [x] Materials: stone, rock, earth, turf, pebbles, bark
 - [x] Grass that belongs to the ground: soft turf without drawn blades, curved clumps in four kinds, no random brown patches (awaiting the owner's look)
-- [ ] Grass density: tufts per square metre instead of per map, dense near, thinning with distance, shrinking away along a noisy line into flat turf
+- [x] Grass density: `lushness` per map, three times as thick near the camera, thinning into flat turf by 70 m, grown in squares around the camera. On the owner's laptop the valley went from Low 273, Medium 123, High 86 to Low 279, Medium 116, High 79 (awaiting the owner's look)
+- [ ] The same thinning for bushes, ferns and flowers, gathered in thickets
+- [ ] For multiplayer: grass bends for one character only (`grass_press`). It needs a short list of the nearest feet
 - [ ] Parallax depth close up on pebbles, earth, rock and stone
 - [ ] More materials: wood planks, metal, cloth, bone. The undercity has its own scrap material that could move here
 - [ ] Ground that tells a story: worn paths, mud, earth under trees, stones around rocks

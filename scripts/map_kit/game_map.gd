@@ -18,8 +18,9 @@ extends Node3D
 @export_range(0, 6000) var far_tree_count: int = 2600
 ## More tufts look lusher but need a stronger graphics card.
 ## Lawn is short all over. Meadow mixes short, full, tall and dry grass. Wild is taller, Dry is thin and wiry.
-@export var grass_type: MapFoliage.Meadow = MapFoliage.Meadow.MEADOW
-@export_range(0, 150000, 1000) var grass_tufts: int = 80000
+@export var grass_type: MapGrass.Meadow = MapGrass.Meadow.MEADOW
+## How thick the grass is. 0 is none, 0.4 is sparse, 1 is a full meadow.
+@export_range(0.0, 2.0, 0.05) var lushness: float = 1.0
 @export_range(0, 400) var bush_count: int = 130
 ## Ferns, and as many broad-leaved plants.
 @export_range(0, 1000) var fern_count: int = 260

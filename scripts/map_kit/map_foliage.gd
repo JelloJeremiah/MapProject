@@ -1,20 +1,7 @@
 class_name MapFoliage
 extends Node3D
-## Grass, flowers, leafy trees, rocks and distant forest.
+## Leafy trees, rocks and distant forest.
 
-const PATCH: float = 20.0
-## What a map asks for, and the kinds of tuft it is made of.
-enum Meadow { MEADOW, LAWN, WILD, DRY }
-enum Grass { SHORT, FULL, TALL, WIRY }
-## Blades and seed stems in a tuft, blade height and half its width in metres, how much it droops and sways.
-const GRASS_SHAPES: Dictionary = {
-	Grass.SHORT: {blades = 11, stems = 0, low = 0.17, high = 0.32, half = 0.024, droop = 0.6, sway = 0.45},
-	Grass.FULL: {blades = 9, stems = 0, low = 0.34, high = 0.62, half = 0.029, droop = 0.7, sway = 1.0},
-	Grass.TALL: {blades = 7, stems = 2, low = 0.5, high = 0.82, half = 0.028, droop = 0.8, sway = 1.4},
-	Grass.WIRY: {blades = 10, stems = 1, low = 0.32, high = 0.6, half = 0.018, droop = 0.45, sway = 0.9},
-}
-## Grass patches farther than this many metres are drawn with one triangle per blade instead of three.
-const PLAIN_GRASS_FROM: float = 34.0
 ## The far forest is split into squares this wide, so what is out of sight costs nothing.
 const FOREST_PATCH: float = 130.0
 
@@ -22,7 +9,6 @@ const FOREST_PATCH: float = 130.0
 var trees: Array[Vector3] = []
 var rocks: Array[Vector3] = []
 
-var _patches: Array[MultiMeshInstance3D] = []
 var _terrain: MapLand
 var _map: GameMap
 var _random := RandomNumberGenerator.new()
@@ -32,162 +18,14 @@ func build(map: GameMap) -> void:
 	_terrain = map.terrain
 	_map = map
 	_random.seed = map.map_seed
-	add_to_group(&"foliage")
-	_grow_grass()
+	var grass := MapGrass.new()
+	grass.name = "Grass"
+	add_child(grass)
+	grass.build(map)
 	_random.seed = map.map_seed + 20 # So changes to the grass never move the trees.
 	_grow_trees()
 	_place_rocks()
 	_grow_far_forest()
-
-
-## Shows a share of the grass, from 0 to 1. Used by the graphics quality setting.
-func set_grass_amount(share: float) -> void:
-	for patch in _patches:
-		patch.multimesh.visible_instance_count = int(patch.multimesh.instance_count * share)
-
-
-func _grow_grass() -> void:
-	var look := PaintKit.material(PaintKit.GRASS, {&"translucency": 0.3, &"rim_amount": 0.0})
-	var spots: Dictionary[Vector3i, Array] = {} # Square of ground and kind of grass.
-	var area := _terrain.grass_area
-	var tries := 0
-	while tries < _map.grass_tufts:
-		# Grass grows in clumps that share their kind, height and shade, with loose tufts between.
-		var middle := Vector2(_random.randf_range(area.position.x, area.end.x), _random.randf_range(area.position.y, area.end.y))
-		var kind := _grass_kind(middle)
-		var height := _random.randf_range(0.8, 1.2)
-		var bright := _random.randf_range(0.88, 1.12)
-		var tufts := 1 if _random.randf() < 0.45 else _random.randi_range(4, 9)
-		for tuft in tufts:
-			tries += 1
-			var away := Vector2.from_angle(_random.randf() * TAU) * _random.randf() * (0.12 * tufts)
-			var spot := middle + away
-			if not _terrain.fits(spot, 0.99, 0.8, 2.6) or _terrain.is_bare(spot):
-				continue
-			var slope := _terrain.slope(spot)
-			var bare := _terrain.bareness(spot)
-			if slope.y < 0.75 or _random.randf() < bare:
-				continue
-			var bloom := _terrain.detail_noise(spot.x * 2.0 + 50.0, spot.y * 2.0) > 0.22 and _random.randf() < 0.13
-			# The middle of a clump stands tallest and the rest lean away from it.
-			var size := height * _random.randf_range(0.85, 1.1) * (1.0 - 0.25 * away.length()) * (1.0 - 0.5 * bare)
-			var facing := (-away.angle() if tufts > 1 else _random.randf() * TAU) + _random.randf_range(-0.7, 0.7)
-			var place := Transform3D(Basis(Vector3.UP, facing).scaled(Vector3.ONE * size), _terrain.ground(spot) + Vector3.DOWN * 0.03)
-			var color := _terrain.color_at(spot.x, spot.y, 0.0, slope.y, _map.colors)
-			if bloom:
-				color = _map.colors.flower_colors[_random.randi() % _map.colors.flower_colors.size()]
-			var custom := Color(slope.x, slope.z, bright * _random.randf_range(0.95, 1.05), 1.0 if bloom else GRASS_SHAPES[kind].sway)
-			var cell := Vector3i(floori(spot.x / PATCH), floori(spot.y / PATCH), -1 if bloom else int(kind))
-			spots.get_or_add(cell, []).append([place, color.srgb_to_linear(), custom])
-	var near: Dictionary[int, Mesh] = {-1: _flower_mesh()}
-	var far: Dictionary[int, Mesh] = {-1: null}
-	for kind: int in GRASS_SHAPES:
-		near[kind] = _tuft_mesh(GRASS_SHAPES[kind], true)
-		far[kind] = _tuft_mesh(GRASS_SHAPES[kind], false)
-	for cell in spots:
-		_add_patch(near[cell.z], look, spots[cell], 0.0, PLAIN_GRASS_FROM if far[cell.z] != null else 0.0)
-		if far[cell.z] != null:
-			_add_patch(far[cell.z], look, spots[cell], PLAIN_GRASS_FROM, 0.0)
-
-
-## Which grass grows here. Kinds change over tens of metres, with ragged borders.
-func _grass_kind(spot: Vector2) -> Grass:
-	if _map.grass_type == Meadow.LAWN:
-		return Grass.SHORT
-	var ragged := _random.randf_range(-0.12, 0.12)
-	var tall := _terrain.detail_noise(spot.x * 0.9 + 20.0, spot.y * 0.9 + 140.0) + ragged
-	var dry := _terrain.detail_noise(spot.x * 1.2, spot.y * 1.2 + 300.0) + ragged # The same noise that yellows the ground.
-	if dry > (-0.2 if _map.grass_type == Meadow.DRY else 0.2):
-		return Grass.WIRY
-	if tall > (0.02 if _map.grass_type == Meadow.WILD else 0.2):
-		return Grass.TALL
-	if tall < (-0.3 if _map.grass_type == Meadow.WILD else -0.08):
-		return Grass.SHORT
-	return Grass.FULL
-
-
-## `from` and `to` are how far away it is drawn. 0 means no limit.
-func _add_patch(mesh: Mesh, look: Material, plants: Array, from: float, to: float) -> void:
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_colors = true
-	multimesh.use_custom_data = true
-	multimesh.mesh = mesh
-	multimesh.instance_count = plants.size()
-	for index in plants.size():
-		multimesh.set_instance_transform(index, plants[index][0])
-		multimesh.set_instance_color(index, plants[index][1])
-		multimesh.set_instance_custom_data(index, plants[index][2])
-	var patch := MultiMeshInstance3D.new()
-	patch.multimesh = multimesh
-	patch.material_override = look
-	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	patch.extra_cull_margin = 1.0
-	patch.layers = WaterMirror.UNREFLECTED
-	patch.visibility_range_begin = from
-	patch.visibility_range_end = to
-	add_child(patch)
-	_patches.append(patch)
-
-
-## Tapering blades that fan out toward +X and droop. From afar each blade is a single triangle.
-func _tuft_mesh(shape: Dictionary, detailed: bool) -> ArrayMesh:
-	var random := RandomNumberGenerator.new()
-	random.seed = 7 # The near and far versions must have the same blades.
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var steps := PackedFloat32Array([0.0, 0.4, 0.75, 1.0] if detailed else [0.0, 1.0])
-	for blade: int in shape.blades + shape.stems:
-		var is_stem: bool = blade >= shape.blades
-		var way := Vector3.RIGHT.rotated(Vector3.UP, random.randf_range(-2.2, 2.2))
-		var side := way.rotated(Vector3.UP, PI * 0.5 + random.randf_range(-0.7, 0.7))
-		var root := way * random.randf_range(0.0, 0.13) + side * random.randf_range(-0.08, 0.08)
-		var tall := random.randf_range(shape.low, shape.high) * (1.25 if is_stem else 1.0)
-		var reach := tall * random.randf_range(0.4, 1.0) * (float(shape.droop) * (0.5 if is_stem else 1.0))
-		var half: float = shape.half * (0.4 if is_stem else 1.0) * (1.0 if detailed else 1.3)
-		var left := PackedVector3Array()
-		var right := PackedVector3Array()
-		for step in steps:
-			var along := root + way * reach * step * step + Vector3.UP * tall * (step - 0.35 * float(shape.droop) * step * step)
-			var width := half * (1.0 - pow(step, 1.8))
-			left.append(along - side * width)
-			right.append(along + side * width)
-		for part in steps.size() - 1:
-			var corners: Array = [[left[part], steps[part]], [right[part], steps[part]], [right[part + 1], steps[part + 1]]]
-			if part < steps.size() - 2:
-				corners += [[left[part], steps[part]], [right[part + 1], steps[part + 1]], [left[part + 1], steps[part + 1]]]
-			for corner: Array in corners:
-				tool.set_uv(Vector2(0.5, corner[1]))
-				tool.add_vertex(corner[0])
-		if is_stem:
-			# A slim seed head, crossed so it shows from every side.
-			var tip := left[left.size() - 1]
-			for across: Vector3 in [side, way]:
-				for corner: Vector3 in [tip + Vector3.DOWN * 0.13, tip + across * 0.018, tip + Vector3.UP * 0.06, tip + Vector3.DOWN * 0.13, tip + Vector3.UP * 0.06, tip - across * 0.018]:
-					tool.set_uv(Vector2(1.0, 1.0))
-					tool.add_vertex(corner)
-	tool.generate_normals()
-	return tool.commit()
-
-
-## Three small blossoms that stand among the grass.
-func _flower_mesh() -> ArrayMesh:
-	var random := RandomNumberGenerator.new()
-	random.seed = 7
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for blossom in 3:
-		var outward := Vector3.RIGHT.rotated(Vector3.UP, blossom * TAU / 3.0 + random.randf())
-		var tip := outward * random.randf_range(0.08, 0.4) + Vector3.UP * random.randf_range(0.28, 0.5)
-		for petal in 5:
-			var spin := petal * TAU / 5.0
-			var reach := Vector3(cos(spin), 0.35, sin(spin)) * 0.075
-			var width := Vector3(-sin(spin), 0.0, cos(spin)) * 0.035
-			for point: Vector3 in [tip, tip + reach + width, tip + reach - width]:
-				tool.set_uv(Vector2(0.5, 1.0))
-				tool.add_vertex(point)
-	tool.generate_normals()
-	return tool.commit()
 
 
 func _grow_trees() -> void:

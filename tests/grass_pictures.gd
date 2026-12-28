@@ -44,7 +44,7 @@ func _run() -> void:
 ## Flower patches are the ones whose mesh has only petals, 45 points.
 func _flower_near(foliage: Node, place: Vector3) -> Vector3:
 	var best := Vector3.INF
-	for patch: MultiMeshInstance3D in foliage.get("_patches"):
+	for patch: MultiMeshInstance3D in foliage.get_node("Grass").get_children():
 		if (patch.multimesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() != 45:
 			continue
 		for index in patch.multimesh.instance_count:

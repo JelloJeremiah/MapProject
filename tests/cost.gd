@@ -137,7 +137,9 @@ func _switch(effect: StringName, on: bool) -> void:
 				elif node is MapFoliage:
 					for child in node.get_children():
 						var kind := &"trees"
-						if child is MultiMeshInstance3D:
-							kind = &"grass" if (child as MultiMeshInstance3D).layers == WaterMirror.UNREFLECTED else &"far_forest"
+						if child is MapGrass:
+							kind = &"grass"
+						elif child is MultiMeshInstance3D:
+							kind = &"far_forest"
 						if kind == effect:
 							(child as Node3D).visible = on

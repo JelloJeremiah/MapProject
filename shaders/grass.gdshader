@@ -3,6 +3,7 @@ render_mode cull_disabled, world_vertex_coords;
 // Grass and flowers: sways in gusts and bends away from the character's feet.
 // Blades start in the exact color and light of the ground they stand on, and brighten toward the tip.
 // COLOR is that ground color. INSTANCE_CUSTOM: ground slope x and z, how bright the tips are, how far wind bends it.
+// COLOR.a is the tuft's place in line, 0 to 1. The last in line shrink away first in the distance.
 // UV.y runs from root to tip. UV.x is 1 on seed heads.
 // ROUGHNESS 0 tells the outline pass to leave these alone.
 
@@ -12,6 +13,8 @@ render_mode cull_disabled, world_vertex_coords;
 global uniform float wind_strength;
 global uniform vec4 grass_press; // Where feet last touched the ground, and how hard they press.
 
+uniform float reach = 70.0; // Metres to where the last grass stands.
+uniform float share = 1.0; // Less on lower graphics quality.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
 varying vec3 world_position;
@@ -19,8 +22,21 @@ varying float gust;
 varying vec3 ground_normal;
 varying float brightness;
 
+// The share of tufts still standing this far away. The same sum as `_standing` in map_grass.gd.
+float standing(float away) {
+	float left = mix(1.0, 0.36, smoothstep(14.0, 26.0, away));
+	left = mix(left, 0.13, smoothstep(28.0, 52.0, away));
+	return left * (1.0 - smoothstep(reach * 0.7, reach, away));
+}
+
 void vertex() {
 	float tip = UV.y * UV.y;
+	// Far off, tufts shrink into the ground one by one along a ragged line, and those left grow wider to fill the gaps.
+	vec3 stem = MODEL_MATRIX[3].xyz;
+	float ragged = clamp((textureLod(noise, stem.xz * 0.03, 0.0).r - 0.5) * 14.0, -5.0, 5.0);
+	float left = standing(max(distance(stem, CAMERA_POSITION_WORLD) + ragged, 0.0));
+	float grown = smoothstep(0.0, 0.08, left * share * 1.08 - COLOR.a);
+	VERTEX = stem + (VERTEX - stem) * grown * vec2(min(inversesqrt(max(left, 0.1)), 2.2), 1.0).xyx;
 	vec2 ground = VERTEX.xz;
 	gust = textureLod(noise, ground * 0.012 - vec2(TIME * 0.035, TIME * -0.05), 0.0).r;
 	float flutter = sin(TIME * 3.0 + ground.x * 1.3 + ground.y * 1.7) * 0.05;

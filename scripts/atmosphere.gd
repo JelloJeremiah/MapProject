@@ -248,6 +248,7 @@ func set_quality(level: Quality) -> void:
 	_finish.set_shader_parameter(&"ray_steps", [10, 20, 32][level])
 	_motes.amount_ratio = [0.3, 0.7, 1.0][level]
 	get_tree().call_group(&"foliage", &"set_grass_amount", [0.25, 0.6, 1.0][level])
+	get_tree().call_group(&"grass", &"set_quality", level)
 	get_tree().call_group(&"map_lights", &"set_shadow_count", [0, 2, 4][level])
 	apply()
 

@@ -74,7 +74,7 @@ The ground mixes materials by itself: bare earth wherever `keep_bare` is used, m
 - `ground_surface`: what open ground is made of. Leave out for turf. Use 2 (earth) for caves and towns, 0 for bare rock, 4 for pebbles. `earth_color` in the colors file tints the bare patches.
 
 - `surroundings`: leave out for open sky, or use `res://surroundings/sheltered.tres` (deep woods, roofed ruins) or `underground.tres`. Copy one into the map's folder to change its values.
-- `map_seed` rearranges everything. `grass_type`: leave out for a mixed meadow, 1 for a short lawn, 2 for wild and tall, 3 for dry and wiry. `grass_tufts`: about 4 to 5 per square metre of meadow, at most 80000.
+- `map_seed` rearranges everything. `grass_type`: leave out for a mixed meadow, 1 for a short lawn, 2 for wild and tall, 3 for dry and wiry. `lushness`: how thick the grass is, 0 for none, 0.4 for sparse, 1 for a full meadow. The size of the map does not matter.
 - Counts for trees, rocks, bushes, ferns, flowers, mushrooms, logs and stalactites. Zero is fine.
 - `cliff_ruggedness`, `moss_amount`, `hanging_plants`, `river_murk`, `river_ripples`.
 
