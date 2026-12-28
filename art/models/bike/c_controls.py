@@ -29,7 +29,7 @@ for s in (-1, 1):
     a = math.radians(230 if s < 0 else 215); cyl("F_g_needle", c + q @ V((-.006 * math.cos(a), -.006 * math.sin(a), .0066)), c + q @ V((.027 * math.cos(a), .027 * math.sin(a), .0066)), .0011, "red", r2=.0004, sides=8, bevel=0); cyl("F_g_boss", c + tilt * .004, c + tilt * .0085, .004, "black", sides=24)
     lathe("F_g_glass", [(.0345, .0095), (.02, .0115), (.0003, .012)], c, tilt, "clear", 64, caps=False); pipe("F_g_stay", [c - tilt * .045, c - tilt * .062, fork(.65, s * .046, .0)], .005, "frame", .01, 14)
 # ---------- handlebar
-c = fork(.678, 0, -.028); bar = lambda s: [c, c + V((s * .055, 0, 0)), c + V((s * .15, -.018, .098)), c + V((s * .235, -.045, .112)), c + V((s * .395, -.155, .098))]
+c = fork(.678, 0, -.028); bar = lambda s: [c, c + V((s * .055, 0, 0)), c + V((s * .145, -.012, .175)), c + V((s * .235, -.045, .195)), c + V((s * .395, -.155, .178))]
 P = smooth_path([p for p in reversed(bar(-1))] + bar(1)[1:], .05, 12); sweep("F_bar", P, .0111, "chrome", 28)
 for s in (-1, 1):
     box("F_bar_clamp", c + V((s * .036, 0, -.006)), (.024, .034, .036), "alloy", .006); 
@@ -41,11 +41,11 @@ for s in (-1, 1):
     cyl("F_ctl_perch", k - d * .013, k + d * .013, .0165, "alloy", sides=40, bevel=.002); pv = k + f * .03; cyl("F_ctl_block", k + f * .008, pv + f * .006, .0085, "alloy", sides=24); cyl("F_ctl_pivot", pv + V((0, 0, -.0095)), pv + V((0, 0, .0095)), .007, "steel", sides=24)
     sweep("F_ctl_lever", curve_path([pv, pv + d * .035 + f * .016, pv + d * .09 + f * .017, pv + d * .15 + f * .012, pv + d * .168 + f * .012]), lambda t: .0048 + .0012 * math.sin(t * pi), "alloy", 18); bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=.0085, location=pv + d * .172 + f * .012); o = bpy.context.object; o.name = "F_ctl_ball"; [cc.objects.unlink(o) for cc in list(o.users_collection)]; coll().objects.link(o); o.data.materials.append(mat("alloy")); o.data.shade_smooth()
     lathe("F_ctl_ferrule", [(.0055, 0), (.0055, .014), (.0036, .02)], pv - d * .008, -d, "brass", 20)
-    mid = c + V((s * .15, .055, .07))
+    mid = c + V((s * .15, .06, .12))
     if s > 0: cable("F_ctl_cable", [pv - d * .024, mid + V((.03, .03, .03)), fork(.62, .055, .055), fork(.40, .066, .03), fork(.2, .07, -.045), (.079, FA.y - .056, FA.z + .1)], .0036)
     else: cable("F_ctl_cable2", [pv - d * .024, mid + V((-.03, .03, .03)), fork(.62, -.05, .03), (-.045, .31, .73), (-.05, .24, .55), (-.07, .02, .47), (-.06, -.09, .43)], .0036)
-cable("F_ctl_throttle", [bar(1)[4] - (bar(1)[4] - bar(1)[3]).normalized() * .15 + V((0, 0, -.015)), c + V((.18, .0, .045)), c + V((.07, .03, -.02)), (.04, .33, .86), (.03, .22, .782)], .003)
-cable("F_ctl_speedo", [fork(.688, .046, .048) - tilt * .052, fork(.55, .055, .03), fork(.36, .062, -.02), fork(.12, .066, -.03), FA + V((.055, -.03, .04))], .0038); cable("F_ctl_loom", [H + V((0, -.10, -.02)), fork(.5, .02, .0), (0, .33, .78), (0, .24, .79)], .006)
+cable("F_ctl_throttle", [bar(1)[4] - (bar(1)[4] - bar(1)[3]).normalized() * .15 + V((0, 0, -.015)), c + V((.17, .02, .10)), c + V((.07, .04, -.01)), (.04, .33, .82), (.03, .22, .735)], .003)
+cable("F_ctl_speedo", [fork(.688, .046, .048) - tilt * .052, fork(.55, .055, .03), fork(.36, .062, -.02), fork(.12, .066, -.03), FA + V((.055, -.03, .04))], .0038); cable("F_ctl_loom", [H + V((0, -.10, -.02)), fork(.5, .02, .0), (0, .33, .755), (0, .24, .745)], .006)
 # one round mirror on the left
 m0 = bar(-1)[3] + (bar(-1)[4] - bar(-1)[3]) * .12; mc = m0 + V((-.055, .055, .165)); sweep("F_mirror_stem", curve_path([m0, m0 + V((-.004, .018, .05)), m0 + V((-.03, .045, .12)), mc]), .0042, "chrome", 14)
 md = V((.12, -1, .06)).normalized(); lathe("F_mirror_back", [(0, -.022), (.02, -.0195), (.04, -.011), (.05, 0), (.0515, .003), (.049, .005)], mc, md, "chrome", 72); lathe("F_mirror_glass", [(.0495, .003), (0, .0035)], mc, md, "mirror", 64)
@@ -66,7 +66,7 @@ p = A(159, .422); q = Matrix.Rotation(-math.radians(21), 3, "X"); box("tail_plat
 for s in (-1, 1): bolt("tail_bolt", p + q @ V((s * .06, -.0015, .04)), q @ V((0, -1, 0)), .004)
 pipe("rail_grab", [(-.1, -.60, .80), (-.128, -.68, .81), (-.125, -.825, .875), (.125, -.825, .875), (.128, -.68, .81), (.1, -.60, .80)], .0072, "chrome", .055, 24)
 for s in (-1, 1):
-    pipe("guard_stay", [(s * .12, RA.y - .01, RA.z + .01), (s * .125, RA.y - .15, RA.z + .20), (s * .079, *A(140, .354).yz)], .0055, "frame", .05, 16); pipe("guard_stay2", [(s * .1, -.72, .795), (s * .045, *A(97, .376).yz)], .007, "frame", .02, 16)
+    pipe("guard_stay", [(s * .12, RA.y - .01, RA.z + .01), (s * .125, RA.y - .15, RA.z + .20), (s * .079, *A(140, .354).yz)], .0055, "frame", .05, 16); pipe("guard_stay2", [(s * .1, -.72, .745), (s * .045, *A(97, .376).yz)], .007, "frame", .02, 16)
 # ---------- a leather saddlebag, strapped to the left
 def bag(name, st, m, **k): return body(name, st, m, **k)
 o = bag("bag_body", [(-.545, .02, .655, .52), (-.552, .038, .685, .475), (-.58, .047, .70, .455), (-.68, .052, .702, .45), (-.78, .048, .70, .455), (-.808, .038, .685, .475), (-.816, .02, .655, .52)], "leather", n=90, sides=80, square=4.2, pinch=.1); o.location.x = -.215
@@ -74,6 +74,7 @@ o = bag("bag_flap", [(-.540, .024, .712, .60), (-.548, .044, .722, .565), (-.58,
 for y in (-.615, -.745):
     sweep("bag_strap", [V(p) for p in smooth_path([(-.16, y, .60), (-.165, y, .735), (-.268, y, .738), (-.279, y, .64), (-.272, y, .50)], .02)], .011, "strap", 20, .22); box("bag_buckle", (-.2835, y, .585), (.004, .032, .026), "brass", .0015); box("bag_buckle_in", (-.2855, y, .585), (.004, .021, .015), "strap", .001)
     pipe("bag_hanger", [(-.1, y, .80), (-.15, y, .79), (-.162, y, .70)], .009, "strap", .03, 14)
+shift(("tank", "seat", "side_", "oil_cap", "coil", "rail_", "bag_"), -LOW, ("seat_rail", "seat_post"))
 result["objects"] = len(coll().objects); dg = bpy.context.evaluated_depsgraph_get(); n = 0
 for o in coll().objects:
     if o.type == "MESH": e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); n += len(me.loop_triangles); e.to_mesh_clear()

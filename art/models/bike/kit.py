@@ -10,6 +10,14 @@ def mat(name):
     return m
 
 
+LOW = .05   # how far the tank, seat and side panels sit below where they are first drawn
+
+
+def shift(names, dz, skip=()):
+    for o in coll().objects:
+        if o.name.startswith(names) and not o.name.startswith(skip or ("~",)): o.data.transform(Matrix.Translation((0, 0, dz)))
+
+
 def coll(name="Bike"):
     c = bpy.data.collections.get(name)
     if not c: c = bpy.data.collections.new(name); bpy.context.scene.collection.children.link(c)

@@ -27,8 +27,8 @@ lathe("E_clutch_dome", [(.066, 0), (.062, .007), (.045, .012), (.02, .0145), (0,
 screws(p, -.110, 11, -1, .015); cyl("E_filler", (-.13, -.045, .372), (-.139, -.045, .372), .012, "brass", sides=6)
 # ---------- twin cylinders, black iron below and alloy head above
 fin("E_base", (0, CY), .098, .074, .02, .448, .458, "black", .0015)
-for s in (-1, 1): cyl("E_barrel", (s * .049, CY, .45), (s * .049, CY, .60), .047, "black", sides=64)
-for i in range(11): z = .467 + i * .0118; fin("E_fin", (0, CY), .112 + (.003 if i > 2 else 0), .087, .036, z, z + .0026, "black", .0007)
+for s in (-1, 1): cyl("E_barrel", (s * .049, CY, .45), (s * .049, CY, .553), .047, "black", sides=64)
+for i in range(7): z = .467 + i * .0118; fin("E_fin", (0, CY), .112 + (.003 if i > 2 else 0), .087, .036, z, z + .0026, "black", .0007)
 fin("E_gasket", (0, CY), .1, .078, .03, .5985, .601, "brass", .0003); fin("E_head_core", (0, CY), .088, .066, .028, .60, .672, "alloy", .004)
 for i in range(6): z = .604 + i * .0112; fin("E_head_fin", (0, CY), .113 - .0025 * max(0, i - 2), .088 - .002 * max(0, i - 2), .034, z, z + .003, "alloy", .0008)
 for s in (-1, 1):   # the two rocker boxes run across, with finned caps
@@ -36,7 +36,7 @@ for s in (-1, 1):   # the two rocker boxes run across, with finned caps
     fin("E_rocker_foot", (0, y), .09, .02, .008, .665, .69, "alloy", .002)
     for u in (-1, 1): cyl("E_rocker_cap", (u * .049, y, .705), (u * .049, y, .719), .0165, "chrome", sides=6, bevel=.002); cyl("E_rocker_nut", (u * .101, y, .69), (u * .107, y, .69), .009, "steel", sides=6)
     pipe("E_oil_feed", [(s * .02 - .02, y, .712), (0, y, .722), (.0, CY, .73)], .0025, "brass", .008, 10)
-    lathe("E_pushrod_tube", [(.0135, 0), (.0135, .012), (.0105, .016), (.0105, .185), (.013, .189), (.013, .202)], (0, CY + s * .098, .452), (0, 0, 1), "chrome", 40)
+    lathe("E_pushrod_tube", [(.0135, 0), (.0135, .012), (.0105, .016), (.0105, .138), (.013, .142), (.013, .155)], (0, CY + s * .098, .452), (0, 0, 1), "chrome", 40)
     for u in (-1, 1): cyl("E_stud", (u * .088, CY + s * .055, .672), (u * .088, CY + s * .055, .686), .007, "steel", sides=6)
     # spark plugs with caps and leads
     a = V((s * .092, CY, .648)); d = V((s * .8, .1, .6)).normalized(); cyl("E_plug", a, a + d * .03, .0055, "cream", sides=20); cyl("E_plug_cap", a + d * .022, a + d * .055, .0095, "rubber", r2=.0075, sides=24)
@@ -57,12 +57,14 @@ grow = Matrix.Translation((0, .085, .21)) @ Matrix.Diagonal((1.06, 1.1, 1.1, 1))
 def enlarge(names):
     for o in coll().objects:
         if o.name.startswith(names): o.data.transform(grow)
+for o in coll().objects:   # short cylinders: the head and everything on it comes down to meet them
+    if o.name.startswith("carb") or o.name.startswith("E_") and min(v.co.z for v in o.data.vertices) > .595: o.data.transform(Matrix.Translation((0, 0, -.0472)))
 enlarge(("E_", "carb"))
 # ---------- exhausts, one each side
 for s in (-1, 1):
-    a = grow @ V((s * .052, .15, .628)); lathe("X_collar", [(.022, 0), (.03, .002), (.03, .016), (.0225, .018)], a + V((0, .012, 0)), (s * .25, 1, 0), "alloy", 48, .001)
+    a = grow @ V((s * .052, .15, .5808)); lathe("X_collar", [(.022, 0), (.03, .002), (.03, .016), (.0225, .018)], a + V((0, .012, 0)), (s * .25, 1, 0), "alloy", 48, .001)
     for i in range(4): lathe("X_collar_fin", [(.028, 0), (.034, .0008), (.034, .0022), (.028, .003)], a + V((s * .0037 * i / 3, .014 + i * .0042, 0)), (s * .25, 1, 0), "alloy", 48)
-    pipe("X_header", [a, (s * .076, .232, .67), (s * .140, .232, .47), (s * .155, .212, .222), (s * .160, .06, .198), (s * .183, -.18, .205), (s * .187, -.27, .211)], .0198, "exhaust", .085, 40)
+    pipe("X_header", [a, (s * .076, .232, .618), (s * .140, .232, .44), (s * .155, .212, .222), (s * .160, .06, .198), (s * .183, -.18, .205), (s * .187, -.27, .211)], .0198, "exhaust", .085, 40)
     M = V((s * .186, -.24, .209)); d = V((s * .012, -.52, .035)).normalized()
     lathe("X_muffler", [(.0205, 0), (.0225, .002), (.0225, .03), (.03, .06), (.0385, .10), (.041, .14), (.041, .36), (.038, .40), (.028, .445), (.022, .455), (.022, .52), (.0195, .5205), (.0195, .44)], M, d, "exhaust", 72); lathe("X_inside", [(.0194, .46), (0, .461)], M, d, "black", 32)
     lathe("X_clamp", [(.0235, .006), (.0255, .007), (.0255, .02), (.0235, .021)], M, d, "steel", 48); cyl("X_clamp_bolt", M + d * .013 + V((-.012, 0, -.03)), M + d * .013 + V((.014, 0, -.03)), .004, "steel", sides=12)
@@ -72,7 +74,7 @@ sp = even(rounded([(-.218, .752), (-.525, .764), (-.505, .655), (-.445, .53), (-
 for s in (-1, 1):
     cover("side_panel", sp, s * .062, [(0, .004), (.004, 0), (.046, 0), (.058, .004), (.065, .012), (.0665, .018)], "cream", s); bolt("side_bolt", (s * .131, -.255, .71), (s, 0, 0), .0075, "chrome"); bolt("side_bolt2", (s * .131, -.44, .60), (s, 0, 0), .0075, "chrome")
 cyl("oil_cap", (.09, -.30, .752), (.10, -.30, .782), .019, "chrome", sides=40, bevel=.003)
-for i in (0, 1): cable("oil_line", [(.085, -.29 - i * .03, .49), (.075, -.27 - i * .03, .44), (.06, -.225 - i * .01, .40 - i * .03), (.05, -.18, .37 - i * .04)], .0055)
+for i in (0, 1): cable("oil_line", [(.085, -.29 - i * .03, .447), (.075, -.27 - i * .03, .42), (.06, -.225 - i * .01, .40 - i * .03), (.05, -.18, .37 - i * .04)], .0055)
 for i in range(5): outline("side_louvre", [(-.31 - i * .024, .60), (-.318 - i * .024, .60), (-.325 - i * .024, .685), (-.317 - i * .024, .685)], -.1295, -.1335, "black", .0008, 2, .003)
 # ---------- final chain
 P1, r1, P2, r2, XC = V((-.0845, -.125, .335)), .040, V((-.0845, RA.y, RA.z)), .1115, -.0845
