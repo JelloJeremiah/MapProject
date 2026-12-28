@@ -1,0 +1,3 @@
+paths.json
+__pycache__/
+*.py.json

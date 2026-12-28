@@ -1,0 +1,85 @@
+---
+name: new-character
+description: Turn a picture of a character into a playable 3D character in 3D Tabletop, in the watercolor-and-pencil look. Use whenever someone gives character art, a faceclaim or a posed full-body picture and wants them in the game, asks for a new character or NPC, or wants one of these characters fixed or changed.
+---
+
+# Make a character
+
+From one posed picture to someone walking around in the game. The person does one thing: takes the picture to an image AI and brings back a four-sided drawing. You do the rest with `tools/character_kit/`.
+
+`<kit>` below is `<python> tools/character_kit/make.py`. On the project owner's computer `<python>` is `D:/ComfyUI-3D/ComfyUI_windows_portable/python_embeded/python.exe -I`. Elsewhere it is any Python 3 with OpenCV and NumPy. Run `<kit> check` first. If something is missing, follow `tools/character_kit/SETUP.md`, and ask before downloading anything.
+
+Characters can be private. Never commit, push or upload someone's character, or put them in an outside service, unless that person says so.
+
+## 1. The four-sided drawing
+
+A posed picture cannot be sculpted: crossed arms and foreshortening come out fused. If the person already has a four-sided sheet (front, right side, back, left side, arms out), skip to step 2.
+
+Give them this to paste into Gemini (Nano Banana) or a similar image AI, along with their picture. Fill in the brackets from the picture yourself, naming the things that must survive: hair color and shape, eye color, eyepatch, scars, clothing, colors.
+
+> Turn this character into a character turnaround sheet for 3D modeling. Show the same character four times in one wide image, full body, evenly spaced and not touching: front view, right side view, back view, left side view.
+> Pose: standing straight, legs slightly apart, arms held out and down at 45 degrees away from the body, hands open with fingers spread, empty hands, neutral face with a closed mouth, looking straight ahead.
+> Style: clean anime watercolor with thin ink lines, soft even light, no cast shadows, adult proportions.
+> All four views must match exactly: same height, same coat length, same hair, and anything on one side of the body stays on that side.
+> Keep: [hair, eyes, face details, outfit, colors].
+> Background: one flat pale gray color with nothing else in the picture: no text, lines, props or floor.
+
+Check the sheet before going on, and ask for another try if: a figure touches another or the page edge, arms touch the body, the hands are fists, feet are cut off, or something is held. If back and front disagree (coat length, side of a scarf), it is usable, but see `paint` below.
+
+Leave out weapons, bags on long straps, wings and pets. They need modeling of their own.
+
+## 2. Cut and sculpt
+
+1. `<kit> start <name> <drawing>`. Names look like `old_tom`. Open `art/characters/<name>/work/check_cut.jpg`: four clean figures on purple.
+2. `<kit> sculpt <name>` takes 2 to 4 minutes, so run it in the background. It needs an NVIDIA card. Without one, send the `front.png` from the work folder to a friend who has the kit (with the person's permission), and put the `sculpt.glb` they send back in `art/characters/<name>/`.
+3. `<kit> measure <name>` guesses the joints and writes `character.json`. Open `check_body.jpg` and `check_head.jpg` in the work folder. If the sculpt itself is bad (missing hand, flat back, melted legs), run `sculpt` again with another seed, such as `<kit> sculpt <name> 7`, then delete `character.json` and measure again. Trying three seeds is normal.
+
+## 3. Correct the measurements
+
+Read positions off the rulers and edit `art/characters/<name>/character.json`. The figure is about 1 tall: feet at -0.5, top of the head near 0.49. x is the character's own left, y points backward (the face is at negative y), z is up. In the back picture, x runs the other way.
+
+| Setting | How to set it |
+|---|---|
+| `height` | In metres, hair included. Adults 1.65 to 1.90 |
+| `joints` | Red dots should sit in the middle of the limb, at the real joint. `shoulder` belongs inside the shoulder, often higher than guessed. Only the left side is listed |
+| `face.eye_z`, `chin_z` | Height of the iris and the underside of the chin. The two that matter most |
+| `face.half_width` | From the middle to the outside of the ear, at eye height |
+| `face.front_y` | From the side picture: the skin between the eyes, not the nose or fringe |
+| `face.mature` | 1 for adults, 0 for a rounder, younger face |
+| `face.lids` | How far the eyelids hang: 0 wide awake, 0.2 calm, 0.35 weary |
+| `face.head_scale` | 0.95 makes a big anime head smaller |
+| `face.eyepatch` | `"left"` or `"right"`, the character's own side. `null` for none |
+| `face.look` | Resting expression, such as `{"Fcl_BRW_Angry": 0.3, "Fcl_MTH_Down": 0.2}` |
+| `colours` | `skin`, `hair`, `iris`, `brow`, `eyepatch` as they are in the drawing, 0 to 255. Add `sculpt_skin` (beside `colours`, not in it): the sculpt's own cheek color, usually darker |
+| `neck_from` | Where the neck goes into the clothes |
+| `cut`, `keep` | Boxes `[x0, x1, y0, y1, z0, z1]` of sculpt to remove, or to protect near the face. Use `cut` for stray lumps and sculpted eyepatches or glasses |
+| `skirt` | For a coat, dress or robe that hangs below the hips: `{"top_z": waist, "hem_z": hem, "open_front": true}`. `null` for trousers, tunics and short jackets |
+| `tails` | Hanging things that should swing: `{"name": "scarf", "bone": "spine_03", "radius": 0.06, "colour": [r, g, b], "points": [[x, y, z], ...]}`. 4 or 5 points from where it is attached down to its end. Long hair and ponytails: `"bone": "Head"`. Capes: a wide radius. `colour` is as sculpted, and helps when it lies against other cloth. Give each its own name, without numbers |
+| `paint` | How much of the drawing is laid over the `front` and `back`, 0 to 1. `mirror_back` if the back view is mirrored. `skip_back` and `skip_front`: boxes `[x0, x1, z0, z1]` where the drawing does not match the shape |
+
+`<kit> look <name>` draws the rulers again with your numbers, including the tails and skirt.
+
+## 4. Face, then everything
+
+1. `<kit> head <name>` takes about 15 seconds. Open `check_face.jpg`. Repeat until the face sits right:
+   - Sculpted skin or eyes showing through: correct `sculpt_skin`, `front_y` a little more negative, or a `cut` box.
+   - Hair or a hat missing: correct `colours.hair`, or a `keep` box.
+   - Chin or ears off: `chin_z`, `half_width`.
+2. `<kit> build <name>` takes about a minute and puts them in `characters/<name>/`. Read what it prints: whether the fingers were found, and the size of each tail. A tail with only a few points means its line or color is off.
+3. `<godot> --path . -s res://tests/character_sheet.gd -- "Old Tom"` (the name as the menu shows it), then open `test_output/small/character_old_tom.jpg`: face, hand, front, back, walking, running.
+   - Spikes or tears that move: a joint or a tail is off. Torn at the coat: `skirt`, or its `legs_half_width` (two numbers: at the hips, at the hem).
+   - Hands like mitts: the fingers were fused. Another seed often helps.
+   - Doubled or shifted details: a `skip` box.
+   - Specks of another color at the edge of thin cloth: the layers cross. A small `cut` box around the hidden inner layer clears them.
+   - Everyone looks too stern: `face.look` with `{"Fcl_BRW_Sorrow": 0.5}` or `{"Fcl_BRW_Fun": 0.4}`.
+4. `<godot> --headless --path . --fixed-fps 60 --quit-after 40000 -s res://tests/smoke_test.gd -- characters` must pass.
+
+Two or three rounds are normal. The kit has been proven on two men, one with short hair, a long coat and a scarf, one in a hood, tunic and boots. Women, long hair, dresses and heavy armor should work but are untested: expect more rounds, and improve the kit rather than patching one character. Compare with the drawing each time, face first: that is what people look at.
+
+## 5. Hand over
+
+Tell the person: open the project in Godot, press F5, press Tab, and click the name under Character. Say honestly what is still rough.
+
+Matters of taste are on the character's scene, `characters/<name>/<name>.tscn`, in the Inspector: `brightness`, `pencil`, `coat_stiffness`, `tail_stiffness`, `open_hands`, blinking and smirking. The scene is only made once, so building again keeps them.
+
+To share a character, copy the folder `characters/<name>/` into the other person's copy of the project. `art/characters/<name>/` is only needed to change them later.

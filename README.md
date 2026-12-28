@@ -22,6 +22,16 @@ Open this folder in [Claude Code](https://claude.com/claude-code) and describe a
 
 Claude follows the guide in `.claude/skills/new-map/SKILL.md`: it copies a small map, reshapes it, checks that nobody can fall out, looks at pictures of it and improves it. Then press **F5**, press **Tab** and click your map's name.
 
+## Make a character
+
+1. Give Claude Code a full-body picture of your character and say "make this character".
+2. Claude gives you words to paste into Gemini (or another image AI) together with your picture. It draws the character from four sides. Save that drawing and hand it to Claude.
+3. Claude sculpts, paints and rigs them, checks them in the game, and tells you when to look. Press **F5**, press **Tab** and click their name under **Character**.
+
+This needs some free programs once: see `tools/character_kit/SETUP.md`. The sculpting step also needs an NVIDIA graphics card with 8 GB. If you do not have one, a friend who does can run that step for you.
+
+To share a character, copy their folder from `characters/` into someone else's copy of the project.
+
 ## Share a map
 
 A map is one folder in `maps/`. Copy that folder into someone else's copy of the project, and it appears in their Tab menu.
@@ -32,6 +42,7 @@ A map contains code that runs on your computer, so only add maps from people you
 
 - `maps/`: each map. `moor`, `sunken_grove` and `cave` are the simple examples.
 - `scripts/map_kit/`: what builds every map.
+- `characters/`: everyone you can play as. `tools/character_kit/`: what builds them.
 - `moods/`, `weather/`, `surroundings/`: light, sky and air.
 - `CLAUDE.md`: how the project works. `ROADMAP.md`: what comes next. `SPEC.md`: the whole vision.
 - `ASSETS.md`: where models and textures come from. All are CC0, free for any use.

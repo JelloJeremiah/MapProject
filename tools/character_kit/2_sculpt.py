@@ -1,6 +1,6 @@
-"""Turns a picture into a 3D model with TRELLIS.2 in ComfyUI (D:/ComfyUI-3D, started on port 8199).
+"""Turns a picture into a 3D model with TRELLIS.2 in ComfyUI, running on port 8199. make.py does all this.
 The picture goes in ComfyUI's input folder: the character on plain black, whole, with no straight cut edges.
-Usage: job.py workflow.json <picture> <name> <detail 1024> <triangles> <texture size> <seed>"""
+Usage: 2_sculpt.py workflow.json <picture> <name> <detail 1024> <triangles> <texture size> <seed>"""
 import json,sys,time,urllib.request as u
 tpl,image,tag,res,tris,tex,seed=sys.argv[1:8]; H='http://127.0.0.1:8199'
 d=json.load(open(tpl,encoding='utf8')); N={n['id']:n for n in d['nodes']}; L={l[0]:l for l in d['links']}

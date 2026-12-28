@@ -17,6 +17,9 @@ The owner wants work that serves every map, not only the valley, in the order gi
 ## Making a map
 Use the `new-map` skill (`.claude/skills/new-map/SKILL.md`). It covers the whole job and touches only `maps/<name>/`. Other people use this project with their own Claude Code to make maps, so keep that guide, `README.md`, `tools/new_map.gd` and `tests/map_check.gd` correct whenever the kit changes. The notes about "the owner" below describe the project's owner, who may not be the person asking.
 
+## Making a character
+Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any character art. `tools/character_kit/make.py` does the work, and `scripts/ink_character.gd` runs the result in the game. Others use it too, so keep the skill, `SETUP.md` and `README.md` correct when the kit changes. Keep names of private characters out of all of them.
+
 ## The map kit
 - `scripts/map_kit/` builds any map. A map is a folder with a `GameMap` (settings, landmarks) and a `MapLand` (the shape of the land). `maps/moor` (open sky), `sunken_grove` (sheltered) and `cave` (underground) are small examples to copy.
 - `MapLand` answers the questions everything else asks: `height_at`, `edge_distance`, `from_drop`, `wall_at`, `from_water`, `color_at`. Builders must ask these and never name a particular map.
@@ -52,7 +55,8 @@ Use the `new-map` skill (`.claude/skills/new-map/SKILL.md`). It covers the whole
 - `art/brush.png` is made by `tools/make_brush_texture.gd`.
 ## Characters
 - Every folder in `characters/` that holds a scene of the same name shows up in the Tab menu. The scene's root extends `CharacterModel`. The game always starts as the ranger (`DEFAULT_CHARACTER` in `main.gd`), and `Player.wear` swaps the model.
-- To add a character, override `_make_body` and return a body with the shared skeleton at `Armature/Skeleton3D`. Extra bones are fine. Keep the shared rest rotations, and use `motion_scale` if the hips are higher or lower.
+- Characters from the kit need no script of their own: `InkCharacter` reads `body.glb` and the pictures from the scene's folder, and swings any bones named like `scarf_1`, `scarf_2`.
+- For any other kind of character, override `_make_body` and return a body with the shared skeleton at `Armature/Skeleton3D`. Extra bones are fine. Keep the shared rest rotations, and use `motion_scale` if the hips are higher or lower.
 - `shaders/ink.gdshader` (and `ink_cut.gdshader` for see-through pictures) draws a character in watercolor and pencil. The pencil lines are in `AO`, so they show in the shade and fade in the sun. ROUGHNESS 0.75 tells `finish.gdshader` to keep their fine lines, so do not use that value for anything else.
 - `scripts/character_model.gd` joins a head to an outfit, paints them, and blends animations. It holds 80+ clips by name (for example `Sword_Regular_Combo`, `Idle_Lantern`, `Sitting_Idle`).
 - All Quaternius packs share one 65-bone skeleton, so any outfit works with any clip. The importer drops `_Loop` from clip names.
@@ -67,6 +71,7 @@ Use the `new-map` skill (`.claude/skills/new-map/SKILL.md`). It covers the whole
 - Weather pictures to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/weather_pictures.gd` (add `-- w3 w5` for only some)
 - Screenshots to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/screenshots.gd` (add `-- 2 6` for only some)
 - Character close-ups to `test_output/`: `<godot> --path . --quit-after 2000 -s res://tests/character_pictures.gd` (add a name such as `-- Ranger` to choose who)
+- One sheet of a character's face, hand, front, back, walk and run (`test_output/small/character_<name>.jpg`): `<godot> --path . -s res://tests/character_sheet.gd -- Ranger`
 - River close-ups to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/river_pictures.gd` (add `-- r1 r4` for only some)
 - Night glow from near, middle and far, and the moon, on one sheet (`test_output/small/glow.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/glow_pictures.gd`
 - Grass and flowers underfoot, on one sheet (`test_output/small/grass.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/grass_pictures.gd`
