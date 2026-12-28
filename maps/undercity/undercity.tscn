@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://maps/undercity/undercity.gd" id="1"]
+[ext_resource type="Resource" path="res://maps/undercity/undercity_colors.tres" id="2"]
+[ext_resource type="Resource" path="res://maps/undercity/undercity_air.tres" id="3"]
+
+[node name="Undercity" type="Node3D"]
+script = ExtResource("1")
+map_seed = 21
+colors = ExtResource("2")
+surroundings = ExtResource("3")
+tree_count = 0
+rock_count = 0
+far_tree_count = 0
+grass_tufts = 1400
+bush_count = 0
+fern_count = 0
+wildflower_count = 0
+mushroom_count = 0
+log_count = 0
+cliff_ruggedness = 1.3
+moss_amount = 0.6
+hanging_plants = 0.0
+
+[node name="SpawnPoint" type="Marker3D" parent="."]
+position = Vector3(2.5, 0, 34)
