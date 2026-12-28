@@ -11,6 +11,7 @@ const RAIN_PIECES: int = 16000
 const SNOW_PIECES: int = 15000
 const SPLASHES: int = 420
 const SPLASH_LIFE: float = 0.35
+const MOST_ROOFS: int = 4 # As many as falling.gdshader has room for.
 
 ## Direction the wind blows toward.
 const WIND := Vector3(0.49, 0.0, 0.87)
@@ -46,6 +47,8 @@ var _clock: float = 0.0
 var _until_strike: float = 3.0
 var _since_strike: float = 100.0
 var _random := RandomNumberGenerator.new()
+var _roofs: Array[Projection] = [] # Buildings close by, where nothing falls.
+var _until_roofs: float = 0.0
 
 
 func _ready() -> void:
@@ -167,6 +170,10 @@ func _process(delta: float) -> void:
 	_snow_look.set_shader_parameter(&"travelled", _snow_travelled)
 	_fog_look.set_shader_parameter(&"drift", _fog_drift)
 	_splash_look.set_shader_parameter(&"now", _clock)
+	_until_roofs -= delta
+	if _until_roofs <= 0.0 and (_rain.visible or _snow.visible):
+		_until_roofs = 0.25
+		_find_roofs()
 
 	if _lightning > 0.5:
 		_until_strike -= delta
@@ -198,9 +205,33 @@ func _physics_process(_delta: float) -> void:
 		if hit.is_empty():
 			continue
 		var place: Vector3 = hit["position"]
+		if _is_indoors(place):
+			continue
 		_splashes.multimesh.set_instance_transform(_next_splash, Transform3D(Basis(), place + Vector3.UP * 0.02))
 		_splashes.multimesh.set_instance_custom_data(_next_splash, Color(_clock + _random.randf() * 0.05, _random.randf(), 0.0, 0.0))
 		_next_splash = (_next_splash + 1) % SPLASHES
+
+
+## Keeps rain and snow out of the buildings around the camera.
+func _find_roofs() -> void:
+	_roofs.clear()
+	var camera := get_viewport().get_camera_3d()
+	var buildings := get_tree().get_first_node_in_group(&"roofs") as MapBuildings
+	if camera != null and buildings != null:
+		for space in buildings.nearest_dry(camera.global_position, MOST_ROOFS):
+			_roofs.append(Projection(space.affine_inverse()))
+	for look: ShaderMaterial in [_rain_look, _snow_look]:
+		look.set_shader_parameter(&"roof_count", _roofs.size())
+		if not _roofs.is_empty():
+			look.set_shader_parameter(&"roofs", _roofs)
+
+
+func _is_indoors(place: Vector3) -> bool:
+	for roof in _roofs:
+		var within := (roof * Vector4(place.x, place.y, place.z, 1.0)).abs()
+		if maxf(within.x, maxf(within.y, within.z)) < 0.499:
+			return true
+	return false
 
 
 func _rain_velocity() -> Vector3:

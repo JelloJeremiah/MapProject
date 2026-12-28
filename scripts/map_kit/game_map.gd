@@ -77,6 +77,7 @@ extends Node3D
 var terrain: MapLand
 var lights: MapLights
 var windows: MapWindows
+var buildings: MapBuildings
 var _shore := MapShore.new()
 
 @onready var _spawn: Marker3D = $SpawnPoint
@@ -112,7 +113,15 @@ func _ready() -> void:
 	windows = MapWindows.new()
 	windows.name = "Windows"
 	windows.build(self)
+	buildings = MapBuildings.new()
+	buildings.name = "Buildings"
+	buildings.build(self)
 	_build_landmarks()
+	if buildings.finish():
+		add_child(buildings)
+	else:
+		buildings.free()
+		buildings = null
 	if windows.finish(): # A map without windows gets nothing extra.
 		add_child(windows)
 	else:

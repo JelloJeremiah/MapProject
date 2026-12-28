@@ -4,7 +4,8 @@ extends Node3D
 ## Maps place them with `GameMap.add_light`. Only the few nearest the camera cast shadows,
 ## because each shadow is costly; the shadows fade in and out so nobody sees the change.
 
-enum Kind { TORCH, CAMPFIRE, LANTERN, CRYSTAL, SHAFT }
+## HANGING is a lamp on a ceiling, `height` metres above `place`. Buildings add them with `add_lamp`.
+enum Kind { TORCH, CAMPFIRE, LANTERN, CRYSTAL, SHAFT, HANGING }
 
 const FLAME: Shader = preload("res://shaders/flame.gdshader")
 const EMBERS: Shader = preload("res://shaders/embers.gdshader")
@@ -68,6 +69,8 @@ func add(kind: Kind, place: Vector3, turn: float, color: Color, height: float) -
 			_build_crystal(holder, color)
 		Kind.SHAFT:
 			_build_shaft(holder, color, height)
+		Kind.HANGING:
+			_build_hanging(holder, height)
 	# Metal, stones and logs this close to the flame would throw huge shadows over the ground.
 	for part: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
 		if part.name != &"Post":
@@ -159,6 +162,23 @@ func _build_lantern(holder: StaticBody3D) -> void:
 	PaintKit.add_mesh(holder, _cone(0.012, 0.012, 0.16, 5), iron, Transform3D(Basis(), middle + Vector3.UP * 0.31))
 	_add_glow(holder, middle, LAMPLIGHT, 1.2, 0.26)
 	_add_omni(holder, middle - Vector3.UP * 0.05, LAMPLIGHT, 2.4, 11.0, 0.025)
+
+
+## A lantern on a chain, high enough to walk under.
+func _build_hanging(holder: StaticBody3D, height: float) -> void:
+	var iron := PaintKit.metal(Color(0.2, 0.19, 0.22), 0.3, PaintKit.Grain.Y)
+	var middle := Vector3.UP * maxf(height - 0.5, 2.05)
+	var glass := BoxMesh.new()
+	glass.size = Vector3(0.17, 0.22, 0.17)
+	var glow := PaintKit.glowing(LAMPLIGHT, 2.4)
+	glow.set_shader_parameter(&"glow_up_close", 0.5)
+	PaintKit.add_mesh(holder, glass, glow, Transform3D(Basis(), middle))
+	PaintKit.add_mesh(holder, _cone(0.03, 0.17, 0.12, 4), iron, Transform3D(Basis(Vector3.UP, PI * 0.25), middle + Vector3.UP * 0.16))
+	PaintKit.add_mesh(holder, _cone(0.14, 0.14, 0.03, 4), iron, Transform3D(Basis(Vector3.UP, PI * 0.25), middle - Vector3.UP * 0.12))
+	var chain := maxf(height - middle.y - 0.2, 0.05)
+	PaintKit.add_mesh(holder, _cone(0.012, 0.012, chain, 5), iron, Transform3D(Basis(), middle + Vector3.UP * (0.2 + chain * 0.5)))
+	_add_glow(holder, middle, LAMPLIGHT, 0.9, 0.2)
+	_add_omni(holder, middle - Vector3.UP * 0.2, LAMPLIGHT, 1.9, 8.0, 0.025)
 
 
 func _build_crystal(holder: StaticBody3D, color: Color) -> void:

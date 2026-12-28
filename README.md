@@ -44,7 +44,7 @@ A map contains code that runs on your computer, so only add maps from people you
 
 ## Where things are
 
-- `maps/`: each map. `moor`, `sunken_grove` and `cave` are the simple examples.
+- `maps/`: each map. `moor`, `sunken_grove` and `cave` are the simple examples, and `crossroads` shows buildings with several floors.
 - `scripts/map_kit/`: what builds every map.
 - `characters/`: everyone you can play as. `tools/character_kit/`: what builds them.
 - `moods/`, `weather/`, `surroundings/`: light, sky and air.

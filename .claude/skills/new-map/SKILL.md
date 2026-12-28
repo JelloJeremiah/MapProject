@@ -73,8 +73,27 @@ The ground mixes materials by itself: bare earth wherever `keep_bare` is used, m
 
 Banks, stones and anything else made with `PaintKit` get wet beside the river by themselves, and the water laps against them. Build things right into the water's edge: piers, steps and walls will look soaked at the foot.
 
+### Buildings people can enter
+Use the kit for these. It makes floors, stairs, railings, beams, roofs, doors that open with E, true windows, a foundation and steps to the ground, and keeps rain and snow out. `maps/crossroads` has a four-floor inn, a stone tower, a cabin and a clay house to copy.
+
+```gdscript
+var inn := buildings.add("Inn", Vector2(0.0, -8.0), 0.0, Vector2(13.0, 9.0), MapBuilding.Style.TIMBER)  # middle, turn (0 faces south, 90 east), width and depth
+inn.add_story([MapBuilding.door(MapBuilding.Wall.FRONT), MapBuilding.window(MapBuilding.Wall.LEFT, 1.5)])  # ground floor; metres from the wall's middle, to the right as seen from outside
+inn.add_story([MapBuilding.window(MapBuilding.Wall.FRONT, -3.0)])                                          # the next floor up, as many as you like
+inn.add_stairs(0, Vector2(-5.3, -3.6), Vector2.RIGHT)                                                      # from floor 0 up to 1
+inn.add_inner_wall(1, Vector2(-6.4, -1.0), Vector2(6.4, -1.0), [MapBuilding.door(MapBuilding.Wall.FRONT)]) # rooms
+inn.add_lamp(0, Vector2(0.0, 1.0))
+```
+
+- Styles: `TIMBER` (plaster and beams over stone), `STONE`, `WOOD`, `ADOBE`. Set `wall_color`, `roof_color`, `wear` and the other colors on the building. `roof` is `GABLE` (an attic) or `FLAT` (a terrace); stairs from the top story lead up to either.
+- Plans are metres from the middle of the building: x to the right, y toward the front.
+- A story is 3.2 m tall unless you say so. Its stairs run 1.35 m forward for each metre up (4.3 m), and need 0.8 m free before and after. Put the next flight along another part of the wall. Attic stairs must arrive under the ridge, where there is headroom.
+- Also: `gap` (a doorway without a door), `add_balcony` (give that story a door in the same place), `add_chimney`, `add_table`, `add_bed`, `add_shelves`, and `spot_on(level, place)` for your own things.
+- Lamps count toward the 40 lights a map may have. Choose fairly level ground: the foundation evens out the rest.
+- `map_check` walks through every door and up every staircase. `tests/building_pictures.gd` shows how to take pictures indoors.
+
 ### Windows
-Any building needs windows from the kit, never a plain glowing or dark box. Call these in `_build_landmarks()`:
+The building kit places its own. Any other building needs windows from the kit, never a plain glowing or dark box. Call these in `_build_landmarks()`:
 
 ```gdscript
 var place := Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3(4.02, 1.7, -8.0))  # turned to face out, 2 cm in front of the wall
@@ -116,4 +135,4 @@ Then make the glass suit the place, in `<name>.tscn`. Snow, frost and raindrops 
 
 ## Not possible yet
 
-Ponds to wade in without a river, rivers that run other ways, more than one river, several floors, doors, and ready-made buildings. Say so, and offer the nearest thing that works. Do not change `scripts/map_kit/` for one map. If the kit truly needs something new, tell the person first, and prove old maps are unchanged with `tests/map_compare.gd`.
+Ponds to wade in without a river, rivers that run other ways, more than one river, ruined or round buildings from the building kit (build ruins by hand, as in `valley_ruins.gd`), and caves with several levels of ground. Say so, and offer the nearest thing that works. Do not change `scripts/map_kit/` for one map. If the kit truly needs something new, tell the person first, and prove old maps are unchanged with `tests/map_compare.gd`.

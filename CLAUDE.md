@@ -25,6 +25,8 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - `MapLand` answers the questions everything else asks: `height_at`, `edge_distance`, `from_drop`, `wall_at`, `from_water`, `color_at`. Builders must ask these and never name a particular map.
 - `GameMap._ready` sets the order: ground, lakes, river, cliffs, ceiling, landmarks and lights, foliage, undergrowth. Maps fill in `_make_land` and `_build_landmarks`. `_lay_cliffs` follows the map's edges by itself (`MapLand.trace`); only the valley overrides it.
 - A map's `Surroundings` (`surroundings/*.tres`) say how much sun, sky, weather and life reaches it. In `Atmosphere`, `_air` is the chosen weather and `_felt` is what gets in.
+- `map_buildings.gd` and `map_building.gd` make buildings people can enter, with any number of floors (see `maps/crossroads`). Land has one height per place, so upper floors are solid pieces that `height_at` knows nothing about. `map_door.gd` is a door in the group `interactable`. A map can dress the kit in its own look by extending `MapBuilding` and passing it to `buildings.add`: `maps/undercity/scrap_house.gd` nails scrap over the same walls, floors and stairs.
+- `sheltered` in `paint_surface.gdshaderinc` keeps things dry: 1 indoors, 2 close under a roof, where sunlight would leak through. `WeatherEffects` keeps falling rain and snow out of the four nearest buildings (`dry_space`).
 - `map_lights.gd` builds every torch, fire, lantern, crystal and shaft. Only the nearest 4 (High), 2 (Medium) or 0 (Low) cast shadows. Lights flicker in brightness and never move, so their shadows stay cheap.
 - Additive sprites such as halos need `fog_disabled`, or fog shows their square edges.
 - `map_vistas.gd` fills the far land with flat painted cut-outs facing the map: woods, towns, castles and a last ring of peaks. They are solid shapes, never see-through pictures, and cast no shadows. Towns are placed where they can be seen, and `Atmosphere` lights their windows when a mood has stars. New kinds of far scenery belong there.
@@ -125,6 +127,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Prove a map did not change: `<godot> --path . -s res://tests/map_compare.gd -- save valley` before the work, `-- check valley` after
 - Check that maps work, all or by name: `<godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- moor`
 - One sheet of pictures of a map (`test_output/small/map_<name>.jpg`): `<godot> --path . --quit-after 9000 -s res://tests/map_pictures.gd -- moor 1`
+- Buildings inside and out, on one sheet (`test_output/small/buildings.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/building_pictures.gd` (add `-- undercity`, and numbers for only some views)
 - Check that the light stays steady as the camera turns, after changing the sun or shadows: `<godot> --path . -s res://tests/turning.gd -- sunken_grove moor` (exit code 0 = steady; add 0, 1 or 2 for a quality)
 - What each effect costs, by switching them off in turn (run alone): `<godot> --path . -s res://tests/cost.gd -- quality=2` (its top lines list more options)
 - On the RX 5700 XT computer, add `--rendering-driver d3d12` before `-s` in every command that opens a window

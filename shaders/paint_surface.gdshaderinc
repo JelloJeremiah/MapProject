@@ -21,6 +21,7 @@ uniform sampler2D picture : source_color, hint_default_white, filter_linear_mipm
 uniform float picture_brightness = 1.0;
 uniform float picture_lift = 1.0; // Below 1 brightens dark parts more than light parts.
 uniform bool strokes_follow_uv = false;
+uniform float sheltered = 0.0; // 1 indoors: stays dry and free of snow. 2 close under a roof: no sun either, which would leak through.
 uniform float snow_catch = 0.0; // Extra snow on things such as pine branches.
 uniform float crag = 0.0; // Cracked, layered, mossy rock. UV must be metres along and up the face.
 uniform vec3 moss_color : source_color = vec3(0.4, 0.5, 0.25);
@@ -142,6 +143,8 @@ vec3 deeper_place(int kind, float relief, vec3 eye, vec3 place, vec3 outward, ve
 }
 
 void fragment() {
+	float wet_here = wetness * (1.0 - min(sheltered, 1.0));
+	float snow_here = snow_cover * (1.0 - min(sheltered, 1.0));
 #ifdef CUT_BELOW_WATER
 	if (dot(world_position, water_plane.xyz) < water_plane.w) {
 		discard;
@@ -341,12 +344,12 @@ void fragment() {
 	// the moving waterline, or a line would seem to chase it.
 	vec2 shore = strokes_follow_uv || distance_to_eye > 90.0 ? vec2(0.0) : shore_at(noise, world_position);
 	if (shore.x > 0.0) {
-		color = mix(color, color * color * 0.3 + color * 0.2, shore.x * (1.0 - wetness * 0.6));
+		color = mix(color, color * color * 0.3 + color * 0.2, shore.x * (1.0 - wet_here * 0.6));
 		skin.look.g = mix(skin.look.g, skin.look.g * 0.72, shore.x);
 	}
-	if (wetness > 0.0) {
+	if (wet_here > 0.0) {
 		// Wet things are darker and richer, and catch the sky at a glancing angle.
-		float soak = wetness * (strokes_follow_uv ? 0.5 : 1.0);
+		float soak = wet_here * (strokes_follow_uv ? 0.5 : 1.0);
 		color = mix(color, color * color * 0.55 + color * 0.38, soak);
 		float grazing = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		float close = 1.0 - smoothstep(50.0, 130.0, distance_to_eye);
@@ -358,13 +361,13 @@ void fragment() {
 			shine += water_sheen * rain_rings(world_position.xz, TIME) * smoothstep(0.85, 0.95, upward) * (0.15 + puddle * 0.8) * (1.0 - smoothstep(9.0, 22.0, distance_to_eye));
 		}
 	}
-	if (snow_cover > 0.0) {
+	if (snow_here > 0.0) {
 		float settled = (snow_catch > 0.0 ? world_normal.y : upward) + (patches - 0.5) * 0.5 + tone * 0.25;
-		settled = smoothstep(0.0, 0.22, settled + snow_catch - mix(1.25, 0.6, snow_cover));
+		settled = smoothstep(0.0, 0.22, settled + snow_catch - mix(1.25, 0.6, snow_here));
 		if (!strokes_follow_uv) {
 			// Windblown snow clings to steep rock in ragged ledges.
 			float ledges = texture(noise, vec2((world_position.x + world_position.z) * 0.012, world_position.y * 0.055)).r;
-			settled = max(settled, smoothstep(0.52, 0.66, ledges + tone * 0.22) * smoothstep(-0.05, 0.25, upward) * snow_cover * 0.85);
+			settled = max(settled, smoothstep(0.52, 0.66, ledges + tone * 0.22) * smoothstep(-0.05, 0.25, upward) * snow_here * 0.85);
 		}
 		settled *= strokes_follow_uv ? 0.45 : 1.0;
 		settled *= 1.0 - smoothstep(0.1, 0.6, shore.x); // Lapping water melts it.
@@ -382,7 +385,7 @@ void fragment() {
 	SPECULAR = 0.0;
 	band_jitter = tone * 0.5 * strokes_here;
 	realness = real ? 1.0 : 0.0;
-	roughness_here = clamp(skin.look.g - wetness * 0.35, 0.12, 1.0);
+	roughness_here = clamp(skin.look.g - wet_here * 0.35, 0.12, 1.0);
 	vec3 outward = world_normal * (FRONT_FACING ? 1.0 : -1.0);
 	vec3 bumped = normalize(outward + skin.tilt - outward * dot(skin.tilt, outward));
 	bumpy_normal = real ? normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz) : NORMAL;
@@ -391,5 +394,5 @@ void fragment() {
 		AO = clamp(skin.look.a * (0.88 + (bumped.y - outward.y) * 0.55), 0.2, 1.0);
 		AO_LIGHT_AFFECT = 0.0;
 	}
-	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME);
+	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME) * step(sheltered, 1.5);
 }

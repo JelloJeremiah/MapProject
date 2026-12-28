@@ -76,6 +76,7 @@ func _check_map(main: Node, title: String) -> void:
 	_check_lights(map, land)
 	_check_ceiling(land)
 	_check_river(land)
+	await _check_buildings(main, map, player)
 	await _check_edges(main, player, land, start)
 
 
@@ -134,6 +135,44 @@ func _check_river(land: MapLand) -> void:
 				deep += 1
 		z -= 1.0
 	_check("the river lies in its bed", tried > 0 and deep >= tried * 0.95, "height_at must pass the ground through river.carve before adding walls")
+
+
+## Walks through every door and up every staircase.
+func _check_buildings(main: Node, map: Node3D, player: CharacterBody3D) -> void:
+	var buildings: MapBuildings = map.get("buildings")
+	if buildings == null:
+		return
+	main.set_physics_process(false)
+	for one in buildings.all:
+		var stuck: Array[String] = []
+		for door in one.doors:
+			if not door.is_open:
+				door.use()
+		await _frames(70)
+		for door in one.doors:
+			var middle := door.global_transform * Vector3(0.55, 0.1, 0.0)
+			var out := door.global_basis.z
+			if not await _walk(player, middle + out * 0.75, middle - out * 0.9, 150):
+				stuck.append("door at (%.1f, %.1f, %.1f)" % [middle.x, middle.y, middle.z])
+		_check("%s: every door can be walked through (%d)" % [one.name, one.doors.size()], stuck.is_empty(), "clear the way at " + ", ".join(stuck))
+		stuck.clear()
+		for climb in one.climbs:
+			if not await _walk(player, climb[0] + Vector3.UP * 0.1, climb[1], 420):
+				stuck.append("(%.1f, %.1f, %.1f), stopped at %.1v" % [climb[0].x, climb[0].y, climb[0].z, player.global_position])
+		_check("%s: every staircase can be climbed (%d)" % [one.name, one.climbs.size()], stuck.is_empty(), "clear the stairs from " + ", ".join(stuck))
+	player.set("move_direction", Vector3.ZERO)
+	main.set_physics_process(true)
+
+
+func _walk(player: CharacterBody3D, from: Vector3, to: Vector3, most: int) -> bool:
+	player.call("place_at", from)
+	for frame in most:
+		var left := to - player.global_position
+		if Vector2(left.x, left.z).length() < 0.35 and absf(left.y) < 0.3:
+			return true
+		player.set("move_direction", Vector3(left.x, 0.0, left.z).normalized())
+		await physics_frame
+	return false
 
 
 ## Run and jump outward, from the start and from places all over the map.

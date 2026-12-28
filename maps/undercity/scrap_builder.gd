@@ -15,7 +15,7 @@ var stuff: Vector2 = METAL
 ## Keeps everything in one mesh, for small or moving things.
 var whole: bool = false
 
-var _props: Dictionary[String, Array] = {} # Mesh, and how far away it is still drawn.
+var _props: Dictionary[String, Array] = {} # Mesh, how far away it is still drawn, and its look.
 var _copies: Dictionary[String, Array] = {} # Prop and square, to an array of [transform, color].
 var _tools: Dictionary[String, SurfaceTool] = {}
 var _looks: Dictionary[String, Material] = {}
@@ -158,8 +158,39 @@ func take_mesh() -> ArrayMesh:
 	return mesh
 
 
-func make_prop(title: String, mesh: ArrayMesh, sight: float) -> void:
-	_props[title] = [mesh, sight]
+func make_prop(title: String, mesh: ArrayMesh, sight: float, look: String = "paint") -> void:
+	_props[title] = [mesh, sight, look]
+
+
+## Makes a prop out of a downloaded model, painted like everything else. `tones` says how light each
+## of the model's materials is and what it is made of, by a word in the material's name.
+func model_prop(title: String, path: String, sight: float, tones: Dictionary[String, Array], look: String = "paint") -> void:
+	var scene := (load(path) as PackedScene).instantiate()
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		for surface in part.mesh.get_surface_count():
+			var tone: Array = [1.0, WOOD]
+			var paint := part.mesh.surface_get_material(surface)
+			for word in tones:
+				if paint != null and paint.resource_name.contains(word):
+					tone = tones[word]
+			var arrays := part.mesh.surface_get_arrays(surface)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			for index: int in arrays[Mesh.ARRAY_INDEX]:
+				tool.set_color(Color(tone[0], tone[0], tone[0]))
+				tool.set_normal(part.transform.basis * normals[index])
+				tool.set_uv(tone[1])
+				tool.add_vertex(part.transform * points[index])
+	scene.free()
+	tool.index()
+	make_prop(title, tool.commit(), sight, look)
+
+
+## Lets this builder place the props another one has made.
+func borrow_props(other: ScrapBuilder) -> void:
+	_props = other._props
 
 
 func put(title: String, place: Transform3D, color: Color) -> void:
@@ -194,7 +225,7 @@ func finish(parent: Node3D) -> void:
 			copies.set_instance_color(index, _copies[key][index][1])
 		var drawn := MultiMeshInstance3D.new()
 		drawn.multimesh = copies
-		drawn.material_override = _looks["paint"]
+		drawn.material_override = _looks[prop[2]]
 		drawn.visibility_range_end = prop[1]
 		if prop[1] < 40.0: # Too small for their shadows to be missed.
 			drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
