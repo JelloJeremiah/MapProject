@@ -15,8 +15,10 @@ func build(map: GameMap) -> void:
 ## A building with its middle at x and z on the map, and `size` metres wide and deep.
 ## Its FRONT faces south, or is turned by `turn` degrees: 90 east, 180 north, -90 west.
 ## It stands level on uneven ground, with a foundation and steps to its doors.
-func add(title: String, spot: Vector2, turn: float, size: Vector2, style: MapBuilding.Style) -> MapBuilding:
-	var made := MapBuilding.new()
+## A map with a look of its own can pass its own kind of MapBuilding as `made` (see maps/undercity/scrap_house.gd).
+func add(title: String, spot: Vector2, turn: float, size: Vector2, style: MapBuilding.Style, made: MapBuilding = null) -> MapBuilding:
+	if made == null:
+		made = MapBuilding.new()
 	made.name = title
 	made.set_up(_map, spot, deg_to_rad(turn), size, style)
 	add_child(made)

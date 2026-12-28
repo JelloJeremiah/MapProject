@@ -52,6 +52,7 @@ func _build_landmarks() -> void:
 	_build_street()
 	var before := _random.state # So changes to the buildings never rearrange the rest.
 	UndercityBuildings.new().build(self, _scrap)
+	UndercityHouses.new().build(self, _scrap)
 	_random.state = before
 	_build_plaza()
 	_build_gate()
@@ -202,17 +203,16 @@ func _build_street() -> void:
 				var drop := Vector3.DOWN * _random.randf_range(0.5, 1.0) + Vector3(0.0, 0.0, _random.randf_range(-0.12, 0.12))
 				_scrap.cloth([one, two, two + drop, one + drop * _random.randf_range(0.8, 1.0)], 0.02, _pick(CLOTHS).lightened(_random.randf() * 0.2))
 		z -= _random.randf_range(2.6, 4.6)
-	_painted_sign("NOODLES", Vector2(land.street(33.0) - 3.0, 33.0), 0.25)
 	_painted_sign("PARTS", Vector2(land.street(9.0) + 3.0, 9.0), -0.3)
 	for lamp: Vector2 in [Vector2(-3.3, 36.0), Vector2(3.9, 24.0), Vector2(-3.2, 11.0), Vector2(-3.2, -24.0), Vector2(-3.2, -35.0)]:
 		add_light(MapLights.Kind.LANTERN, Vector2(land.street(lamp.y) + lamp.x, lamp.y), 0.0 if lamp.x < 0.0 else 180.0)
-	for lamp: Vector2 in [Vector2(-14.6, 30.0), Vector2(14.6, 26.0), Vector2(14.2, 9.0), Vector2(-14.6, -27.0)]:
+	for lamp: Vector2 in [Vector2(-14.6, 30.0), Vector2(14.6, 26.0), Vector2(14.2, 9.0), Vector2(-14.6, -23.0)]:
 		add_light(MapLights.Kind.LANTERN, lamp, 0.0 if lamp.x < 0.0 else 180.0)
 	for fire: Vector2 in [Vector2(2.4, 31.5), Vector2(-15.0, 10.0), Vector2(0.4, -20.5), Vector2(17.2, -29.0)]:
 		_barrel_fire(Vector2(fire.x + (land.street(fire.y) if absf(fire.x) < 6.0 else 0.0), fire.y))
 	for crossing: float in [10.5, -20.0]:
 		_pipe_bridge(crossing)
-	for vent: Vector2 in [Vector2(3.2, 25.5), Vector2(-3.0, -31.0)]:
+	for vent: Vector2 in [Vector2(3.2, 25.5), Vector2(-3.0, -23.0)]:
 		_steam(terrain.ground(Vector2(land.street(vent.y) + vent.x, vent.y)), 0.42)
 	for heap in 40:
 		var where := _random.randf_range(-38.0, 40.0)

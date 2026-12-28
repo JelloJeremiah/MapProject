@@ -5,11 +5,15 @@ extends MapLand
 
 const PLAZA := Vector2(0.0, -8.0)
 const PLAZA_SIZE: float = 13.0
-## Level ground for the buildings people can enter, as x, z, width and depth. See undercity_buildings.gd.
+## Level ground for the buildings people can enter, as x, z, width and depth.
+## See undercity_buildings.gd for the first three and undercity_houses.gd for the rest.
 const PLOTS: Dictionary[String, Rect2] = {
 	"garage": Rect2(-13.4, 14.5, 11.0, 15.0),
 	"workshop": Rect2(8.4, 12.0, 9.0, 10.4),
 	"inn": Rect2(2.2, -36.5, 13.0, 15.0),
+	"noodles": Rect2(6.8, 27.5, 8.0, 10.5),
+	"stacks": Rect2(-15.8, -36.0, 9.2, 11.0),
+	"pawnshop": Rect2(-12.0, 5.6, 9.0, 7.6),
 }
 const PLOT_LEVEL: float = 0.1
 const GARDEN := Vector2(8.5, -12.0) # The one place where light reaches the ground.
