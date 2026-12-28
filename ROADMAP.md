@@ -75,7 +75,8 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - [x] Grass density: `lushness` per map, three times as thick near the camera, thinning into flat turf by 70 m, grown in squares around the camera. On the owner's laptop the valley went from Low 273, Medium 123, High 86 to Low 279, Medium 116, High 79 (awaiting the owner's look)
 - [ ] The same thinning for bushes, ferns and flowers, gathered in thickets
 - [ ] For multiplayer: grass bends for one character only (`grass_press`). It needs a short list of the nearest feet
-- [ ] Parallax depth close up on pebbles, earth, rock and stone
+- [x] Parallax depth close up on pebbles, earth, rock and stone (awaiting the owner's look)
+- [x] Far scenery on every open map: painted woods, towns with lit windows, castles, a last ring of peaks, and distant ground that looks like windy meadow. With parallax, the valley runs at Low 262, Medium 112, High 81 (awaiting the owner's look)
 - [ ] More materials: wood planks, metal, cloth, bone. The undercity has its own scrap material that could move here
 - [ ] Ground that tells a story: worn paths, mud, earth under trees, stones around rocks
 - [ ] Light: Godot 4.8 contact shadows and colored ambient occlusion, cheap bounced light (SSIL, about 0.5 ms). Full global illumination (SDFGI, about 1 to 2 ms) looks lovely in the cave and undercity but turns shade nearly black, so moods need retuning

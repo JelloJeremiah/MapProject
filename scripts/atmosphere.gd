@@ -249,6 +249,7 @@ func set_quality(level: Quality) -> void:
 	_motes.amount_ratio = [0.3, 0.7, 1.0][level]
 	get_tree().call_group(&"foliage", &"set_grass_amount", [0.25, 0.6, 1.0][level])
 	get_tree().call_group(&"grass", &"set_quality", level)
+	RenderingServer.global_shader_parameter_set(&"parallax_steps", [0, 6, 12][level])
 	get_tree().call_group(&"map_lights", &"set_shadow_count", [0, 2, 4][level])
 	apply()
 
@@ -283,6 +284,7 @@ func apply() -> void:
 	for key: StringName in sky_values:
 		_sky.set_shader_parameter(key, sky_values[key])
 
+	get_tree().call_group(&"vistas", &"set_night", _seen.stars)
 	_environment.ambient_light_color = _seen.shadow_tint
 	_environment.ambient_light_energy = _seen.shadow_fill
 	_environment.fog_light_color = _seen.haze_color

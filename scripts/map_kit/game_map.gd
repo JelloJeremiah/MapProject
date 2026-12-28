@@ -16,7 +16,6 @@ extends Node3D
 @export_range(0, 200) var tree_count: int = 34
 @export_range(0, 200) var rock_count: int = 40
 @export_range(0, 6000) var far_tree_count: int = 2600
-## More tufts look lusher but need a stronger graphics card.
 ## Lawn is short all over. Meadow mixes short, full, tall and dry grass. Wild is taller, Dry is thin and wiry.
 @export var grass_type: MapGrass.Meadow = MapGrass.Meadow.MEADOW
 ## How thick the grass is. 0 is none, 0.4 is sparse, 1 is a full meadow.
@@ -27,6 +26,15 @@ extends Node3D
 @export_range(0, 2000) var wildflower_count: int = 420
 @export_range(0, 400) var mushroom_count: int = 90
 @export_range(0, 30) var log_count: int = 9
+
+@export_group("Far scenery")
+## Flat painted woods across the far land. 0 is none.
+@export_range(0.0, 2.0, 0.05) var far_woods: float = 1.0
+## Towns and castles in the distance, set where they can be seen from the map.
+@export_range(0, 6) var far_towns: int = 2
+@export_range(0, 3) var far_castles: int = 1
+## Height of the last ring of peaks behind everything. 0 is none.
+@export_range(0.0, 2.0, 0.05) var far_peaks: float = 1.0
 
 @export_group("Cliffs")
 ## 0 is nearly smooth rock, 1 is craggy, 2 is wild.
@@ -94,6 +102,10 @@ func _ready() -> void:
 	undergrowth.name = "Undergrowth"
 	add_child(undergrowth)
 	undergrowth.build(self, foliage.trees, foliage.rocks)
+	var vistas := MapVistas.new()
+	vistas.name = "Vistas"
+	add_child(vistas)
+	vistas.build(self)
 	_spawn.position.y = terrain.height_at(_spawn.position.x, _spawn.position.z) + 0.1
 
 

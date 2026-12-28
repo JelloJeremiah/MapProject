@@ -37,6 +37,10 @@ brush_strength={
 "type": "float",
 "value": 0.5
 }
+parallax_steps={
+"type": "int",
+"value": 12
+}
 band_softness={
 "type": "float",
 "value": 0.5

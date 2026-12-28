@@ -27,6 +27,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - A map's `Surroundings` (`surroundings/*.tres`) say how much sun, sky, weather and life reaches it. In `Atmosphere`, `_air` is the chosen weather and `_felt` is what gets in.
 - `map_lights.gd` builds every torch, fire, lantern, crystal and shaft. Only the nearest 4 (High), 2 (Medium) or 0 (Low) cast shadows. Lights flicker in brightness and never move, so their shadows stay cheap.
 - Additive sprites such as halos need `fog_disabled`, or fog shows their square edges.
+- `map_vistas.gd` fills the far land with flat painted cut-outs facing the map: woods, towns, castles and a last ring of peaks. They are solid shapes, never see-through pictures, and cast no shadows. Towns are placed where they can be seen, and `Atmosphere` lights their windows when a mood has stars. New kinds of far scenery belong there.
 - `RiverCourse` says where a river runs, `keep_clear` keeps growth off places, `add_fence` stops falls, and `MapColors` (.tres) holds a map's colors.
 - The Tab menu lists every folder in `maps/` that holds a scene of the same name.
 - Before changing the kit, record the valley with `map_compare.gd`, and check it afterward.
@@ -39,6 +40,8 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Bumps go in `bumpy_normal` and roughness in `roughness_here`, not NORMAL and ROUGHNESS: `finish.gdshader` reads those two to place outlines.
 - Only one thing may draw blades of grass at any spot: the 3D grass. The turf material is soft moss and soil, never blades. Grass takes the ground's exact color and slope at its root (`MapGrass._grow`), so the two belong together.
 - No random patches of bare earth. Earth shows only where `keep_bare` or a map's `ground_mix` asks for it, and melts into the grass (`bareness`).
+- Parallax (`deeper_place`) gives materials real-looking depth within 14 m: 12 steps on High, 6 on Medium, none on Low. `SURFACE_RELIEF` is each material's depth. Turf has none, because grass hides it.
+- Beyond the real grass, the turf paints tufts and the same rolling gusts as `grass.gdshader`. Change both together.
 - The ground blends materials by `MapLand.ground_mix` (bare earth, pebbles, rock) over the map's `ground_surface`.
 
 ## How the look works

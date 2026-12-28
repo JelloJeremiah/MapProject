@@ -27,6 +27,8 @@ uniform int surface_kind = -1;
 uniform float surface_scale = 1.0; // Above 1 makes the pattern bigger.
 uniform float surface_depth = 1.0; // How strongly bumps show.
 uniform bool blends_ground = false; // Ground: UV.x is bare earth, UV.y pebbles, UV2.x rock, over surface_kind.
+global uniform int parallax_steps; // 0 on Low.
+global uniform float wind_strength;
 uniform vec3 earth_color : source_color = vec3(0.4, 0.32, 0.25);
 uniform sampler2DArray surfaces : repeat_enable, filter_linear_mipmap_anisotropic; // Height, roughness, tint, openness.
 uniform sampler2DArray bumps : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -85,6 +87,36 @@ Skin skin_at(int kind, vec3 at, vec3 along, vec3 down, vec3 sides) {
 	return skin;
 }
 
+// How deep each material's hollows are, in metres. Turf has none, because grass hides it.
+const float SURFACE_RELIEF[6] = {0.09, 0.03, 0.045, 0.0, 0.06, 0.035};
+const float PARALLAX_REACH = 14.0;
+
+// Looks into the hollows: follows the eye's line into the surface until it meets the bumps.
+// Everything is then painted as if seen at that deeper place.
+vec3 deeper_place(int kind, float relief, vec3 eye, vec3 place, vec3 outward, vec3 sides, vec3 along, vec3 down) {
+	vec3 ray = normalize(place - eye);
+	float size = 1.0 / (SURFACE_WIDTH[kind] * surface_scale);
+	// Very slanted looks go less deep, or the pattern would smear.
+	vec3 stride = ray * relief / max(-dot(ray, outward), 0.3) / float(parallax_steps);
+	int side = sides.y >= max(sides.x, sides.z) ? 1 : (sides.x > sides.z ? 0 : 2);
+	float before = 0.0;
+	float depth = 0.0;
+	for (int index = 0; index <= parallax_steps; index++) {
+		vec3 at = (place + stride * float(index)) * size;
+		vec2 spot = side == 1 ? at.xz : (side == 0 ? at.zy : at.xy);
+		vec2 run = (side == 1 ? along.xz : (side == 0 ? along.zy : along.xy)) * size;
+		vec2 fall = (side == 1 ? down.xz : (side == 0 ? down.zy : down.xy)) * size;
+		float gap = (1.0 - textureGrad(surfaces, vec3(spot, float(kind)), run, fall).r) - float(index) / float(parallax_steps);
+		if (gap <= 0.0) {
+			depth = float(index) - (index > 0 ? -gap / max(before - gap, 0.0001) : 0.0);
+			break;
+		}
+		before = gap;
+		depth = float(index);
+	}
+	return place + stride * depth;
+}
+
 void fragment() {
 #ifdef CUT_BELOW_WATER
 	if (dot(world_position, water_plane.xyz) < water_plane.w) {
@@ -118,6 +150,23 @@ void fragment() {
 		vec3 down = dFdy(world_position);
 		vec3 sides = max(weights - 0.06, vec3(0.0));
 		sides /= sides.x + sides.y + sides.z;
+		vec3 place = world_position;
+		if (parallax_steps > 0 && crag <= 0.0 && distance_to_eye < PARALLAX_REACH) {
+			int deep_kind = surface_kind;
+			float sure = 1.0;
+			if (blends_ground) {
+				// Whichever material covers most, going flat where two meet so no seam shows.
+				float most = max(UV.x, max(UV.y, UV2.x));
+				if (most > 0.5) {
+					deep_kind = UV2.x == most ? 0 : (UV.y == most ? 4 : 2);
+				}
+				sure = smoothstep(0.0, 0.3, abs(most - 0.5));
+			}
+			float relief = SURFACE_RELIEF[deep_kind] * sure * surface_depth * (1.0 - smoothstep(PARALLAX_REACH * 0.5, PARALLAX_REACH, distance_to_eye));
+			if (relief > 0.002) {
+				place = deeper_place(deep_kind, relief, CAMERA_POSITION_WORLD, world_position, world_normal, sides, along, down);
+			}
+		}
 		if (crag > 0.0) {
 			// Cliffs are too big for one pattern: great split faces first, then the same rock's grain up close.
 			// The great pattern is turned and shifted by noise, so it never visibly repeats.
@@ -131,12 +180,22 @@ void fragment() {
 				skin.look = mix(skin.look, vec4(skin.look.r, grain.look.g, mix(skin.look.b, grain.look.b, 0.5), skin.look.a * mix(1.0, grain.look.a, 0.5)), near_by);
 			}
 		} else {
-			skin = skin_at(surface_kind, world_position, along, down, sides);
+			skin = skin_at(surface_kind, place, along, down, sides);
 		}
 		if (blends_ground) {
 			if (surface_kind == 3) {
 				// Shade between the blades. Far off, where blades blur together, it brightens to their color.
 				color *= mix(0.8, 1.12, smoothstep(20.0, 75.0, distance_to_eye));
+				// Where the real grass thins out, the ground takes over its look: tufted light and dark,
+				// and the same gusts that bend the blades keep rolling into the distance (see grass.gdshader).
+				float meadow = smoothstep(22.0, 60.0, distance_to_eye) * (1.0 - max(UV.x, max(UV.y, UV2.x)));
+				if (meadow > 0.0) {
+					vec2 ground = world_position.xz;
+					float tufts = texture(noise, ground * vec2(0.31, 0.19)).r + texture(noise, ground * vec2(0.055, 0.041) + 0.3).r - 1.0;
+					float gust = texture(noise, ground * 0.012 - vec2(TIME * 0.035, TIME * -0.05)).r;
+					color *= 1.0 + tufts * vec3(0.55, 0.5, 0.35) * meadow;
+					color += color * vec3(0.4, 0.32, 0.08) * smoothstep(0.5, 0.85, gust) * meadow * min(wind_strength, 1.5);
+				}
 				skin.tilt *= 0.55;
 			}
 			// Taller bits of each material poke through where two meet, instead of fading like mist.
@@ -144,7 +203,7 @@ void fragment() {
 			ivec3 kinds = ivec3(2, 4, 0);
 			for (int index = 0; index < 3; index++) {
 				if (cover[index] > 0.01 && kinds[index] != surface_kind) {
-					Skin over = skin_at(kinds[index], world_position, along, down, sides);
+					Skin over = skin_at(kinds[index], place, along, down, sides);
 					// Earth melts into the grass. Pebbles and rock have a crisper edge.
 					float melt = index == 0 ? 0.45 : 0.12;
 					float share = smoothstep(-melt, melt, cover[index] * 1.5 - 0.75 + (over.look.r - skin.look.r) * 0.5);

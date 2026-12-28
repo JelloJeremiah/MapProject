@@ -76,6 +76,7 @@ The ground mixes materials by itself: bare earth wherever `keep_bare` is used, m
 - `surroundings`: leave out for open sky, or use `res://surroundings/sheltered.tres` (deep woods, roofed ruins) or `underground.tres`. Copy one into the map's folder to change its values.
 - `map_seed` rearranges everything. `grass_type`: leave out for a mixed meadow, 1 for a short lawn, 2 for wild and tall, 3 for dry and wiry. `lushness`: how thick the grass is, 0 for none, 0.4 for sparse, 1 for a full meadow. The size of the map does not matter.
 - Counts for trees, rocks, bushes, ferns, flowers, mushrooms, logs and stalactites. Zero is fine.
+- Far scenery, on maps with land beyond them: `far_woods` (0 to 2), `far_towns`, `far_castles`, `far_peaks` (0 to 2). They cost very little, so leave them on unless the place should feel empty. Towns go where players can see them. Leave an open side in the map, or nobody will see any of it.
 - `cliff_ruggedness`, `moss_amount`, `hanging_plants`, `river_murk`, `river_ripples`.
 
 ## Making it beautiful
