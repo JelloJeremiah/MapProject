@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bglpghaxrf6g3"
-path="res://.godot/imported/jericho.glb-cd5860f5ff797acc30b7ad6510544e63.scn"
+path="res://.godot/imported/body.glb-3726729405f45f8168e4fab72fe2056e.scn"
 
 [deps]
 
-source_file="res://characters/jericho/jericho.glb"
-dest_files=["res://.godot/imported/jericho.glb-cd5860f5ff797acc30b7ad6510544e63.scn"]
+source_file="res://characters/jericho/body.glb"
+dest_files=["res://.godot/imported/body.glb-3726729405f45f8168e4fab72fe2056e.scn"]
 
 [params]
 
