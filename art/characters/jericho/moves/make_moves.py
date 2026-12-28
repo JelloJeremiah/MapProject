@@ -8,8 +8,8 @@ from mathutils import Vector as V, Matrix as M, Quaternion as Q
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 GAME, OUT, *REST = sys.argv[sys.argv.index('--') + 1:]
 WALK = dict(speed=1.55, length=1.0, stance=.60, lift=.065, sink=.052, bob=.014, sway=.022, turn=5, drop=4)
-RUN = dict(speed=4.8, length=.74, stance=.235, sink=.095, bob=.036, sway=.010, turn=9, drop=3)
-STAND = dict(length=6.4)
+RUN = dict(recording='102_10', lean=-7, chin_up=-5, look_about=.5)      # a real run; lean is degrees added to it, look_about how much of its head turning to keep
+STAND = dict(recording='77_02', start=.6, length=6.4, sway=.22, stir=.4)  # his own stance, stirred by a real person standing about: how much of their swaying and turning to keep
 LEAN_BACK, HUNCH = 5, 14                 # leaning back from the hips, rounded upper back
 CHIN_UP, HEAD_TILT, HEAD_TURN = 5, 5, 7  # looking past everyone
 POCKET = V((.205, -.030, .985))          # his left wrist at the mouth of the pocket, when standing straight
@@ -54,6 +54,12 @@ def turned_about(q, axis):      # how far a turn goes around one axis
 worst = [0]; MEMO = {}
 def apart(a, b): g = a.to_quaternion().rotation_difference(b.to_quaternion()).angle; return min(g, 2 * pi - g)
 
+def beside(f, n, share):
+    """Brings a finger in beside the middle one. The body was shaped with its fingers fanned out."""
+    if f in ('thumb', 'middle'): return M.Identity(3)
+    a, b = (at[k + '_02' + n] - at[k + '_01' + n] for k in (f, 'middle')); across = (at['index_01' + n] - at['pinky_01' + n]).normalized(); flat = across.cross(b).normalized()
+    a = a - flat * a.dot(flat); return M.Rotation(a.angle(b) * share * (1 if a.cross(b).dot(flat) > 0 else -1), 3, flat)
+
 def solve(s):
     """From what he is doing (hips, back, feet, arms, fingers) to how far every bone is turned from rest, and where it is."""
     R = {'root': M.Identity(3)}; W = {'root': V()}
@@ -63,7 +69,7 @@ def solve(s):
     for g, n in ((1, '_l'), (-1, '_r')):
         put('thigh' + n, R['pelvis']); ankle, tilt, toes, out = s['foot' + n]; l1, l2 = length('thigh' + n, 'calf' + n), length('calf' + n, 'foot' + n)
         worst[0] = max(worst[0], (ankle - W['thigh' + n]).length / (l1 + l2)); front = AHEAD + X * g * (.16 + out / 60)
-        knee, a, bent = two_bones(W['thigh' + n], ankle, l1, l2, front)
+        knee, a, bent = two_bones(W['thigh' + n], ankle, l1, l2, s.get('knee' + n, front))
         R['thigh' + n] = frame(knee - W['thigh' + n], bent) @ frame(at['calf' + n] - at['thigh' + n], front).transposed()
         put('calf' + n, frame(a - knee, bent) @ frame(at['foot' + n] - at['calf' + n], front).transposed())
         put('foot' + n, turn(Z, g * out) @ pitch(tilt)); put('ball' + n, turn(Z, g * out) @ pitch(tilt - toes))
@@ -74,7 +80,7 @@ def solve(s):
             wrist, along, palm, toward = do['reach'](R, W); elbow, wrist, bent = two_bones(W['upperarm' + n], wrist, length('upperarm' + n, 'lowerarm' + n), length('lowerarm' + n, 'hand' + n), toward)
             rise = math.degrees(math.asin(max(-1, min(1, (elbow - W['upperarm' + n]).normalized().z)))); raised = s.get('shrug' + n, 0) + 24 * smooth(-50, 70, rise)
         if 'swing' in do:
-            d1, d2, d3 = do['swing']; hinge = X - Y * g * .25; b1, b2, b3 = (d.cross(hinge) for d in (d1, d2, d3)); hand = frame(d3, b3) @ old('hand' + n, 'middle_01' + n)
+            d1, d2, d3 = do['swing']; hinge = X - Y * g * .25; b1, b2, b3 = do.get('bends') or (d.cross(hinge) for d in (d1, d2, d3)); hand = frame(d3, b3) @ old('hand' + n, 'middle_01' + n)
         else:
             d1, d2 = elbow - W['upperarm' + n], wrist - elbow; b1 = b2 = -bent; thumb = palm.cross(along) * g; hand = frame(along, thumb) @ old('hand' + n, 'middle_01' + n)
         R['upperarm' + n] = frame(d1, b1) @ old('upperarm' + n, 'lowerarm' + n)
@@ -85,7 +91,7 @@ def solve(s):
         across = (at['index_01' + n] - at['pinky_01' + n]).normalized() * -g
         for f_, c in zip(FINGERS, s['curl' + n]):
             for j in ('_01', '_02', '_03'):
-                b = f_ + j + n; put(b, R[up[b]] @ (turn(across, c) if f_ != 'thumb' else turn(((at[b] - at['hand' + n]).cross(at['middle_01' + n] - at['hand' + n])).normalized(), c)))
+                b = f_ + j + n; put(b, R[up[b]] @ (beside(f_, n, s.get('close' + n, 0)) if j == '_01' else M.Identity(3)) @ (turn(across, c) if f_ != 'thumb' else turn(((at[b] - at['hand' + n]).cross(at['middle_01' + n] - at['hand' + n])).normalized(), c)))
     for n in KEEP:
         if n not in R: put(n, R[up[n]])
     return R, W
@@ -94,7 +100,7 @@ def reaching(space, point, along, palm, toward):
     """A hand somewhere on the body. Places and directions are those of the resting figure, and move with that part of him."""
     return lambda R, W: (W[space] + R[space] @ (V(point) - at[space]), R[space] @ V(along), R[space] @ V(palm), R[space] @ V(toward))
 IN_POCKET = dict(reach=reaching('pelvis', POCKET, INTO, (-1, .1, -.1), (.75, 1, 0)))
-FIST = (62, 66, 70, 74, 10); LOOSE = (14, 17, 20, 23, 6)
+FIST = (62, 66, 70, 74, 10); LOOSE = (24, 34, 42, 48, 8)      # the game opens his hands about half way again (OpenHands), so these are twice what shows
 way = lambda g, fwd, out: turn(X, -fwd) @ (turn(Y, -g * out) @ -Z)
 def planted(n, where=(0, 0), tilt=0, out=0):
     """A foot on the ground, moved from where it rests: tilted up on its toes, or back on its heel."""
@@ -127,29 +133,7 @@ def walk(p):
     s['neck_01'] = (HEAD_TURN * .4, 0, HUNCH + 1 + calm * .5); s['Head'] = (HEAD_TURN, HEAD_TILT + .8 * wave(p, .35), -CHIN_UP + calm * .4)
     for n, q in (('_l', p), ('_r', (p + .5) % 1)): s['foot' + n] = stepping(k, n, q, -k['speed'] * k['length'] * k['stance'] / 2 + .045, 66, -17, [])
     f1 = 1 + 15 * wave(p, .04); f2 = f1 + 16 + 5 * wave(p, .13); f3 = f2 + 4 + 5 * wave(p, .22)
-    s['arm_r'] = dict(swing=(way(-1, f1, 13), way(-1, f2, 9), way(-1, f3, 5))); s['curl_r'] = LOOSE; s['arm_l'] = IN_POCKET; s['curl_l'] = FIST
-    return s
-
-def run(p):
-    """A long, loose lope: hands low, chin up, as if it were beneath him."""
-    k = RUN; beat = cos(4 * pi * (p - .10)); T, D = k['turn'], k['drop']; s = {}
-    s['hips'] = (k['sway'] * wave(p, .125), -.02, -k['sink'] - k['bob'] * cos(4 * pi * (p - .125))); s['pelvis'] = (-T * wave(p, .02), D * wave(p, .125), 7)
-    for n, bend, share in (('spine_01', 8, .3), ('spine_02', 11, .7), ('spine_03', 15 + 2 * beat, 1.)): s[n] = (T * wave(p, .03) * (2.1 * share - 1), D * wave(p, .125) * (1 - 1.4 * share), bend)
-    s['neck_01'] = (0, 0, 10 + beat); s['Head'] = (0, 2 + 1.2 * wave(p, .2), -4 + 1.5 * beat)
-    for n, q in (('_l', p), ('_r', (p + .5) % 1)):
-        s['foot' + n] = stepping(k, n, q, -.36, 62, -4, [(.30, .40, .34, 88), (.56, -.04, .33, 48), (.80, -.42, .19, 2)])
-        g = 1 if n == '_l' else -1; o = p + (.5 if g > 0 else 0); f1 = -17 + 31 * wave(o, .03); f2 = f1 + 45 + 13 * wave(o, .07); f3 = f2 - 4 + 7 * wave(o, .16); fore = wave(o, .05)
-        s['arm' + n] = dict(swing=(way(g, f1, 17), way(g, f2, 9 - 17 * fore), way(g, f3, 4 - 15 * fore))); s['curl' + n] = (28, 34, 40, 46, 10)
-    return s
-
-def stand(p):
-    """All his weight on the right leg, the other foot parked ahead, breathing slowly."""
-    b = .5 - .5 * cos(4 * pi * p); w = sin(2 * pi * p); s = {}
-    s['hips'] = (-.048 + .005 * w, .004, -.022 - .002 * w); s['pelvis'] = (-5, -5.5 - .5 * w, -5)
-    s['spine_01'] = (-3, -2.5, -6); s['spine_02'] = (-1, 1, -1 - .8 * b); s['spine_03'] = (1, 3 + .5 * w, 9 - 1.6 * b); s['neck_01'] = (4, 1.5, 15 - .5 * b); s['Head'] = (9 + 1.2 * w, -4 + .8 * w, -5 + .5 * b)
-    s['foot_r'] = planted('_r', (-.004, .012), 0, 4); s['foot_l'] = planted('_l', (.045, -.105), 0, 14)
-    s['shrug_l'] = s['shrug_r'] = 1.2 * b; s['arm_l'] = IN_POCKET; s['curl_l'] = FIST
-    s['arm_r'] = dict(reach=reaching('spine_03', (-.262, -.022, .968), (.05, -.16, -1), (.95, .3, 0), (-.35, 1, 0))); s['curl_r'] = LOOSE
+    s['arm_r'] = dict(swing=(way(-1, f1, 13), way(-1, f2, 9), way(-1, f3, 5))); s['curl_r'] = LOOSE; s['close_r'] = 1.4; s['arm_l'] = IN_POCKET; s['curl_l'] = FIST
     return s
 
 def loop(name, pose, k, frames):
@@ -158,11 +142,105 @@ def loop(name, pose, k, frames):
     print('CHECK %s: leg reach %.3f (about 1 at most), fastest turn %.0f degrees a second, %s' % (name, worst[0], math.degrees(big[0]) * frames / k['length'], big[1])); worst[0] = 0
     return dict(name=name, length=k['length'], loop=True, speed=k.get('speed', 0), poses=made)
 
+import numpy as np
+from mocap import Take
+def power(r, share):       # part of a turn
+    q = Q(M(r.tolist()).to_quaternion()); q = -q if q.w < 0 else q; return np.array(Q((1, 0, 0, 0)).slerp(q, share).to_matrix())
+class Recorded:
+    """A piece of a recording, made to loop, as a pose for solve(). Runs start as the left foot lands, and feet on the ground never slide."""
+    def __init__(self, path, start, length, going=True):
+        t = Take(path); self.t = t; self.length = length; self.start = start; f = t.fps; a, b = int(start * f), int((start + length) * f); h = t.at('Hips')
+        if going: d = h[b] - h[a]
+        else: d = -np.mean([t.turned('Hips')[i] @ (0, 1, 0) for i in range(a, b, 10)], 0)
+        self.speed = float(np.hypot(*d[:2])) / length if going else 0
+        self.face = np.array(M.Rotation(-math.atan2(d[1], d[0]) - pi / 2, 3, 'Z'))      # so that he goes straight ahead
+        self.P = {n: (t.at(n) - h[a] * (1, 1, 0)) @ self.face.T for n in t.names}; self.G = {n: self.face @ t.turned(n) for n in t.names}
+        self.a, self.f, self.n = a, f, len(h); self.floor = min(np.percentile(self.P[k + 'Foot'][a:b, 2], 4) for k in ('Left', 'Right'))
+        self.drift = {n: self.G[n][a] @ self.G[n][b].T for n in t.names}; self.slip = self.P['Hips'][a] - self.P['Hips'][b]; self.phase = 0; self.fix = None; self.taste = {}
+        if going: self.hold_feet()
+    def pick(self, n, p):
+        x = min(self.a + p * self.length * self.f, self.n - 1.001); i = int(x); u = x - i
+        g0, g1 = self.G[n][i], self.G[n][i + 1]; g = g0 @ power(g0.T @ g1, u); pos = self.P[n][i] * (1 - u) + self.P[n][i + 1] * u
+        return power(self.drift[n], p) @ g, pos
+    def hold_feet(self, N=96):
+        """Works out how far to move each foot so that it stays put while it carries him."""
+        poses = [self(i / N) for i in range(N)]; self.middle = np.mean([q['hips'] for q in poses], 0) * (1, 1, 0) + (0, .02, 0); step = self.speed * self.length / N; fix = {}; starts = {}
+        for n in ('_l', '_r'):
+            def turned(q): _, tilt, toes, out = q['foot' + n]; z = turn(Z, (1 if n == '_l' else -1) * out); return z @ pitch(tilt), z @ pitch(tilt - toes)
+            ball = np.array([q['foot' + n][0] + turned(q)[0] @ (at['ball' + n] - at['foot' + n]) for q in poses]); v = (np.roll(ball[:, 1], -2) - np.roll(ball[:, 1], 2)) / 4
+            down = (ball[:, 2] < ball[:, 2].min() + .035) & (np.abs(v - step) < step * .45); runs = []
+            for i in range(N):
+                if down[i] and not down[i - 1]:
+                    k = 0
+                    while down[(i + k) % N]: k += 1
+                    runs.append((k, i))
+            k, i0 = max(runs); on = [(i0 + j) % N for j in range(k)]; mid = np.median([ball[i, 1] - step * j for j, i in enumerate(on)]); x = np.median(ball[on, 0]); d = np.zeros((N, 3))
+            for j, i in enumerate(on): d[i] = (x - ball[i, 0], mid + step * j - ball[i, 1], at['ball' + n].z - ball[i, 2])
+            first, last = d[on[0]].copy(), d[on[-1]].copy()
+            for j in range(N - k): u = smooth(0, 1, (j + 1) / (N - k + 1)); d[(on[-1] + 1 + j) % N] = last * (1 - u) + first * u
+            for i, q in enumerate(poses):      # heel, sole and toes stay above the ground
+                a, b = turned(q); ankle = q['foot' + n][0] + V(d[i]); low = min((ankle + a @ V((0, .055, -at['foot' + n].z))).z, (ankle + a @ (V((at['ball' + n].x, at['ball' + n].y, 0)) - at['foot' + n])).z, (ankle + a @ (at['ball' + n] - at['foot' + n]) + b @ V((0, -.06, -at['ball' + n].z))).z)
+                d[i, 2] += max(0, -low)
+            soft = np.array([.25, .5, .25]); d[:, 2] = sum(np.roll(d[:, 2], o - 1) * soft[o] for o in range(3)); fix[n] = d; starts[n] = i0 / N; print('CHECK foot%s: down for %.0f%% of the run, moved at most %.3f m' % (n, 100 * k / N, np.abs(d).max()))
+        self.fix = fix; self.phase = starts['_l']
+    def __call__(self, p):
+        p = (p + self.phase) % 1; s = {}; G = {}; H = self.pick('Hips', p)[1]
+        for n in self.t.names: G[n] = M(self.pick(n, p)[0].tolist())
+        def angles(m): e = m.to_euler('XYZ'); return (math.degrees(e.z), math.degrees(e.y), math.degrees(e.x))
+        for n, src in (('pelvis', 'Hips'), ('spine_01', 'LowerBack'), ('spine_02', 'Spine'), ('spine_03', 'Spine1'), ('neck_01', 'Neck1'), ('Head', 'Head')): s[n] = angles(G[src])
+        for n, (yaw, lean) in self.taste.items(): s[n] = (s[n][0] * yaw, s[n][1], s[n][2] + lean)
+        off = H + self.slip * p - (self.middle if self.fix else 0)
+        thigh_z = np.mean([self.pick(k + 'UpLeg', p)[1][2] for k in ('Left', 'Right')]) - self.floor - (at['thigh_l'].z - at['foot_l'].z)
+        s['hips'] = (off[0], off[1], thigh_z); pel = at['pelvis'] + V(s['hips'])
+        for k, n, g in (('Left', '_l', 1), ('Right', '_r', -1)):
+            hipj = pel + facing(s['pelvis']) @ (at['thigh' + n] - at['pelvis']); knee, foot_ = G[k + 'UpLeg'], G[k + 'Leg']
+            down = lambda a_, b_: at[b_] - at[a_]
+            straight = lambda a_, b_: V((0, 0, -down(a_, b_).length))
+            ankle = hipj + knee @ straight('thigh' + n, 'calf' + n) + foot_ @ straight('calf' + n, 'foot' + n)
+            aside = G[k + 'Foot'] @ X; yaw = math.atan2(aside.y, aside.x); out = math.degrees(yaw) * g; ahead = M.Rotation(-yaw, 3, 'Z') @ G[k + 'Foot'] @ AHEAD; tilt = -math.degrees(math.atan2(ahead.z, -ahead.y))
+            if self.fix: t = p * len(self.fix[n]); i = int(t); q = self.fix[n]; ankle = ankle + V(q[i % len(q)] * (1 - t + i) + q[(i + 1) % len(q)] * (t - i))
+            low = 1 - smooth(.02, .14, (ankle + turn(Z, g * out) @ pitch(tilt) @ (at['ball' + n] - at['foot' + n])).z - at['ball' + n].z)
+            s['foot' + n] = (ankle, tilt, max(tilt, 0) * (.3 + .7 * low), out); s['knee' + n] = knee @ AHEAD * .35 + AHEAD * .65      # knees that swing out look clumsy on him
+            u, l, h = G[k + 'Arm'], G[k + 'ForeArm'], G[k + 'Hand']; side = X * g
+            s['arm' + n] = dict(swing=(u @ side, l @ side, h @ side), bends=(u @ AHEAD, l @ AHEAD, h @ AHEAD)); s['curl' + n] = LOOSE if not self.speed else (58, 64, 70, 76, 12); s['close' + n] = 1.4
+        return s
+def cycle(path, shortest=.55, longest=1.0):
+    """The stretch of a recorded run that joins up with itself best."""
+    t = Take(path); keys = ['LeftFoot', 'RightFoot', 'LeftHand', 'RightHand', 'LeftLeg', 'RightLeg', 'Head']; h = t.at('Hips'); x = np.concatenate([t.at(k) - h for k in keys], 1); v = np.gradient(x, axis=0) * t.fps * .12; q = np.concatenate([x, v], 1); best = (9, 0, 0)
+    for n in range(int(shortest * t.fps), int(longest * t.fps)):
+        for a in range(3, len(q) - n - 3, 2):
+            e = float(np.linalg.norm(q[a] - q[a + n])); best = min(best, (e, a, n))
+    return best[1] / t.fps, best[2] / t.fps, best[0]
+
+HERE = os.path.dirname(os.path.abspath(__file__)) + '/recordings/'
+def recorded_run():
+    r = Recorded(HERE + RUN['recording'] + '.bvh', *cycle(HERE + RUN['recording'] + '.bvh')[:2]); L = RUN['lean']; look = RUN['look_about']
+    r.taste = {'spine_01': (1, L * .4), 'spine_02': (1, L * .7), 'spine_03': (1, L), 'neck_01': (look, L * .5), 'Head': (look, -RUN['chin_up'])}; return r
+class Stand:
+    """All his weight on the right leg, the other foot parked ahead, breathing slowly. The small swaying and stirring is a real person's."""
+    def __init__(self):
+        self.r = Recorded(HERE + STAND['recording'] + '.bvh', STAND['start'], STAND['length'], False); q = [self.r(i / 64) for i in range(64)]; keys = ('hips', 'pelvis') + SPINE
+        a = {k: np.array([x[k] for x in q]) for k in keys}; soft = lambda v: np.real(np.fft.ifft(np.fft.fft(v, axis=0) * np.array([1 if min(i, 64 - i) <= 5 else 0 for i in range(64)])[:, None], axis=0)); self.stir = {k: soft(v - v.mean(0)) for k, v in a.items()}
+    def __call__(self, p):
+        b = .5 - .5 * cos(4 * pi * p); t = (p % 1) * 64; i = int(t); s = {}
+        go = {k: (v[i] * (1 - t + i) + v[(i + 1) % 64] * (t - i)) * (STAND['sway'] if k == 'hips' else STAND['stir']) for k, v in self.stir.items()}
+        def add(k, *v): s[k] = tuple(float(x + y) for x, y in zip(v, go[k] * ((1, 1, .3) if k == 'hips' else 1)))
+        add('hips', -.048, .004, -.024); add('pelvis', -5, -5.5, -5); add('spine_01', -3, -2.5, -6); add('spine_02', -1, 1, -1 - .8 * b); add('spine_03', 1, 3, 9 - 1.6 * b); add('neck_01', 4, 1.5, 15 - .5 * b); add('Head', 9, -4, -5 + .5 * b)
+        s['foot_r'] = planted('_r', (-.004, .012), 0, 4); s['foot_l'] = planted('_l', (.045, -.105), 0, 14)
+        s['shrug_l'] = s['shrug_r'] = 1.2 * b; s['arm_l'] = IN_POCKET; s['curl_l'] = FIST
+        # the right arm simply hangs: elbow under the shoulder, forearm a little ahead, wrist loose, thumb turned in. It trails behind his swaying.
+        w, y = go['hips'][0] * 120, go['spine_03'][0] * .8; palm = lambda a: turn(Z, a) @ AHEAD
+        s['arm_r'] = dict(swing=(way(-1, 1 + y, 10 - w), way(-1, 13 + y, 5 - w), way(-1, 19 + y, -1)), bends=(palm(8), palm(18), palm(30))); s['curl_r'] = LOOSE; s['close_r'] = 1.4
+        return s
+stand = Stand(); run = recorded_run(); RUN.update(length=run.length, speed=run.speed)
+
 from habits import HABITS
 def habit(name, h):
     """One small habit on top of his stance. Only the parts it uses are saved."""
     T = h['length']; n_frames = round(T * 24); made = []; basis = stand(0); MEMO.clear(); base = solve(basis)
-    neutral = dict(L=(('pelvis', POCKET, INTO, (-1, .1, -.1), (.75, 1, 0)), FIST), R=(('spine_03', (-.262, -.022, .968), (.05, -.16, -1), (.95, .3, 0), (-.35, 1, 0)), LOOSE))
+    R0, W0 = base; turned = R0['spine_03'].transposed(); here = lambda b: tuple(at['spine_03'] + turned @ (W0[b] - W0['spine_03']))
+    along = R0['hand_r'] @ (at['middle_01_r'] - at['hand_r']).normalized(); thumb = R0['hand_r'] @ AHEAD; thumb = (thumb - along * thumb.dot(along)).normalized(); line = (W0['hand_r'] - W0['upperarm_r']).normalized(); bend = W0['lowerarm_r'] - W0['upperarm_r']; bend = bend - line * bend.dot(line)
+    neutral = dict(L=(('pelvis', POCKET, INTO, (-1, .1, -.1), (.75, 1, 0)), FIST), R=(('spine_03', here('hand_r'), tuple(turned @ along), tuple(turned @ -along.cross(thumb)), tuple(turned @ bend)), LOOSE))
     def track(key, size): return [(0, (0,) * size)] + h[key] + [(T, (0,) * size)]
     MEMO.clear()
     for i in range(n_frames + 1):
@@ -193,9 +271,15 @@ def habit(name, h):
     print('CHECK %s: reach %.3f, fastest turn %.0f degrees a second, %s at %.2f s' % (name, far, math.degrees(fast[0]) * n_frames / T, *fast[1:]))
     return dict(name=name, length=T, loop=False, speed=0, poses=made, whole=whole, added=added, base=base, hips_too=legs, settings={k: h[k] for k in ('when', 'after', 'chance', 'looks') if k in h})
 
-want = REST[2:] if REST[:1] == ['pictures'] else None
-clips = [loop('Walk', walk, WALK, 30), loop('Stand', stand, STAND, 64), loop('Run', run, RUN, 36)] if not want or {'Walk', 'Stand', 'Run'} & set(want) else []
+want = REST[2:] if REST[:1] == ['pictures'] else None; BVH = os.environ.get('MOCAP', '')
+TRY = [w for w in want or [] if w.startswith('try:')]      # try:09_01 or try:40_10:5:8 (seconds in, seconds long) draws a recording as it is
+clips = [loop('Walk', walk, WALK, 30), loop('Stand', stand, STAND, 64), loop('Run', run, RUN, 40)] if not want or {'Walk', 'Stand', 'Run'} & set(want) else []
 clips = [c for c in clips if not want or c['name'] in want] + [habit(n, h) for n, h in HABITS.items() if not want or n in want]
+for w in TRY:
+    _, n, *span = w.split(':'); f = f'{BVH}/{n}.bvh'
+    if span: R_ = Recorded(f, float(span[0]), float(span[1]), False)
+    else: c0, c1, e = cycle(f); R_ = Recorded(f, c0, c1); print('CHECK %s: from %.2f s, %.2f s long, joins within %.2f, %.2f m/s' % (n, c0, c1, e, R_.speed))
+    clips.append(loop(n, R_, dict(length=R_.length, speed=R_.speed), max(12, int(R_.length * (40 if not span else 6)))))
 if not want:
     q = lambda m: [round(c, 5) for c in m.to_quaternion()]
     for c in clips:
