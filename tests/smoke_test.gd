@@ -92,7 +92,8 @@ func _test_moving(player: CharacterBody3D) -> void:
 	await _frames(40)
 
 	var walked := await _travel(player, 60)
-	_check("walks forward (%.1f m in 1 s)" % walked, walked > 1.5 and walked < 2.1)
+	var pace: float = model.call("walk_speed", player.get("walk_speed"))
+	_check("walks forward (%.1f m in 1 s)" % walked, walked > pace * 0.75 and walked < pace * 1.05)
 	Input.action_press(&"run")
 	var ran := await _travel(player, 60)
 	_check("runs faster (%.1f m in 1 s)" % ran, ran > 3.8 and ran < 5.0)
@@ -300,7 +301,8 @@ func _foot_slide(player: CharacterBody3D, skeleton: Skeleton3D, run: bool) -> fl
 	slides.sort()
 	if slides.is_empty():
 		return 1.0
-	return slides[slides.size() / 2] / float(player.get("run_speed" if run else "walk_speed"))
+	var speed := float(player.get("run_speed")) if run else float(player.get_node("Model").call("walk_speed", player.get("walk_speed")))
+	return slides[slides.size() / 2] / speed
 
 
 func _bone_place(skeleton: Skeleton3D, bone: String) -> Vector3:

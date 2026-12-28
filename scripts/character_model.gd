@@ -32,12 +32,23 @@ const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
 ## How quickly steps speed up and slow down. Lower is weightier.
 @export_range(1.0, 20.0, 0.5) var step_response: float = 7.0
 
+@export_group("Own walk")
+## A walk only this character has. Empty uses the walk everyone shares.
+@export var own_walk: Animation
+## How fast this character walks with it, in metres per second. The steps keep up by themselves.
+@export_range(0.5, 3.0, 0.05) var own_walk_speed: float = 1.3
+
 static var _moves: AnimationLibrary
 static var _head: ArrayMesh
 
 ## Fine-tuning for step speed while walking, set so the planted foot stays put.
 var walk_step_trim: float = 1.3
 
+## The shared paces and lengths, with this character's own walk in place of the shared one.
+var _paces: Array[float] = PACES.duplicate()
+var _lengths: Array[float] = LENGTHS.duplicate()
+## How fast the walk plays at walking speed.
+var _walk_rate: float = 1.0
 var _tree: AnimationTree
 var _pace: float = 0.0
 var _state: StringName = &"ground"
@@ -78,15 +89,21 @@ func animate(speed: float, on_ground: bool, delta: float) -> void:
 	_tree.set(&"parameters/rate/scale", _step_rate(_pace))
 
 
+## How fast this character walks, where [param usual] is everyone's speed.
+func walk_speed(usual: float) -> float:
+	return usual if own_walk == null else own_walk_speed
+
+
 ## How much faster than normal to play the blended clips so the feet keep up.
 func _step_rate(pace: float) -> float:
-	if pace <= PACES[1]:
-		return 1.0
+	if pace <= _paces[1]:
+		return _walk_rate
 	for index in range(1, PACES.size() - 1):
-		if pace <= PACES[index + 1]:
-			var share := inverse_lerp(PACES[index], PACES[index + 1], pace)
-			var stride := lerpf(PACES[index] * LENGTHS[index], PACES[index + 1] * LENGTHS[index + 1], share)
-			var natural := stride / lerpf(LENGTHS[index], LENGTHS[index + 1], share)
+		if pace <= _paces[index + 1]:
+			var slow := _paces[index] / (_walk_rate if index == 1 else 1.0)
+			var share := inverse_lerp(_paces[index], _paces[index + 1], pace)
+			var stride := lerpf(slow * _lengths[index], _paces[index + 1] * _lengths[index + 1], share)
+			var natural := stride / lerpf(_lengths[index], _lengths[index + 1], share)
 			var trim := lerpf(walk_step_trim, 1.0, clampf((pace - 2.0) / 2.8, 0.0, 1.0))
 			return clampf(pace / natural * trim, 0.7, 2.2)
 	return pace / PACES[-1]
@@ -204,6 +221,16 @@ func _set_up_animation(body: Node3D) -> void:
 	player.name = "Moves"
 	body.add_child(player)
 	player.add_animation_library(&"", _moves)
+	var pace_clips := PACE_CLIPS.duplicate()
+	if own_walk != null:
+		var own := AnimationLibrary.new()
+		own.add_animation(&"Walk", own_walk)
+		player.add_animation_library(&"own", own)
+		pace_clips[1] = &"own/Walk"
+		_paces[1] = own_walk_speed
+		_lengths[1] = own_walk.length
+		_walk_rate = own_walk_speed / float(own_walk.get_meta(&"speed", own_walk_speed))
+		walk_step_trim = 1.0
 
 	var pace := AnimationNodeBlendSpace1D.new()
 	pace.min_space = 0.0
@@ -211,7 +238,7 @@ func _set_up_animation(body: Node3D) -> void:
 	# Keeps left and right steps lined up while blending from one gait to the next.
 	pace.sync_mode = AnimationNodeBlendSpace1D.SYNC_MODE_CYCLIC_MUTABLE
 	for index in PACES.size():
-		pace.add_blend_point(_clip(PACE_CLIPS[index]), PACES[index], -1, PACE_CLIPS[index])
+		pace.add_blend_point(_clip(pace_clips[index]), _paces[index], -1, PACE_CLIPS[index])
 
 	var state := AnimationNodeTransition.new()
 	state.xfade_time = blend_time

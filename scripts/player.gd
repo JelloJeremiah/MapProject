@@ -142,7 +142,7 @@ func _physics_process(delta: float) -> void:
 		_time_since_ground = COYOTE_TIME + 1.0
 	_jump_requested_for = maxf(_jump_requested_for - delta, 0.0)
 
-	var speed := run_speed if wants_run else walk_speed
+	var speed := run_speed if wants_run else _model.walk_speed(walk_speed)
 	var target := move_direction.limit_length(1.0) * speed
 	var rate := acceleration * (1.0 if on_ground else air_control) * delta
 	var flat := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, rate)
