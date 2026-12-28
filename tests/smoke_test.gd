@@ -3,10 +3,14 @@ extends SceneTree
 ## valley walls work. Exit code 0 means everything passed.
 ## Add `-- moving`, `-- characters`, `-- weather`, `-- maps`, `-- walls_a` or `-- walls_b` to run one part, so parts can run side by side.
 
+const ErrorWatch := preload("res://tests/error_watch.gd")
+
 var _failures: int = 0
+var _errors := ErrorWatch.new()
 
 
 func _initialize() -> void:
+	OS.add_logger(_errors)
 	_run()
 
 
@@ -33,10 +37,13 @@ func _run() -> void:
 	if parts.is_empty() or parts.has("walls_b"):
 		directions.append_array([4, 5, 6, 7, 8])
 	await _test_walls(main, player, directions)
+	var found := _errors.take()
+	_check("no errors along the way" + ("" if found.is_empty() else ": " + "; ".join(found.slice(0, 5))), found.is_empty())
 
 	print("RESULT: ", "all passed" if _failures == 0 else "%d failed" % _failures)
 	main.queue_free()
 	await process_frame
+	OS.remove_logger(_errors)
 	quit(mini(_failures, 1))
 
 

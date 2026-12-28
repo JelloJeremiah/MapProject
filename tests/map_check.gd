@@ -4,20 +4,21 @@ extends SceneTree
 ## Usage: <godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- moor
 ## Name several maps, or none to check them all. Exit code 0 means everything passed.
 
+const ErrorWatch := preload("res://tests/error_watch.gd")
 const RUN_FRAMES: int = 540
 
 var _failures: int = 0
+var _errors := ErrorWatch.new()
 
 
 func _initialize() -> void:
+	OS.add_logger(_errors)
 	_run()
 
 
 func _run() -> void:
 	await process_frame
-	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	root.add_child(main)
-	await _frames(5)
+	var main := await _start_game()
 	var known: Dictionary = main.call("find_maps")
 	var wanted := Array(OS.get_cmdline_user_args())
 	if wanted.is_empty():
@@ -28,18 +29,39 @@ func _run() -> void:
 			_check("the map exists", false, "make maps/%s/%s.tscn" % [map, map])
 			continue
 		await _check_map(main, map)
+		if not _check_errors("no errors while building and playing it"):
+			# A broken map can leave the game stuck, so the next one gets a fresh start.
+			main.queue_free()
+			await process_frame
+			main = await _start_game()
 	print("RESULT: ", "all passed" if _failures == 0 else "%d failed" % _failures)
 	main.queue_free()
 	await process_frame
+	OS.remove_logger(_errors)
 	quit(mini(_failures, 1))
+
+
+func _start_game() -> Node:
+	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	await _frames(5)
+	_check_errors("the game starts")
+	return main
+
+
+## Whether nothing has gone wrong in the project's files since the last time.
+func _check_errors(what: String) -> bool:
+	var found := _errors.take()
+	_check(what, found.is_empty(), "fix " + "; ".join(found.slice(0, 5)))
+	return found.is_empty()
 
 
 func _check_map(main: Node, title: String) -> void:
 	var began := Time.get_ticks_msec()
 	await main.call("change_map", title.capitalize())
 	var took := (Time.get_ticks_msec() - began) / 1000.0
-	var map: Node3D = main.get_node("Map")
-	if not map.scene_file_path.ends_with("/%s.tscn" % title) or map.get("terrain") == null:
+	var map := main.get_node_or_null("Map") as Node3D
+	if map == null or not map.scene_file_path.ends_with("/%s.tscn" % title) or map.get("terrain") == null:
 		_check("the map opens", false, "read the errors above")
 		return
 	_check("opens quickly enough (%.1f s)" % took, took < 8.0, "use a smaller size_x and size_z, or fewer plants")
