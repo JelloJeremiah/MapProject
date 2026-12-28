@@ -43,6 +43,23 @@ const TOWNS: Dictionary[String, Array] = {
 		["Pawnshop", Vector3(2.6, 5.1, 3.8), Vector3(-2.8, 4.0, -1.8), 0],
 		["Pawnshop", Vector3(-0.4, 8.0, -3.6), Vector3(0.4, 7.2, 4.0), 0],
 	],
+	"Granvale": [ # A fifth number changes the mood from there on.
+		["", Vector3(-3.0, 2.4, 32.0), Vector3(-13.0, 1.6, 25.5), 0],
+		["", Vector3(2.6, 2.0, 29.0), Vector3(12.0, 3.4, 18.0), 0],
+		["Garage", Vector3(6.8, 1.9, 4.8), Vector3(-3.5, 1.3, -2.0), 0],
+		["Workshop", Vector3(6.2, 2.0, 4.4), Vector3(-4.0, 1.6, -1.6), 0],
+		["Workshop", Vector3(6.4, 5.7, 4.4), Vector3(-3.6, 4.4, -0.5), 0],
+		["Bar", Vector3(-4.9, 2.0, 3.9), Vector3(3.6, 1.2, -1.6), 0],
+		["Bar", Vector3(4.9, 5.4, -3.6), Vector3(-1.5, 4.2, 3.0), 0],
+		["Store", Vector3(-3.3, 1.9, 3.0), Vector3(1.6, 1.1, -1.8), 0],
+		["Arms", Vector3(4.0, 1.9, 2.4), Vector3(-1.6, 1.3, -1.6), 0],
+		["Tram", Vector3(0.3, 2.3, -4.6), Vector3(-0.3, 1.7, 3.0), 0],
+		["", Vector3(1.5, 4.6, -92.0), Vector3(0.0, 40.0, -830.0), 0],
+		["", Vector3(8.0, 5.0, -76.0), Vector3(36.0, 4.0, -82.0), 0],
+		["", Vector3(1.5, 4.6, -92.0), Vector3(0.0, 40.0, -830.0), 0, 2],
+		["", Vector3(0.4, 3.0, 26.0), Vector3(0.0, 6.0, -46.0), 0, 2],
+		["", Vector3(1.0, 2.2, -20.0), Vector3(0.0, 8.0, -46.0), 0, 0],
+	],
 }
 
 
@@ -73,6 +90,8 @@ func _run() -> void:
 	camera.current = true
 	var sheet := Image.create_empty(TILE.x * 2, TILE.y * ceili(views.size() / 2.0), false, Image.FORMAT_RGB8)
 	for index in views.size():
+		if views[index].size() > 4:
+			atmosphere.call("set_mood", views[index][4], true)
 		var view: Array = views[index]
 		atmosphere.call("set_weather", view[3], true)
 		var frame := Transform3D() if view[0] == "" else (buildings.get_node(view[0] as String) as Node3D).global_transform

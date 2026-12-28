@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="MapColors" format=3]
+
+[ext_resource type="Script" path="res://scripts/map_kit/map_colors.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+shore_color = Color(0.56, 0.45, 0.36, 1)
+grass_color = Color(0.6, 0.43, 0.31, 1)
+dry_grass_color = Color(0.68, 0.53, 0.39, 1)
+earth_color = Color(0.4, 0.315, 0.255, 1)
+cliff_color = Color(0.52, 0.33, 0.27, 1)
+moss_color = Color(0.5, 0.4, 0.28, 1)
+bush_colors = Array[Color]([Color(0.5, 0.48, 0.31, 1), Color(0.56, 0.46, 0.29, 1), Color(0.42, 0.43, 0.32, 1)])
+trunk_color = Color(0.45, 0.35, 0.28, 1)
+stone_color = Color(0.6, 0.42, 0.32, 1)
+rune_color = Color(0.31, 0.91, 0.75, 1)
+far_stone_color = Color(0.56, 0.4, 0.35, 1)
+far_mountain_color = Color(0.6, 0.43, 0.39, 1)
+snow_color = Color(0.74, 0.54, 0.47, 1)

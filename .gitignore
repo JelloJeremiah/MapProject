@@ -15,3 +15,5 @@
 /assets/*.zip
 # Written by "Play safely.bat"
 /safe_log.txt
+# Scraps left by Python
+__pycache__/
