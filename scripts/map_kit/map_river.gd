@@ -166,7 +166,7 @@ func _current(x: float, z: float, depth: float, open: float, high: bool) -> Vect
 
 
 func _brook_level(z: float) -> float:
-	return _terrain.height_at(_course.center(z), z) + 0.35
+	return _terrain.water_level(_course.center(z), maxf(z, _course.fall_foot + 2.91))
 
 
 ## Flat water from south to north. Vertex colors tell the shader about the river:

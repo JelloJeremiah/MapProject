@@ -97,6 +97,18 @@ func from_water(x: float, z: float) -> float:
 	return INF if river == null else river.distance(x, z)
 
 
+## Height of the water nearest to a place. Only asked where `has_water` says there is some.
+func water_level(_x: float, z: float) -> float:
+	if river.has_source_fall and z > river.fall_foot + 2.9:
+		return height_at(river.center(z), z) + 0.35 # The brook on the heights.
+	return river.level(z)
+
+
+## Whether the water reaches this far south or north.
+func has_water(z: float) -> bool:
+	return river != null and z <= (river.brook_from if river.has_source_fall else river.starts) and z >= river.ends
+
+
 func can_stand(x: float, z: float) -> bool:
 	return edge_distance(x, z) < 0.9 and from_drop(x, z) > 2.5
 

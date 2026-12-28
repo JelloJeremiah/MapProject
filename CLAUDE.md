@@ -29,6 +29,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Additive sprites such as halos need `fog_disabled`, or fog shows their square edges.
 - `map_vistas.gd` fills the far land with flat painted cut-outs facing the map: woods, towns, castles and a last ring of peaks. They are solid shapes, never see-through pictures, and cast no shadows. Towns are placed where they can be seen, and `Atmosphere` lights their windows when a mood has stars. New kinds of far scenery belong there.
 - Windows (a rule from the owner): never a flat glowing or dark box. Buildings nobody can enter use `windows.add_window`, a painted room that shifts as you walk past and becomes a plain glow beyond 32 m. Buildings people can enter use `windows.add_clear_window`, true glass in a real hole in the wall. Windows too far away to ever approach can stay simple.
+- Water's edge (a rule from the owner): water never just stops against land. It laps softly, and whatever it touches looks soaked. `MapShore` bakes `MapLand.water_level`, `from_water` and `has_water` into `shore_map`, which every shader can read through `shaders/shore.gdshaderinc`: `lap_at` moves the waterline and `shore_at` says how wet a place is. Everything made with `PaintKit` gets wet by itself. New kinds of water must answer those three questions and use `lap_at`, and new shaders for solid things near water should use `shore_at`.
 - `map_windows.gd` builds them and `window.gdshaderinc` holds the glass. A map's Windows settings (`lit_windows`, `window_dust`, `broken_windows`, `boarded_windows`, `window_frost`, `window_moss`) must suit the place, and `wear` adjusts one building. Weather adds snow, frost and drops by itself, and `Atmosphere` lights more lamps as it gets dark.
 - `RiverCourse` says where a river runs, `keep_clear` keeps growth off places, `add_fence` stops falls, and `MapColors` (.tres) holds a map's colors.
 - The Tab menu lists every folder in `maps/` that holds a scene of the same name.
@@ -96,6 +97,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Grass and flowers underfoot, on one sheet (`test_output/small/grass.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/grass_pictures.gd`
 - Undergrowth on one sheet (`test_output/small/undergrowth.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/undergrowth_pictures.gd`
 - Wood, planks, metal, cloth and bone on one sheet (`test_output/small/materials_in_game.jpg`): `<godot> --path . --quit-after 2500 -s res://tests/material_pictures.gd`
+- The water's edge by day, at night and in snow on one sheet (`test_output/small/shore.jpg`): `<godot> --path . --quit-after 3000 -s res://tests/shore_pictures.gd`
 - Windows in every state on one sheet (`test_output/small/windows.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/window_pictures.gd`
 - Prove a map did not change: `<godot> --path . -s res://tests/map_compare.gd -- save valley` before the work, `-- check valley` after
 - Check that maps work, all or by name: `<godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- moor`

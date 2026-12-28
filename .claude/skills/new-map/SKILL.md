@@ -71,6 +71,8 @@ Wood has a grain. For anything that leans, turns or lies down, say which way its
 
 The ground mixes materials by itself: bare earth wherever `keep_bare` is used, melting into the grass, pebbles along the river, rock where it is steep. To add a path or a muddy spot, override `ground_mix(x, z, upness)` in the land and return earth, pebbles and rock, each from 0 to 1.
 
+Banks, stones and anything else made with `PaintKit` get wet beside the river by themselves, and the water laps against them. Build things right into the water's edge: piers, steps and walls will look soaked at the foot.
+
 ### Windows
 Any building needs windows from the kit, never a plain glowing or dark box. Call these in `_build_landmarks()`:
 

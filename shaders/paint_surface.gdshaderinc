@@ -3,6 +3,7 @@
 #define HAS_SURFACE
 #include "res://shaders/paint_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
+#include "res://shaders/shore.gdshaderinc"
 
 global uniform float brush_strength;
 global uniform vec3 water_sheen;
@@ -280,6 +281,17 @@ void fragment() {
 		float slant = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		shine = water_sheen * bare_metal * (1.0 - skin.look.g) * (0.05 + slant * 0.6);
 	}
+	// Land beside water: dark and rich where it is soaked, with a film that shines as each wave slips back.
+	vec3 shore = strokes_follow_uv || distance_to_eye > 90.0 ? vec3(0.0, 0.0, 1.0) : shore_at(noise, world_position, TIME);
+	float shore_shine = 0.0;
+	if (shore.x + shore.y > 0.0) {
+		// Hollows drink the most, so the high grains dry first.
+		float soak = clamp(shore.x * (1.25 - skin.look.r * 0.5), 0.0, 1.0);
+		color = mix(color, color * color * 0.3 + color * 0.13, soak * mix(0.6, 1.0, shore.z) * (1.0 - wetness * 0.7));
+		skin.look.g = mix(skin.look.g, 0.3, max(soak * 0.7, shore.y * 0.95) * shore.z);
+		skin.tilt *= 1.0 - shore.y * 0.6;
+		shore_shine = max(soak * 0.4, shore.y) * shore.z;
+	}
 	if (wetness > 0.0) {
 		// Wet things are darker and richer, and catch the sky at a glancing angle.
 		float soak = wetness * (strokes_follow_uv ? 0.5 : 1.0);
@@ -303,8 +315,14 @@ void fragment() {
 			settled = max(settled, smoothstep(0.52, 0.66, ledges + tone * 0.22) * smoothstep(-0.05, 0.25, upward) * snow_cover * 0.85);
 		}
 		settled *= strokes_follow_uv ? 0.45 : 1.0;
+		settled *= 1.0 - clamp(max(shore.x * 1.3, shore.y), 0.0, 1.0); // Lapping water melts it.
 		color = mix(color, SNOW_COLOR * (1.0 + tone * 0.2), settled);
 		shine *= 1.0 - settled;
+	}
+	if (shore_shine > 0.0) {
+		vec3 lean = normalize(world_normal * (FRONT_FACING ? 1.0 : -1.0) + skin.tilt * 0.8);
+		float slant = 1.0 - clamp(dot(normalize((VIEW_MATRIX * vec4(lean, 0.0)).xyz), VIEW), 0.0, 1.0);
+		shine += water_sheen * shore_shine * (0.06 + 0.75 * pow(slant, 3.0)) * (1.0 - smoothstep(50.0, 90.0, distance_to_eye));
 	}
 	ALBEDO = max(color, vec3(0.0));
 	EMISSION = glow_color * glow_energy * mix(glow_up_close, 1.0, smoothstep(3.0, 35.0, distance_to_eye)) + max(shine, vec3(0.0));

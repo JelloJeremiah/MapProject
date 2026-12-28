@@ -75,6 +75,7 @@ extends Node3D
 var terrain: MapLand
 var lights: MapLights
 var windows: MapWindows
+var _shore := MapShore.new()
 
 @onready var _spawn: Marker3D = $SpawnPoint
 
@@ -180,6 +181,7 @@ func add_fence(path: PackedVector2Array) -> void:
 
 
 func _build_ground() -> void:
+	_shore.lay(terrain)
 	var heights := terrain.sample_heights()
 	var settings: Dictionary[StringName, Variant] = {
 		&"rim_amount": 0.12, &"surface_kind": ground_surface, &"blends_ground": true, &"earth_color": colors.earth_color}

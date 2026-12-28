@@ -7,6 +7,7 @@ render_mode cull_disabled, depth_draw_never;
 
 #include "res://shaders/paint_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
+#include "res://shaders/shore.gdshaderinc"
 
 global uniform vec3 water_sheen;
 
@@ -40,6 +41,9 @@ varying vec3 world_position;
 void vertex() {
 	float lap = sin(UV.y * 2.1 - TIME * 2.6 + UV.x * 0.9) + sin(UV.y * 3.7 - TIME * 3.9 - UV.x * 1.6);
 	VERTEX.y += lap * 0.011 * choppiness;
+	// Along the banks the whole edge creeps up the land and slips back.
+	vec2 place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	VERTEX.y += lap_at(noise, place, TIME) * (1.0 - smoothstep(0.05, 0.4, COLOR.r)) * min(choppiness, 1.0);
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -192,7 +196,14 @@ void fragment() {
 	foam = max(foam, smoothstep(0.45, 0.8, COLOR.g + (specks - 0.5) * 1.4) * 0.9);
 	foam = max(foam, smoothstep(4.2, 0.8, UV2.x + (specks - 0.5) * 4.0));
 	foam = max(foam, smoothstep(0.55, 0.9, sin(roll) * fall_rings) * 0.4);
-	foam = max(foam, smoothstep(0.16, 0.05, straight + (specks - 0.5) * 0.18) * 0.6);
+	foam = max(foam, smoothstep(0.16, 0.05, straight + (specks - 0.5) * 0.18) * 0.3);
+	// Small waves roll in over the shallows, break into lace, and leave a thin edge of it on the land.
+	float shallow = max(straight, 0.0) * length(VERTEX) / max(surface, 0.01) * max(-looking.y, 0.0);
+	float lace = texture(brush, at * 0.9 + slope * 0.12).r * 0.6 + texture(noise, at * 1.7).r * 0.4;
+	float roller = sin(shallow * 34.0 + TIME * 1.7 + texture(noise, at * 0.045).r * 16.0);
+	float breaking = smoothstep(0.45, 1.0, roller) * smoothstep(0.24, 0.08, shallow) * smoothstep(0.42, 0.62, lace) * 0.5;
+	breaking = max(breaking, smoothstep(0.06, 0.012, shallow) * smoothstep(0.38, 0.6, lace) * 0.6);
+	foam = max(foam, breaking * (1.0 - smoothstep(30.0, 60.0, surface)));
 	foam = max(foam, smoothstep(0.35, 0.95, wake.z + (specks - 0.5) * 0.5) * 0.7);
 	foam = max(foam, smoothstep(0.45, 0.95, bow.z + (specks - 0.5) * 2.2) * 0.85);
 	foam = max(foam, smoothstep(0.4, 1.0, bow.w + (specks - 0.5) * 1.3) * 0.45);
@@ -217,7 +228,7 @@ void fragment() {
 		EMISSION += water_sheen * rain_rings(at * 0.8, TIME) * near * 1.1;
 	}
 	// The water thins out to nothing where it meets the bank.
-	ALPHA = smoothstep(0.0, 0.05, straight);
+	ALPHA = smoothstep(0.0, 0.05, straight) * smoothstep(0.0, 0.05, shallow + foam * 0.02);
 	ROUGHNESS = 0.0;
 	SPECULAR = 0.0;
 	band_jitter = (specks - 0.5) * 0.4;
