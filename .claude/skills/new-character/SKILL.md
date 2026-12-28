@@ -53,8 +53,10 @@ Read positions off the rulers and edit `art/characters/<name>/character.json`. T
 | `colours` | `skin`, `hair`, `iris`, `brow`, `eyepatch` as they are in the drawing, 0 to 255. Add `sculpt_skin` (beside `colours`, not in it): the sculpt's own cheek color, usually darker |
 | `neck_from` | Where the neck goes into the clothes |
 | `cut`, `keep` | Boxes `[x0, x1, y0, y1, z0, z1]` of sculpt to remove, or to protect near the face. Use `cut` for stray lumps and sculpted eyepatches or glasses |
+| `recolour` | The sculptor's colors come out dull. A list of `{"from": [r, g, b], "to": [r, g, b], "reach": 0.05, "box": [x0, x1, y0, y1, z0, z1]}` turns each into the drawing's color and keeps its light and shade. Take `from` off the sculpt and `to` off the drawing. The first match wins. `above` and `below` (0 to 1) limit it to light or dark spots. If the hair changes, put its new color in `colours.painted_hair`, and in the tail's `colour` |
+| `swell` | Rounds out a shape that came out flatter than drawn: `[x, y, z, radius, how far x, y, z]` |
 | `skirt` | For a coat, dress or robe that hangs below the hips: `{"top_z": waist, "hem_z": hem, "open_front": true}`. `null` for trousers, tunics and short jackets |
-| `tails` | Hanging things that should swing: `{"name": "scarf", "bone": "spine_03", "radius": 0.06, "colour": [r, g, b], "points": [[x, y, z], ...]}`. 4 or 5 points from where it is attached down to its end. Long hair and ponytails: `"bone": "Head"`. Capes: a wide radius. `colour` is as sculpted, and helps when it lies against other cloth. Give each its own name, without numbers |
+| `tails` | Hanging things that should swing: `{"name": "scarf", "bone": "spine_03", "radius": 0.06, "colour": [r, g, b], "points": [[x, y, z], ...]}`. 4 or 5 points from where it is attached down to its end. Long hair and ponytails: `"bone": "Head"`. Capes: a wide radius. `colour` is as sculpted, and helps when it lies against other cloth. Give each its own name, without numbers. If long hair or a cape tears cloth off with it or leaves a hole in the back: `leave_colours` (a list) and `leave` (boxes) say what stays behind, and `lining` closes the hole: `{"head": [x0, x1, z0, z1], "back": [x0, x1, z0, z1], "room": [u, v, size]}`, where `room` is an empty square in `paint.png`, 0 to 1 from the bottom left |
 | `paint` | How much of the drawing is laid over the `front` and `back`, 0 to 1. `mirror_back` if the back view is mirrored. `skip_back` and `skip_front`: boxes `[x0, x1, z0, z1]` where the drawing does not match the shape |
 
 `<kit> look <name>` draws the rulers again with your numbers, including the tails and skirt.
@@ -74,7 +76,7 @@ Read positions off the rulers and edit `art/characters/<name>/character.json`. T
    - Everyone looks too stern: `face.look` with `{"Fcl_BRW_Sorrow": 0.5}` or `{"Fcl_BRW_Fun": 0.4}`.
 4. `<godot> --headless --path . --fixed-fps 60 --quit-after 40000 -s res://tests/smoke_test.gd -- characters` must pass.
 
-Two or three rounds are normal. The kit has been proven on two men, one with short hair, a long coat and a scarf, one in a hood, tunic and boots. Women, long hair, dresses and heavy armor should work but are untested: expect more rounds, and improve the kit rather than patching one character. Compare with the drawing each time, face first: that is what people look at.
+Two or three rounds are normal. The kit was first proven on two men, one with short hair, a long coat and a scarf, one in a hood, tunic and boots. It has also made a woman with a ponytail, goggles, a headset and an open jacket. Dresses and heavy armor should work but are untested: expect more rounds, and improve the kit rather than patching one character. Compare with the drawing each time, face first: that is what people look at.
 
 ## 5. Hand over
 
@@ -83,5 +85,9 @@ Tell the person: open the project in Godot, press F5, press Tab, and click the n
 Matters of taste are on the character's scene, `characters/<name>/<name>.tscn`, in the Inspector: `brightness`, `pencil`, `coat_stiffness`, `tail_stiffness`, `open_hands`, blinking, smirking, and `effort` (how much running shows on the face). The scene is only made once, so building again keeps them.
 
 For moves that suit only this character (walking, standing, running and small habits), copy `art/characters/jericho/moves/`, choose recordings of real people for running and standing (see `CLAUDE.md`), change the settings and habits, and follow the commands at the top of `make_moves.py`. Then set `own_walk`, `own_stand`, `own_run`, `own_walk_speed` and `habits` on the scene. The `characters` test checks for sliding feet and repeating habits.
+
+**Stiff things** (tools, buckles, a pin in the hair): model them around the resting figure in `work/rigged.blend`, name each mesh after its bone, such as `thigh_r__spanner`, and save them as `characters/<name>/gear.glb`. They are drawn in the same ink. Those on `hand_l` or `hand_r` stay hidden until `InkCharacter.hold(["spanner"])`.
+
+**Somebody who lives on a map**: `scripts/helper.gd` gives them stations to work at, a way between them, and a greeting on E. The work is habits whose `when` is the station's name, and `greet` for meeting people. Check with `tests/helper_test.gd` and look with `tests/helper_pictures.gd`.
 
 To share a character, copy the folder `characters/<name>/` into the other person's copy of the project. `art/characters/<name>/` is only needed to change them later.

@@ -16,6 +16,8 @@ const SHARED_HIPS: float = 0.917
 @export_range(0.5, 3.0, 0.05) var brightness: float = 0.95
 ## How dark the pencil lines in the shade are. 0 turns them off.
 @export_range(0.0, 1.0, 0.05) var pencil: float = 0.3
+## Where to find pictures this character does not have, for a second version of somebody.
+@export_dir var pictures_from: String = ""
 @export_group("Hands")
 ## How open his hands hang. 0 follows the animation exactly, which often means tight fists.
 @export_range(0.0, 1.0, 0.05) var open_hands: float = 0.5
@@ -24,16 +26,24 @@ const SHARED_HIPS: float = 0.917
 @export_range(0.2, 6.0, 0.1) var coat_stiffness: float = 1.8
 ## How firmly scarves, capes and long hair keep their shape. Lower swings more.
 @export_range(0.1, 6.0, 0.1) var tail_stiffness: float = 0.7
+## How quickly long hair swings: swings a second. Lower is slower and heavier.
+@export_range(0.4, 2.5, 0.05) var hair_pace: float = 1.0
+## How far long hair streams out behind while moving.
+@export_range(0.0, 0.15, 0.005) var hair_stream: float = 0.07
 @export_group("Face")
 ## Average seconds between blinks.
 @export_range(1.0, 15.0, 0.5) var blink_every: float = 4.0
-## Average seconds between smirks while standing still.
+## What crosses the face now and then while standing still: smirk, smile, joy, wink or brows_up.
+@export var idle_look: String = "smirk"
+## Average seconds between them.
 @export_range(5.0, 120.0, 1.0) var smirk_every: float = 22.0
 ## How much running shows on the face: a set brow, open-mouthed breathing, now and then clenched teeth. 0 turns it off.
 @export_range(0.0, 1.0, 0.05) var effort: float = 0.8
 
 var _face: MeshInstance3D
 var _folder: String
+var _open_hands: OpenHands
+var _in_hand: Dictionary[String, Node3D] = {}
 var _next_blink: float = 2.0
 var _next_smirk: float = 9.0
 var _asked: Dictionary[String, float] = {} # Expressions shown for a moment, by blinks, smirks and habits.
@@ -57,12 +67,56 @@ func _make_body() -> Node3D:
 			_face = part
 		for surface in part.mesh.get_surface_count():
 			part.set_surface_override_material(surface, _ink(part.mesh.surface_get_material(surface) as BaseMaterial3D))
+	_wear_gear(skeleton)
 	var hands := OpenHands.new()
+	_open_hands = hands
 	hands.name = "OpenHands"
 	hands.influence = open_hands
 	skeleton.add_child(hands)
 	_hang_cloth(skeleton)
 	return body
+
+
+## Stiff things worn or carried: every mesh in gear.glb is named after the bone it hangs from, such as thigh_r__spanner.
+## Things for the hands stay out of sight until [method hold].
+func _wear_gear(skeleton: Skeleton3D) -> void:
+	if not ResourceLoader.exists(_folder + "gear.glb"):
+		return
+	var shaped: Dictionary[String, Transform3D] = {} # The gear was modeled around the pose the body was shaped in.
+	for part: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		for bind in (part.skin.get_bind_count() if part.skin != null else 0):
+			var bone := part.skin.get_bind_bone(bind)
+			var title := part.skin.get_bind_name(bind) if bone < 0 else StringName(skeleton.get_bone_name(bone))
+			shaped[String(title)] = part.skin.get_bind_pose(bind)
+	var gear := (load(_folder + "gear.glb") as PackedScene).instantiate()
+	for piece: MeshInstance3D in gear.find_children("*", "MeshInstance3D", true, false):
+		var names := String(piece.name).split("__")
+		if names.size() != 2 or not shaped.has(names[0]):
+			push_error("Gear %s does not name a bone" % piece.name)
+			continue
+		var spot := BoneAttachment3D.new()
+		spot.name = "Gear_" + names[1]
+		skeleton.add_child(spot)
+		spot.bone_name = names[0]
+		var copy := MeshInstance3D.new()
+		copy.mesh = piece.mesh
+		copy.transform = shaped[names[0]] * piece.transform
+		for surface in copy.mesh.get_surface_count():
+			copy.set_surface_override_material(surface, PaintKit.material(PaintKit.INK, {
+				&"base_color": (copy.mesh.surface_get_material(surface) as BaseMaterial3D).albedo_color,
+				&"picture_brightness": brightness, &"picture_lift": 0.85, &"hatch_amount": pencil}))
+		spot.add_child(copy)
+		if names[0].begins_with("hand_"):
+			_in_hand[names[1]] = spot
+			spot.hide()
+	gear.free()
+
+
+## Takes things from the gear in hand, such as ["spanner"], and puts away the rest.
+func hold(things: Array = []) -> void:
+	for title in _in_hand:
+		_in_hand[title].visible = title in things
+	_open_hands.influence = open_hands if things.is_empty() else 0.0
 
 
 func _process(delta: float) -> void:
@@ -74,7 +128,7 @@ func _process(delta: float) -> void:
 	if _next_smirk <= 0.0:
 		_next_smirk = randf_range(0.6, 1.4) * smirk_every
 		if _pace < 0.3 and (_habits == null or not _habits.busy()):
-			_show_look("smirk", 1.0, 0.5, 2.6, 0.7)
+			_show_look(idle_look, 1.0, 0.5, 2.6, 0.7)
 	_show_effort(delta)
 
 
@@ -104,7 +158,9 @@ func _show_effort(delta: float) -> void:
 	# In quickly, out slowly, and never quite shut while running hard.
 	var open := smoothstep(0.0, 0.3, _breath) * (1.0 - smoothstep(0.38, 1.0, _breath))
 	var panting := maxf(_strain * 0.45, _tired) * lerpf(0.12, 0.62, open)
-	var mouth_busy := maxf(maxf(_asked.get("smirk", 0.0), _asked.get("grit", 0.0)), _asked.get("talk", 0.0))
+	var mouth_busy := 0.0
+	for expression: String in ["smirk", "grit", "talk", "smile", "joy", "surprise"]:
+		mouth_busy = maxf(mouth_busy, _asked.get(expression, 0.0))
 	var brow_busy: float = _asked.get("brows_up", 0.0)
 	var faces: Dictionary[String, float] = {
 		"talk": panting * effort * (1.0 - mouth_busy), "focus": _strain * lerpf(0.65, 1.0, _tired) * effort * (1.0 - brow_busy)}
@@ -116,28 +172,43 @@ func _show_effort(delta: float) -> void:
 			_face.set("blend_shapes/" + expression, faces[expression]) # Faces made before an expression existed ignore it.
 
 
+func _picture(title: String) -> Texture2D:
+	var own := _folder + title + ".png"
+	return load(own if ResourceLoader.exists(own) or pictures_from.is_empty() else "%s/%s.png" % [pictures_from, title]) as Texture2D
+
+
 func _ink(made: BaseMaterial3D) -> ShaderMaterial:
 	var part := made.resource_name
 	var settings: Dictionary[StringName, Variant] = {
 		&"picture_brightness": brightness, &"picture_lift": 0.85, &"hatch_amount": pencil}
 	if part == "NeckSkin":
 		settings[&"base_color"] = made.albedo_color
+	elif part == "Hair":
+		settings[&"picture"] = _picture("hair")
+		return PaintKit.material(PaintKit.INK_HAIR, settings)
+	elif part.begins_with("Extra_"): # Things with a picture of their own.
+		settings[&"picture"] = _picture(part.trim_prefix("Extra_"))
 	elif PARTS.has(part):
-		settings[&"picture"] = load(_folder + PARTS[part] + ".png")
+		settings[&"picture"] = _picture(PARTS[part])
 		settings[&"hatch_amount"] = pencil * 0.7
 		settings[&"picture_brightness"] = brightness * 0.92
 		settings[&"rim_amount"] = 0.4
 	else:
-		settings[&"picture"] = load(_folder + "paint.png")
+		settings[&"picture"] = _picture("paint")
 	return PaintKit.material(PaintKit.INK_CUT if part in SEE_THROUGH else PaintKit.INK, settings)
 
 
 ## Coats, scarves and long hair hang from extra bones that swing and stay out of the legs.
 func _hang_cloth(skeleton: Skeleton3D) -> void:
 	var chains: Array[PackedStringArray] = []
+	var hair := HairSway.new()
+	hair.name = "HairSway"
 	for bone in skeleton.get_bone_count():
 		var first := skeleton.get_bone_name(bone)
 		if not first.ends_with("_1"):
+			continue
+		if first.begins_with("hair_"): # Locks of hair swing more softly than cloth.
+			hair.add_lock(skeleton, first)
 			continue
 		var last := first
 		var count := 1
@@ -145,6 +216,12 @@ func _hang_cloth(skeleton: Skeleton3D) -> void:
 			count += 1
 			last = first.trim_suffix("1") + str(count)
 		chains.append(PackedStringArray([first, last]))
+	if hair.has_locks():
+		hair.pace = hair_pace
+		hair.stream = hair_stream
+		skeleton.add_child(hair)
+	else:
+		hair.free()
 	if chains.is_empty():
 		return
 	var cloth := SpringBoneSimulator3D.new()

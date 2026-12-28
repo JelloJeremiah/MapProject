@@ -6,6 +6,7 @@ extends RefCounted
 const WOOD := ScrapBuilder.WOOD
 const METAL := ScrapBuilder.METAL
 const CLOTH := ScrapBuilder.CLOTH
+const MECHANIC: String = "res://characters/beatrice/beatrice.tscn"
 
 var _map: UndercityMap
 var _scrap: ScrapBuilder
@@ -97,6 +98,23 @@ func _build_garage(base: Transform3D) -> void:
 	_scrap.pipe(base * Vector3(-6.85, 0.95, -4.6), base * Vector3(-6.85, 0.95, -5.1), 0.2, UndercityMap.STEEL, 10)
 	_scrap.wall(base * Transform3D(Basis(), Vector3(-6.85, 0.5, -4.95)), Vector3(0.8, 1.0, 1.6))
 	_map._spitting_wire(base * Vector3(4.4, 1.1, -3.0))
+	_add_mechanic(base)
+
+
+## Beatrice works here: under the raised hood for a while, then at the bench, then back again.
+func _add_mechanic(base: Transform3D) -> void:
+	if not ResourceLoader.exists(MECHANIC):
+		return
+	var mechanic := Helper.new()
+	mechanic.name = "Beatrice"
+	mechanic.character = load(MECHANIC)
+	mechanic.title = "Beatrice"
+	mechanic.add_station(&"engine", base * Transform3D(Basis(Vector3.UP, -0.09), Vector3(3.40, 0.015, -1.72)), ["spanner"])
+	mechanic.add_station(&"bench", base * Transform3D(Basis(), Vector3(-4.3, 0.015, -9.50)), ["spanner", "part"])
+	for spot: Vector2 in [Vector2(1.0, -1.35), Vector2(0.75, -6.9), Vector2(-3.4, -7.4)]:
+		mechanic.way.append(base * Vector3(spot.x, 0.015, spot.y))
+	_map.add_child(mechanic)
+	_bulb(base, Vector3(-3.7, 4.75, -9.3), 1.9, 3.4, 6.5) # Over her bench.
 
 
 ## A small sedan, nose toward local Z. `parts` says which pieces are still on it.

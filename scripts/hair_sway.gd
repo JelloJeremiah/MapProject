@@ -1,0 +1,143 @@
+class_name HairSway
+extends SkeletonModifier3D
+## Swings long hair softly. It follows the character's smoothed speed, not each small step of their movement, so it never
+## trembles, and it looks the same at any number of pictures a second. Bones are named "hair_<lock>_1", "hair_<lock>_2" and so on.
+
+const STEP := 1.0 / 240.0
+const FASTEST := 8.0 ## Speeds above this, in metres a second, are somebody being moved to another place.
+
+## How quickly hair swings back: swings a second.
+var pace := 1.0
+## How far each part streams back for every metre a second, in radians.
+var stream := 0.07
+## How soon the swinging dies down. 1 stops without swinging past.
+var calm := 0.55
+## How far hair keeps hanging down when the head tilts: 0 turns with the head, 1 always hangs.
+var hang := 0.35
+
+var _locks: Array[Lock] = []
+var _head := -1
+var _back := Vector3.BACK
+var _was_at := Vector3.ZERO
+var _was_facing := Quaternion.IDENTITY
+var _speed := Vector3.ZERO
+var _speed_soft := Vector3.ZERO
+var _turn := Vector3.ZERO
+var _turn_soft := Vector3.ZERO
+var _bob := Vector3.ZERO
+var _head_was := Vector3.ZERO
+var _clock := 0.0
+var _started := false
+
+
+## One chain of bones.
+class Lock:
+	var bones := PackedInt32Array()
+	var ways: Array[Vector3] = [] ## Where each bone points at rest, in its own space.
+	var points: Array[Vector3] = [] ## Where each points now, in the skeleton's space.
+	var speeds: Array[Vector3] = []
+	var is_tail := true
+	var own := 1.0
+	var phase := 0.0
+
+
+func add_lock(skeleton: Skeleton3D, first: String) -> void:
+	var lock := Lock.new()
+	lock.is_tail = first.begins_with("hair_tail")
+	lock.own = lerpf(0.9, 1.12, fmod(_locks.size() * 0.618, 1.0))
+	lock.phase = _locks.size() * 2.4
+	var count := 1
+	while skeleton.find_bone(first.trim_suffix("1") + str(count)) >= 0:
+		lock.bones.append(skeleton.find_bone(first.trim_suffix("1") + str(count)))
+		count += 1
+	for i in lock.bones.size():
+		# The last bone carries on the way it was already going.
+		var way := skeleton.get_bone_rest(lock.bones[i + 1]).origin.normalized() if i + 1 < lock.bones.size() else Vector3.UP
+		lock.ways.append(way)
+		lock.points.append(Vector3.ZERO)
+		lock.speeds.append(Vector3.ZERO)
+	_head = skeleton.get_bone_parent(lock.bones[0])
+	if lock.is_tail:
+		var out := skeleton.get_bone_global_rest(lock.bones[mini(1, lock.bones.size() - 1)]).origin - skeleton.get_bone_global_rest(_head).origin
+		_back = Vector3(out.x, 0.0, out.z).normalized()
+	_locks.append(lock)
+
+
+func has_locks() -> bool:
+	return not _locks.is_empty()
+
+
+func _process_modification_with_delta(delta: float) -> void:
+	var skeleton := get_skeleton()
+	if delta <= 0.0 or _locks.is_empty():
+		delta = 0.0
+	_feel_movement(skeleton, delta)
+	_clock += delta
+	var head := skeleton.get_bone_global_pose(_head)
+	# Hair hangs, so it only partly follows a nodding or tilting head.
+	var head_turn := head.basis.get_rotation_quaternion()
+	var hanging := head_turn.slerp(skeleton.get_bone_global_rest(_head).basis.get_rotation_quaternion(), hang)
+	for lock in _locks:
+		_swing(skeleton, lock, hanging if lock.is_tail else head_turn, delta)
+	_started = true
+
+
+## The character's speed and turning, made smooth: they move in small jumps, and a spring would feel each one.
+func _feel_movement(skeleton: Skeleton3D, delta: float) -> void:
+	var at := skeleton.global_position
+	var facing := skeleton.global_basis.get_rotation_quaternion()
+	var head_at := skeleton.get_bone_global_pose(_head).origin
+	if _started and delta > 0.0:
+		var moved := (at - _was_at) / delta
+		if moved.length() > FASTEST * 6.0:
+			moved = Vector3.ZERO
+		var turned := facing * _was_facing.inverse()
+		if turned.w < 0.0:
+			turned = -turned
+		var turning := turned.get_axis() * turned.get_angle() / delta if turned.get_angle() > 0.0001 else Vector3.ZERO
+		var ease := 1.0 - exp(-delta / 0.09)
+		_speed = _speed.lerp(moved, ease)
+		_speed_soft = _speed_soft.lerp(_speed, ease)
+		_turn = _turn.lerp(turning.limit_length(8.0), ease)
+		_turn_soft = _turn_soft.lerp(_turn, ease)
+		_bob = _bob.lerp((head_at - _head_was) / delta, 1.0 - exp(-delta / 0.05))
+	_was_at = at
+	_was_facing = facing
+	_head_was = head_at
+
+
+func _swing(skeleton: Skeleton3D, lock: Lock, root_turn: Quaternion, delta: float) -> void:
+	var into := skeleton.global_basis.get_rotation_quaternion().inverse()
+	var swing := TAU * pace * lock.own * (1.0 if lock.is_tail else 2.2)
+	var parent_turn := root_turn
+	var steps := maxi(1, ceili(delta / STEP))
+	var step := delta / steps
+	for i in lock.bones.size():
+		var bone := lock.bones[i]
+		var rest_turn := parent_turn * skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+		var target := rest_turn * lock.ways[i]
+		if not _started:
+			lock.points[i] = target
+		# The air a moving head goes through, with a little life in it.
+		var place := skeleton.get_bone_global_pose(bone).origin
+		var air := -(into * _speed_soft).limit_length(FASTEST) - (into * _turn_soft).cross(place - skeleton.get_bone_global_pose(_head).origin + _back * 0.25) - _bob * 3.0
+		var gust := sin(_clock * 2.3 + lock.phase - i * 0.7) * 0.6 + sin(_clock * 3.7 + lock.phase * 1.7 - i * 0.9) * 0.4
+		air += _back.cross(Vector3.UP) * gust * (0.2 + minf(_speed_soft.length(), 5.0) * 0.24)
+		var push := air * stream * (1.0 if lock.is_tail else 0.35) * swing * swing
+		var point := lock.points[i]
+		var speed := lock.speeds[i]
+		for n in steps:
+			var pull := (target - point) * swing * swing - speed * 2.0 * calm * swing + push
+			# Softly kept from swinging forward into the back.
+			var inside := (target - point).dot(_back) - 0.06
+			if lock.is_tail and inside > 0.0:
+				pull += _back * inside * swing * swing * 4.0
+			speed += pull * step
+			speed -= point * speed.dot(point)
+			point = (point + speed * step).normalized()
+		lock.points[i] = point
+		lock.speeds[i] = speed
+		var turn := Quaternion(target, point) * rest_turn if target.dot(point) > -0.99 else rest_turn
+		var parent := skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone)).basis.get_rotation_quaternion()
+		skeleton.set_bone_pose_rotation(bone, parent.inverse() * turn)
+		parent_turn = turn

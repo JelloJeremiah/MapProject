@@ -6,6 +6,14 @@ for q in list(s.objects):
     if q.type != 'MESH': bpy.data.objects.remove(q)
 # ---- the drawing laid onto what faces front or back and nothing covers
 me = o.data; me.update(); P = points(o); nr = np.empty(len(P) * 3); me.vertices.foreach_get('normal', nr); nr = nr.reshape(-1, 3); tree = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons]); sculpted = point_colours(o, pixels(colour_image(o)))
+if C.get('recolour'):      # the sculptor's colours come out dull: each entry turns one of them into what the drawing has, light and shade kept
+    gain = np.ones((len(P), 4)); left = np.ones(len(P)); lin = lambda c: ((np.asarray(c, float) / 255 + .055) / 1.055) ** 2.4
+    for r in C['recolour']:
+        x0, x1, y0, y1, z0, z1 = r.get('box', [-9, 9] * 3); near = np.linalg.norm(shade(sculpted)[:, :3] - shade(np.array(r['from']) / 255)[:3], axis=1); w = left * (1 - smooth_step(r.get('reach', .05) * .7, r.get('reach', .05) * 1.3, near)) * (sculpted.mean(1) < r.get('below', 9)) * (sculpted.mean(1) > r.get('above', -1)) * ((P > (x0, y0, z0)) & (P < (x1, y1, z1))).all(1)
+        gain[:, :3] += w[:, None] * (lin(r['to']) / lin(r['from']) - 1); left -= w
+    E = edges(o); deg = np.maximum(np.bincount(E.ravel(), minlength=len(P)), 1)[:, None]
+    for _ in range(3): a_ = np.zeros_like(gain); np.add.at(a_, E[:, 0], gain[E[:, 1]]); np.add.at(a_, E[:, 1], gain[E[:, 0]]); gain = .5 * gain + .5 * a_ / deg
+    gain[:, 3] = 1; me.color_attributes.new('Gain', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', gain.ravel()); print('LOOK recoloured', round(float((left < .5).mean()), 3))
 def box(a): ys, xs = np.nonzero(a > .5); f = a[max(0, ys.min()):ys.min() + int(np.ptp(ys) * .08)] > .5; fx = np.nonzero(f)[1]; return ys.min(), ys.max(), (fx.min() + fx.max()) / 2
 front = pixels(bpy.data.images.load(W + '/front.png'))[..., 3]; f0, f1, _ = box(front); per = (P[:, 2].max() - P[:, 2].min()) / (f1 - f0); low = P[:, 2].min(); JX = J['elbow'][0] - .03      # drawing rows count upward here
 at = me.color_attributes.new('Drawn', 'FLOAT_COLOR', 'POINT'); G = np.zeros((len(P), 4)); G[:, 3] = 1; maps = []
@@ -34,6 +42,8 @@ for i, (name, sx, sy) in enumerate((('back', -1, 1), ('front', 1, -1))):
     for _ in range(3): z = np.zeros(len(w)); np.add.at(z, E[:, 0], w[E[:, 1]]); np.add.at(z, E[:, 1], w[E[:, 0]]); w = np.where(keep, .5 * w + .5 * z / np.maximum(deg, 1), 0)
     G[:, i] = w; vi = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', vi); l = me.uv_layers.new(name='uv_' + name, do_init=False); l.data.foreach_set('uv', np.stack([U, V], 1)[vi].ravel()); maps.append((i, name, im)); print('LOOK painted from the', name, round(float((w > .5).mean()), 3))
 at.data.foreach_set('color', G.ravel()); M = me.materials[0]; n, k = M.node_tree.nodes, M.node_tree.links; B = n['Principled BSDF'].inputs['Base Color']; cur = B.links[0].from_socket
+if C.get('recolour'):
+    v = n.new('ShaderNodeVertexColor'); v.layer_name = 'Gain'; mu = n.new('ShaderNodeVectorMath'); mu.operation = 'MULTIPLY'; k.new(cur, mu.inputs[0]); k.new(v.outputs[0], mu.inputs[1]); cur = mu.outputs[0]; k.new(cur, B)
 if maps:
     v = n.new('ShaderNodeVertexColor'); v.layer_name = 'Drawn'; sp = n.new('ShaderNodeSeparateColor'); k.new(v.outputs[0], sp.inputs[0])
     for i, name, im in maps:

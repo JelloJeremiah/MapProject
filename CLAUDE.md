@@ -79,7 +79,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Every folder in `characters/` that holds a scene of the same name shows up in the Tab menu. The scene's root extends `CharacterModel`. The game always starts as the ranger (`DEFAULT_CHARACTER` in `main.gd`), and `Player.wear` swaps the model.
 - Characters from the kit need no script of their own: `InkCharacter` reads `body.glb` and the pictures from the scene's folder, and swings any bones named like `scarf_1`, `scarf_2`.
 - For any other kind of character, override `_make_body` and return a body with the shared skeleton at `Armature/Skeleton3D`. Extra bones are fine. Keep the shared rest rotations, and use `motion_scale` if the hips are higher or lower.
-- A character from the kit has six expressions: `blink`, `talk`, `smirk`, `focus`, `grit` and `brows_up`. Show one for a moment with `_show_look`; never set the blend shapes directly, because `InkCharacter._show_effort` mixes them with the breathing and set brow of running (`effort`).
+- A character from the kit has ten expressions: `blink`, `talk`, `smirk`, `focus`, `grit`, `brows_up`, `smile`, `joy`, `wink` and `surprise` (those built before 28 December 2026 have the first six). `idle_look` picks the one that comes while standing. Show one for a moment with `_show_look`; never set the blend shapes directly, because `InkCharacter._show_effort` mixes them with the breathing and set brow of running (`effort`).
 - `shaders/ink.gdshader` (and `ink_cut.gdshader` for see-through pictures) draws a character in watercolor and pencil. The pencil lines are in `AO`, so they show in the shade and fade in the sun. ROUGHNESS 0.75 tells `finish.gdshader` to keep their fine lines, so do not use that value for anything else.
 - `scripts/character_model.gd` joins a head to an outfit, paints them, and blends animations. It holds 80+ clips by name (for example `Sword_Regular_Combo`, `Idle_Lantern`, `Sitting_Idle`).
 - All Quaternius packs share one 65-bone skeleton, so any outfit works with any clip. The importer drops `_Loop` from clip names.
@@ -89,6 +89,11 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - `habits` holds small things a character does now and then (`scripts/habits.gd`): one of many, at random, rarely, never the same twice in a row. The owner wants them varied and uncommon, or they get annoying. They play on top of the other moves, only on the bones they use, and stop for jumps and vehicles. Give each way of moving at least 3, or one keeps coming back.
 - `art/characters/jericho/moves/` is the example: Blender scripts with taste settings at the top (`make_moves.py`) and the habits as short lists of where hands, head and feet go (`habits.py`). `tools/save_clip.gd` turns them into clips. The game's rest pose has the arms straight out, but Blender shows the pose the body was shaped in, so that tool measures from the latter.
 - Prefer recordings of real people to moves made from formulas: the owner found the hand-made run blocky. `recordings/` there holds takes from the free Carnegie Mellon library (as BVH, from github.com/una-dinosauria/cmu-mocap; the index lists 2,500), `mocap.py` reads them, and `Recorded` in `make_moves.py` fits one to him, finds the stretch that loops and keeps his feet planted. To look at one first, set `MOCAP` to a folder of them and ask for the picture `try:102_10`.
+
+- Bones named `hair_<lock>_1`, `_2` and so on swing by `scripts/hair_sway.gd` (`hair_pace`, `hair_stream` on the scene), not by Godot's spring bones: people move in 60 steps a second, and those springs feel each step and tremble on a fast monitor. Coats, scarves and `tails` still use the spring bones.
+
+- `gear.glb` beside a character holds stiff things worn or carried, each mesh named `<bone>__<thing>`. Things in the hands show only through `hold(["spanner"])`.
+- `scripts/helper.gd` is somebody who works on a map: stations, a way between them, and a hello on E. Work is habits named for the station in `when`, played one after another through `busy_with`. Example: `_add_mechanic` in `undercity_buildings.gd`.
 
 ## Vehicles
 - `vehicles/motorcycle/motorcycle.tscn` can stand on any map: add it as a child of the map, as `cinder_wells.gd` does. Riding feel is in its Inspector settings.
@@ -104,10 +109,12 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Smoke test: `<godot> --headless --path . --fixed-fps 60 --quit-after 40000 -s res://tests/smoke_test.gd` (exit code 0 = pass)
 - The smoke test splits into parts that can run side by side: add `-- moving`, `-- characters`, `-- weather`, `-- maps`, `-- walls_a` or `-- walls_b`
 - Weather pictures to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/weather_pictures.gd` (add `-- w3 w5` for only some)
+- Somebody at work on a map: `<godot> --headless --path . --fixed-fps 60 --quit-after 20000 -s res://tests/helper_test.gd -- undercity Beatrice`, and pictures of them (`test_output/small/helper_<name>.jpg`): `<godot> --path . -s res://tests/helper_pictures.gd -- undercity Beatrice engine:engine_pull:2`
 - Riding test: `<godot> --headless --path . --fixed-fps 60 --quit-after 12000 -s res://tests/ride_test.gd` (without `--headless` and with `-- pictures`, it saves `test_output/small/ride.jpg`)
 - Screenshots to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/screenshots.gd` (add `-- 2 6` for only some)
 - Character close-ups to `test_output/`: `<godot> --path . --quit-after 2000 -s res://tests/character_pictures.gd` (add a name such as `-- Ranger` to choose who)
 - One sheet of a character's face, hand, front, back, walk and run (`test_output/small/character_<name>.jpg`): `<godot> --path . -s res://tests/character_sheet.gd -- Ranger`
+- How smoothly long hair swings (exit code 0 = smooth): `<godot> --headless --path . --fixed-fps 144 -s res://tests/sway_test.gd -- Beatrice` (run it at 60 too)
 - River close-ups to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/river_pictures.gd` (add `-- r1 r4` for only some)
 - Night glow from near, middle and far, and the moon, on one sheet (`test_output/small/glow.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/glow_pictures.gd`
 - Grass and flowers underfoot, on one sheet (`test_output/small/grass.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/grass_pictures.gd`

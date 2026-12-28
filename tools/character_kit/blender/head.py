@@ -3,6 +3,10 @@ import sys, os; sys.path.append(os.path.dirname(os.path.abspath(__file__))); fro
 import bmesh
 C = settings(); F_, J = C['face'], C['joints']
 bpy.ops.wm.open_mainfile(filepath=W + '/sculpt.blend'); s = bpy.context.scene; o = bpy.data.objects['Sculpt']
+if C.get('swell'):      # rounds out shapes the sculptor made flatter than the drawing: [x, y, z, radius, how far x, y, z]
+    P = points(o); move = np.zeros_like(P)
+    for x, y, z, r, *far in C['swell']: move += np.exp(-(((P - (x, y, z)) / r) ** 2).sum(1))[:, None] * far
+    o.data.vertices.foreach_set('co', (P + move).ravel()); o.data.update()
 with bpy.data.libraries.load(KIT + '/base/face.blend') as (a, b): b.objects = ['Face', 'Body']
 F, N = b.objects; F.name = 'Face'; N.name = 'Neck'
 for q in (F, N): s.collection.objects.link(q)

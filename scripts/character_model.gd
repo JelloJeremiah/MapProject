@@ -60,6 +60,8 @@ var _paces: Array[float] = PACES.duplicate()
 var _lengths: Array[float] = LENGTHS.duplicate()
 ## How fast the walk plays at walking speed.
 var _walk_rate: float = 1.0
+## What this character is busy with while standing, such as "engine". Only habits made for it then play. See scripts/helper.gd.
+var busy_with: StringName = &""
 var _habits: Habits
 var _held: bool = false
 var _tree: AnimationTree
@@ -116,7 +118,13 @@ func animate(speed: float, on_ground: bool, delta: float) -> void:
 	_tree.set(&"parameters/rate/scale", _step_rate(_pace))
 	if _habits != null:
 		var gait := &"stand" if _pace < 0.2 else (&"walk" if _pace < _paces[1] + 1.0 else &"run")
+		if gait == &"stand" and busy_with != &"":
+			gait = busy_with
 		_habits.live(&"" if _held or _state != &"ground" else gait, delta)
+
+
+func habits_now() -> Habits:
+	return _habits
 
 
 ## Characters with a face show an expression here.

@@ -23,6 +23,9 @@ varying vec3 world_position;
 varying flat vec2 anchor; // Where the character stands on screen, so the lines move along with them.
 varying float edge_wobble;
 varying float cloud_shade;
+#ifdef HAIR
+uniform vec3 depth_color : source_color = vec3(0.48, 0.32, 0.29); // What the hair tends toward where locks overlap.
+#endif
 
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -48,6 +51,9 @@ void fragment() {
 	}
 #endif
 	vec3 color = base_color * pow(paint.rgb, vec3(picture_lift)) * picture_brightness;
+#ifdef HAIR
+	color *= mix(vec3(1.0), depth_color, smoothstep(0.1, 0.9, UV2.x)) * mix(0.94, 1.05, UV2.y);
+#endif
 	float wash = texture(brush, UV * 1.3).r - 0.5;
 	color *= 1.0 + wash * 0.22 * brush_strength;
 	color = mix(vec3(dot(color, vec3(0.3, 0.59, 0.11))), color, 0.94);

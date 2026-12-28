@@ -1,5 +1,6 @@
 # Puts the figure on the skeleton every animation uses, with bones for each finger and for swinging cloth or hair, and saves it for the game.
 import sys, os; sys.path.append(os.path.dirname(os.path.abspath(__file__))); from common import *
+from mathutils.kdtree import KDTree
 UAL, OUT = ARGS[1:3]; C = settings(); JC = C['joints']
 bpy.ops.wm.open_mainfile(filepath=W + '/light.blend'); s = bpy.context.scene; cloth = bpy.data.objects['part_Sculpt']; allz = points(cloth)[:, 2]; Z0 = float(allz.min())
 S = C['height'] / float(allz.max() - Z0); YF = -JC['hip'][1]; HK = np.linalg.norm(np.subtract(JC['fingertip'], JC['wrist'])) / .097      # metres per unit, middle of the body, hand size
@@ -25,7 +26,13 @@ def finger_parts(P, E, g):
     for at in (.055, .060, .050, .065, .045, .070, .075):
         m = box & (q[:, 0] > at); lab = pieces(E, m); ids = sorted((k for k, n in zip(*np.unique(lab[m], return_counts=True)) if n > 5), key=lambda k: q[m & (lab == k), 1].mean())
         if len(ids) == 4: break
-    else: return q, None
+    else:      # fingers of different lengths may never stand apart all at once: gather their tips one slice at a time, then share out the points by lane
+        lanes = []
+        for at in (.080, .075, .070, .065, .060, .055):
+            m = box & (q[:, 0] > at); lab = pieces(E, m); size = {k: q[m & (lab == k), 1] for k, n in zip(*np.unique(lab[m], return_counts=True)) if n > 3}
+            lanes += [v.mean() for v in size.values() if np.ptp(v) < .024 and all(abs(v.mean() - l) > .009 for l in lanes)]
+        if len(lanes) != 4: return q, None
+        m = box & (q[:, 0] > .056); lab = np.abs(q[:, 1:2] - np.sort(lanes)).argmin(1); ids = range(4)
     out = {n: m & (lab == k) for n, k in zip(('index', 'middle', 'ring', 'pinky'), ids)}
     for at in (.036, .042, .030, .048):
         m = box & (q[:, 0] > at) & ~np.any(list(out.values()), 0); lab = pieces(E, m); k = [k for k, n in zip(*np.unique(lab[m], return_counts=True)) if n > 5 and (q[m & (lab == k), 2].mean() < -.016 or q[m & (lab == k), 1].mean() < -.024) and q[m & (lab == k), 0].max() < .085]
@@ -35,7 +42,7 @@ for d, g in (('l', 1), ('r', -1)):
     q, parts = finger_parts(P0, E0, g); print('LOOK fingers', d, 'separate' if parts else 'fused: this hand will move as a mitt'); hands[d] = {}
     if not parts: hands[d] = None; continue
     for n, m in parts.items():
-        p = q[m]; t = p[:, 0]; tip = p[t > t.max() - .006].mean(0); a = p[t < t.min() + .008].mean(0); u = (tip - a) / np.linalg.norm(tip - a)
+        p = q[m]; t = p[:, 0]; tip = p[t > t.max() - min(.006, np.ptp(t) * .4)].mean(0); a = p[t < t.min() + min(.008, np.ptp(t) * .4)].mean(0); a = a if np.ptp(t) > .016 or n == 'thumb' else tip - (.02, 0, 0); u = (tip - a) / np.linalg.norm(tip - a)
         if n == 'thumb': a = np.array((.012, -.014, -.013)); tip = tip + u * .002; u = (tip - a) / np.linalg.norm(tip - a)
         else: a = a - u * (a[0] - KNUCKLE[n]) / u[0]; tip = tip + u * .002
         L = np.linalg.norm(tip - a); hands[d][n] = (a, u, L)
@@ -116,6 +123,11 @@ def find_tail(o, t, no):
         return m
     m = grow(m, 4); m = (~grow(~m, 4) | core) & zone; lab = pieces(E, m); ids, ct = np.unique(lab[m], return_counts=True); m &= lab == ids[ct.argmax()]
     hole = ~m & zone; lab = pieces(E, hole); ids, ct = np.unique(lab[hole], return_counts=True); m |= hole & np.isin(lab, ids[ct < 150]); top = L[0][2]
+    if t.get('leave') or t.get('leave_colours'):      # what it hangs against stays behind, even where the two were sculpted as one piece
+        c = shade(point_colours(o, px))[:, :3]; off = lambda q: np.linalg.norm(c - shade(np.array(q) / 255)[:3], axis=1); stay = np.zeros(len(P), bool)
+        for q in t.get('leave_colours', []): stay |= off(q) < off(t['colour'])
+        for q in t.get('leave', []): stay |= (P[:, 0] > q[0]) & (P[:, 0] < q[1]) & (P[:, 1] > q[2]) & (P[:, 1] < q[3]) & (P[:, 2] > q[4]) & (P[:, 2] < q[5])
+        m &= ~stay; lab = pieces(E, m); ids, ct = np.unique(lab[m], return_counts=True); m &= np.isin(lab, ids[ct > 60])
     bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); tag = bm.verts.layers.int.get('tail') or bm.verts.layers.int.new('tail')
     mine = {f for f in bm.faces if sum(m[v.index] for v in f.verts) * 2 > len(f.verts)}; seam = [e for e in bm.edges if len({f in mine for f in e.link_faces}) == 2 and (e.verts[0].co.z + e.verts[1].co.z) / 2 < top - .020]
     bmesh.ops.split_edges(bm, edges=seam)
@@ -126,6 +138,54 @@ def find_tail(o, t, no):
         q = low & (lab == k)
         if q.sum() > 40: hem_ = P[q, 2].min() + .014; c = q & (P[:, 2] < hem_); P[c, 2] = hem_ - (hem_ - P[c, 2]) * .2
     me.vertices.foreach_set('co', P.ravel()); me.update(); print('LOOK', t['name'], int(w.sum()), 'points; cut free along', len(seam))
+def close_behind(o, t, no):
+    # The sculpt is hollow where long hair or a cape lay against the head and back. Two sheets close it: one the hair follows (the back
+    # of the head), one for the clothes. Their shape and paint carry on from what is around the hole.
+    import bmesh
+    me = o.data; g = np.empty(len(me.vertices), np.int32); me.attributes['tail'].data.foreach_get('value', g); P = points(o); col = point_colours(o, px); F_ = [tuple(p.vertices) for p in me.polygons]; body_ = BVHTree.FromPolygons(P.tolist(), [f for f in F_ if not any(g[i] == no for i in f)]); tail_ = BVHTree.FromPolygons(P.tolist(), [f for f in F_ if all(g[i] == no for i in f)])
+    hairy = lambda c: np.linalg.norm(shade(c)[:3] - shade(np.array(t['colour']) / 255)[:3]) < .055; K = t['lining']; step = .004; near_ = KDTree(len(P)); [near_.insert(q, i) for i, q in enumerate(P) if g[i] != no]; near_.balance(); H_, W_, _ = px.shape; new = []
+    for which, (x0, x1, z0, z1) in enumerate((K['head'], K['back'])):
+        xs, zs = np.arange(x0, x1 + 1e-6, step), np.arange(z0, z1 + 1e-6, step); n, k = len(zs), len(xs); Y = np.full((n, k), np.nan); Cc = np.zeros((n, k, 3)); lid = np.full((n, k), 9.); own = np.zeros((n, k), bool)
+        for i, z_ in enumerate(zs):
+            for j, x_ in enumerate(xs):
+                h = body_.ray_cast(Vector((x_, 1, z_)), Vector((0, -1, 0))); u = tail_.ray_cast(Vector((x_, 1, z_)), Vector((0, -1, 0)))
+                if u[0]:      # the innermost layer of the hair here
+                    while u[0]: lid[i, j] = u[0].y; u = tail_.ray_cast(u[0] - Vector((0, 1e-4, 0)), Vector((0, -1, 0)))
+                if h[0] and h[0].y > K.get('deepest', 0):
+                    v = near_.find(h[0])[1]; c = col[v]
+                    if hairy(c) == (which == 0): Y[i, j] = h[0].y; Cc[i, j] = c; own[i, j] = True
+        if not own.any(): print('LOOK nothing around the hole to carry on from'); continue
+        for i in range(n):      # paint: across, from the nearest known places on each side
+            kn = np.nonzero(own[i])[0]
+            if len(kn):
+                for q in range(3): Cc[i, :, q] = np.where(own[i], Cc[i, :, q], np.interp(np.arange(k), kn, Cc[i, kn, q]))
+        rows = np.nonzero(own.any(1))[0]
+        for i in range(n):
+            if i not in rows: Cc[i] = Cc[rows[np.abs(rows - i).argmin()]]
+        start = np.nanmean(Y); D = np.where(own, Y, start)
+        for _ in range(1500):      # shape: a sheet stretched between the edges, kept under the hair
+            e = np.pad(D, 1, 'edge'); D = np.where(own, D, np.minimum((e[:-2, 1:-1] + e[2:, 1:-1] + e[1:-1, :-2] + e[1:-1, 2:]) / 4, lid - .004))
+        for _ in range(2): e = np.pad(Cc, ((1, 1), (1, 1), (0, 0)), 'edge'); Cc = .5 * Cc + .125 * (e[:-2, 1:-1] + e[2:, 1:-1] + e[1:-1, :-2] + e[1:-1, 2:])
+        D = np.where(own, D - .004, D); need = ~own & (lid < 9)      # only behind the hair, so nothing shows at its sides
+        for _ in range(2): e = np.pad(need, 1); need = need | e[:-2, 1:-1] | e[2:, 1:-1] | e[1:-1, :-2] | e[1:-1, 2:]
+        # its paint goes into an empty corner of the picture
+        u0, v0, size = K['room']; X0, Y0, side = int(u0 * W_), int((v0 + which * size / 2) * H_), int(size * W_); a, b = int(side / 2) - 8, side - 8; ii, jj = np.linspace(0, n - 1, a), np.linspace(0, k - 1, b); i0, j0 = np.minimum(ii.astype(int), n - 2), np.minimum(jj.astype(int), k - 2); fi, fj = (ii - i0)[:, None, None], (jj - j0)[None, :, None]
+        pic = (Cc[i0][:, j0] * (1 - fj) + Cc[i0][:, j0 + 1] * fj) * (1 - fi) + (Cc[i0 + 1][:, j0] * (1 - fj) + Cc[i0 + 1][:, j0 + 1] * fj) * fi; grain = np.random.default_rng(5).normal(0, 1, (a, b)); grain = sum(np.roll(grain, (p, q), (0, 1)) for p in range(-5, 6) for q in (-1, 0, 1)) / 6
+        full = np.pad(np.clip(pic * (1 + .05 * grain[..., None]), 0, 1), ((4, 4), (4, 4), (0, 0)), 'edge'); px[Y0:Y0 + full.shape[0], X0:X0 + full.shape[1], :3] = full; px[Y0:Y0 + full.shape[0], X0:X0 + full.shape[1], 3] = 1
+        new.append((which + 1, xs, zs, D, need, (X0 + 4) / W_, (Y0 + 4) / H_, (b - 1) / W_, (a - 1) / H_))
+    bm = bmesh.new(); bm.from_mesh(me); tag = bm.verts.layers.int.get('lining') or bm.verts.layers.int.new('lining'); uv = bm.loops.layers.uv.active
+    for which, xs, zs, D, need, u0, v0, du, dv in new:
+        n, k = D.shape; V = {}
+        for i in range(n - 1):
+            for j in range(k - 1):
+                q = ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))
+                if not all(need[c] for c in q): continue
+                for c in q:
+                    if c not in V: V[c] = bm.verts.new((xs[c[1]], D[c], zs[c[0]])); V[c][tag] = which
+                f = bm.faces.new([V[c] for c in q[::-1]]); f.smooth = True
+                for l, c in zip(f.loops, q[::-1]): l[uv].uv = (u0 + du * c[1] / (k - 1), v0 + dv * c[0] / (n - 1))
+        print('LOOK closed behind', t['name'], ('head', 'back')[which - 1], len(V), 'points')
+    bm.to_mesh(me); bm.free(); me.update(); im = bpy.data.images.load(W + '/paint.png', check_existing=True); im.pixels.foreach_set(px.ravel()); im.filepath_raw = W + '/paint.png'; im.file_format = 'PNG'; im.save()
 def spine(z):
     out = {}; seq = [('pelvis', -9)] + [(n, JC[n][2]) for n in ('spine_01', 'spine_02', 'spine_03')]; left = np.ones_like(z)
     for n, at in seq[::-1]:
@@ -134,6 +194,7 @@ def spine(z):
 def body(o):
     part_legs(o)
     for i, t in enumerate(C['tails']): find_tail(o, t, i + 1)
+    for i, t in enumerate(C['tails']): close_behind(o, t, i + 1) if t.get('lining') else None
     P = points(o); x, y, z = P.T; n = len(P); tag = np.zeros(n, np.int32)
     if C['tails']: o.data.attributes['tail'].data.foreach_get('value', tag)
     limb = np.zeros(n, np.int32); o.data.attributes['limb'].data.foreach_get('value', limb); loose = tag > 0; Wt = {k: np.zeros(n) for k in order}; base = spine(z); hz, kz, az = JC['hip'][2], JC['knee'][2], JC['ankle'][2]
@@ -164,7 +225,12 @@ def body(o):
     for d, s_ in (('l', 1), ('r', -1)):
         X = x * s_; sh, el, wr = [np.array((abs(J[q + '_' + d][0]), J[q + '_' + d][2])) for q in ('upperarm', 'lowerarm', 'hand')]; u = (wr - sh) / np.linalg.norm(wr - sh); q = np.stack([X, z], 1) - sh; t = q @ u; perp = q @ np.array((-u[1], u[0])) * -1      # perp > 0 is below the arm
         SX, AR = sh[0], C.get('arm_radius', .062); onarm = (X > SX * .53) & (np.abs(y - JC['elbow'][1]) < .062 + .09 * sm(SX + .03, SX + .09, X)) & (z < sh[1] + .068) & (z > JC['fingertip'][2] - .035) & (np.abs(perp) < np.where(X > SX + .110, .14, np.where(t > .2, .075, AR + .012))) & ~loose & ((X > SX + .110) | (z > sh[1] - .190))
-        w = onarm * sm(-.040, .040, t) * (1 - sm(AR - .022, AR, np.abs(perp)) * (X < SX + .056)); clav = (X > .03) * sm(sh[1] - .037, sh[1] + .013, z) * sm(.03, SX - .009, X) * (z < sh[1] + .063) * ~loose * .7
+        w = onarm * sm(-.040, .040, t) * (1 - sm(AR - .022, AR, np.abs(perp)) * (X < SX + .056))
+        # below the armpit a wide sleeve and the side of a jacket are separate pieces of cloth, however close they lie: find the height where they part
+        for pit in np.arange(JC['shoulder'][2] - .06, wr[1] + .03, -.005):
+            under = (z < pit) & (z > JC['fingertip'][2] - .035) & (X > 0) & ~loose; lab = pieces(edges(o), under); sleeve = under & np.isin(lab, np.unique(lab[under & (X > (el[0] + wr[0]) / 2)]))
+            if sleeve.any() and X[sleeve].min() > SX: w = np.where(under, np.where(sleeve, sm(-.040, .040, t), 0), w); print('LOOK sleeve', d, 'hangs free below', round(float(pit), 3)); break
+        clav = (X > .03) * sm(sh[1] - .037, sh[1] + .013, z) * sm(.03, SX - .009, X) * (z < sh[1] + .063) * ~loose * .7
         move(clav * (1 - w), {'clavicle_' + d: 1}); L1 = np.linalg.norm(el - sh); L2 = np.linalg.norm(wr - sh); lo = sm(L1 - .026, L1 + .026, t); ha = sm(L2 - .010, L2 + .012, t); 
         qh, parts = finger_parts(P, edges(o), s_) if hands[d] else (None, None); F = {}; own = {}; near = []
         if parts:
@@ -185,8 +251,9 @@ def body(o):
         for q in range(m - 1, 0, -1): u = left * (1 - sm(zs[q] - .022, zs[q] + .022, z)); parts[f"{t['name']}_{q + 1}"] = u; left = left - u
         parts[t['name'] + '_1'] = left; move(keep, parts)
     # neck, collar, head
-    nz, dz = JC['neck'][2], JC['head'][2]; up = sm(nz - .012, dz - .005, z) * (ax < .10) * ~loose; move(up * .55, {'neck_01': 1}); c = shade(point_colours(o, px)); hair = np.linalg.norm(c[:, :3] - shade(np.array(C['colours']['hair']) / 255)[:3], axis=1) < .06
+    nz, dz = JC['neck'][2], JC['head'][2]; up = sm(nz - .012, dz - .005, z) * (ax < .10) * ~loose; move(up * .55, {'neck_01': 1}); c = shade(point_colours(o, px)); hair = np.linalg.norm(c[:, :3] - shade(np.array(C['colours'].get('painted_hair', C['colours']['hair'])) / 255)[:3], axis=1) < .06
     move(((hair & (z > nz + .023)) | (z > dz + .0095)) & ~loose, {'Head': 1})
+    if 'lining' in o.data.attributes: lining = np.zeros(n, np.int32); o.data.attributes['lining'].data.foreach_get('value', lining); move(lining == 1, {'Head': 1})
     return Wt
 def smooth(o, Wt, times):
     me = o.data; ed = np.array([e.vertices for e in me.edges]); M = np.stack([Wt[k] for k in order], 1); M /= M.sum(1, keepdims=True); n = len(M); deg = np.zeros(n); np.add.at(deg, ed.ravel(), 1); lock = (M[:, order.index('Head')] > .99)
@@ -209,10 +276,12 @@ for o in meshes:
         z = np.array([v.co.z for v in o.data.vertices]); h = sm(JC['head'][2] - .024, JC['head'][2] + .002, z); c = 1 - sm(JC['neck'][2] - .012, JC['neck'][2] + .010, z); M = one(n, 'Head') * h[:, None] + one(n, 'spine_03') * (c * (1 - h))[:, None] + one(n, 'neck_01') * ((1 - c) * (1 - h))[:, None]
     else: M = one(n, 'Head')
     bind(o, M)
-# ---- expressions: his resting look, plus blink, talk, smirk, focus, grit and brows_up
+# ---- expressions: his resting look, plus blink, talk, smirk, focus, grit, brows_up, smile, joy, wink and surprise
 kb = face.data.shape_keys.key_blocks; get = lambda n: np.array([d.co for d in kb[n].data]); b0 = get(kb[0].name); look = {k.name: k.value for k in kb if k.value > 0 and k != kb[0]}; base = b0 + sum(v * (get(k) - b0) for k, v in look.items()); print('LOOK', look)
 dl = lambda n: get(n) - b0; shapes = dict(blink=sum(dl('Fcl_EYE_Close_' + q) * (1 - look.get('Fcl_EYE_Close_' + q, 0)) for q in 'LR'), talk=dl('Fcl_MTH_A') * .6 - dl('Fcl_MTH_Close'), smirk=dl('Fcl_MTH_Fun') * .8 - dl('Fcl_MTH_Close'),
     focus=dl('Fcl_BRW_Angry') * .8 - dl('Fcl_BRW_Sorrow') * look.get('Fcl_BRW_Sorrow', 0) + dl('Fcl_EYE_Angry') * .55, grit=dl('Fcl_MTH_I') * .55 + dl('Fcl_MTH_Angry') * .3 - dl('Fcl_MTH_Close'), brows_up=dl('Fcl_BRW_Surprised') * .7 + dl('Fcl_EYE_Spread') * .3)
+shut = lambda q: 1 - look.get('Fcl_EYE_Close_' + q, 0); less = lambda n, k: dl(n) * k - sum(v * dl(m) for m, v in look.items() if m[:7] == n[:7]) * k      # in place of the resting look, not on top of it
+shapes.update(smile=less('Fcl_MTH_Fun', 1.), joy=less('Fcl_MTH_Joy', .8) + less('Fcl_EYE_Joy', 1.) + dl('Fcl_BRW_Joy') * .4, wink=less('Fcl_EYE_Close_L', 1.), surprise=less('Fcl_MTH_O', .6) + dl('Fcl_BRW_Surprised') * .8 + dl('Fcl_EYE_Surprised') * .5)
 face.shape_key_clear(); face.data.vertices.foreach_set('co', base.ravel()); face.shape_key_add(name='Basis')
 for k, v in shapes.items(): new_key = face.shape_key_add(name=k, from_mix=False); new_key.data.foreach_set('co', (base + v).ravel()); new_key.value = 0
 # the face is lit as one simple rounded form, so no patches gather round the mouth

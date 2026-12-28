@@ -2,7 +2,7 @@ class_name Habits
 extends SkeletonModifier3D
 ## Now and then plays one of a character's small habits on top of standing, walking or running: a hand through the hair,
 ## a yawn, a look around. Which one, when and how fast is random, and none comes back until most others have had a turn.
-## Each clip says for itself when it fits: "when" (stand, walk, run), "after" (seconds of standing still first),
+## Each clip says for itself when it fits: "when" (stand, walk, run, or something to be busy with), "after" (seconds of standing still first),
 ## "chance" (how likely next to the others) and "looks" (expressions). tools/save_clip.gd makes them.
 
 ## Seconds to ease in and out.
@@ -66,6 +66,8 @@ func live(doing: StringName, delta: float) -> void:
 
 ## Mostly near the average, sometimes much sooner or later, so it never feels like a clock.
 func _next_gap() -> float:
+	if not _doing in [&"stand", &"walk", &"run"]: # Busy with something: straight on to the next part of it.
+		return randf_range(0.6, 2.2)
 	var usual := gap_standing if _doing == &"stand" else (gap_moving if _doing == &"walk" else gap_moving * 2.0)
 	return usual * (0.45 + 1.1 * randf() * randf() + 0.55 * randf())
 
