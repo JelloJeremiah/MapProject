@@ -14,14 +14,15 @@ def mat(name, c):
     m = bpy.data.materials.new(name); m.diffuse_color = (c, c, c, 1); return m
 ARMOR, FRAME, DARK, LIGHT = mat("armor", .78), mat("frame", .3), mat("dark", .06), mat("light", 1)
 joints = {}
-GROW = {"head": 1.22, "gun": 1.25}  # these parts are drawn small and enlarged around their joint
+GROW = {"gun": 1.45, "radio": 1.25, "engine": 1.45, "lamp": 1.3}  # these are drawn small, then enlarged around their joint
 
 
-def joint(name, at, parent=None):
+def joint(name, at, parent=None, drawn=None):
+    """drawn: where the parts were drawn, if they should be moved to the joint."""
     e = bpy.data.objects.new(name, None); scene.collection.objects.link(e)
-    e.empty_display_size = .3; e.location = V(at) - (joints[parent][1] if parent else V())
+    e.empty_display_size = .3; e.location = V(at) - (joints[parent][2] if parent else V())
     if parent: e.parent = joints[parent][0]
-    joints[name] = (e, V(at)); return name
+    joints[name] = (e, V(drawn or at), V(at)); return name
 
 
 def add(name, bm, j, m, bevel=.03, smooth=False):
@@ -65,10 +66,10 @@ def cyl(name, a, b, r, j, m=FRAME, r2=None, seg=20, bevel=.015):
 
 
 def tube(name, pts, r, j, m=FRAME, closed=False, bent=False):
-    c = bpy.data.curves.new(name, "CURVE"); c.dimensions = "3D"; c.bevel_depth = r; c.bevel_resolution = 2; c.resolution_u = 8
+    c = bpy.data.curves.new(name, "CURVE"); c.dimensions = "3D"; c.bevel_depth = r * GROW.get(j, 1); c.bevel_resolution = 2; c.resolution_u = 8
     s = c.splines.new("BEZIER"); s.bezier_points.add(len(pts) - 1); s.use_cyclic_u = closed
     for b, p in zip(s.bezier_points, pts):
-        b.co = V(p) - joints[j][1]; b.handle_left_type = b.handle_right_type = "VECTOR" if bent else "AUTO"
+        b.co = (V(p) - joints[j][1]) * GROW.get(j, 1); b.handle_left_type = b.handle_right_type = "VECTOR" if bent else "AUTO"
     c.materials.append(m); o = bpy.data.objects.new(name, c); scene.collection.objects.link(o); o.parent = joints[j][0]
     return o
 
@@ -79,41 +80,88 @@ def along(p0, p1, ts):
     return [tuple(V(p0) + d * t + n * s) for t, s in ts]
 
 
-HIP, KNEE, ANKLE = (-.1, 3.85), (1.3, 3.15), (-.35, .9)
-joint("root", (0, 0, 0)); joint("body", (0, -.1, 4.0), "root"); joint("head", (0, 1.2, 4.6), "body")
-joint("gun", (1.3, .1, 5.15), "body")
+def ring(st):
+    """One slice through a hull: (y, half width at top, middle, bottom, height of top, middle, bottom)."""
+    y, wt, wm, wb, zt, zm, zb = st
+    return [V(p) for p in ((wt, y, zt), (wm, y, zm), (wb, y, zb), (-wb, y, zb), (-wm, y, zm), (-wt, y, zt))]
 
-# --- hull: hunched, heavy at the back
-hull = [(-1.45, 4.25), (-1.75, 4.8), (-1.45, 5.5), (-.35, 5.9), (.75, 5.6), (1.45, 5.0), (1.3, 4.5), (.4, 4.15), (-.9, 4.1)]
-loft("hull", hull, [(-1.08, .76), (-.78, 1), (.78, 1), (1.08, .76)], "body", bevel=.05)
-loft("hull_spine", [(-1.5, 5.45), (-.4, 5.86), (.6, 5.6), (.5, 5.78), (-.4, 6.06), (-1.35, 5.72)], slab(-.42, .42, .1), "body")
-cyl("hatch", (-.0, -.35, 6.0), (0, -.35, 6.13), .3, "body", ARMOR)
+
+def form(name, sts, j, m=ARMOR, bevel=.05):
+    bm = bmesh.new(); rs = [[bm.verts.new(p) for p in ring(s)] for s in sts]
+    for a, b in zip(rs, rs[1:]):
+        for i in range(6): bm.faces.new((a[i], a[(i + 1) % 6], b[(i + 1) % 6], b[i]))
+    bm.faces.new(rs[0]); bm.faces.new(rs[-1])
+    return add(name, bm, j, m, bevel)
+
+
+def panel(name, sts, j, side, lower, y0, y1, u0, u1, t=.07, m=ARMOR, lean=0):
+    """An armor plate lying on a hull's upper or lower side. u runs from its top edge (0) to its bottom edge (1)."""
+    def at(y, u):
+        for a, b in zip(sts, sts[1:]):
+            if a[0] <= y <= b[0]:
+                k = (y - a[0]) / (b[0] - a[0]); s = [p + (q - p) * k for p, q in zip(a, b)]; break
+        r = ring(s); p = r[lower].lerp(r[lower + 1], u); return V((p.x * side, p.y, p.z))
+    cuts = [y0] + [s[0] for s in sts if y0 + .1 < s[0] < y1 - .1] + [y1]
+    mid = (y0 + y1) / 2; n = (at(mid + .1, .5) - at(mid - .1, .5)).cross(at(mid, 1) - at(mid, 0)).normalized()
+    if n.x * side < 0: n = -n
+    bm = bmesh.new(); rs = []
+    for i, y in enumerate(cuts):
+        shift = lean * (1 if i == 0 else -1 if i == len(cuts) - 1 else 0)
+        a, b = at(y, u0), at(min(max(y + shift, sts[0][0]), sts[-1][0]), u1)
+        rs.append([bm.verts.new(p) for p in (a - n * .1, b - n * .1, b + n * t, a + n * t)])
+    for a, b in zip(rs, rs[1:]):
+        for i in range(4): bm.faces.new((a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]))
+    bm.faces.new(rs[0]); bm.faces.new(rs[-1])
+    return add(name, bm, j, m, .03)
+
+
+# Digitigrade: the knee sits high under the body, the hock far back, and it stands on its toes
+HIP, KNEE, HOCK, BALL = (-.55, 4.0), (1.1, 3.45), (-1.25, 1.85), (.15, .42)
+joint("root", (0, 0, 0)); joint("body", (0, -.3, 4.4), "root"); joint("jaw", (0, .75, 4.35), "body")
+joint("gun", (1.42, .0, 5.95), "body", (1.3, .1, 5.15)); joint("radio", (-1.3, -.15, 6.12), "body", (-1.2, 0, 5.1))
+joint("engine", (0, -1.75, 5.0), "body", (0, -1.45, 4.7)); joint("lamp", (-1.2, 1.75, 5.12), "body", (-.62, 1.85, 4.35))
+
+# --- the hull and snout are one great wedge, with no neck
+HULL = [(-2.15, .75, 1.15, .8, 5.75, 5.05, 4.5), (-1.45, 1.0, 1.6, 1.15, 6.35, 5.25, 4.15), (-.2, 1.05, 1.75, 1.25, 6.65, 5.4, 4.05),
+        (.95, .92, 1.6, 1.25, 6.4, 5.3, 4.4), (2.1, .66, 1.2, 1.08, 5.8, 5.05, 4.62), (3.3, .4, .78, .74, 5.12, 4.78, 4.5), (3.75, .26, .54, .5, 4.82, 4.62, 4.42)]
+form("hull", HULL, "body")
 for s in (-1, 1):
-    loft(f"hull_cheek{s}", [(.2, 4.4), (.35, 5.35), (.95, 5.2), (1.55, 4.75), (1.35, 4.35)], [(s * .9, 1), (s * 1.12, .9)], "body")
+    panel(f"plate_rear{s}", HULL, "body", s, 0, -1.4, -.1, .1, .85, .09, lean=.15); panel(f"plate_mid{s}", HULL, "body", s, 0, .05, 1.5, .1, .9, .12, lean=-.2)
+    panel(f"plate_snout{s}", HULL, "body", s, 0, 1.65, 3.2, .3, .98, .09, lean=-.15); panel(f"plate_low{s}", HULL, "body", s, 1, -.9, .6, .1, .85, .09)
+    panel(f"plate_lip{s}", HULL, "body", s, 1, 1.3, 3.6, .1, 1.12, .08)
+    # great shoulder guards over the hips
+    loft(f"shoulder{s}", [(-1.75, 4.55), (-1.6, 5.35), (-.7, 5.75), (.35, 5.55), (.95, 4.95), (.75, 4.6), (-.3, 4.75), (-1.3, 4.35)], [(s * 1.3, 1), (s * 2.0, 1), (s * 2.18, .82)], "body", bevel=.05)
+loft("spine", [(-1.7, 6.1), (-.3, 6.6), (.9, 6.35), (.8, 6.55), (-.3, 6.83), (-1.55, 6.4)], slab(-.5, .5, .12), "body")
+loft("brow", [(.95, 6.35), (1.05, 6.52), (2.2, 5.98), (2.62, 5.68), (2.56, 5.56), (2.1, 5.72)], slab(-.74, .74, .12, .9), "body")
+loft("visor", [(2.35, 5.6), (2.62, 5.6), (2.86, 5.42), (2.76, 5.3)], [(-.52, 1), (.52, 1)], "body", DARK, .005)
+loft("snout_ridge", [(2.75, 5.36), (3.0, 5.38), (3.72, 4.95), (3.66, 4.78)], slab(-.2, .2, .06), "body")
+cyl("hatch", (0, -.75, 6.6), (0, -.75, 6.76), .33, "body", ARMOR)
+box("belly", (-.95, .95), (-1.4, .7), (3.6, 4.3), "body", FRAME, .06)
+cyl("hip_axle", (-1.75, *HIP), (1.75, *HIP), .34, "body")
+
+# --- the jaw: hinged at the cheeks, hanging open, with a dark intake inside
+JAW = [(.45, .95, 1.2, .8, 4.35, 3.95, 3.55), (1.4, .9, 1.22, .85, 4.38, 3.9, 3.3), (2.5, .66, .95, .6, 4.22, 3.8, 3.3), (3.4, .38, .62, .36, 4.02, 3.74, 3.45), (3.7, .28, .45, .3, 4.02, 3.8, 3.6)]
+form("jaw", JAW, "jaw")
 for s in (-1, 1):
-    loft(f"hull_side{s}", [(-1.45, 4.55), (-1.3, 5.3), (-.35, 5.62), (.35, 5.4), (.1, 4.5), (-.8, 4.38)], [(s * .9, 1), (s * 1.17, .93)], "body")
-    loft(f"hull_skirt{s}", [(-1.1, 4.5), (.5, 4.5), (.75, 4.2), (.3, 3.85), (-.9, 3.85)], [(s * .85, 1), (s * 1.02, .95)], "body")
-box("belly", (-.62, .62), (-.85, .65), (3.55, 4.25), "body", FRAME, .05)
-cyl("hip_axle", (-1.6, HIP[0], HIP[1]), (1.6, HIP[0], HIP[1]), .27, "body")
-# engine, exhausts, spare fuel
-box("engine", (-.7, .7), (-2.0, -1.45), (4.3, 5.2), "body", FRAME, .05)
-for i in range(6): box(f"fin{i}", (-.6, .6), (-2.07, -1.98), (4.4 + i * .13, 4.46 + i * .13), "body", DARK, .008)
+    panel(f"jaw_plate{s}", JAW, "jaw", s, 0, 1.2, 3.5, -.12, .95, .09, lean=.1); panel(f"jaw_under{s}", JAW, "jaw", s, 1, .8, 2.7, .12, .85, .08, lean=.15)
+    cyl(f"jaw_hinge{s}", (s * 1.0, .75, 4.35), (s * 1.42, .75, 4.35), .36, "body"); cyl(f"jaw_hinge_cap{s}", (s * 1.4, .75, 4.35), (s * 1.48, .75, 4.35), .22, "body", ARMOR)
+    cyl(f"jaw_piston{s}", (s * 1.12, 1.15, 4.75), (s * 1.02, 1.75, 4.0), .075, "jaw")
+form("mouth", [(.6, .7, .8, .7, 4.8, 4.4, 4.0), (2.4, .55, .62, .55, 4.75, 4.4, 4.0), (3.2, .3, .36, .3, 4.65, 4.3, 3.95)], "body", DARK, .02)
+MOUTH = [(1.3, .82, .82, .82, 4.8, 4.4, 4.0), (2.4, .66, .66, .66, 4.75, 4.4, 4.0), (3.3, .4, .4, .4, 4.65, 4.3, 3.9)]
+for s in (-1, 1):
+    for i, u in enumerate((.12, .5)): panel(f"mouth_bar{s}{i}", MOUTH, "body", s, 1 if i else 0, 1.4, 3.25, u, u + .3, .03, FRAME)
+loft("chin", [(2.75, 3.6), (3.45, 4.0), (3.8, 4.1), (3.92, 3.98), (3.88, 3.68), (3.55, 3.34), (2.85, 3.18)], slab(-.42, .42, .12), "jaw")
+
+# --- engine, exhausts, spare fuel
+box("engine", (-.7, .7), (-2.0, -1.45), (4.3, 5.2), "engine", FRAME, .05)
+for i in range(6): box(f"fin{i}", (-.6, .6), (-2.07, -1.98), (4.4 + i * .13, 4.46 + i * .13), "engine", DARK, .008)
 for x in (-.45, .45):
-    cyl(f"exhaust{x}", (x, -1.6, 5.1), (x, -2.0, 6.15), .12, "body"); cyl(f"exhaust_tip{x}", (x, -1.93, 5.95), (x, -2.07, 6.33), .16, "body", ARMOR)
-cyl("fuel_drum", (-.75, -1.75, 4.05), (.75, -1.75, 4.05), .27, "body", ARMOR)
-for x in (-.4, .4): cyl(f"drum_strap{x}", (x - .04, -1.75, 4.05), (x + .04, -1.75, 4.05), .295, "body")
-
-# --- head: small cockpit slung low, with a slit to see through
-box("neck", (-.38, .38), (.9, 1.6), (4.25, 4.95), "head", FRAME, .05)
-loft("cockpit", [(1.3, 5.05), (1.95, 4.98), (2.55, 4.5), (2.6, 4.2), (2.35, 3.95), (1.45, 4.0), (1.2, 4.4)], [(-.6, .74), (-.4, 1), (.4, 1), (.6, .74)], "head", bevel=.04)
-loft("visor", [(2.18, 4.86), (2.5, 4.6), (2.45, 4.52), (2.1, 4.75)], [(-.43, 1, .03), (.43, 1, .03)], "head", DARK, .005)
-loft("brow", [(1.55, 5.03), (2.1, 5.02), (2.42, 4.83), (2.36, 4.77), (2.0, 4.9), (1.5, 4.92)], slab(-.52, .52, .08), "head")
-loft("jaw", [(1.6, 4.02), (2.38, 4.0), (2.72, 4.28), (2.78, 4.1), (2.4, 3.78), (1.75, 3.8)], slab(-.36, .36, .1), "head")
-cyl("lamp", (-.76, 1.75, 4.35), (-.76, 2.2, 4.35), .16, "head", FRAME, .24); cyl("lamp_glass", (-.76, 2.2, 4.35), (-.76, 2.225, 4.35), .2, "head", LIGHT)
-box("lamp_arm", (-.75, -.45), (1.85, 2.0), (4.3, 4.4), "head", FRAME)
+    cyl(f"exhaust{x}", (x, -1.6, 5.1), (x, -2.0, 5.9), .12, "engine"); cyl(f"exhaust_tip{x}", (x, -1.93, 5.7), (x, -2.07, 6.06), .16, "engine", ARMOR)
+cyl("fuel_drum", (-.65, -1.8, 4.1), (.65, -1.8, 4.1), .22, "engine", ARMOR)
+for x in (-.38, .38): cyl(f"drum_strap{x}", (x - .04, -1.8, 4.1), (x + .04, -1.8, 4.1), .24, "engine")
 
 # --- right shoulder: one long field gun
-cyl("gun_drum", (.95, .1, 5.15), (1.5, .1, 5.15), .45, "body")
+cyl("gun_drum", (.9, .1, 5.0), (1.5, .1, 5.1), .42, "gun")
 loft("gun_body", [(-1.0, 4.95), (-1.0, 5.4), (-.6, 5.6), (.7, 5.55), (1.15, 5.35), (1.15, 4.95), (.7, 4.8), (-.6, 4.8)], slab(1.42, 2.02, .1), "gun")
 cyl("gun_sleeve", (1.72, 1.0, 5.15), (1.72, 2.1, 5.15), .2, "gun"); cyl("gun_barrel", (1.72, 2.0, 5.15), (1.72, 4.1, 5.15), .115, "gun", ARMOR, .095)
 cyl("gun_recoil", (1.72, 1.0, 5.43), (1.72, 2.3, 5.43), .085, "gun"); box("gun_clamp", (1.6, 1.84), (2.1, 2.28), (5.0, 5.52), "gun")
@@ -122,44 +170,49 @@ for y in (4.12, 4.3): box(f"muzzle_slot{y}", (1.53, 1.91), (y, y + .08), (5.07, 
 cyl("gun_magazine", (1.45, -.45, 5.75), (2.0, -.45, 5.75), .36, "gun", ARMOR)
 
 # --- left shoulder: the radio set, its loop aerial and whips
-box("radio_mount", (-1.25, -.95), (-.6, .4), (4.85, 5.4), "body")
-box("radio", (-1.72, -1.2), (-.85, .62), (4.72, 5.62), "body", ARMOR, .035)
-box("radio_face", (-1.735, -1.7), (-.75, .52), (4.82, 5.52), "body", FRAME, .01)
-cyl("radio_dial", (-1.7, .18, 5.24), (-1.79, .18, 5.24), .2, "body", LIGHT); cyl("radio_dial_hub", (-1.78, .18, 5.24), (-1.84, .18, 5.24), .05, "body", DARK)
-for i in range(3): cyl(f"radio_knob{i}", (-1.7, .36 - i * .2, 4.93), (-1.82, .36 - i * .2, 4.93), .06, "body", ARMOR)
-for i in range(5): box(f"radio_grille{i}", (-1.76, -1.72), (-.67, -.17), (4.92 + i * .11, 4.97 + i * .11), "body", DARK, 0)
-for y in (-.95, .72): tube(f"radio_guard{y}", [(-1.15, y, 4.62), (-1.85, y, 4.66), (-1.87, y, 5.68), (-1.15, y, 5.72)], .035, "body", bent=True)
-cyl("loop_mast", (-1.45, .2, 5.6), (-1.45, .2, 6.2), .05, "body"); cyl("loop_base", (-1.45, .2, 5.6), (-1.45, .2, 5.78), .13, "body")
-tube("loop", [(-1.45 + .45 * math.cos(a) * .35, .2 + .45 * math.cos(a) * .94, 6.62 + .45 * math.sin(a)) for a in [i * math.pi / 4 for i in range(8)]], .045, "body", ARMOR, True)
-cyl("whip_base", (-1.45, -.62, 5.6), (-1.45, -.62, 5.85), .075, "body"); tube("whip", [(-1.45, -.62, 5.8), (-1.48, -.75, 7.1), (-1.52, -1.25, 8.5)], .018, "body")
-cyl("whip2_base", (-1.3, -.8, 5.6), (-1.3, -.8, 5.8), .06, "body"); tube("whip2", [(-1.3, -.8, 5.8), (-1.3, -.9, 6.7), (-1.28, -1.15, 7.5)], .015, "body")
-for i, z in enumerate((4.5, 4.62)): tube(f"cable{i}", [(-1.3, .4, 4.8), (-1.2, .9, z - .15), (-.8, 1.25, z - .1), (-.4, 1.5, z)], .035, "body", DARK)
+box("radio_mount", (-1.25, -.95), (-.6, .4), (4.85, 5.4), "radio")
+box("radio", (-1.72, -1.2), (-.85, .62), (4.72, 5.62), "radio", ARMOR, .035)
+box("radio_face", (-1.735, -1.7), (-.75, .52), (4.82, 5.52), "radio", FRAME, .01)
+cyl("radio_dial", (-1.7, .18, 5.24), (-1.79, .18, 5.24), .2, "radio", LIGHT); cyl("radio_dial_hub", (-1.78, .18, 5.24), (-1.84, .18, 5.24), .05, "radio", DARK)
+for i in range(3): cyl(f"radio_knob{i}", (-1.7, .36 - i * .2, 4.93), (-1.82, .36 - i * .2, 4.93), .06, "radio", ARMOR)
+for i in range(5): box(f"radio_grille{i}", (-1.76, -1.72), (-.67, -.17), (4.92 + i * .11, 4.97 + i * .11), "radio", DARK, 0)
+for y in (-.95, .72): tube(f"radio_guard{y}", [(-1.15, y, 4.62), (-1.85, y, 4.66), (-1.87, y, 5.68), (-1.15, y, 5.72)], .035, "radio", bent=True)
+cyl("loop_mast", (-1.45, .2, 5.6), (-1.45, .2, 6.2), .05, "radio"); cyl("loop_base", (-1.45, .2, 5.6), (-1.45, .2, 5.78), .13, "radio")
+tube("loop", [(-1.45 + .45 * math.cos(a) * .35, .2 + .45 * math.cos(a) * .94, 6.62 + .45 * math.sin(a)) for a in [i * math.pi / 4 for i in range(8)]], .045, "radio", ARMOR, True)
+cyl("whip_base", (-1.45, -.62, 5.6), (-1.45, -.62, 5.85), .075, "radio"); tube("whip", [(-1.45, -.62, 5.8), (-1.48, -.75, 7.1), (-1.52, -1.25, 8.5)], .018, "radio")
+cyl("whip2_base", (-1.3, -.8, 5.6), (-1.3, -.8, 5.8), .06, "radio"); tube("whip2", [(-1.3, -.8, 5.8), (-1.3, -.9, 6.7), (-1.28, -1.15, 7.5)], .015, "radio")
+for i in range(3): tube(f"cable{i}", [(-1.75, .75 + i * .08, 5.7), (-1.78, 1.25 + i * .06, 5.05 - i * .07), (-1.45, 1.55, 4.95 - i * .1), (-1.0, 1.7, 4.6)], .045, "body", DARK)
+cyl("lamp", (-.76, 1.75, 4.35), (-.76, 2.2, 4.35), .16, "lamp", FRAME, .24); cyl("lamp_glass", (-.76, 2.2, 4.35), (-.76, 2.225, 4.35), .2, "lamp", LIGHT)
+box("lamp_arm", (-.75, -.4), (1.85, 2.0), (4.28, 4.42), "lamp", FRAME)
 
 # --- legs, the same on both sides
 for side, s in (("L", -1), ("R", 1)):
-    X = 1.55 * s
-    h, k, a = joint(f"hip_{side}", (X, *HIP), "body"), joint(f"knee_{side}", (X, *KNEE), f"hip_{side}"), joint(f"ankle_{side}", (X, *ANKLE), f"knee_{side}")
-    def w(x0, x1, e=.1, k=.82): return slab(X + x0, X + x1, e, k)
-    n = lambda t: f"{t}_{side}"
-    loft(n("thigh"), along(HIP, KNEE, [(-.45, -.1), (-.3, .36), (.2, .55), (1.2, .46), (1.42, .1), (1.15, -.32), (.1, -.45)]), w(-.36, .36), h, bevel=.04)
-    cyl(n("hip_cap"), (X - .3, *HIP), (X + .3, *HIP), .25, h)
-    cyl(n("knee_axle"), (X - .52, *KNEE), (X + .52, *KNEE), .27, k)
-    cyl(n("shin_bone"), (X, *KNEE), (X, *ANKLE), .2, k)
-    loft(n("shin"), along(KNEE, ANKLE, [(.1, .3), (.5, .58), (1.9, .86), (2.5, .6), (2.45, -.32), (2.0, -.6), (.8, -.5), (.3, -.25)]), w(-.56, .56, .16, .8), k, bevel=.045)
-    loft(n("knee_plate"), along(KNEE, ANKLE, [(-.46, -.02), (-.4, .36), (.25, .72), (1.05, .88), (1.1, .6), (.4, .2)]), w(-.38, .38, .1, .8), k)
-    out = s * .56
-    loft(n("shin_side"), along(KNEE, ANKLE, [(.55, .3), (1.85, .62), (2.25, .3), (1.9, -.38), (.8, -.3)]), [(X + out * .85, 1), (X + out * 1.17, .92)], k)
-    loft(n("shin_guard"), along(KNEE, ANKLE, [(1.3, .7), (1.35, .9), (2.0, 1.02), (2.62, .78), (2.55, .55)]), w(-.4, .4, .12, .8), k)
-    loft(n("thigh_plate"), along(HIP, KNEE, [(-.15, .2), (.15, .42), (1.0, .34), (1.05, -.1), (.1, -.25)]), [(X + s * .3, 1), (X + s * .45, .88)], h)
-    for d in (-.17, .17):
-        p, q = along(KNEE, ANKLE, [(.5, -.85), (2.75, -.5)])
-        cyl(n(f"calf_piston{d}"), (X + d, *p), (X + d, *q), .07, k); cyl(n(f"calf_sleeve{d}"), (X + d, *p), (X + d, *((V(p) + V(q)) / 2)), .11, k)
-    cyl(n("ankle_axle"), (X - .36, *ANKLE), (X + .36, *ANKLE), .21, a)
-    loft(n("foot"), [(-.68, .0), (-.72, .4), (-.42, .82), (.0, .86), (.5, .5), (.58, .0)], w(-.48, .48), a, bevel=.04)
-    for i, d in enumerate((-.34, .34)):
-        loft(n(f"toe{i}"), [(.42, 0), (.4, .5), (.8, .46), (1.4, .16), (1.45, 0)], [(X + d - .23, .84), (X + d - .15, 1), (X + d + .15, 1), (X + d + .23, .84)], a)
-    loft(n("heel"), [(-.55, 0), (-.6, .42), (-.95, .3), (-1.2, 0)], w(-.2, .2, .06), a)
-    joints[h][0].rotation_euler.y = -s * math.radians(7); joints[a][0].rotation_euler.y = s * math.radians(7)
+    X = 1.72 * s; n = lambda t: f"{t}_{side}"
+    h, k = joint(n("hip"), (X, *HIP), "body"), joint(n("knee"), (X, *KNEE), n("hip"))
+    o, f = joint(n("hock"), (X, *HOCK), k), joint(n("foot"), (X, *BALL), n("hock"))
+    def w(r, e=.12, c=.82): return slab(X - r, X + r, e, c)
+    def outer(a, b, c=.9): return [(X + s * a, 1), (X + s * b, c)]
+    loft(n("thigh"), along(HIP, KNEE, [(-.6, -.1), (-.4, .5), (.35, .68), (1.4, .5), (1.75, .1), (1.4, -.42), (.4, -.68), (-.35, -.55)]), w(.42), h, bevel=.05)
+    loft(n("thigh_plate"), along(HIP, KNEE, [(-.3, .3), (.35, .5), (1.2, .36), (1.35, 0), (1.1, -.28), (.2, -.42)]), outer(.36, .54), h)
+    cyl(n("knee_axle"), (X - .53, *KNEE), (X + .53, *KNEE), .32, k); cyl(n("knee_cap"), (X + s * .5, *KNEE), (X + s * .58, *KNEE), .2, k, ARMOR)
+    loft(n("shank"), along(KNEE, HOCK, [(.05, .35), (.45, .62), (1.3, .6), (2.35, .34), (2.7, .15), (2.6, -.25), (2.0, -.46), (.8, -.58), (.2, -.38)]), w(.46, .14), k, bevel=.05)
+    loft(n("knee_plate"), along(KNEE, HOCK, [(-.55, -.12), (-.52, .3), (-.05, .7), (.95, .82), (1.05, .55), (.3, .3)]), w(.4), k)
+    loft(n("shank_plate"), along(KNEE, HOCK, [(.55, .35), (1.3, .4), (2.05, .2), (2.0, -.15), (1.2, -.34), (.6, -.25)]), outer(.4, .58), k)
+    cyl(n("hock_axle"), (X - .5, *HOCK), (X + .5, *HOCK), .3, o); cyl(n("hock_cap"), (X + s * .48, *HOCK), (X + s * .57, *HOCK), .18, o, ARMOR)
+    loft(n("cannon"), along(HOCK, BALL, [(-.1, .3), (.35, .5), (1.3, .5), (1.8, .28), (1.8, -.25), (1.2, -.45), (.3, -.5), (-.1, -.35)]), w(.48, .14), o, bevel=.05)
+    loft(n("hock_spur"), along(HOCK, BALL, [(-1.0, -.42), (-.45, -.05), (.0, -.3), (.95, -.42), (.8, -.7), (-.1, -.72)]), w(.27, .08), o)
+    loft(n("cannon_guard"), along(HOCK, BALL, [(.25, .4), (.35, .62), (1.25, .68), (1.85, .42), (1.75, .2)]), w(.36, .1), o)
+    loft(n("cannon_plate"), along(HOCK, BALL, [(.3, .28), (1.25, .32), (1.55, 0), (1.15, -.28), (.35, -.3)]), outer(.42, .6), o)
+    for d in (-.2, .2):   # the tendon behind the shank
+        p, q = along(KNEE, HOCK, [(.75, -.72), (2.55, -.62)])
+        cyl(n(f"tendon{d}"), (X + d, *p), (X + d, *q), .075, k); cyl(n(f"tendon_sleeve{d}"), (X + d, *p), (X + d, *((V(p) + V(q)) / 2)), .12, k)
+    cyl(n("foot_axle"), (X - .56, *BALL), (X + .56, *BALL), .24, f)
+    loft(n("foot"), [(-.35, 0), (-.38, .45), (.05, .78), (.55, .62), (.68, 0)], w(.5), f, bevel=.04)
+    for i, d in enumerate((-.36, .36)):
+        loft(n(f"toe{i}"), [(.45, 0), (.4, .56), (.95, .55), (1.6, .2), (1.75, 0)], [(X + d - .27, .84), (X + d - .17, 1), (X + d + .17, 1), (X + d + .27, .84)], f)
+        loft(n(f"claw{i}"), [(1.45, 0), (1.35, .3), (1.75, .2), (2.02, 0)], [(X + d - .13, .9), (X + d + .13, .9)], f, FRAME)
+    loft(n("dewclaw"), [(-.25, 0), (-.28, .42), (-.7, .3), (-1.0, 0)], w(.22, .07), f)
+    joints[h][0].rotation_euler.y = -s * math.radians(5); joints[f][0].rotation_euler.y = s * math.radians(5)
 
 # stand it on the ground, whatever the splay did
 bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
@@ -174,7 +227,7 @@ bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "walker_shape.blend"))
 
 # --- pictures only: a person for scale, the floor and the cameras
 joint("extras", (0, 0, 0))
-px, py = -2.7, 1.9
+px, py = -3.4, 2.2
 cyl("person_legs", (px, py, 0), (px, py, .85), .15, "extras", LIGHT); cyl("person_body", (px, py, .85), (px, py, 1.5), .2, "extras", LIGHT); cyl("person_head", (px, py, 1.54), (px, py, 1.8), .11, "extras", LIGHT)
 box("floor", (-40, 40), (-40, 40), (-.05, 0), "extras", mat("floor", .62), 0)
 r = scene.render; r.engine = "BLENDER_WORKBENCH"; r.resolution_x, r.resolution_y = 900, 800
@@ -182,6 +235,6 @@ sh = scene.display.shading; sh.light = "STUDIO"; sh.color_type = "MATERIAL"; sh.
 sh.show_cavity = True; sh.cavity_type = "BOTH"; sh.show_object_outline = True; sh.object_outline_color = (.03, .03, .03)
 scene.world = bpy.data.worlds.new("w"); scene.world.color = (.7, .7, .7); scene.view_settings.view_transform = "Standard"
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); scene.collection.objects.link(cam); scene.camera = cam
-for name, at, look, lens in [("front34", (-8.5, 11.5, 3.2), (0, .7, 3.7), 42), ("right34", (9.5, 9.5, 2.0), (0, .9, 3.8), 42), ("side", (-17, .6, 3.8), (0, .6, 4.0), 60), ("back34", (9, -11, 6.5), (0, 0, 3.7), 42)]:
+for name, at, look, lens in [("front34", (-9, 12.5, 2.6), (0, .7, 3.8), 40), ("right34", (7, 13.5, 1.7), (0, .9, 3.9), 40), ("side", (-19, .9, 3.9), (0, .9, 4.2), 60), ("back34", (10, -12, 6.5), (0, 0, 3.8), 42)]:
     cam.location = at; cam.data.lens = lens; cam.rotation_euler = (V(look) - V(at)).to_track_quat("-Z", "Y").to_euler()
     r.filepath = os.path.join(OUT, name + ".png"); bpy.ops.render.render(write_still=True)
