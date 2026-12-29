@@ -128,11 +128,21 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - The bike leaves the ground when it falls away faster than gravity can follow (`holds` in `motorcycle.gd`). Do not glue it down again, or jumps stop working.
 - To change the bike's shape, edit the scripts in `art/models/bike/`, then run `make_game.py` in Blender. Its header has the command.
 
+## The DM screen
+- `scripts/dm/dm_screen.gd` is the whole mode: G opens it, `main.gd` hands it the map, and the character waits meanwhile. It reads the DM's keys and mouse; `dm_camera.gd` only flies where it is told. `dm_panel.gd` is the list, `name_tags.gd` the names.
+- Anything the DM puts down is a `Creature`: a body, a ring and a name around a `CreatureModel` (monsters), a `CharacterModel` (everyone in `characters/`) or a `Figurine` (stone stand-ins). One square is `Creature.SQUARE`, 1.5 m.
+- A new monster is a folder in `creatures/` with a scene of the same name whose root is `creature_model.gd`, beside `body.glb` (facing +Z, with moves named `Stand` and `Walk`) and `paint.png` (alpha is shine). It then shows up in the list by itself. Set `walk_pace` to the speed its Walk was made for, or its feet slide.
+- `art/models/thornmaw/` is the example: `build.py` (shape, skeleton and weights from one script), `moves.py` (tips planted on the ground, limbs pulled after them) and `finish.py` (paints and exports). Run them in Blender through MCP; they use a Blender scene of their own.
+- Every change goes through `_remember` first, or undo misses it. Undo and saving share one table of `Creature.state()`: anything new about a creature, such as HP, belongs in there and in `_restore`.
+- Barriers nobody can see belong in the group `unseen`, and a map's roof is called `Ceiling`, so the DM can point past them.
+- When a game is started by a test, creatures are neither loaded nor saved (`remembers`).
+
 ## Commands (PowerShell, from this folder)
 - Godot: `.\Godot\Godot_v4.8-stable_win64_console.exe` (not in Git)
 - Import after adding files or classes: `<godot> --headless --path . --import`
 - Smoke test: `<godot> --headless --path . --fixed-fps 60 --quit-after 40000 -s res://tests/smoke_test.gd` (exit code 0 = pass)
 - The smoke test splits into parts that can run side by side: add `-- moving`, `-- characters`, `-- weather`, `-- maps`, `-- walls_a` or `-- walls_b`
+- DM screen, as parts `table` and `maps` side by side: `<godot> --headless --path . --fixed-fps 60 --quit-after 20000 -s res://tests/dm_test.gd -- table`. Pictures (`test_output/small/dm.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/dm_test.gd -- pictures`
 - Weather pictures to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/weather_pictures.gd` (add `-- w3 w5` for only some)
 - Somebody at work on a map: `<godot> --headless --path . --fixed-fps 60 --quit-after 20000 -s res://tests/helper_test.gd -- undercity Beatrice`, and pictures of them (`test_output/small/helper_<name>.jpg`): `<godot> --path . -s res://tests/helper_pictures.gd -- undercity Beatrice engine:engine_pull:2`
 - Riding test: `<godot> --headless --path . --fixed-fps 60 --quit-after 12000 -s res://tests/ride_test.gd` (without `--headless` and with `-- pictures`, it saves `test_output/small/ride.jpg`)

@@ -44,3 +44,6 @@ CC0 means free for any use, with no credit required.
 
 ## Granvale (`maps/granvale/`)
 Every model and texture was made for this project by the scripts in `art/models/granvale/`, in Blender and Photoshop. Nothing was downloaded.
+
+## Thornmaw (`creatures/thornmaw/`)
+Model, moves and picture were made for this project by the scripts in `art/models/thornmaw/`, in Blender. A fantasy painting served as a loose reference for the idea; nothing was copied from it, and it is not in the project.

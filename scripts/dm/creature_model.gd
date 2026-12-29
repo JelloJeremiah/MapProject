@@ -1,0 +1,75 @@
+class_name CreatureModel
+extends Node3D
+## The visible part of a monster. Every folder in creatures/ that holds a scene of the same name, with this at its root,
+## shows up on the DM screen. Beside the scene lie body.glb (with moves named Stand and Walk, facing +Z) and paint.png,
+## whose alpha says how shiny each spot is. creatures/thornmaw is the example.
+
+## How many squares wide it stands. 1 is a person, 2 a large monster, 3 a huge one.
+@export_range(1, 6) var squares: int = 1
+## Height in metres, for its name to float above.
+@export_range(0.3, 15.0, 0.1) var tall: float = 1.8
+## How fast it walks when the DM sends it somewhere, in metres per second.
+@export_range(0.3, 8.0, 0.1) var walking_speed: float = 1.6
+## The speed its Walk was made for. Its steps keep up with any other.
+@export_range(0.1, 8.0, 0.05) var walk_pace: float = 1.6
+## A move shown when it is first put down, such as Roar. Empty shows none.
+@export var entrance: StringName = &""
+@export_group("Look")
+## Makes the painted colors brighter.
+@export_range(0.3, 4.0, 0.05) var brightness: float = 1.0
+## How strongly shiny spots shine.
+@export_range(0.0, 2.0, 0.05) var shine: float = 0.8
+## 1 has one crisp shadow, 0 is soft watercolor.
+@export_range(0.0, 1.0, 0.05) var cel: float = 0.5
+@export_range(0.0, 3.0, 0.1) var line_width: float = 1.0
+
+const BLEND: float = 0.35
+
+var _moves: AnimationPlayer
+
+
+func _ready() -> void:
+	var body := _make_body()
+	body.rotation.y = PI # The models face +Z, everything in the game faces -Z.
+	add_child(body)
+	var players := body.find_children("*", "AnimationPlayer", true, false)
+	if not players.is_empty():
+		_moves = players[0]
+		for move: StringName in [&"Stand", &"Walk"]:
+			_moves.get_animation(move).loop_mode = Animation.LOOP_LINEAR
+		_moves.play(&"Stand")
+		_moves.seek(randf() * _moves.current_animation_length) # So two of a kind never sway together.
+
+
+## Other kinds of body, such as stand-ins, are made here instead.
+func _make_body() -> Node3D:
+	var folder := scene_file_path.get_base_dir()
+	var body := (load(folder + "/body.glb") as PackedScene).instantiate() as Node3D
+	var picture := load(folder + "/paint.png") as Texture2D
+	var look := PaintKit.material(PaintKit.INK_METAL, {
+		&"picture": picture, &"picture_brightness": brightness, &"metal_shine": shine, &"cel": cel, &"shadow_step": 0.04})
+	if line_width > 0.0:
+		look.next_pass = PaintKit.bare_material(PaintKit.INK_OUTLINE, {&"picture": picture, &"line_width": line_width})
+	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = look
+	return body
+
+
+## Call every physics frame with the real movement. Characters answer to the same call.
+func animate(speed: float, _on_ground: bool, _delta: float) -> void:
+	if _moves == null or (_moves.is_playing() and not _moves.current_animation in [&"Stand", &"Walk"] and speed < 0.1):
+		return # A roar or a bite plays to its end, unless it is sent off.
+	if speed > 0.1:
+		_moves.play(&"Walk", BLEND, speed / walk_pace)
+	else:
+		_moves.play(&"Stand", BLEND)
+
+
+## Plays a move once, such as Roar or Bite. Nothing happens if it has none by that name.
+func show_move(move: StringName) -> void:
+	if _moves != null and _moves.has_animation(move):
+		_moves.play(move, 0.2)
+
+
+func enter() -> void:
+	show_move(entrance)

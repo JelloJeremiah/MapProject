@@ -8,6 +8,8 @@ var _maps: Dictionary[String, String] = {} # Name in the Tab menu, and scene.
 var _characters: Dictionary[String, String] = {}
 var _character: String = DEFAULT_CHARACTER
 var _sound := Soundscape.new()
+var _dm := DmScreen.new()
+var _controls_fade: Tween
 
 @onready var _player: Player = $Player
 @onready var _camera: FollowCamera = $FollowCamera
@@ -17,6 +19,7 @@ var _sound := Soundscape.new()
 @onready var _controls: Label = $Hud/Controls
 @onready var _prompt: Label = $Hud/Prompt
 @onready var _loading: Label = $Hud/Loading
+@onready var _own_controls: String = _controls.text
 
 
 func _ready() -> void:
@@ -24,6 +27,9 @@ func _ready() -> void:
 	_sound.name = "Soundscape"
 	add_child(_sound)
 	_sound.listen(_player, _atmosphere)
+	_dm.name = "DmScreen"
+	add_child(_dm)
+	_dm.build($Hud as CanvasLayer, find_characters(), find_monsters())
 	_enter_map()
 	_camera.follow(_player)
 	_panel.map_chosen.connect(change_map)
@@ -35,8 +41,7 @@ func _ready() -> void:
 	_panel.build(_maps.keys(), _characters.keys(), _character)
 	_panel.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	# Let the view speak for itself after a while.
-	create_tween().tween_property(_controls, "modulate:a", 0.0, 2.0).set_delay(12.0)
+	_show_controls(_controls.text)
 
 
 ## Swaps the map for another one and puts the player at its start.
@@ -50,6 +55,7 @@ func change_map(title: String) -> void:
 	await get_tree().process_frame
 	if _player.vehicle != null:
 		_player.vehicle.release_rider() # The vehicle belongs to the map that is leaving.
+	_dm.leave_map()
 	remove_child(_map)
 	_map.queue_free()
 	_map = (load(_maps[title]) as PackedScene).instantiate()
@@ -74,6 +80,11 @@ static func find_characters() -> Dictionary[String, String]:
 	return ordered
 
 
+## And monsters for the DM screen, in creatures/.
+static func find_monsters() -> Dictionary[String, String]:
+	return _scenes_in("res://creatures")
+
+
 static func _scenes_in(place: String) -> Dictionary[String, String]:
 	var found: Dictionary[String, String] = {}
 	for folder in DirAccess.get_directories_at(place):
@@ -95,16 +106,50 @@ func _enter_map() -> void:
 	_atmosphere.enter(_map.surroundings)
 	_player.place_at((_map.get_node("SpawnPoint") as Marker3D).global_position)
 	_sound.enter(_map)
+	_dm.enter_map(_map)
+
+
+## Opens the DM screen, or returns to the character.
+func show_dm_screen(open: bool) -> void:
+	if open == _dm.open or _changing_map:
+		return
+	if open:
+		_dm.enter(($FollowCamera/Camera as Camera3D).global_transform)
+		_sound.away = _dm.camera
+		_show_controls(DmScreen.HINT)
+	else:
+		_dm.leave()
+		_sound.away = null
+		($FollowCamera/Camera as Camera3D).make_current()
+		_show_controls(_own_controls)
+	_camera.set_process_unhandled_input(not open) # The mouse and wheel belong to the DM meanwhile.
+	_show_panel(false)
+
+
+## Shows what the keys do, then lets the view speak for itself after a while.
+func _show_controls(words: String) -> void:
+	if _controls_fade != null:
+		_controls_fade.kill()
+	_controls.text = words
+	_controls.modulate.a = 1.0
+	_controls_fade = create_tween()
+	_controls_fade.tween_property(_controls, "modulate:a", 0.0, 2.0).set_delay(12.0)
 
 
 func _process(delta: float) -> void:
-	_atmosphere.follow(_player.global_position)
+	_atmosphere.follow(_dm.camera.focus() if _dm.open else _player.global_position)
 	_atmosphere.streak(_camera.rush())
 	_atmosphere.press_grass(_player.global_position, _player.is_grounded(), delta)
-	_prompt.text = "" if _panel.visible or _changing_map else _player.prompt()
+	_prompt.text = "" if _panel.visible or _changing_map or _dm.open else _player.prompt()
 
 
 func _physics_process(_delta: float) -> void:
+	if _dm.open: # The character waits.
+		_player.move_direction = Vector3.ZERO
+		_player.drive_input = Vector2.ZERO
+		_player.wants_run = false
+		_player.wants_brake = _player.vehicle != null
+		return
 	var keys := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	_player.move_direction = _camera.to_world_direction(keys)
 	_player.drive_input = Vector2(keys.x, -keys.y)
@@ -123,7 +168,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"release_mouse"):
+	if event.is_action_pressed(&"toggle_dm_screen"):
+		show_dm_screen(not _dm.open)
+	elif event.is_action_pressed(&"release_mouse"):
 		_show_panel(false)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and event.is_pressed():
@@ -132,4 +179,4 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _show_panel(open: bool) -> void:
 	_panel.visible = open
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open or _dm.open else Input.MOUSE_MODE_CAPTURED

@@ -1,0 +1,37 @@
+class_name NameTags
+extends Control
+## Names floating above the creatures. Drawn on the screen and not in the world, so they stay sharp and unpainted.
+
+const SIZE: int = 17
+
+var creatures: Array[Creature] = []
+var chosen: Creature
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	var eye := get_viewport().get_camera_3d()
+	var font := get_theme_default_font()
+	if eye == null:
+		return
+	for creature in creatures:
+		var top := creature.global_position + Vector3.UP * (creature.tall + 0.25)
+		var away := eye.global_position.distance_to(top)
+		if eye.is_position_behind(top) or away > 90.0:
+			continue
+		var words := creature.title + ("  (hidden)" if creature.secret else "")
+		var size := SIZE + (4 if creature == chosen else 0)
+		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var spot := eye.unproject_position(top) - Vector2(width * 0.5, 0.0)
+		var color := creature.ring_color().lerp(Color.WHITE, 0.6)
+		color.a = 1.0 - smoothstep(60.0, 90.0, away)
+		draw_string_outline(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 7, Color(0.1, 0.08, 0.15, 0.8 * color.a))
+		draw_string(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
