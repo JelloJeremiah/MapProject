@@ -1,23 +1,25 @@
 """Paints the twelve materials that every Granvale model shares.
 Run: blender -b --factory-startup -P textures.py -- <folder for the raw pictures>
 It writes one raw color picture per material, a little too large and wrapped around, so that Photoshop's filters leave
-no seams (see refine.jsx), and bumps.png: bumps in red and green, roughness in blue. One picture covers 2 metres.
+no seams (see refine.jsx), bumps.png and, straight into the map, grunge_heights.png (1 is the surface, 0 the deepest hollow).
+Add the word heights after the folder to make only that one. bumps.png holds bumps in red and green, roughness in blue. One picture covers 2 metres.
 Gray places take the tint of whatever wears them; rust and dirt keep their own color.
 Taste: things are old, not splattered. Wear starts at edges and seams, stains fade out softly, neighboring colors stay
 close together, and the interest lies in fine detail. The game adds soot, dust and shade on top, so nothing here is very dark."""
 import numpy as np, zlib, struct, sys, os
-RAW = sys.argv[sys.argv.index("--") + 1]; N = 1024; PAD = 128
+RAW = sys.argv[sys.argv.index("--") + 1]; N = 1024; PAD = 128; ONLY_HEIGHTS = sys.argv[-1] == "heights"
+MAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "maps", "granvale", "textures")
 os.makedirs(RAW, exist_ok=True)
 ORDER = ["plate", "corrugated", "rust", "iron", "planks", "wood", "brick", "plaster", "stone", "concrete", "canvas", "glass"]
 Y, X = np.mgrid[0:N, 0:N].astype(np.float32) / N
 fy = np.fft.fftfreq(N)[:, None] * N; fx = np.fft.rfftfreq(N)[None, :] * N
 
 def save(path, a):
-    a = (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8); h, w, _ = a.shape
+    a = (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8); h, w, n = a.shape
     up = a.copy(); up[1:] -= a[:-1]
     raw = np.concatenate([np.full((h, 1), 2, np.uint8), up.reshape(h, -1)], 1).tobytes()
     def part(k, d): return struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
-    open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(raw, 4)) + part(b"IEND", b""))
+    open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0 if n == 1 else 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(raw, 4)) + part(b"IEND", b""))
 
 def noise(seed, soft=1.8, low=2, high=500, sx=1., sy=1.):
     """Clouds that wrap around, 0.5 on average and rarely beyond 0.1 and 0.9. sx and sy stretch them."""
@@ -102,10 +104,13 @@ def canvas():
 def glass():
     a, c = noise(111, 1.7, 2), noise(112, .8, 20); d = step(.2, .95, noise(113, 1.9, 2, 60, 1, 4)); k = ramp(step(.1, .9, a), "3f4645", "434a49", "474e4d"); k = mix(k, rgb("8a8172"), d * .22 + step(.6, .9, c) * .08); return k, a * .05, .2 + .5 * d, .3
 
-sheet = np.zeros((N * len(ORDER), N, 3), np.float32)
+sheet = np.zeros((N * len(ORDER), N, 3), np.float32); heights = np.zeros((N * len(ORDER), N, 1), np.float32)
 for i, name in enumerate(ORDER):
     c, h, rough, depth = globals()[name](); depth *= 2.6; h = h.astype(np.float32); h = (h * 2 + np.roll(h, 1, 0) + np.roll(h, -1, 0) + np.roll(h, 1, 1) + np.roll(h, -1, 1)) / 6
+    low, high = np.percentile(h, (1, 97)); heights[i * N:(i + 1) * N, :, 0] = (h - low) / (high - low)
+    if ONLY_HEIGHTS: continue
     nx, ny = (np.roll(h, 1, 1) - np.roll(h, -1, 1)) * depth, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * depth; l = np.sqrt(nx ** 2 + ny ** 2 + 1)
     save(os.path.join(RAW, name + ".png"), np.pad(np.broadcast_to(c, (N, N, 3)), ((PAD, PAD), (PAD, PAD), (0, 0)), "wrap"))
     sheet[i * N:(i + 1) * N] = np.stack([.5 + .5 * nx / l, .5 + .5 * ny / l, np.broadcast_to(rough, (N, N))], 2); print("PAINTED", name)
-save(os.path.join(RAW, "bumps.png"), sheet)
+save(os.path.join(MAP, "grunge_heights.png"), heights)
+if not ONLY_HEIGHTS: save(os.path.join(RAW, "bumps.png"), sheet)

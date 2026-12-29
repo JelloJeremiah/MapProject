@@ -289,6 +289,7 @@ func apply() -> void:
 	_mirror_sun.light_color = _sun.light_color
 	_mirror_sun.light_energy = _sun.light_energy
 	_mirror_sun.rotation = _sun.rotation
+	RenderingServer.global_shader_parameter_set(&"sun_way", _sun.global_basis.z)
 	get_tree().call_group(&"mirrors", &"set_mirror", [0.0, 0.35, 0.42][quality], reflections)
 
 	var sky_values: Dictionary[StringName, Variant] = {

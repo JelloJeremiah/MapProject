@@ -47,6 +47,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Only one thing may draw blades of grass at any spot: the 3D grass. The turf material is soft moss and soil, never blades. Grass takes the ground's exact color and slope at its root (`MapGrass._grow`), so the two belong together.
 - No random patches of bare earth. Earth shows only where `keep_bare` or a map's `ground_mix` asks for it, and melts into the grass (`bareness`).
 - Parallax (`deeper_place`) gives materials real-looking depth within 14 m: 12 steps on High, 6 on Medium, none on Low. `SURFACE_RELIEF` is each material's depth. Turf has none, because grass hides it.
+- `shaders/depth.gdshaderinc` holds that depth for every shader: `sink_into` looks into hollows and `sun_into` lets the sun shade them (High only). A shader says how to read its heights in `height_in`, then includes it. New shaders for walls must use it. Walls of the building kit are deeper than the same material elsewhere (`WALL_RELIEF` in `map_building.gd`, `relief_scale` in the shader). Granvale's depths are `RELIEF` in `grunge.gdshader`, with heights in `grunge_heights.png` from `art/models/granvale/textures.py` (add the word `heights` to make only that picture; no Photoshop needed).
 - Beyond the real grass, the turf paints tufts and the same rolling gusts as `grass.gdshader`. Change both together.
 - The ground blends materials by `MapLand.ground_mix` (bare earth, river bank, rock) over the map's `ground_surface`. `bank_surface` says what banks and river beds are made of, soil unless a map asks for something else.
 - Sand is opt-in: a ground shader that defines `SAND` before including `paint_surface.gdshaderinc` gets wind ripples and cracked clay from `sand.gdshaderinc` (see `maps/cinder_wells/desert_ground.gdshader`). `MapLand.loose_at` and `clay_at` say where, and `surface_at` gives the height of the drawn ground, between its grid points.
@@ -142,6 +143,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Undergrowth on one sheet (`test_output/small/undergrowth.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/undergrowth_pictures.gd`
 - Wood, planks, metal, cloth and bone on one sheet (`test_output/small/materials_in_game.jpg`): `<godot> --path . --quit-after 2500 -s res://tests/material_pictures.gd`
 - The water's edge by day, at night and in snow on one sheet (`test_output/small/shore.jpg`): `<godot> --path . --quit-after 3000 -s res://tests/shore_pictures.gd`
+- Walls near and at a slant (`test_output/small/walls_<map>.jpg`; maps can run side by side): `<godot> --path . --quit-after 90000 -s res://tests/wall_pictures.gd -- granvale`, or `-- speed` for their speed (run alone, about a minute)
 - Windows in every state on one sheet (`test_output/small/windows.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/window_pictures.gd`
 - Prove a map did not change: `<godot> --path . -s res://tests/map_compare.gd -- save valley` before the work, `-- check valley` after
 - Check that maps work, all or by name: `<godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- moor`

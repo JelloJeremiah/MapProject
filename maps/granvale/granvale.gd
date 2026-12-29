@@ -10,6 +10,7 @@ const GRUNGE: Shader = preload("res://maps/granvale/grunge.gdshader")
 const CITY_LOOK: Shader = preload("res://maps/granvale/city.gdshader")
 const GRUNGE_COLORS: CompressedTexture2DArray = preload("res://maps/granvale/textures/grunge_color.jpg")
 const GRUNGE_BUMPS: CompressedTexture2DArray = preload("res://maps/granvale/textures/grunge_bumps.jpg")
+const GRUNGE_HEIGHTS: CompressedTexture2DArray = preload("res://maps/granvale/textures/grunge_heights.png")
 const RAILS: float = 9.42 ## Height of the rails on the bridge.
 const BRIDGE_Z: float = -46.0
 const PROP_CELL: float = 32.0 ## Small things this close together are drawn as one.
@@ -87,7 +88,7 @@ func _make_land() -> MapLand:
 
 func _build_landmarks() -> void:
 	_random.seed = map_seed
-	_grunge = PaintKit.bare_material(GRUNGE, {&"colors": GRUNGE_COLORS, &"bumps": GRUNGE_BUMPS, &"noise": PaintKit.NOISE})
+	_grunge = PaintKit.bare_material(GRUNGE, {&"colors": GRUNGE_COLORS, &"bumps": GRUNGE_BUMPS, &"heights": GRUNGE_HEIGHTS, &"noise": PaintKit.NOISE})
 	_solids.name = "Solids"
 	add_child(_solids)
 	for file: String in ["props", "vehicles", "shops", "homes", "bridge", "wreckage", "street", "city"]:

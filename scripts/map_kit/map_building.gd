@@ -29,6 +29,12 @@ class Opening:
 	var is_open: bool
 
 
+## How much deeper than usual the hollows of walls and floors look (see shaders/depth.gdshaderinc).
+## Plaster and clay (EARTH) are smoothed over, so they need the most to show at all.
+const WALL_RELIEF: Dictionary[PaintKit.Surface, float] = {
+	PaintKit.Surface.STONE: 1.7, PaintKit.Surface.EARTH: 2.6, PaintKit.Surface.PLANKS: 1.5}
+
+
 ## The colors, to change before the map has finished building.
 var wall_color := Color("cfc0a0")
 var stone_color := Color("9a9288")
@@ -815,6 +821,8 @@ func _look(surface: PaintKit.Surface, grain: int, dry: bool) -> Material:
 		if is_plaster:
 			look.set_shader_parameter(&"surface_depth", 0.4)
 			look.set_shader_parameter(&"surface_scale", 1.4)
+		if WALL_RELIEF.has(surface):
+			look.set_shader_parameter(&"relief_scale", WALL_RELIEF[surface])
 		if dry:
 			look.set_shader_parameter(&"sheltered", shelter)
 		_looks[key] = look

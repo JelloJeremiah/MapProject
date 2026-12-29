@@ -9,6 +9,7 @@ render_mode cull_disabled;
 
 uniform sampler2DArray colors : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2DArray bumps : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2DArray heights : repeat_enable, filter_linear_mipmap_anisotropic; // 1 is the surface, 0 the deepest hollow.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 dust_color : source_color = vec3(0.68, 0.53, 0.38);
 uniform float dust = 0.55; // Sand that has settled on everything.
@@ -16,6 +17,15 @@ uniform float glow = 1.0; // How bright lamps are; the map turns this up after d
 // How metallic each material can be, and whether only its gray parts take the tint.
 const float METAL[12] = {0.45, 0.5, 0.15, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3};
 const float PAINTED[12] = {1.0, 1.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.7, 0.0, 0.0, 0.0, 0.0};
+
+// How deep each material's hollows are, in metres. Timber stays flat until beams get their own treatment.
+const float RELIEF[12] = {0.005, 0.02, 0.0, 0.0, 0.012, 0.0, 0.018, 0.014, 0.03, 0.008, 0.0, 0.0};
+
+float height_in(float sheet, vec2 at, vec2 run, vec2 fall) {
+	return textureGrad(heights, vec3(at, sheet), run, fall).r;
+}
+
+#include "res://shaders/depth.gdshaderinc"
 
 varying flat int layer;
 varying vec3 place;
@@ -29,8 +39,40 @@ void vertex() {
 
 void fragment() {
 	float away = length(VERTEX);
-	vec3 paint = texture(colors, vec3(UV, float(layer))).rgb;
-	vec3 bump = texture(bumps, vec3(UV, float(layer))).rgb;
+	float sheet = float(layer);
+	vec2 run = dFdx(UV);
+	vec2 fall = dFdy(UV);
+	vec2 at = UV;
+	float relief = RELIEF[layer] * depth_share(away);
+	float sun_here = 1.0;
+	if (parallax_steps > 0 && relief > 0.001) {
+		// Which ways across the surface the picture's two directions run, from how both change between pixels.
+		vec3 along = dFdx(VERTEX);
+		vec3 down = dFdy(VERTEX);
+		vec3 one = cross(down, NORMAL);
+		vec3 two = cross(NORMAL, along);
+		float area = dot(along, one);
+		if (abs(area) > 0.0000000001) {
+			vec3 right = (one * run.x + two * fall.x) / area;
+			vec3 up_way = (one * run.y + two * fall.y) / area;
+			vec3 slide = way_across(-VIEW, NORMAL, relief);
+			vec2 shift = vec2(dot(slide, right), dot(slide, up_way));
+			float depth = sink_into(sheet, at, shift, run, fall);
+			at += shift * depth;
+			vec3 toward_sun = (VIEW_MATRIX * vec4(sun_way, 0.0)).xyz;
+			if (parallax_steps >= 12 && depth > 0.05 && dot(toward_sun, NORMAL) > 0.0) {
+				slide = way_across(toward_sun, NORMAL, relief);
+				sun_here = mix(1.0, sun_into(sheet, at, depth, vec2(dot(slide, right), dot(slide, up_way)), run, fall), depth_share(away));
+			}
+		}
+	}
+	vec3 paint = textureGrad(colors, vec3(at, sheet), run, fall).rgb;
+	vec3 bump = textureGrad(bumps, vec3(at, sheet), run, fall).rgb;
+	// Places lower than what lies around them see less of the sky.
+	float hollow = 0.0;
+	if (RELIEF[layer] > 0.0) {
+		hollow = clamp((textureLod(heights, vec3(at, sheet), 5.0).r - height_in(sheet, at, run, fall)) * 1.3, 0.0, 1.0) * (1.0 - smoothstep(20.0, 60.0, away));
+	}
 	float most = max(paint.r, max(paint.g, paint.b));
 	float rusted = smoothstep(0.3, 0.55, (most - min(paint.r, min(paint.g, paint.b))) / max(most, 0.001)) * PAINTED[layer];
 	paint = mix(paint, vec3(dot(paint, vec3(0.3, 0.55, 0.15))), rusted * 0.12 + (layer == 2 ? 0.2 : 0.0)); // Calmer rust than the pictures have.
@@ -46,6 +88,7 @@ void fragment() {
 	settled = max(settled, dust * smoothstep(1.1, 0.0, place.y + blotch * 0.7) * 0.6 * step(-0.3, place.y)); // Kicked up along the foot of walls.
 	color = mix(color, dust_color * (0.6 + fine * 0.6), settled * COLOR.a);
 	color *= mix(vec3(0.5, 0.45, 0.42), vec3(1.0), smoothstep(0.0, 0.8, COLOR.a)); // Soot gathers in corners.
+	color *= 1.0 - hollow * 0.4;
 	color *= 1.0 - wetness * 0.35;
 	float snowy = snow_cover * smoothstep(0.35, 0.8, up + (blotch - 0.5) * 0.5) * COLOR.a;
 	ALBEDO = mix(color, SNOW_COLOR, snowy);
@@ -54,13 +97,15 @@ void fragment() {
 	METALLIC = METAL[layer] * (1.0 - rusted) * (1.0 - settled) * smoothstep(0.85, 0.4, rough) * (1.0 - snowy);
 	ROUGHNESS = min(rough, 0.72); // 0.75 is taken: it marks characters.
 	SPECULAR = 0.35;
-	AO = COLOR.a;
+	AO = COLOR.a * (1.0 - hollow * 0.55);
 	AO_LIGHT_AFFECT = 0.25;
 	vec3 tilt = vec3(bump.rg * 2.0 - 1.0, 0.0) * (1.0 - smoothstep(18.0, 45.0, away)) * 1.1;
 	bumpy_normal = normalize(NORMAL + TANGENT * tilt.x + BINORMAL * tilt.y);
+	// In the shade, bumps facing the sky are lighter, so walls keep their shape without any sun.
+	AO = clamp(AO * (0.92 + ((INV_VIEW_MATRIX * vec4(bumpy_normal, 0.0)).y - up) * 0.55), 0.0, 1.0);
 	roughness_here = rough;
 	realness = 1.0;
 	band_jitter = (fine - 0.5) * 0.35;
-	cloud_shade = cloud_shadow_at(noise, place.xz, TIME);
+	cloud_shade = cloud_shadow_at(noise, place.xz, TIME) * sun_here;
 	EMISSION = COLOR.rgb * UV2.y * glow * mix(0.55, 1.0, smoothstep(3.0, 14.0, away));
 }

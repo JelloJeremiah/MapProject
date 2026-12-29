@@ -41,6 +41,10 @@ parallax_steps={
 "type": "int",
 "value": 12
 }
+sun_way={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
 band_softness={
 "type": "float",
 "value": 0.5

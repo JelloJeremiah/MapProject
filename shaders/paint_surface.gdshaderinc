@@ -31,13 +31,13 @@ uniform float moss_amount = 0.5;
 uniform int surface_kind = -1;
 uniform float surface_scale = 1.0; // Above 1 makes the pattern bigger.
 uniform float surface_depth = 1.0; // How strongly bumps show.
+uniform float relief_scale = 1.0; // How deep hollows look. Above 1, they also gather shade: for walls.
 // -1 lays the material over the world. 0, 1 or 2 makes it turn with the thing, grain along its own x, y or z.
 uniform int grain_axis = -1;
 uniform float rust = 0.0; // Metal only: how much of it has rusted.
 uniform vec3 rust_color : source_color = vec3(0.42, 0.2, 0.1);
 uniform int bank_kind = 2; // What river banks and beds are made of.
 uniform bool blends_ground = false; // Ground: UV.x is bare earth, UV.y river bank, UV2.x rock, over surface_kind.
-global uniform int parallax_steps; // 0 on Low.
 global uniform float wind_strength;
 uniform vec3 earth_color : source_color = vec3(0.4, 0.32, 0.25);
 uniform sampler2DArray surfaces : repeat_enable, filter_linear_mipmap_anisotropic; // Height, roughness, tint, openness.
@@ -114,32 +114,31 @@ Skin skin_at(int kind, vec3 at, vec3 along, vec3 down, vec3 sides) {
 
 // How deep each material's hollows are, in metres. Turf has none, because grass hides it.
 const float SURFACE_RELIEF[11] = {0.09, 0.03, 0.01, 0.0, 0.06, 0.035, 0.0, 0.014, 0.0, 0.0, 0.0};
-const float PARALLAX_REACH = 14.0;
+float height_in(float layer, vec2 at, vec2 run, vec2 fall) {
+	return textureGrad(surfaces, vec3(at, layer), run, fall).r;
+}
+
+#include "res://shaders/depth.gdshaderinc"
+
+vec2 seen_from(int side, vec3 at) {
+	return side == 1 ? at.xz : (side == 0 ? at.zy : at.xy);
+}
 
 // Looks into the hollows: follows the eye's line into the surface until it meets the bumps.
-// Everything is then painted as if seen at that deeper place.
-vec3 deeper_place(int kind, float relief, vec3 eye, vec3 place, vec3 outward, vec3 sides, vec3 along, vec3 down) {
-	vec3 ray = normalize(place - eye);
+// Everything is then painted as if seen at that deeper place. `sun` is how much sunlight gets down there.
+vec3 deeper_place(int kind, float relief, vec3 eye, vec3 toward_sun, vec3 place, vec3 outward, vec3 sides, vec3 along, vec3 down, inout float sun, out float depth) {
 	float size = 1.0 / (SURFACE_WIDTH[kind] * surface_scale);
-	// Very slanted looks go less deep, or the pattern would smear.
-	vec3 stride = ray * relief / max(-dot(ray, outward), 0.3) / float(parallax_steps);
 	int side = sides.y >= max(sides.x, sides.z) ? 1 : (sides.x > sides.z ? 0 : 2);
-	float before = 0.0;
-	float depth = 0.0;
-	for (int index = 0; index <= parallax_steps; index++) {
-		vec3 at = (place + stride * float(index)) * size;
-		vec2 spot = side == 1 ? at.xz : (side == 0 ? at.zy : at.xy);
-		vec2 run = (side == 1 ? along.xz : (side == 0 ? along.zy : along.xy)) * size;
-		vec2 fall = (side == 1 ? down.xz : (side == 0 ? down.zy : down.xy)) * size;
-		float gap = (1.0 - textureGrad(surfaces, vec3(spot, float(kind)), run, fall).r) - float(index) / float(parallax_steps);
-		if (gap <= 0.0) {
-			depth = float(index) - (index > 0 ? -gap / max(before - gap, 0.0001) : 0.0);
-			break;
-		}
-		before = gap;
-		depth = float(index);
+	vec3 ray = normalize(place - eye);
+	vec3 slide = ray * relief / max(-dot(ray, outward), 0.3);
+	vec2 run = seen_from(side, along) * size;
+	vec2 fall = seen_from(side, down) * size;
+	depth = sink_into(float(kind), seen_from(side, place) * size, seen_from(side, slide) * size, run, fall);
+	vec3 found = place + slide * depth;
+	if (!blends_ground && parallax_steps >= 12 && depth > 0.05 && dot(toward_sun, outward) > 0.0) {
+		sun = sun_into(float(kind), seen_from(side, found) * size, depth, seen_from(side, way_across(toward_sun, outward, relief)) * size, run, fall);
 	}
-	return place + stride * depth;
+	return found;
 }
 
 void fragment() {
@@ -172,17 +171,21 @@ void fragment() {
 	// Light strokes lean warm and dark strokes lean cool, as a painter would mix them.
 	color *= mix(vec3(1.0), vec3(1.0 + tone * 0.35, 1.0, 1.0 - tone * 0.45), strokes_here);
 	Skin skin = Skin(vec4(0.5, 1.0, 0.5, 1.0), vec3(0.0));
+	float sun_here = 1.0;
+	float sunk = 0.0; // How deep the eye sees here, from 0 to 1.
 	if (real) {
 		vec3 along = dFdx(world_position);
 		vec3 down = dFdy(world_position);
 		vec3 place = world_position;
 		vec3 eye = CAMERA_POSITION_WORLD;
 		vec3 facing_out = world_normal;
+		vec3 toward_sun = sun_way;
 		vec3 shares = weights;
 		if (grain_axis >= 0) {
 			// Measured from the thing itself. Adding where it stands gives every board its own piece of the pattern.
 			place = (world_position - own_middle) * own_axes + own_middle;
 			eye = (eye - own_middle) * own_axes + own_middle;
+			toward_sun = toward_sun * own_axes;
 			along = along * own_axes;
 			down = down * own_axes;
 			facing_out = world_normal * own_axes;
@@ -202,9 +205,10 @@ void fragment() {
 				}
 				sure = smoothstep(0.0, 0.3, abs(most - 0.5));
 			}
-			float relief = SURFACE_RELIEF[deep_kind] * sure * surface_depth * (1.0 - smoothstep(PARALLAX_REACH * 0.5, PARALLAX_REACH, distance_to_eye));
+			float relief = SURFACE_RELIEF[deep_kind] * sure * surface_depth * relief_scale * depth_share(distance_to_eye);
 			if (relief > 0.002) {
-				place = deeper_place(deep_kind, relief, eye, place, facing_out, sides, along, down);
+				place = deeper_place(deep_kind, relief, eye, toward_sun, place, facing_out, sides, along, down, sun_here, sunk);
+				sun_here = mix(1.0, sun_here, depth_share(distance_to_eye));
 			}
 		}
 		if (crag > 0.0) {
@@ -310,6 +314,9 @@ void fragment() {
 		float shade_of = skin.look.b - 0.5;
 		color *= 1.0 + shade_of * vec3(1.25, 1.15, 1.0);
 		color *= mix(0.68, 1.08, skin.look.a);
+		float gathers = clamp(relief_scale - 1.0, 0.0, 1.0) * depth_share(distance_to_eye) * smoothstep(0.35, 0.95, sunk);
+		color *= 1.0 - 0.45 * gathers;
+		skin.look.a *= 1.0 - 0.3 * gathers;
 	}
 	float bare_metal = 0.0;
 	if (real && surface_kind == 8) {
@@ -394,5 +401,5 @@ void fragment() {
 		AO = clamp(skin.look.a * (0.88 + (bumped.y - outward.y) * 0.55), 0.2, 1.0);
 		AO_LIGHT_AFFECT = 0.0;
 	}
-	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME) * step(sheltered, 1.5);
+	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME) * step(sheltered, 1.5) * sun_here;
 }
