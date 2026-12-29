@@ -11,8 +11,9 @@ uniform vec3 line_tint : source_color = vec3(0.75, 0.55, 0.62);
 void vertex() {
 	vec3 out_from = mix(NORMAL, TANGENT, cel_normals);
 	float away = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
+	// Godot turns the picture upside down while drawing, so this number can be negative: without abs the line grows inward and covers thin cloth.
 	// The same width on screen up close, thinner far away so small figures do not turn black.
-	float pixel = 2.0 * away / (PROJECTION_MATRIX[1][1] * 1080.0);
+	float pixel = 2.0 * away / (abs(PROJECTION_MATRIX[1][1]) * 1080.0);
 	VERTEX += normalize(out_from) * line_width * min(pixel, 0.0035) * smoothstep(40.0, 6.0, away);
 	// A little deeper than the part itself, so thin open cloth is never covered by its own line.
 	VERTEX += normalize((inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - VERTEX) * -0.006;
