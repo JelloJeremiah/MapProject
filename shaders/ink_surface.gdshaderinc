@@ -27,6 +27,15 @@ uniform float vividness = 1.15; // Color strength everywhere. 1 is as painted.
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
+#ifdef WOVEN
+#include "res://shaders/fabric.gdshaderinc"
+uniform sampler2D fabric_map : hint_default_black, filter_linear_mipmap; // Where each of three weaves lies: red, green, blue. Black has none.
+uniform ivec3 weaves = ivec3(-1); // Which weave each color stands for (PaintKit.Fabric).
+uniform vec3 weave_size = vec3(1.0);
+uniform float weave_amount = 0.0;
+varying vec2 weave_lean;
+#endif
+
 varying vec3 world_position;
 varying flat vec2 anchor; // Where the character stands on screen, so the lines move along with them.
 varying float edge_wobble;
@@ -95,6 +104,33 @@ void fragment() {
 #endif
 	float wash = texture(brush, UV * 1.3).r - 0.5;
 	color *= 1.0 + wash * mix(0.22, 0.05, cel) * brush_strength;
+#ifdef WOVEN
+	// UV2 is the place on the cloth in metres, threads up and down each garment (tools/character_kit/fabric.py).
+	cloth = vec4(0.0);
+	warp_way = vec3(0.0, 1.0, 0.0);
+	weft_way = vec3(1.0, 0.0, 0.0);
+	weave_lean = vec2(0.0);
+	if (weave_amount > 0.0) {
+		vec3 share = texture(fabric_map, UV).rgb;
+		int which = share.r >= max(share.g, share.b) ? 0 : (share.g >= share.b ? 1 : 2);
+		float here = smoothstep(0.35, 0.65, share[which]) * weave_amount;
+		int kind = weaves[which];
+		vec2 run = dFdx(UV2);
+		vec2 fall = dFdy(UV2);
+		vec3 right;
+		vec3 up_way;
+		if (here > 0.0 && kind >= 0 && picture_ways(dFdx(VERTEX), dFdy(VERTEX), NORMAL, run, fall, right, up_way)) {
+			float size = 1.0 / (FABRIC_WIDTH[kind] * weave_size[which]);
+			vec4 seen = textureGrad(fabrics, vec3(UV2 * size, float(kind)), run * size, fall * size);
+			weave_lean = (seen.rg * 2.0 - 1.0) * here;
+			color *= max(1.0 + (seen.b - 0.5) * 1.15 * here, 0.0);
+			warp_way = normalize(up_way);
+			weft_way = normalize(right);
+			cloth = cloth_of(kind, seen.a);
+			cloth.xz *= here;
+		}
+	}
+#endif
 	color = max(mix(vec3(dot(color, vec3(0.3, 0.59, 0.11))), color, mix(0.94, vividness, cel)), vec3(0.0));
 
 #ifdef FACE
@@ -160,6 +196,10 @@ void fragment() {
 void light() {
 	vec3 shape = normalize(mix(NORMAL, shape_seen, cel_normals));
 	float facing = dot(shape, LIGHT);
+#ifdef WOVEN
+	// Threads that lean toward the light stay lit a little longer, so the edge of a shadow frays along the weave.
+	facing += dot(warp_way * weave_lean.y + weft_way * weave_lean.x, LIGHT) * 0.35;
+#endif
 	float soft = mix(clamp(band_softness * 0.4, 0.02, 0.2), 0.035, cel);
 	float lit = smoothstep(-soft, soft, facing + edge_wobble - 0.08);
 	float shade = ATTENUATION;
@@ -204,6 +244,12 @@ void light() {
 	float edge = 1.0 - clamp(dot(shape, VIEW), 0.0, 1.0);
 	float band = smoothstep(0.66, 0.70, edge) * smoothstep(0.05, 0.12, facing) * (0.30 + behind);
 	SPECULAR_LIGHT += mix(vec3(rim), band * mix(ALBEDO, vec3(1.0), 0.35), cel) * rim_amount * rim_strength * shade * LIGHT_COLOR / PI;
+#ifdef WOVEN
+	if (cloth.y > 0.0) {
+		vec2 threads = cloth_shine(shape, LIGHT, VIEW);
+		SPECULAR_LIGHT += (threads.x * mix(ALBEDO, vec3(1.0), 0.3) + threads.y * mix(ALBEDO, vec3(1.0), 0.12)) * lit * shade * LIGHT_COLOR / PI;
+	}
+#endif
 #ifdef HAIR
 	// A zigzag band of shine lies around the head, a little above where light and eye meet halfway.
 	vec3 halfway = normalize(LIGHT + VIEW);

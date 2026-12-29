@@ -4,6 +4,7 @@ render_mode cull_disabled;
 // Photoshop. COLOR is the tint and, in alpha, how open to the sky a place is. UV2.x picks the material and UV2.y glows.
 
 #define HAS_SURFACE
+#define FABRIC
 #include "res://shaders/paint_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
 
@@ -75,6 +76,20 @@ void fragment() {
 	if (RELIEF[layer] > 0.0 && !cut) {
 		hollow = clamp((textureLod(heights, vec3(at, sheet), 5.0).r - height_in(sheet, at, run, fall)) * 1.3, 0.0, 1.0) * (1.0 - smoothstep(20.0, 60.0, away));
 	}
+	cloth = vec4(0.0);
+	warp_way = vec3(0.0, 1.0, 0.0);
+	weft_way = vec3(1.0, 0.0, 0.0);
+	vec3 threads = vec3(0.0);
+	if (layer == 10 && picture_ways(dFdx(VERTEX), dFdy(VERTEX), NORMAL, run, fall, right, up_way)) {
+		// Canvas: one step in the picture is two metres of cloth.
+		float size = 2.0 / (FABRIC_WIDTH[1] * 1.6);
+		vec4 seen = textureGrad(fabrics, vec3(at * size, 1.0), run * size, fall * size);
+		paint *= max(1.0 + (seen.b - 0.5) * 1.3, 0.0);
+		warp_way = normalize(up_way);
+		weft_way = normalize(right);
+		threads = (weft_way * (seen.r * 2.0 - 1.0) + warp_way * (seen.g * 2.0 - 1.0)) * 0.7;
+		cloth = cloth_of(1, seen.a);
+	}
 	float most = max(paint.r, max(paint.g, paint.b));
 	float rusted = smoothstep(0.3, 0.55, (most - min(paint.r, min(paint.g, paint.b))) / max(most, 0.001)) * PAINTED[layer];
 	paint = mix(paint, vec3(dot(paint, vec3(0.3, 0.55, 0.15))), rusted * 0.12 + (layer == 2 ? 0.2 : 0.0)); // Calmer rust than the pictures have.
@@ -102,7 +117,7 @@ void fragment() {
 	AO = COLOR.a * (1.0 - hollow * 0.55) * timber.open;
 	AO_LIGHT_AFFECT = 0.25;
 	vec3 tilt = vec3(bump.rg * 2.0 - 1.0, 0.0) * (1.0 - smoothstep(18.0, 45.0, away)) * 1.1;
-	bumpy_normal = normalize(NORMAL + TANGENT * tilt.x + BINORMAL * tilt.y + timber.lean);
+	bumpy_normal = normalize(NORMAL + TANGENT * tilt.x + BINORMAL * tilt.y + timber.lean + threads);
 	// In the shade, bumps facing the sky are lighter, so walls keep their shape without any sun.
 	AO = clamp(AO * (0.92 + ((INV_VIEW_MATRIX * vec4(bumpy_normal, 0.0)).y - up) * 0.55), 0.0, 1.0);
 	roughness_here = rough;

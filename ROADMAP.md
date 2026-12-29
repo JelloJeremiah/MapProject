@@ -111,6 +111,7 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - [x] Parallax depth close up on pebbles, earth, rock and stone (awaiting the owner's look)
 - [x] Far scenery on every open map: painted woods, towns with lit windows, castles, a last ring of peaks, and distant ground that looks like windy meadow. With parallax, the valley runs at Low 262, Medium 112, High 81 (awaiting the owner's look)
 - [x] More materials: wood, planks, metal with rust, cloth, bone (awaiting the owner's look). Seen in the moor's new camp, on torches, lanterns and window frames, and on the ribs, claws and teeth of The Waking. The undercity still has its own scrap material, which could move here
+- [x] Fabric (28 December 2026, awaiting the owner's look): six real weaves (linen, canvas, twill, wool, knit, satin) with light that runs along the threads, on beds, books, tents, tarps and Granvale's canvas, and on the clothes of Beatrice, Yuna and Jericho. Speed not measured yet. The ranger, Beatrice's fleece and the red rag at her hip are unchanged
 - [ ] Ground that tells a story: worn paths, mud, earth under trees, stones around rocks
 - [ ] Light: Godot 4.8 contact shadows and colored ambient occlusion, cheap bounced light (SSIL, about 0.5 ms). Full global illumination (SDFGI, about 1 to 2 ms) looks lovely in the cave and undercity but turns shade nearly black, so moods need retuning
 - [ ] Distant lakes and seas: real waves, glitter, shore foam

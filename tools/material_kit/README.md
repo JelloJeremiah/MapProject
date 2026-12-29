@@ -31,6 +31,16 @@ Use the source as above, not the downloadable program: its command line crashed 
 - Leave out `small` and names to write the game's files. Then import the project as usual.
 - Red lines about Steam, `gen_graph.gd` and threads are harmless. It worked if it says `Made`.
 
+## Fabrics
+
+Cloth is woven by its own small script, thread by thread, and needs only Python with NumPy:
+
+```powershell
+python tools/material_kit/make_fabrics.py C:/MapProject
+```
+
+It writes `art/materials/fabric.png` (linen, canvas, twill, wool, knit, satin) and a preview, `test_output/small/fabrics.jpg`. Then import the project. The top of the file says how to add one.
+
 ## Adding a material
 
 1. Write a recipe function that returns height, roughness and tint, and add its name to `ORDER` and `DEPTH`.

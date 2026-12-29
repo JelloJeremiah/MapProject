@@ -85,7 +85,7 @@ func _process(delta: float) -> void:
 
 func _add_looks(builder: ScrapBuilder, moves: bool = false) -> void:
 	builder.add_look("paint", PaintKit.material(SCRAP, {
-		&"moves": moves, &"metal_map": METAL_MAP, &"wood_map": WOOD_MAP, &"cloth_map": CLOTH_MAP, &"surfaces": PaintKit.SURFACES}))
+		&"moves": moves, &"metal_map": METAL_MAP, &"wood_map": WOOD_MAP, &"cloth_map": CLOTH_MAP, &"surfaces": PaintKit.SURFACES, &"fabrics": PaintKit.FABRICS}))
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.07, 0.085, 0.09)
 	glass.roughness = 0.14

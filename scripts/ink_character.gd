@@ -46,6 +46,15 @@ const SHARED_HIPS: float = 0.917
 ## Small lamps on characters that have them.
 @export var glow_color: Color = Color("5fd8f5")
 @export_range(0.0, 6.0, 0.1) var glow_energy: float = 1.6
+@export_group("Fabric")
+## How clearly the threads of clothes show, and how much light runs along them. 0 is plain color.
+@export_range(0.0, 1.5, 0.05) var weave: float = 1.0
+## What the red, green and blue places of fabric.png are woven as. See tools/character_kit/fabric.py.
+@export var red_fabric: PaintKit.Fabric = PaintKit.Fabric.TWILL
+@export var green_fabric: PaintKit.Fabric = PaintKit.Fabric.KNIT
+@export var blue_fabric: PaintKit.Fabric = PaintKit.Fabric.CANVAS
+## How thick the threads of each of the three are. 1 is fine clothing, 2 a chunky scarf.
+@export var thread_size: Vector3 = Vector3.ONE
 @export_group("Hands")
 ## How open his hands hang. 0 follows the animation exactly, which often means tight fists.
 @export_range(0.0, 1.0, 0.05) var open_hands: float = 0.5
@@ -241,6 +250,10 @@ func _own_or(shared: Texture2D, title: String) -> Texture2D:
 	return _picture(title) if ResourceLoader.exists(_folder + title + ".png") else shared
 
 
+func _has_picture(title: String) -> bool:
+	return ResourceLoader.exists(_folder + title + ".png") or (not pictures_from.is_empty() and ResourceLoader.exists("%s/%s.png" % [pictures_from, title]))
+
+
 func _picture(title: String) -> Texture2D:
 	var own := _folder + title + ".png"
 	return load(own if ResourceLoader.exists(own) or pictures_from.is_empty() else "%s/%s.png" % [pictures_from, title]) as Texture2D
@@ -310,6 +323,9 @@ func _surface_look(made: BaseMaterial3D) -> Material:
 			return _face_skin
 	else:
 		settings[&"picture"] = _picture("paint")
+		if _has_picture("fabric"):
+			settings.merge({&"fabric_map": _picture("fabric"), &"weave_amount": weave, &"weave_size": thread_size,
+				&"weaves": Vector3i(red_fabric, green_fabric, blue_fabric)})
 	return PaintKit.material(PaintKit.INK_CUT if part in SEE_THROUGH else PaintKit.INK, settings)
 
 

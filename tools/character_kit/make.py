@@ -9,6 +9,7 @@
   python make.py build <name>                everything, into characters/<name>/ (1 minute)
   python make.py face <name>                 only the finished face again, after changing "planes" (20 seconds). Works for every character in characters/
   python make.py clothes <name> [colors]     flat, clean cloth instead of the sculpt's smudges (15 seconds). `clothes <name> undo` brings the old picture back
+  python make.py fabric <name>               which clothes are woven, and how their threads run, from fabric.json (10 seconds)
   python make.py heads <name> [pictures]     the plain head from four sides, beside pictures to compare with (10 seconds)
   python make.py live                        a Blender window of its own for Claude to model in, through the MCP add-on
   python make.py dress <name>                a build folder for clean garments, copied from Beatrice's, to change into this character's
@@ -47,6 +48,7 @@ def finish(name, out):
     if os.path.exists(here + '/character.json'): planes = json.load(open(here + '/character.json', encoding='utf-8')).get('planes', {})
     elif os.path.exists(here + '/planes.json'): planes = json.load(open(here + '/planes.json', encoding='utf-8'))
     if planes.get('like') == 'man': python('face_maps.py', out + '/body.glb', 'man')
+    if os.path.exists(here + '/fabric.json'): print('fabric'); python('fabric.py', name)
     if os.path.exists(here + '/hair.json'): print('hair detail'); python('hair_detail.py', out, here + '/hair.json', here + '/work')
 def settle(out):
     """Godot's import, with the settings characters need."""
@@ -110,6 +112,9 @@ def main():
         if os.path.exists(HERE + '/build'): stop(f'{name} already has a build folder')
         if not os.path.exists(HERE + '/body_unfinished.glb'): stop(f'run "make.py build {name}" first: the garments go on its skeleton')
         shutil.copytree(GAME + '/art/characters/beatrice/build', HERE + '/build', ignore=shutil.ignore_patterns('__pycache__')); print(f'Now change the tables in {HERE}/build/shape.py, then: make.py poses {name}'); return
+    if step == 'fabric':
+        if not os.path.exists(HERE + '/fabric.json'): stop('write ' + HERE + '/fabric.json first. The top of fabric.py says how')
+        python('fabric.py', name); settle(OUT); return
     if step in ('outfit', 'poses'): outfit(name, HERE, OUT, step == 'poses'); return
     if step in ('face', 'heads'):
         if not os.path.exists(OUT + '/body.glb'): stop(f'{name} is not in the game yet')

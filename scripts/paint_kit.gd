@@ -3,6 +3,7 @@ class_name PaintKit
 
 const PAINT: Shader = preload("res://shaders/paint.gdshader")
 const PAINT_MIRRORED: Shader = preload("res://shaders/paint_mirrored.gdshader")
+const FABRIC: Shader = preload("res://shaders/fabric.gdshader")
 const INK: Shader = preload("res://shaders/ink.gdshader")
 const INK_CUT: Shader = preload("res://shaders/ink_cut.gdshader")
 const INK_HAIR: Shader = preload("res://shaders/ink_hair.gdshader")
@@ -18,9 +19,14 @@ const BRUSH: Texture2D = preload("res://art/brush.png")
 const NOISE: Texture2D = preload("res://art/soft_noise.tres")
 const SURFACES: CompressedTexture2DArray = preload("res://art/materials/surface.png")
 const BUMPS: CompressedTexture2DArray = preload("res://art/materials/bumps.png")
+const FABRICS: CompressedTexture2DArray = preload("res://art/materials/fabric.png")
 
 ## What a thing is made of. Each has its own pattern, bumps and shine (see tools/material_kit).
 enum Surface { PLAIN = -1, ROCK, STONE, EARTH, TURF, PEBBLES, BARK, WOOD, PLANKS, METAL, CLOTH, BONE }
+
+## How cloth is woven (see tools/material_kit/make_fabrics.py). LINEN is uneven, CANVAS thick and even, TWILL has slanted ribs,
+## WOOL is brushed and soft, KNIT has columns of small Vs, SATIN shines along its threads.
+enum Fabric { LINEN, CANVAS, TWILL, WOOL, KNIT, SATIN }
 
 ## Which way the grain runs. WORLD lays the pattern over everything alike, with the grain upright.
 ## X, Y and Z follow the thing itself, for boards, beams, doors and anything that leans or turns.
@@ -33,7 +39,9 @@ static func material(shader: Shader, settings: Dictionary[StringName, Variant] =
 	if shader != GRASS:
 		result.set_shader_parameter(&"brush", BRUSH)
 	result.set_shader_parameter(&"noise", NOISE)
-	if shader == PAINT or shader == PAINT_MIRRORED:
+	if shader == FABRIC or shader == INK:
+		result.set_shader_parameter(&"fabrics", FABRICS)
+	if shader == PAINT or shader == PAINT_MIRRORED or shader == FABRIC:
 		result.set_shader_parameter(&"surfaces", SURFACES)
 		result.set_shader_parameter(&"bumps", BUMPS)
 	for setting: StringName in settings:
@@ -52,10 +60,18 @@ static func bare_material(shader: Shader, settings: Dictionary[StringName, Varia
 
 ## A solid look in one color. Say what it is made of, or it stays plain.
 static func paint(color: Color, surface: Surface = Surface.PLAIN, grain: Grain = Grain.WORLD) -> ShaderMaterial:
+	if surface == Surface.CLOTH:
+		return fabric(color, Fabric.LINEN, grain)
 	var look := material(PAINT, {&"base_color": color, &"surface_kind": surface, &"grain_axis": grain})
 	if surface == Surface.WOOD:
 		look.set_shader_parameter(&"rim_amount", 0.15) # The bright rim would wash the grain out of flat, sawn sides.
 	return look
+
+
+## Woven cloth. `threads` above 1 makes them thicker.
+static func fabric(color: Color, weave: Fabric, grain: Grain = Grain.WORLD, threads: float = 2.0) -> ShaderMaterial:
+	return material(FABRIC, {&"base_color": color, &"surface_kind": Surface.CLOTH, &"grain_axis": grain, &"fabric_kind": weave, &"weave_scale": threads,
+		&"rim_amount": 0.2}) # Cloth has soft hairs at its edges instead of the bright rim.
 
 
 ## Metal, from clean (rust 0) to rusted through (rust 1).

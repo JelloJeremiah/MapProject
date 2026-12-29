@@ -36,7 +36,7 @@ func _build_camp(spot: Vector2) -> void:
 		PaintKit.add_block(camp, Vector3(0.11, 2.7, 0.11), Transform3D(Basis(), Vector3(side * 1.5, 0.95, -1.1)), wood, random)
 		PaintKit.add_block(camp, Vector3(0.1, 1.5, 0.1), Transform3D(Basis(), Vector3(side * 1.5, 0.25, 1.2)), wood, random)
 	PaintKit.add_block(camp, Vector3(3.5, 0.1, 0.1), Transform3D(Basis(), Vector3(0.0, 2.25, -1.1)), beam, random, false)
-	PaintKit.add_mesh(camp, _canvas(), PaintKit.paint(Color("b39a72"), PaintKit.Surface.CLOTH))
+	PaintKit.add_mesh(camp, _canvas(), PaintKit.fabric(Color("b39a72"), PaintKit.Fabric.CANVAS))
 	# A plank floor, two crates and the chest.
 	PaintKit.add_block(camp, Vector3(2.7, 0.3, 1.9), Transform3D(Basis(), Vector3(0.0, 0.0, 0.1)), planks, random)
 	PaintKit.add_block(camp, Vector3(0.75, 0.7, 0.7), Transform3D(Basis(Vector3.UP, 0.15), Vector3(-0.85, 0.48, 0.55)), planks, random)

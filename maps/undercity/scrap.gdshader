@@ -30,6 +30,7 @@ float height_in(float unused, vec2 at, vec2 run, vec2 fall) {
 
 #include "res://shaders/depth.gdshaderinc"
 #include "res://shaders/timber.gdshaderinc"
+#include "res://shaders/fabric.gdshaderinc"
 
 const float TIMBER = 6.0; // Wood among the shared materials, and how many metres it covers.
 const float TIMBER_WIDTH = 0.8;
@@ -79,6 +80,7 @@ void fragment() {
 	// Rain has drawn the rust downward in streaks.
 	float streaks = around(noise, place * vec3(0.55, 0.05, 0.55), weights);
 	Timber timber = Timber(vec3(1.0), vec3(0.0), 1.0);
+	Weave weave = Weave(vec3(0.0), 0.5, 0.5, vec3(0.0), vec3(0.0));
 	vec3 grain; // Roughness, dirt and height from the maps.
 	if (timber_size.y > 0.0) {
 		vec2 at = timber_place.yx / TIMBER_WIDTH + fract(timber_size.y) * vec2(7.3, 3.1);
@@ -105,6 +107,11 @@ void fragment() {
 		grain = map_around(metal_map, deep * 0.5, weights);
 	} else if (UV.y > 0.93) {
 		grain = map_around(cloth_map, place * 1.6, weights);
+		grain.b = 0.5; // The old painted weave gives way to real threads.
+		vec3 sides = max(weights - 0.06, vec3(0.0));
+		weave = weave_around(1, 1.6, place, dFdx(place), dFdy(place), sides / (sides.x + sides.y + sides.z));
+		float edge = 1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);
+		timber.tint *= max(1.0 + (weave.shade - 0.5) * 1.3, 0.0) * (1.0 + 0.35 * edge * edge); // Loose hairs are lighter at the edges.
 	} else if (UV.y < 0.89) {
 		// Wood of any other shape: the same grain, from three sides.
 		vec3 at = place / TIMBER_WIDTH;
@@ -143,5 +150,5 @@ void fragment() {
 	float size = dot(across, one);
 	vec3 tilt = sign(size) * (dFdx(height) * one + dFdy(height) * two);
 	NORMAL = normalize(abs(size) * NORMAL - clamp(tilt, vec3(-abs(size)), vec3(abs(size))));
-	NORMAL = normalize(NORMAL + timber.lean);
+	NORMAL = normalize(NORMAL + timber.lean + (moves ? vec3(0.0) : (VIEW_MATRIX * vec4(weave.lean * 0.7, 0.0)).xyz));
 }

@@ -67,6 +67,7 @@ var _inner_walls: Array[Dictionary] = []
 var _balconies: Array[Dictionary] = []
 var _tools: Dictionary[Material, SurfaceTool] = {}
 var _looks: Dictionary[String, Material] = {}
+var _weave: PaintKit.Fabric = PaintKit.Fabric.LINEN # How the next cloth is woven.
 var _body := StaticBody3D.new()
 var _is_attic: bool = false # While building what lies close under a roof.
 
@@ -189,7 +190,9 @@ func add_bed(level: int, at: Vector2, turn: float = 0.0, blanket: Color = Color(
 	var place := _on_floor(level, at, turn)
 	_put(place, Vector3(0.0, 0.25, 0.0), Vector3(1.05, 0.22, 2.05), _beams(), PaintKit.Surface.WOOD, 2)
 	_put(place, Vector3(0.0, 0.42, 0.0), Vector3(0.95, 0.16, 1.95), Color("d6cbb4"), PaintKit.Surface.CLOTH, -1)
+	_weave = PaintKit.Fabric.WOOL
 	_put(place, Vector3(0.0, 0.47, 0.3), Vector3(1.03, 0.14, 1.4), blanket, PaintKit.Surface.CLOTH, -1)
+	_weave = PaintKit.Fabric.LINEN
 	_put(place, Vector3(0.0, 0.55, -0.74), Vector3(0.62, 0.13, 0.36), Color("e6dfcd"), PaintKit.Surface.CLOTH, -1)
 	for end: float in [-1.0, 1.0]:
 		_boards(place, Vector3(0.0, 0.5 if end < 0.0 else 0.32, end * 1.04), Vector3(1.12, 1.0 if end < 0.0 else 0.64, 0.07), _beams(), 0, 1)
@@ -831,11 +834,13 @@ func _wood_like(color: Color, other: float) -> Color:
 
 func _look(surface: PaintKit.Surface, grain: int, dry: bool) -> Material:
 	var shelter := 0.0 if not dry else (2.0 if _is_attic else 1.0)
-	var key := "%d %d %d" % [surface, grain, shelter]
+	var key := "%d %d %d %d" % [surface, grain, shelter, _weave if surface == PaintKit.Surface.CLOTH else 0]
 	if not _looks.has(key):
 		# Plaster and clay are asked for as EARTH, but look best as stone smoothed over.
 		var is_plaster := surface == PaintKit.Surface.EARTH
 		var look := PaintKit.paint(Color.WHITE, PaintKit.Surface.STONE if is_plaster else surface, grain as PaintKit.Grain)
+		if surface == PaintKit.Surface.CLOTH:
+			look = PaintKit.fabric(Color.WHITE, _weave, grain as PaintKit.Grain)
 		if is_plaster:
 			look.set_shader_parameter(&"surface_depth", 0.4)
 			look.set_shader_parameter(&"surface_scale", 1.4)

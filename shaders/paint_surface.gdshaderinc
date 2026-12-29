@@ -37,6 +37,10 @@ uniform int grain_axis = -1;
 uniform float rust = 0.0; // Metal only: how much of it has rusted.
 uniform vec3 rust_color : source_color = vec3(0.42, 0.2, 0.1);
 uniform int bank_kind = 2; // What river banks and beds are made of.
+#ifdef FABRIC
+uniform int fabric_kind = 0; // The weave: PaintKit.Fabric.
+uniform float weave_scale = 2.0; // Above 1 makes threads thicker. Maps are seen from farther away than people.
+#endif
 uniform bool blends_ground = false; // Ground: UV.x is bare earth, UV.y river bank, UV2.x rock, over surface_kind.
 global uniform float wind_strength;
 uniform vec3 earth_color : source_color = vec3(0.4, 0.32, 0.25);
@@ -83,7 +87,7 @@ float strokes(vec3 position, vec3 weights) {
 }
 
 // Metres before each material repeats, in the order of surface_kind.
-const float SURFACE_WIDTH[11] = {4.5, 2.4, 1.6, 1.7, 1.5, 1.3, 0.8, 1.5, 1.1, 0.55, 1.0};
+const float SURFACE_WIDTH[11] = {4.5, 2.4, 1.6, 1.7, 1.5, 1.3, 0.8, 1.5, 1.1, 1.3, 1.0};
 
 struct Skin {
 	vec4 look; // Height, roughness, tint, openness.
@@ -177,6 +181,11 @@ void fragment() {
 	color *= mix(vec3(1.0), vec3(1.0 + tone * 0.35, 1.0, 1.0 - tone * 0.45), strokes_here);
 	Skin skin = Skin(vec4(0.5, 1.0, 0.5, 1.0), vec3(0.0));
 	float sun_here = 1.0;
+#ifdef FABRIC
+	cloth = vec4(0.0);
+	warp_way = vec3(0.0, 1.0, 0.0);
+	weft_way = vec3(1.0, 0.0, 0.0);
+#endif
 	float sunk = 0.0; // How deep the eye sees here, from 0 to 1.
 	if (real) {
 		vec3 along = dFdx(world_position);
@@ -257,6 +266,16 @@ void fragment() {
 			}
 		} else {
 			skin = skin_at(surface_kind, place, along, down, sides);
+#ifdef FABRIC
+			Weave weave = weave_around(fabric_kind, weave_scale, place, along, down, sides);
+			skin.tilt = skin.tilt * 0.6 + weave.lean * 1.1;
+			color *= max(1.0 + (weave.shade - 0.5) * 1.8, 0.0);
+			skin.look.b = mix(0.5, skin.look.b, FABRIC_STREAKS[fabric_kind]);
+			mat3 seen_way = mat3(VIEW_MATRIX) * own_axes;
+			warp_way = normalize(seen_way * weave.warp);
+			weft_way = normalize(seen_way * weave.weft);
+			cloth = cloth_of(fabric_kind, weave.upright);
+#endif
 			if (grain_axis >= 0) {
 				skin.tilt = own_axes * skin.tilt;
 			}

@@ -1,0 +1,16 @@
+{
+ "red": {
+  "parts": [
+   "jacket",
+   "sleeve_l",
+   "hood",
+   "flap_l",
+   "flap_r"
+  ]
+ },
+ "green": {
+  "parts": [
+   "shirt"
+  ]
+ }
+}

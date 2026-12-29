@@ -8,7 +8,7 @@ const ORDER: Array[String] = ["rock", "stone", "earth", "turf", "pebbles", "bark
 
 ## How deep each material's bumps are, compared with its width.
 const DEPTH: Dictionary[String, float] = {"rock": 0.075, "stone": 0.022, "earth": 0.009, "turf": 0.03, "pebbles": 0.05, "bark": 0.05,
-	"wood": 0.014, "planks": 0.02, "metal": 0.014, "cloth": 0.02, "bone": 0.018}
+	"wood": 0.014, "planks": 0.02, "metal": 0.014, "cloth": 0.03, "bone": 0.018}
 
 ## Recipes written lying down. Their grain is turned upright, because the game runs grain up and down.
 const LYING: Array[String] = ["wood", "planks"]
@@ -212,15 +212,13 @@ func _metal() -> Array:
 	return [height, rough, tint]
 
 
-## Coarse woven cloth: threads over and under, thick and thin, with soft creases and faded places.
+## Cloth as a whole: soft creases, thick and thin threads, faded places. The weave itself comes from make_fabrics.py.
 func _cloth() -> Array:
-	var uneven := _noise(10, 10, 4, 0.6)
-	var weave := _bend(_node("weave2", {"columns": 48, "rows": 48, "width_x": 0.85, "width_y": 0.85, "stitch": 1}), uneven, 0.012)
 	var slubs := _add(_times(_noise(4, 40, 2, 0.5), 0.5), _times(_noise(40, 4, 2, 0.5, 0, 0.4), 0.5))
-	var creases := _bend(_noise(3, 3, 4, 0.45, 1), _noise(3, 3, 3), 0.25)
-	var height := _add(_add(_times(weave, 0.3), _times(slubs, 0.2)), _times(creases, 0.5))
-	var rough := _curve(weave, [[0.0, 1.0], [1.0, 0.9]])
-	var tint := _add(_add(_times(weave, 0.16), _times(slubs, 0.4)), _add(_times(_noise(2, 2, 5, 0.6, 0, 0.6), 0.35), _times(creases, 0.1)))
+	var creases := _bend(_noise(2, 3, 2, 0.35), _noise(3, 3, 2), 0.2) # Soft swells. Folded noise looked like veins in stone.
+	var height := _add(_times(slubs, 0.04), _times(creases, 0.96))
+	var rough := _curve(creases, [[0.0, 1.0], [1.0, 0.92]])
+	var tint := _add(_times(slubs, 0.3), _add(_times(_noise(2, 2, 5, 0.6, 0, 0.6), 0.35), _times(creases, 0.1)))
 	return [height, rough, tint]
 
 

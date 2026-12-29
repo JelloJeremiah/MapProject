@@ -88,7 +88,7 @@ func _make_land() -> MapLand:
 
 func _build_landmarks() -> void:
 	_random.seed = map_seed
-	_grunge = PaintKit.bare_material(GRUNGE, {&"colors": GRUNGE_COLORS, &"bumps": GRUNGE_BUMPS, &"heights": GRUNGE_HEIGHTS, &"noise": PaintKit.NOISE})
+	_grunge = PaintKit.bare_material(GRUNGE, {&"colors": GRUNGE_COLORS, &"bumps": GRUNGE_BUMPS, &"heights": GRUNGE_HEIGHTS, &"noise": PaintKit.NOISE, &"fabrics": PaintKit.FABRICS})
 	_solids.name = "Solids"
 	add_child(_solids)
 	for file: String in ["props", "vehicles", "shops", "homes", "bridge", "wreckage", "street", "city"]:

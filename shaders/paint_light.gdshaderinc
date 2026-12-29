@@ -1,6 +1,10 @@
 // Shared painterly lighting: soft color bands, a bright rim and drifting cloud shadows.
 // Shaders that include this set band_jitter and cloud_shade in fragment().
 
+#ifdef FABRIC
+#include "res://shaders/fabric.gdshaderinc"
+#endif
+
 global uniform float band_softness;
 global uniform float rim_strength;
 global uniform float cloud_shadow_strength;
@@ -55,6 +59,12 @@ void light() {
 		float polish = 1.0 - roughness_here;
 		float shine = pow(max(dot(bumpy_normal, normalize(LIGHT + VIEW)), 0.0), mix(6.0, 120.0, polish * polish));
 		SPECULAR_LIGHT += shine * polish * polish * 1.6 * smoothstep(-0.05, 0.2, facing) * shade * LIGHT_COLOR / PI;
+	}
+#endif
+#ifdef FABRIC
+	if (cloth.y > 0.0) {
+		vec2 threads = cloth_shine(bumpy_normal, LIGHT, VIEW);
+		SPECULAR_LIGHT += (threads.x * mix(ALBEDO, vec3(1.0), 0.35) + threads.y * mix(ALBEDO, vec3(1.0), 0.15)) * shade * LIGHT_COLOR / PI;
 	}
 #endif
 	if (glint > 0.0) {
