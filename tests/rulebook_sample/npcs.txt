@@ -1,0 +1,45 @@
+types | blunt | hot | cold | sour
+statuses | sleepy | sticky | burnt
+spells from | Loaves
+array | Even | 8 8 8 8
+array | Lopsided | 10 8 8 6
+species | Crumb | 2 | choose resistant 1; status burnt | Small.
+species | Cook | 3 | free Kitchen Tools | Has hands.
+species | Dough | 1 | vulnerable hot; immune sour; never Kitchen Tools | Soft.
+rank | Plain | 1 | 1 | 0 | 1 | 0 | One.
+rank | Double | 2 | 1 | 1 | 2 | 2 | Two.
+rank | Feast | n | 2 | n | n | n | Many.
+villain | Burglar | 5 | Steals cookies.
+villain use | Run | Gone.
+- Thick Crust | 0 | 10 more HP.
++ gives | hp=10
+- Hard Shell | 2 | Harder to hit.
++ option | Outside | defense=2 magic_defense=1
++ option | Inside | defense=1 magic_defense=2
+- Heavy Hand | 0 | 5 more damage.
++ gives | damage=5
++ for | any
++ differ
+- Trick | 0 | An attack does more.
++ for | attack
++ page | attack
++ idea | The target suffers sticky.
+- Oven Proof | 0 | Resists one.
++ types | resistant | 1
+- Fire Proof | 0 | Immune to one.
++ types | immune | 1
+- Never Sleeps | 0 | Immune to one status effect.
++ statuses | 1
+- Recipe | 0 | Learns.
++ option | One and MP | spells=1 mp=10
++ option | Two | spells=2
+- Kitchen Tools | 1 | Uses things.
++ gives | equip=1
+- Ding | 0 | Something of its own.
++ page | action
++ idea | Rings a bell.
+spell | Sneeze* | 5 | One creature | Instantaneous | 10 | 1 sleepy sticky |
+spell | Flood | 30 | Everybody | Instantaneous | =30 | |
++ needs | 30 | ranked
+quality | Glazed | weapon armor | Resists one type. | types=resistant:1
+quality | Sharp | armor | +1 to hit. | accuracy=1 initiative=4

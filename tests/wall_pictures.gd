@@ -20,6 +20,9 @@ const VIEWS: Array[Array] = [
 	["Crossroads", "Inn", Vector3(5.6, 1.7, 7.6), Vector3(3.6, 1.8, 5.0), 1],
 	# Close-ups, for pictures only.
 	["Granvale", "Workshop", Vector3(2.0, 1.6, 6.0), Vector3(0.9, 1.6, 5.0), 1],
+	["Granvale", "Store", Vector3(5.5, 1.7, 7.0), Vector3(1.5, 1.6, 3.5), 0],
+	["Granvale", "Store", Vector3(7.0, 1.6, 1.6), Vector3(4.0, 1.5, 0.0), 1],
+	["Granvale", "Bar", Vector3(5.0, 1.7, 7.5), Vector3(3.4, 1.6, 4.5), 1],
 	["Undercity", "Stacks", Vector3(3.9, 1.7, 5.7), Vector3(2.6, 0.8, 4.5), 1],
 	["Undercity", "Stacks", Vector3(-1.0, 4.8, 6.0), Vector3(-2.4, 4.8, 4.5), 1],
 	["Crossroads", "Tower", Vector3(2.8, 1.7, 4.8), Vector3(1.6, 1.5, 3.75), 1],

@@ -14,6 +14,15 @@ const KEYS: Dictionary[StringName, Array] = {
 	&"change_form": [KEY_T],
 	&"release_mouse": [KEY_ESCAPE],
 	&"toggle_look_panel": [KEY_TAB],
+	&"toggle_dm_screen": [KEY_G],
+	&"toggle_sheet": [KEY_C],
+	&"dm_down": [KEY_Q],
+	&"dm_up": [KEY_E],
+	&"dm_view": [KEY_T],
+	&"dm_turn": [KEY_R],
+	&"dm_strike": [KEY_F],
+	&"dm_hide": [KEY_H],
+	&"dm_remove": [KEY_DELETE],
 }
 
 const BUTTONS: Dictionary[StringName, MouseButton] = {

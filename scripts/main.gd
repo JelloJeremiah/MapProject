@@ -2,9 +2,9 @@ extends Node3D
 ## Starts the game: puts the player on the map and passes on keyboard and mouse input.
 
 const DEFAULT_CHARACTER: String = "Ranger"
-## Shown for characters who can summon guns.
 ## Shown for characters with a second form.
 const FORM_KEYS: String = "T battle mode and back"
+## Shown for characters who can summon guns.
 const GUN_KEYS: String = "F summon or put away the gun   |   Q switch guns   |   Hold right mouse to aim"
 
 var _changing_map: bool = false
@@ -13,7 +13,8 @@ var _characters: Dictionary[String, String] = {}
 var _character: String = DEFAULT_CHARACTER
 var _sound := Soundscape.new()
 var _crosshair := Crosshair.new()
-var _hint: Tween
+var _dm := DmScreen.new()
+var _controls_fade: Tween
 
 @onready var _player: Player = $Player
 @onready var _camera: FollowCamera = $FollowCamera
@@ -31,6 +32,11 @@ func _ready() -> void:
 	_sound.name = "Soundscape"
 	add_child(_sound)
 	_sound.listen(_player, _atmosphere)
+	_dm.name = "DmScreen"
+	add_child(_dm)
+	_dm.build($Hud as CanvasLayer, find_characters(), find_monsters(), [_player] as Array[Player])
+	_dm.combat_changed.connect(_show_view)
+	_dm.sheet_changed.connect(_make_room_for_sheet)
 	_enter_map()
 	_camera.follow(_player)
 	_player.form_changed.connect(func(folder: String) -> void:
@@ -47,19 +53,7 @@ func _ready() -> void:
 	$Hud.add_child(_crosshair)
 	$Hud.move_child(_crosshair, 0)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	_show_controls()
-
-
-## Lists the keys, then lets the view speak for itself after a while.
-func _show_controls() -> void:
-	if _hint != null:
-		_hint.kill()
-	_controls.text = GUN_KEYS if _player.model().has_guns() else _keys_text
-	if _player.model().other_form != "":
-		_controls.text = FORM_KEYS + "   |   " + _controls.text
-	_controls.modulate.a = 1.0
-	_hint = create_tween()
-	_hint.tween_property(_controls, "modulate:a", 0.0, 2.0).set_delay(12.0)
+	_show_controls(_own_controls())
 
 
 ## Swaps the map for another one and puts the player at its start.
@@ -73,6 +67,7 @@ func change_map(title: String) -> void:
 	await get_tree().process_frame
 	if _player.vehicle != null:
 		_player.vehicle.release_rider() # The vehicle belongs to the map that is leaving.
+	_dm.leave_map()
 	remove_child(_map)
 	_map.queue_free()
 	_map = (load(_maps[title]) as PackedScene).instantiate()
@@ -97,6 +92,11 @@ static func find_characters() -> Dictionary[String, String]:
 	return ordered
 
 
+## And monsters for the DM screen, in creatures/.
+static func find_monsters() -> Dictionary[String, String]:
+	return _scenes_in("res://creatures")
+
+
 static func _scenes_in(place: String) -> Dictionary[String, String]:
 	var found: Dictionary[String, String] = {}
 	for folder in DirAccess.get_directories_at(place):
@@ -111,25 +111,84 @@ func change_character(title: String) -> void:
 	if title == _character or not _characters.has(title):
 		return
 	_character = title
+	_dm.close_sheet()
 	_player.wear(load(_characters[title]) as PackedScene)
-	_show_controls()
+	_dm.give_sheet(_player)
+	if not _dm.watching:
+		_show_controls(_own_controls())
 
 
 func _enter_map() -> void:
 	_atmosphere.enter(_map.surroundings)
 	_player.place_at((_map.get_node("SpawnPoint") as Marker3D).global_position)
 	_sound.enter(_map)
+	_dm.enter_map(_map)
+
+
+## Opens the DM screen, or returns to the character.
+func show_dm_screen(open: bool) -> void:
+	if open == _dm.open or _changing_map:
+		return
+	if open:
+		_dm.enter(($FollowCamera/Camera as Camera3D).global_transform)
+	else:
+		_dm.leave()
+	_show_view()
+
+
+## The DM's view from above belongs to the players too while they fight. Otherwise theirs follows the character.
+func _show_view() -> void:
+	if _dm.watching:
+		_dm.camera.make_current()
+	else:
+		($FollowCamera/Camera as Camera3D).make_current()
+	_sound.away = _dm.camera if _dm.watching else null
+	_show_controls((DmScreen.FIGHT_HINT if _dm.combat.active else DmScreen.HINT) if _dm.open else (DmScreen.COMBAT_HINT if _dm.watching else _own_controls()))
+	_camera.set_process_unhandled_input(not _dm.watching) # The mouse and wheel belong to the view from above meanwhile.
+	_show_panel(false)
+
+
+## The keys of whoever is played.
+func _own_controls() -> String:
+	var words := GUN_KEYS if _player.model().has_guns() else _keys_text
+	if _player.model().other_form != "":
+		words = FORM_KEYS + "   |   " + words
+	return words
+
+
+## Shows what the keys do, then lets the view speak for itself after a while.
+func _show_controls(words: String) -> void:
+	if _controls_fade != null:
+		_controls_fade.kill()
+	_controls.text = words
+	_controls.modulate.a = 1.0
+	_controls_fade = create_tween()
+	_controls_fade.tween_property(_controls, "modulate:a", 0.0, 2.0).set_delay(12.0)
 
 
 func _process(delta: float) -> void:
-	_atmosphere.follow(_player.global_position)
+	_atmosphere.follow(_dm.camera.focus() if _dm.watching else _player.global_position)
 	_atmosphere.streak(_camera.rush())
 	_atmosphere.press_grass(_player.global_position, _player.is_grounded(), delta)
-	_crosshair.strength = _player.model().aimed()
-	_prompt.text = "" if _panel.visible or _changing_map else _player.prompt()
+	_crosshair.strength = 0.0 if _dm.watching else _player.model().aimed()
+	_prompt.text = "" if _panel.visible or _changing_map or _dm.watching else _player.prompt()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if _dm.watching or _dm.is_writing():
+		_player.wants_aim = false
+	if _dm.watching: # The character waits, or walks from square to square.
+		_player.move_direction = _dm.combat.push_for(_player, delta)
+		_player.drive_input = Vector2.ZERO
+		_player.wants_run = _dm.combat.is_hurrying(_player)
+		_player.wants_brake = _player.vehicle != null
+		return
+	if _dm.is_writing(): # Those letters are not steps.
+		_player.move_direction = Vector3.ZERO
+		_player.drive_input = Vector2.ZERO
+		_player.wants_run = false
+		_player.wants_brake = _player.vehicle != null
+		return
 	var keys := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	_player.move_direction = _camera.to_world_direction(keys)
 	_player.drive_input = Vector2(keys.x, -keys.y)
@@ -150,19 +209,38 @@ func _physics_process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"toggle_look_panel"):
+	if event.is_action_pressed(&"toggle_look_panel") and not _dm.is_writing():
 		_show_panel(not _panel.visible)
 		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"release_mouse"):
+	if event is InputEventKey and _dm.is_writing() and not event.is_action(&"release_mouse"):
+		return
+	if event.is_action_pressed(&"toggle_dm_screen"):
+		show_dm_screen(not _dm.open)
+	elif event.is_action_pressed(&"toggle_sheet") and not _changing_map:
+		_dm.toggle_sheet()
+	elif event.is_action_pressed(&"release_mouse") and _dm.sheet_is_open():
+		_dm.close_sheet()
+	elif event.is_action_pressed(&"release_mouse"):
 		_show_panel(false)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and event.is_pressed():
 		_show_panel(false)
 
 
+## A sheet needs the mouse, and the corner where the Tab menu opens.
+func _make_room_for_sheet() -> void:
+	if _dm.sheet_is_open():
+		_panel.hide()
+		_dm.make_room(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if _dm.sheet_is_open() or _panel.visible or _dm.watching else Input.MOUSE_MODE_CAPTURED
+
+
 func _show_panel(open: bool) -> void:
+	if open or not _dm.watching: # On the DM screen a sheet stays open beside whatever is clicked.
+		_dm.close_sheet()
 	_panel.visible = open
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+	_dm.make_room(open)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open or _dm.watching else Input.MOUSE_MODE_CAPTURED

@@ -50,11 +50,10 @@ def pipes(m, s, side, at, y0, y1, n=3, r=.07, look="brass", color=BRONZE): # A b
 # --- what people nail to a house ---
 RAGS = ["a8553a", "7a8a92", "b8a888", "6a7a5a", "8a5a68", "c8b48a"]
 SHEETS = ["8a7c6c", "9a6a4c", "7a8078", "6f7f76", "8f7258"]
-def bare(m, s, side, spots):
-    """Where the plaster has come off and the brick shows. (at, y, width and height in quarter metres)"""
-    for at, y, w, h in spots:
-        n = 13; o = [(math.cos(i * TAU / n) * w * .25 * m.rnd.uniform(.75, 1.1), h * .125 + math.sin(i * TAU / n) * h * .125 * m.rnd.uniform(.8, 1.1)) for i in range(n)]
-        with m.at(s.frame(side, at, y)): plate(m, o, -.02, .017, "brick", "a89a90")
+def keep_dice(m, times=1):
+    """Patches of brick used to be laid on the plaster here. Now the game breaks real holes in "old_plaster" instead (grunge.gdshader).
+    This throws the dice those patches used, so that everything built after them stays as it was."""
+    for _ in range(57 * times): m.rnd.random()
 def laundry(m, a, b, rags=None):
     a, b = V(a), V(b); long = (b - a).length; m.cable(a, b, .14, .012); side = turn(y=math.degrees(math.atan2(-(b - a).z, (b - a).x))); x = .4
     while x < long - .5:

@@ -7,9 +7,11 @@
 [ext_resource type="AnimationLibrary" path="res://characters/yuna/jumps.tres" id="7"]
 
 [ext_resource type="Resource" path="res://characters/yuna_battle/armor.tres" id="20"]
+[ext_resource type="Resource" path="res://characters/yuna/sheet.tres" id="sheet"]
 
 [node name="Model" type="Node3D"]
 script = ExtResource("1")
+sheet = ExtResource("sheet")
 other_form = "yuna"
 armor = ExtResource("20")
 drawn_sword = true

@@ -44,3 +44,17 @@ CC0 means free for any use, with no credit required.
 
 ## Granvale (`maps/granvale/`)
 Every model and texture was made for this project by the scripts in `art/models/granvale/`, in Blender and Photoshop. Nothing was downloaded.
+
+## Thornmaw (`creatures/thornmaw/`)
+Model, moves and picture were made for this project by the scripts in `art/models/thornmaw/`, in Blender. A fantasy painting served as a loose reference for the idea; nothing was copied from it, and it is not in the project.
+
+## Spindlejaw (`creatures/spindlejaw/`)
+Model, moves and picture were made for this project by the scripts in `art/models/spindlejaw/`, in Blender. Its head (a wrinkled cowl, a black mask without eyes, a needle grin, claws at the cheeks) and the two ringed spikes on its back closely follow a published fantasy card painting signed Kev Walker, which Cinnjamin gave as the reference. The colors, legs and everything else are our own, and the painting is not in the project. Replace the head before publishing or selling anything with it.
+
+## Sandveil (`creatures/sandveil/`)
+Clothes, armor, pictures and the bones of the cloth were made for this project by the scripts in `art/models/sandveil/`, in Blender. His whole outfit closely follows a painting by somebody else, which Cinnjamin gave as the reference; the painting is not in the project. Change the design before publishing or selling anything with him.
+- Hands: the Quaternius base figure listed above. The head hidden under the cloth is Jericho's, from VRoid Studio, under the same terms.
+- Moves: recordings 82_09 (walk), 09_01 (run), 137_41 (stand), 141_14 (arriving) and 144_05 (kick) of the Carnegie Mellon library, credited under Jericho.
+
+## Dice (`dice/`)
+Made for this project by `art/models/dice/build.py`, in Blender.

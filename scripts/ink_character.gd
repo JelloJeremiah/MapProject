@@ -67,6 +67,8 @@ const SHARED_HIPS: float = 0.917
 @export_range(0.0, 3.0, 0.05) var coat_pace: float = 0.0
 ## How far a loose jacket streams back while moving.
 @export_range(0.0, 0.2, 0.005) var coat_stream: float = 0.045
+## For long skirts: how far the cloth always stays from the middle of thighs and shins, in metres. 0 only pushes softly, which suits jackets.
+@export_range(0.0, 0.2, 0.005) var skirt_off_legs: float = 0.0
 ## How firmly the coat keeps its shape. Lower swings more.
 @export_range(0.2, 6.0, 0.1) var coat_stiffness: float = 1.8
 ## How firmly scarves, capes and long hair keep their shape. Lower swings more.
@@ -75,6 +77,8 @@ const SHARED_HIPS: float = 0.917
 @export_range(0.4, 2.5, 0.05) var hair_pace: float = 1.0
 ## How far long hair streams out behind while moving.
 @export_range(0.0, 0.15, 0.005) var hair_stream: float = 0.07
+## Hangs every hair_ chain from its own bone and lets it swing its own way out, for flaps and sash tails instead of one head of hair.
+@export var loose_ends: bool = false
 @export_group("Face")
 ## How strongly the nose, lips, eyelids and cheeks are painted and shaded. 0 is the old flat face.
 @export_range(0.0, 1.0, 0.05) var face_depth: float = 1.0
@@ -106,6 +110,12 @@ var _tired: float = 0.0 # 0 is rested, 1 is well out of breath.
 var _strain: float = 0.0 # How hard he is running right now.
 var _breath: float = 0.0
 var _next_strain: float = 6.0
+
+
+func _ready() -> void:
+	super()
+	if _habits != null and skirt_off_legs > 0.0:
+		_habits.get_parent().move_child(_habits, 0) # Before the skirt, which must make way for a kick.
 
 
 func _make_body() -> Node3D:
@@ -268,7 +278,7 @@ func _ink(made: BaseMaterial3D) -> Material:
 	var result := _surface_look(made)
 	var ink := result as ShaderMaterial
 	var part := made.resource_name
-	if ink == null or part == "Glow":
+	if ink == null or part in ["Glow", "Gloom"]:
 		return result
 	return _shade_cel(ink, part, clean_light if _finished else 0.0)
 
@@ -318,6 +328,8 @@ func _surface_look(made: BaseMaterial3D) -> Material:
 		return PaintKit.material(PaintKit.INK_GLASS, settings)
 	elif part == "Glow":
 		return PaintKit.glowing(glow_color, glow_energy)
+	elif part == "Gloom": # Deep shadow no light reaches, such as inside a helmet.
+		return PaintKit.material(PaintKit.INK, {&"base_color": Color(0.01, 0.009, 0.008), &"rim_amount": 0.0, &"hatch_amount": 0.0})
 	elif part == "BodySkin": # Bare skin below the neck, painted in body.png.
 		settings[&"picture"] = _picture("body")
 		settings[&"picture_lift"] = 1.0
@@ -349,8 +361,11 @@ func _hang_cloth(skeleton: Skeleton3D) -> void:
 	var chains: Array[PackedStringArray] = []
 	var hair := HairSway.new()
 	hair.name = "HairSway"
+	hair.each_its_own = loose_ends
+	hair.solid_legs = skirt_off_legs + 0.04 if skirt_off_legs > 0.0 else 0.0 # A sash lies on top of the skirt.
 	var coat := HairSway.new()
 	coat.name = "CoatSway"
+	coat.solid_legs = skirt_off_legs
 	for bone in skeleton.get_bone_count():
 		var first := skeleton.get_bone_name(bone)
 		if not first.ends_with("_1"):
@@ -379,6 +394,8 @@ func _hang_cloth(skeleton: Skeleton3D) -> void:
 		coat.calm = 0.38
 		coat.hang = 0.5
 		skeleton.add_child(coat)
+		if loose_ends and hair.get_parent() == skeleton:
+			skeleton.move_child(coat, hair.get_index()) # A sash that hangs on a skirt follows it.
 	else:
 		coat.free()
 	if chains.is_empty():

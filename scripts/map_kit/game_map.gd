@@ -200,6 +200,7 @@ func add_sound(sound: String, place: Vector3, loud: float = 1.0, reach: float = 
 ## An unseen barrier along a line, so nobody falls off a cliff.
 func add_fence(path: PackedVector2Array) -> void:
 	var fence := StaticBody3D.new()
+	fence.add_to_group(&"unseen") # The DM's mouse reaches through it.
 	add_child(fence)
 	for index in path.size() - 1:
 		var from := Vector3(path[index].x, 0.0, path[index].y)

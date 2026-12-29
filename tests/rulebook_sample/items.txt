@@ -1,0 +1,10 @@
+weapon | Bread Knife | Knife | 10 | dexterity | insight | 1 | 4 | 1 | melee |
+weapon | Oven Peel | Pole | 20 | might | might | 0 | 12 | 2 | melee | martial
+weapon | Flour Bag | Bag | 5 | dexterity | insight | 0 | 2 | 1 | ranged |
+armor | Apron | 5 | 0 | 1 | 1 | -1 |
+armor | Oven Door | 50 | 11 | 0 | 0 | -3 | martial
+shield | Tray | 5 | 0 | 2 | 0 | 0 |
+supply | Cookie | 3 | One creature recovers 50 HP.
+kind | Knife | 1 | | 0 | Quick.
+kind | Pole | 2 | | 0 |
+kind | Bag | 8 | insight | 2 |

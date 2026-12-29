@@ -61,6 +61,50 @@ wind_strength={
 "type": "float",
 "value": 0.5
 }
+fight_roof={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fight_middle={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fight_count={
+"type": "int",
+"value": 0
+}
+fighter_0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fighter_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fighter_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fighter_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fighter_4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fighter_5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fighter_6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fighter_7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 grass_press={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

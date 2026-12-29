@@ -54,6 +54,7 @@ varying vec4 build_state;
 #endif
 #ifdef METAL
 uniform float metal_shine = 1.0;
+uniform vec3 glow_light = vec3(0.0); // Parts that shine by themselves: how strongly, in their painted color.
 varying float polish; // How shiny this spot is, from the picture.
 uniform sampler2D bumps : hint_default_white, filter_linear_mipmap_anisotropic; // Cut lines, screws and woven parts, if the character has them.
 uniform float bump_amount = 0.0;
@@ -248,6 +249,9 @@ void fragment() {
 	ALBEDO = mix(dust_color(build_place) * (0.45 + 0.4 * grain_at(build_place)), ALBEDO, real);
 	polish *= real;
 	EMISSION += dust_glow(build_place, build_state, turned);
+#endif
+#ifdef METAL
+	EMISSION += max(color, vec3(0.0)) * glow_light;
 #endif
 	ROUGHNESS = 0.75; // Tells finish.gdshader to keep the fine lines.
 	SPECULAR = 0.0;

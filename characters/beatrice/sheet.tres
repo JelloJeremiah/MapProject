@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CharacterSheet" format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/character_sheet.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+dexterity = 8
+insight = 10
+might = 8
+willpower = 6

@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ink_character.gd" id="1"]
+[ext_resource type="Animation" path="res://creatures/sandveil/walk.tres" id="2"]
+[ext_resource type="Animation" path="res://creatures/sandveil/stand.tres" id="3"]
+[ext_resource type="Animation" path="res://creatures/sandveil/run.tres" id="4"]
+[ext_resource type="AnimationLibrary" path="res://creatures/sandveil/habits.tres" id="5"]
+
+[node name="Model" type="Node3D"]
+script = ExtResource("1")
+loose_ends = true
+brightness = 0.9
+vividness = 1.1
+face_depth = 0.0
+glow_color = Color(1, 1, 1, 1)
+glow_energy = 1.0
+shadow_hue = Color(0.82, 0.84, 0.8, 1)
+skirt_off_legs = 0.12
+own_walk = ExtResource("2")
+own_walk_speed = 1.05
+own_stand = ExtResource("3")
+own_run = ExtResource("4")
+habits = ExtResource("5")
+coat_pace = 0.9
+coat_stream = 0.05
+hair_pace = 0.9
+hair_stream = 0.07
+idle_look = "focus"
+effort = 0.3
+red_fabric = 2
+green_fabric = 0
+blue_fabric = 1

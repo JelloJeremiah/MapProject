@@ -48,6 +48,7 @@ uniform int bank_kind = 2; // What river banks and beds are made of.
 uniform int fabric_kind = 0; // The weave: PaintKit.Fabric.
 uniform float weave_scale = 2.0; // Above 1 makes threads thicker. Maps are seen from farther away than people.
 #endif
+uniform bool opens = true; // Whether it may be cut away in the tactics view (see cutaway.gdshaderinc).
 uniform bool blends_ground = false; // Ground: UV.x is bare earth, UV.y river bank, UV2.x rock, over surface_kind.
 global uniform float wind_strength;
 uniform vec3 earth_color : source_color = vec3(0.4, 0.32, 0.25);
@@ -140,31 +141,12 @@ vec2 seen_from(int side, vec3 at) {
 	return side == 1 ? at.xz : (side == 0 ? at.zy : at.xy);
 }
 
-const float PLASTER_THICK = 0.013; // Metres of plaster over the wall behind it.
+#include "res://shaders/plaster.gdshaderinc"
+#ifdef CUTAWAY
+#include "res://shaders/cutaway.gdshaderinc"
+#endif
 const float FIT_NEAR = 0.5; // The same as in wall_fit.gd.
 const float FIT_HIGH = 2.5;
-
-// Above 0 where plaster has come off a wall, by how far into the hole. Big ragged patches with a chipped edge.
-float plaster_gone(vec2 at) {
-	float broad = textureLod(noise, at * 0.085 + 0.31, 0.0).r * 0.72 + textureLod(noise, at * 0.31 + 0.7, 0.0).r * 0.28;
-	float chips = textureLod(noise, at * 1.7, 0.0).r - 0.5;
-	return broad + chips * 0.07 - mix(0.80, 0.42, crumble);
-}
-
-// Above 0 where the thin white skin has flaked off its sandy undercoat. `strain` is above 0 where walls wear first.
-float skin_gone(vec2 at, float strain) {
-	float broad = texture(noise, at * 0.21 + 0.11).r * 0.56 + texture(noise, at * 0.83 + 0.4).r * 0.32 + texture(noise, at * 3.7).r * 0.12;
-	return broad + strain - mix(0.86, 0.60, plaster_wear);
-}
-
-// The way a wall leans where `height` (in metres) changes from pixel to pixel.
-vec3 lean_of(float height, vec3 along, vec3 down, vec3 outward) {
-	vec3 a = cross(down, outward);
-	vec3 b = cross(outward, along);
-	float size = dot(along, a);
-	vec3 lean = -(a * dFdx(height) + b * dFdy(height)) * sign(size) / max(abs(size), 1e-9);
-	return lean / max(length(lean) / 0.7, 1.0);
-}
 
 // Looks into the hollows: follows the eye's line into the surface until it meets the bumps.
 // Everything is then painted as if seen at that deeper place. `sun` is how much sunlight gets down there.
@@ -184,6 +166,12 @@ vec3 deeper_place(int kind, float relief, vec3 eye, vec3 toward_sun, vec3 place,
 }
 
 void fragment() {
+#ifdef CUTAWAY
+	if (opens && !IN_SHADOW_PASS && is_cut_away(world_position, CAMERA_POSITION_WORLD, FRAGCOORD.xy, blends_ground)) {
+		discard;
+	}
+#endif
+
 	float wet_here = wetness * (1.0 - min(sheltered, 1.0));
 	float snow_here = snow_cover * (1.0 - min(sheltered, 1.0));
 #ifdef CUT_BELOW_WATER
@@ -353,20 +341,8 @@ void fragment() {
 				float grit = texture(noise, at * 2.3 + 0.2).r;
 				float height = 0.0;
 				if (kind == 11) {
-					// Limewash: brushed on by hand, thin and warm here, thick and cool there.
 					float wash = strokes(vec3(at * 0.62, 0.0).xyz, vec3(0.0, 0.0, 1.0)) - 0.5;
-					float thin = smoothstep(0.35, 0.65, cloud * 0.7 + grit * 0.3);
-					color *= mix(vec3(1.05, 1.06, 1.07), vec3(0.93, 0.88, 0.79), thin * (0.35 + 0.65 * plaster_wear));
-					color *= 1.0 + wash * 0.38;
-					// Its skin flakes off in chips, thin as a coin, down to a sandy undercoat.
-					float gone = skin_gone(at, strain);
-					float blur = max(fwidth(gone), 0.002);
-					float bare = smoothstep(-blur, blur, gone);
-					float rim = smoothstep(-0.022 - blur, -0.002, gone) * (1.0 - bare);
-					float under_edge = bare * (1.0 - smoothstep(0.0, 0.016 + blur, gone));
-					vec3 undercoat = color * vec3(0.76, 0.66, 0.54) * (0.88 + 0.24 * grit);
-					color = mix(color * (1.0 + 0.10 * rim), undercoat, bare);
-					color *= 1.0 - 0.38 * under_edge;
+					float bare = limewash(color, at, strain, wash, cloud, grit);
 					height -= bare * 0.0025;
 					skin.tilt *= mix(1.0, 1.7, bare);
 					skin.look.g = mix(skin.look.g, 1.0, bare);
