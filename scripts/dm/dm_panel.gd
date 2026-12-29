@@ -63,6 +63,7 @@ func build(kinds: Dictionary[String, int]) -> void:
 	_chosen.add_child(acts)
 	_hide = _add_button(acts, "Hide (H)", func() -> void: asked.emit(&"hide"))
 	_add_button(acts, "Turn (R)", func() -> void: asked.emit(&"turn"))
+	_add_button(acts, "Attack (F)", func() -> void: asked.emit(&"strike"))
 	_add_button(acts, "Remove", func() -> void: asked.emit(&"remove"))
 	_join = _add_button(_chosen, "", func() -> void: asked.emit(&"join"))
 	_add_button(_chosen, "Copy (Ctrl+C)", func() -> void: asked.emit(&"copy"))

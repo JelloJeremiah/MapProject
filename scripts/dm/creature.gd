@@ -180,6 +180,12 @@ func _stop() -> void:
 	_is_sure = false
 
 
+## Shows its attack, if it has one. For looks only: nobody is hurt.
+func strike() -> void:
+	if _model is CreatureModel and not is_walking():
+		(_model as CreatureModel).strike()
+
+
 func enter() -> void:
 	if _model is CreatureModel:
 		(_model as CreatureModel).enter()

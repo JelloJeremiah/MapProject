@@ -1,6 +1,7 @@
 class_name CombatGrid
-extends MeshInstance3D
+extends Node3D
 ## The squares of a fight: where somebody can stand, which squares lead to which, and the lines on the ground.
+## The squares around the fight are found at once. The rest of the map follows in the background, a little every frame.
 ## It feels its way outward from where everybody stands, so it works on any map, on bridges and inside buildings.
 ## Each square of the plan has one height, the floor that was reached first.
 
@@ -10,9 +11,19 @@ const SQUARE: float = Creature.SQUARE
 const STEP: float = 1.0
 ## Deeper water than this is not for standing in.
 const WADING: float = 0.9
+## Where the map ends, as MapLand.edge_distance says. Everything short of it that can be stood on is a square.
+const EDGE: float = 0.94
 const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 const NOWHERE := Vector2i(1 << 30, 0)
 
+## Squares are drawn in patches this many squares wide, and only this near to what the camera looks at, in metres.
+const PATCH: int = 12
+const DRAWN: float = 120.0
+## Thousandths of a millisecond each frame may spend on finding squares, and on drawing them.
+const SEARCH_TIME: int = 3500
+const DRAW_TIME: int = 2500
+
+## Where the fight began, and how far around it the squares were found at once.
 var middle := Vector2.ZERO
 var reach: float = 0.0
 ## The ground in the middle of each square somebody can stand on.
@@ -23,6 +34,15 @@ var _space: PhysicsDirectSpaceState3D
 var _land: MapLand
 var _unasked: Array[RID] = [] # People: they stand on squares, but do not block them for good.
 var _look := ShaderMaterial.new()
+var _edge: Array[Vector2i] = [] # Squares whose neighbors are still to be looked at.
+var _next: int = 0
+var _far: float = INF # Nothing farther from the middle is looked at for now.
+var _beyond: Array[Vector2i] = [] # Squares that lead farther than that.
+var _row: int = 0 # What is still to be searched for places that cannot be walked to, such as islands.
+var _column: int = 0
+var _searching: bool = false
+var _patches: Dictionary[Vector2i, MeshInstance3D] = {}
+var _undrawn: Dictionary[Vector2i, bool] = {} # Patches with new squares.
 var _fade: Tween
 var _spread: Tween
 var _reach_shown: Dictionary[Vector2i, Vector3i] = {}
@@ -32,15 +52,12 @@ func _ready() -> void:
 	_look.shader = SHADER
 	_look.render_priority = -40 # After the paint pass, the river and glass.
 	_look.set_shader_parameter(&"square", SQUARE)
-	material_override = _look
-	layers = WaterMirror.UNREFLECTED
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hide()
 
 
 # --- Finding the squares ---
 
-## With `drawn` off it only finds the way, and shows nothing.
+## With `drawn` off that is all, and nothing is shown. Otherwise the rest of the map follows by itself.
 ## Finds every square within `far` metres of `around` that can be reached from one of the `starts`.
 func survey(land: MapLand, around: Vector2, far: float, starts: Array[Vector3], people: Array[RID], drawn: bool = true) -> void:
 	_land = land
@@ -48,26 +65,103 @@ func survey(land: MapLand, around: Vector2, far: float, starts: Array[Vector3], 
 	_unasked = people
 	middle = around
 	reach = far
-	cells.clear()
-	_open.clear()
-	var edge: Array[Vector2i] = []
+	_forget()
+	_far = far
 	for start in starts:
 		var cell := cell_at(start)
 		for ring: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
 			if _take(cell + ring, start.y):
-				edge.append(cell + ring)
-	var next := 0
-	while next < edge.size():
-		var cell := edge[next]
-		next += 1
-		for way in WAYS.size():
-			var beside := cell + WAYS[way]
-			if not cells.has(beside) and _is_free_between(cells[cell], _middle_of(beside, cells[cell].y)) and _take(beside, cells[cell].y):
-				edge.append(beside)
-			if cells.has(beside) and absf(cells[beside].y - cells[cell].y) <= STEP and _is_free_between(cells[cell], cells[beside]):
-				_open[cell] = _open.get(cell, 0) | (1 << way)
+				_edge.append(cell + ring)
+	while _next < _edge.size():
+		_look_around(_edge[_next])
+		_next += 1
+	_far = INF
+	_edge = _beyond.duplicate()
+	_beyond.clear()
+	_next = 0
 	if drawn:
-		_draw_lines()
+		_searching = true
+		for patch in _undrawn.keys() as Array[Vector2i]:
+			_draw_patch(patch)
+
+
+## Whether the whole map has been searched.
+func is_complete() -> bool:
+	return not _searching
+
+
+## Finds all that is left at once, however long it takes.
+func complete() -> void:
+	while _searching:
+		_search_on()
+
+
+func _process(_delta: float) -> void:
+	if not visible or _land == null:
+		return
+	var began := Time.get_ticks_usec()
+	while _searching and Time.get_ticks_usec() - began < SEARCH_TIME:
+		_search_on()
+	_draw_nearby()
+
+
+## A small step of the search: outward from the squares already found, and then wherever nobody can walk to.
+func _search_on() -> void:
+	if _next < _edge.size():
+		_look_around(_edge[_next])
+		_next += 1
+		return
+	_edge.clear()
+	_next = 0
+	var columns := ceili(_land.size_x / SQUARE)
+	var rows := ceili(_land.size_z / SQUARE)
+	var corner := Vector2i(floori(-_land.size_x * 0.5 / SQUARE), floori(-_land.size_z * 0.5 / SQUARE))
+	for index in 8:
+		if _row > rows:
+			_searching = false
+			return
+		var cell := corner + Vector2i(_column, _row)
+		_column += 1
+		if _column > columns:
+			_column = 0
+			_row += 1
+		if not cells.has(cell):
+			var spot := _middle_of(cell, 0.0)
+			if _take(cell, _land.height_at(spot.x, spot.z)):
+				_edge.append(cell)
+
+
+## Finds the squares beside one, and which of them can be stepped onto.
+func _look_around(cell: Vector2i) -> void:
+	for way in WAYS.size():
+		if _open.get(cell, 0) & (1 << way):
+			continue
+		var beside := cell + WAYS[way]
+		if not cells.has(beside):
+			if Vector2((beside.x + 0.5) * SQUARE, (beside.y + 0.5) * SQUARE).distance_to(middle) > _far:
+				if _beyond.is_empty() or _beyond[-1] != cell:
+					_beyond.append(cell)
+				continue
+			if _is_free_between(cells[cell], _middle_of(beside, cells[cell].y)) and _take(beside, cells[cell].y):
+				_edge.append(beside)
+		if cells.has(beside) and absf(cells[beside].y - cells[cell].y) <= STEP and _is_free_between(cells[cell], cells[beside]):
+			_open[cell] = _open.get(cell, 0) | (1 << way)
+			_open[beside] = _open.get(beside, 0) | (1 << (way + 2) % 4) # What leads there leads back.
+
+
+func _forget() -> void:
+	cells.clear()
+	_open.clear()
+	_edge.clear()
+	_beyond.clear()
+	_undrawn.clear()
+	_next = 0
+	_row = 0
+	_column = 0
+	_searching = false
+	for patch in _patches:
+		_patches[patch].queue_free()
+	_patches.clear()
 
 
 static func cell_at(place: Vector3) -> Vector2i:
@@ -79,7 +173,7 @@ func _take(cell: Vector2i, from: float) -> bool:
 	if cells.has(cell):
 		return false
 	var spot := _middle_of(cell, from)
-	if Vector2(spot.x, spot.z).distance_to(middle) > reach or not _land.can_stand(spot.x, spot.z):
+	if absf(spot.x) > _land.size_x * 0.5 or absf(spot.z) > _land.size_z * 0.5 or _land.edge_distance(spot.x, spot.z) > EDGE or _land.from_drop(spot.x, spot.z) < 0.7:
 		return false
 	var hit := _ray(spot + Vector3.UP * (STEP + 0.1), spot + Vector3.DOWN * (STEP + 0.1))
 	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.6:
@@ -98,6 +192,7 @@ func _take(cell: Vector2i, from: float) -> bool:
 	if not _space.intersect_shape(question, 1).is_empty():
 		return false
 	cells[cell] = spot
+	_undrawn[_patch_of(cell)] = true
 	return true
 
 
@@ -147,28 +242,45 @@ func fits(base: Vector2i, wide: int, taken: Dictionary[Vector2i, bool]) -> bool:
 	return true
 
 
-## The nearest free place, or NOWHERE.
+## The nearest free place, or NOWHERE. Heights count for more, so nobody ends up on another floor.
 func nearest(place: Vector3, wide: int, taken: Dictionary[Vector2i, bool]) -> Vector2i:
 	var best := NOWHERE
 	var least := INF
 	var half := wide * 0.5
-	for cell in cells:
-		var away := Vector3((cell.x + half) * SQUARE - place.x, (cells[cell].y - place.y) * 1.5, (cell.y + half) * SQUARE - place.z).length_squared()
-		if away < least and fits(cell, wide, taken):
-			least = away
-			best = cell
+	var start := base_at(place, wide)
+	for ring in 80: # Outward, until nothing farther can be nearer.
+		if maxf(ring - 1.0, 0.0) * SQUARE > sqrt(least):
+			break
+		for x in range(-ring, ring + 1):
+			for z in range(-ring, ring + 1) if absi(x) == ring else ([-ring, ring] if ring > 0 else [0]):
+				var cell := start + Vector2i(x, z)
+				if not cells.has(cell):
+					continue
+				var away := Vector3((cell.x + half) * SQUARE - place.x, (cells[cell].y - place.y) * 1.5, (cell.y + half) * SQUARE - place.z).length_squared()
+				if away < least and fits(cell, wide, taken):
+					least = away
+					best = cell
 	return best
 
 
 ## The places to pass on the way, without the first. Empty if there is no way.
 func way_between(from: Vector2i, to: Vector2i, wide: int, taken: Dictionary[Vector2i, bool]) -> Array[Vector3]:
+	var way := _way_inside(Rect2i(from, Vector2i.ZERO).expand(to).grow(12), from, to, wide, taken)
+	if way.is_empty() and from != to:
+		way = _way_inside(Rect2i(from, Vector2i.ZERO).expand(to).grow(45), from, to, wide, taken) # A long way around.
+	return way
+
+
+func _way_inside(box: Rect2i, from: Vector2i, to: Vector2i, wide: int, taken: Dictionary[Vector2i, bool]) -> Array[Vector3]:
 	var way: Array[Vector3] = []
 	var web := AStar2D.new()
 	var numbers: Dictionary[Vector2i, int] = {}
-	for cell in cells:
-		if cell == from or fits(cell, wide, taken):
-			numbers[cell] = numbers.size()
-			web.add_point(numbers[cell], Vector2(cell))
+	for x in range(box.position.x, box.end.x + 1):
+		for z in range(box.position.y, box.end.y + 1):
+			var cell := Vector2i(x, z)
+			if cells.has(cell) and (cell == from or fits(cell, wide, taken)):
+				numbers[cell] = numbers.size()
+				web.add_point(numbers[cell], Vector2(cell))
 	if not numbers.has(from) or not numbers.has(to):
 		return way
 	for cell in numbers:
@@ -185,6 +297,25 @@ func way_between(from: Vector2i, to: Vector2i, wide: int, taken: Dictionary[Vect
 	for spot in web.get_point_path(numbers[from], numbers[to]).slice(1):
 		way.append(place_of(Vector2i(spot), wide))
 	return way
+
+
+## The squares joined to this one that also pass `test`, at most `most` of them.
+func joined(from: Vector2i, test: Callable, most: int = 1500) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	if not cells.has(from) or not test.call(cells[from]):
+		return found
+	var seen: Dictionary[Vector2i, bool] = {from: true}
+	found.append(from)
+	var next := 0
+	while next < found.size() and found.size() < most:
+		for way in WAYS.size():
+			var beside := found[next] + WAYS[way]
+			if _open.get(found[next], 0) & (1 << way) and not seen.has(beside):
+				seen[beside] = true
+				if test.call(cells[beside]):
+					found.append(beside)
+		next += 1
+	return found
 
 
 ## Every place somebody can get to in this many steps from side to side, as in old tactics games: corners cost two.
@@ -260,7 +391,7 @@ func fade_out() -> void:
 func vanish() -> void:
 	if _fade != null:
 		_fade.kill()
-	cells.clear()
+	_forget()
 	show_reach({}, 1)
 	hide()
 
@@ -306,35 +437,73 @@ func _run_fade(goal: float, time: float) -> void:
 	_fade = create_tween()
 	_fade.tween_method(func(shown: float) -> void: _look.set_shader_parameter(&"shown", shown), 1.0 - goal, goal, time).set_trans(Tween.TRANS_SINE)
 	if goal == 0.0:
-		_fade.tween_callback(hide)
+		_searching = false
+		_fade.tween_callback(vanish)
+
+
+static func _patch_of(cell: Vector2i) -> Vector2i:
+	return Vector2i(floori(float(cell.x) / PATCH), floori(float(cell.y) / PATCH))
+
+
+## Draws the patches near what the camera looks at, the nearest first, and lets go of those far away.
+func _draw_nearby() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or _undrawn.is_empty() and _patches.is_empty():
+		return
+	var began := Time.get_ticks_usec()
+	var aim := middle
+	if camera is DmCamera:
+		var focus := (camera as DmCamera).focus()
+		aim = Vector2(focus.x, focus.z)
+	var width := PATCH * SQUARE
+	while not _undrawn.is_empty() and Time.get_ticks_usec() - began < DRAW_TIME:
+		var best := NOWHERE
+		var least := DRAWN
+		for patch in _undrawn:
+			var away := ((Vector2(patch) + Vector2(0.5, 0.5)) * width).distance_to(aim)
+			if away < least:
+				least = away
+				best = patch
+		if best == NOWHERE:
+			break
+		_draw_patch(best)
+	for patch in _patches.keys() as Array[Vector2i]:
+		if ((Vector2(patch) + Vector2(0.5, 0.5)) * width).distance_to(aim) > DRAWN * 1.3:
+			_patches[patch].queue_free()
+			_patches.erase(patch)
+			_undrawn[patch] = true
 
 
 ## Two by two small faces for each square, laid over the ground.
-func _draw_lines() -> void:
-	mesh = null
-	if cells.is_empty():
-		return
+func _draw_patch(patch: Vector2i) -> void:
+	_undrawn.erase(patch)
 	var points := PackedVector3Array()
 	var places := PackedVector2Array()
 	var far := PackedVector2Array()
 	var order := PackedInt32Array()
-	for cell in cells:
-		var first := points.size()
-		var floor_here := cells[cell]
-		for z in 3:
-			for x in 3:
-				var spot := floor_here + Vector3((x - 1) * 0.5 * SQUARE, 0.0, (z - 1) * 0.5 * SQUARE)
-				if x != 1 or z != 1:
-					var hit := _ray(spot + Vector3.UP * STEP * 0.5, spot + Vector3.DOWN * STEP * 0.8) # Not onto tables.
-					if not hit.is_empty():
-						spot.y = (hit["position"] as Vector3).y
-				points.append(spot + Vector3.UP * 0.03)
-				places.append(Vector2(x, z) * 0.5)
-				far.append(Vector2(Vector2(spot.x, spot.z).distance_to(middle), 0.0))
-		for z in 2:
-			for x in 2:
-				var at := first + z * 3 + x
-				order.append_array([at, at + 1, at + 3, at + 1, at + 4, at + 3])
+	for column in PATCH:
+		for row in PATCH:
+			var cell := patch * PATCH + Vector2i(column, row)
+			if not cells.has(cell):
+				continue
+			var first := points.size()
+			var floor_here := cells[cell]
+			for z in 3:
+				for x in 3:
+					var spot := floor_here + Vector3((x - 1) * 0.5 * SQUARE, 0.0, (z - 1) * 0.5 * SQUARE)
+					if x != 1 or z != 1:
+						var hit := _ray(spot + Vector3.UP * STEP * 0.5, spot + Vector3.DOWN * STEP * 0.8) # Not onto tables.
+						if not hit.is_empty():
+							spot.y = (hit["position"] as Vector3).y
+					points.append(spot + Vector3.UP * 0.03)
+					places.append(Vector2(x, z) * 0.5)
+					far.append(Vector2(Vector2(spot.x, spot.z).distance_to(middle), 0.0))
+			for z in 2:
+				for x in 2:
+					var at := first + z * 3 + x
+					order.append_array([at, at + 1, at + 3, at + 1, at + 4, at + 3])
+	if points.is_empty():
+		return
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
@@ -343,5 +512,12 @@ func _draw_lines() -> void:
 	arrays[Mesh.ARRAY_INDEX] = order
 	var made := ArrayMesh.new()
 	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh = made
+	if not _patches.has(patch):
+		var shown := MeshInstance3D.new()
+		shown.material_override = _look
+		shown.layers = WaterMirror.UNREFLECTED
+		shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(shown)
+		_patches[patch] = shown
+	_patches[patch].mesh = made
 	_look.set_shader_parameter(&"reach", reach)

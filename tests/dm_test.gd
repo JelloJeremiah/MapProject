@@ -36,6 +36,8 @@ func _run() -> void:
 			await _take_combat_pictures()
 		elif parts.has("moves"):
 			await _take_move_pictures()
+		elif parts.has("monster"):
+			await _take_monster_pictures(parts[-1])
 		else:
 			await _take_pictures()
 	else:
@@ -99,7 +101,8 @@ func _test_table() -> void:
 		var land: MapLand = _main.get_node("Map").terrain
 		_check("%s is put down on the ground" % kind, _dm.creatures.size() == spots.size() and absf(there.y - land.height_at(there.x, there.z)) < 2.5)
 	await _frames(150)
-	var monster := _dm.creatures[0]
+	var first := _dm._kinds.keys().find("Thornmaw")
+	var monster := _dm.creatures[first]
 	_check("the Thornmaw takes up one square", monster.kind == "Thornmaw" and monster.squares == 1)
 
 	await _click(_seen(monster))
@@ -121,7 +124,7 @@ func _test_table() -> void:
 	_check("removed", _dm.creatures.size() == spots.size() - 1)
 	_dm.undo()
 	await _frames(3)
-	monster = _dm.creatures[0]
+	monster = _dm.creatures.filter(func(one: Creature) -> bool: return one.kind == "Thornmaw")[0]
 	_check("undo brings it back", _dm.creatures.size() == spots.size() and monster.kind == "Thornmaw")
 	monster.put_at(start + Vector3(0.0, 0.0, 3.0))
 	await _frames(5)
@@ -129,6 +132,18 @@ func _test_table() -> void:
 	_dm.send(monster, from + Vector3(3.0, 0.0, 0.0))
 	await _frames(300)
 	_check("walks where it is sent (%.1f m)" % from.distance_to(monster.global_position), absf(from.distance_to(monster.global_position) - 3.0) < 0.6)
+	var huge := _dm.add("Spindlejaw", player.global_position + Vector3(9.0, 0.0, 9.0))
+	await _frames(120)
+	_check("the Spindlejaw takes up 3 by 3 squares", huge.squares == 3)
+	var moves := huge.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	_check("it has every move", ["Stand", "Walk", "Run", "Shriek", "Strike"].all(func(move: String) -> bool: return moves.has_animation(move)))
+	_dm.choose(huge)
+	await _key(KEY_F)
+	_check("F shows its attack", moves.current_animation == "Strike")
+	await _frames(90)
+	var slid := await _slide(huge, "leg_", "_3")
+	_check("its feet grip the ground (slide %.0f%% of speed)" % (slid * 100.0), slid < 0.35)
+	_dm.remove_all([huge] as Array[Creature])
 	_check("its tendrils grip the ground (slide %.0f%% of speed)" % (await _slide(monster) * 100.0), await _slide(monster) < 0.35)
 
 	_dm.choose(monster)
@@ -139,7 +154,7 @@ func _test_table() -> void:
 	await _frames(5)
 	_check("G returns to the character", not _dm.open and root.get_camera_3d() == _main.get_node("FollowCamera/Camera"))
 	_check("a hidden creature cannot be seen or bumped into", not monster.visible and monster.process_mode == Node.PROCESS_MODE_DISABLED)
-	_check("the rest can", _dm.creatures[1].visible)
+	_check("the rest can", _dm.creatures.all(func(one: Creature) -> bool: return one == monster or one.visible))
 
 
 ## Each map keeps its own creatures, and a cave opens up from above.
@@ -222,6 +237,11 @@ func _test_combat() -> void:
 	_check("the grid has squares (%d)" % _dm.combat.grid.cells.size(), _dm.combat.grid.cells.size() > 150 and _dm.combat.grid.visible)
 	for one: Node3D in [monster, small, ambusher, friend, player]:
 		_check("%s stands on a square" % (one.title if one is Creature else "the player"), _is_snapped(one))
+	var far_off := 0.0
+	_dm.combat.grid.complete()
+	for cell in _dm.combat.grid.cells:
+		far_off = maxf(far_off, _flat(_dm.combat.grid.cells[cell], player.global_position))
+	_check("the grid covers the whole map (as far as %.0f m)" % far_off, far_off > 40.0)
 	_check("walls can open up", (load(CutAway.SHADERS[0]) as Shader).code.contains(CutAway.SWITCH))
 	_check("nobody shares a square", _has_own_squares())
 	_check("other encounters go on waiting", later.waiting and not monster.waiting)
@@ -377,6 +397,11 @@ func _test_groups() -> void:
 	_check("a group moves over the squares", _dm.picked.all(func(copy: Creature) -> bool: return _is_snapped(copy)) and _nobody_shares())
 	_dm.end_combat()
 
+	# Nobody shares a place outside of a fight either.
+	var two := _dm.creatures.slice(0, 2)
+	_dm.send(two[0], two[1].place_now())
+	_check("nobody is sent onto somebody else (%.1f m apart)" % _flat(two[0].place_now(), two[1].place_now()), _flat(two[0].place_now(), two[1].place_now()) > 1.2)
+
 	# Around a wall instead of through it.
 	await _main.call("change_map", "Crossroads")
 	await _frames(20)
@@ -420,6 +445,42 @@ func _test_dice() -> void:
 	_check("dice are thrown", _dm.dice.is_rolling)
 	await _until_read()
 	_check("three dice are read %s" % [rolls], rolls.size() == 3 and (panel.get("_total") as Label).text == "= %d" % (rolls[0].y + rolls[1].y + rolls[2].y) and (panel.get("_result") as Control).visible)
+	# A bonus and a multiplier, a D100, and a secret.
+	panel.call("_on_die_input", _right_click(), 20)
+	panel.set_bonus(5)
+	panel.set_times(2)
+	panel.throw()
+	await _until_read()
+	_check("a bonus and a multiplier count (%s)" % (panel.get("_total") as Label).text, rolls.size() == 2 and (panel.get("_total") as Label).text == "= %d" % ((rolls[0].y + rolls[1].y) * 2 + 5))
+	panel.set_bonus(0)
+	panel.set_times(1)
+	var hundreds: Array[int] = []
+	for index in 12:
+		_dm.roll({100: 10} as Dictionary[int, int])
+		await _until_read()
+		for roll in rolls:
+			hundreds.append(roll.y)
+	var middle := 0.0
+	for value in hundreds:
+		middle += value / float(hundreds.size())
+	_check("a D100 gives 1 to 100 (%d to %d, %.0f on average)" % [hundreds.min(), hundreds.max(), middle], hundreds.size() == 120 and hundreds.min() >= 1 and hundreds.max() <= 100 and hundreds.min() < 15 and hundreds.max() > 85 and absf(middle - 50.5) < 11.0)
+	panel.set_secret(true)
+	panel.throw()
+	await _frames(5)
+	var result := panel.get("_result") as Control
+	_check("the DM sees a secret roll", _dm.dice.is_secret and _dm.dice.visible and result.is_visible_in_tree())
+	_dm.add_encounter()
+	_dm.add("Medium", player.global_position + Vector3(-3.0, 0.0, 0.0))
+	_dm.begin_combat(_dm.encounter)
+	await _key(KEY_G)
+	await _until_read()
+	await _frames(5)
+	_check("the players do not, nor its result", not _dm.open and panel.is_visible_in_tree() and not _dm.dice.visible and not result.is_visible_in_tree())
+	panel.throw()
+	_check("players roll in the open", not _dm.dice.is_secret and _dm.dice.visible and result.is_visible_in_tree())
+	await _key(KEY_G)
+	_dm.end_combat()
+	panel.set_secret(false)
 	# 14 throws of 20 dice for each kind of a few.
 	for sides: int in [4, 6, 20]:
 		var counts: Dictionary[int, int] = {}
@@ -441,11 +502,18 @@ func _test_dice() -> void:
 		_dm.begin_combat(_dm.encounter)
 		await _frames(60)
 		rolls.clear()
-		_dm.roll({2: 1, 4: 1, 6: 1, 8: 1, 10: 1, 12: 1, 20: 1} as Dictionary[int, int])
+		_dm.roll({2: 1, 4: 1, 6: 1, 8: 1, 10: 1, 12: 1, 20: 1, 100: 1} as Dictionary[int, int])
 		var time := await _until_read()
-		_check("%s: seven dice come to rest in %.1f s %s" % [title, time, rolls.map(func(roll: Vector2i) -> int: return roll.y)], rolls.size() == 7 and rolls.all(func(roll: Vector2i) -> bool: return roll.y >= 1 and roll.y <= roll.x))
+		_check("%s: eight dice come to rest in %.1f s %s" % [title, time, rolls.map(func(roll: Vector2i) -> int: return roll.y)], rolls.size() == 8 and rolls.all(func(roll: Vector2i) -> bool: return roll.y >= 1 and roll.y <= roll.x))
 		_dm.end_combat()
 	_dm.dice.rolled.disconnect(catch)
+
+
+func _right_click() -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.pressed = true
+	return event
 
 
 func _until_read() -> float:
@@ -583,13 +651,13 @@ func _take_move_pictures() -> void:
 	var start := player.global_position
 	_main.call("show_dm_screen", true)
 	_dm.add_encounter()
-	for foe: Array in [["Thornmaw", 1.0, -6.0], ["Thornmaw", -3.0, -7.0], ["Jericho", 3.5, -4.0], ["Large", -5.0, -3.0]]:
+	for foe: Array in [["Thornmaw", 1.0, -6.0], ["Thornmaw", -3.0, -7.0], ["Jericho", 3.5, -4.0], ["Spindlejaw", -5.0, -6.5]]:
 		_dm.add(foe[0], start + Vector3(foe[1], 0.0, foe[2]), PI)
 	_dm.begin_combat(_dm.encounter)
 	await _frames(240)
 	for step in 3:
 		_dm.camera.zoom(1.0)
-	var monster := _dm.creatures[0]
+	var monster := _dm.creatures[3]
 	_dm.choose(monster)
 	await _frames(90)
 	var shots: Array[Image] = [root.get_texture().get_image()]
@@ -618,12 +686,53 @@ func _take_move_pictures() -> void:
 	PictureSaver.save(sheet, "moves")
 
 
+## A monster beside a character, near and far, walking and striking, by day and at night.
+func _take_monster_pictures(kind: String) -> void:
+	var atmosphere := _main.get_node("Atmosphere")
+	atmosphere.call("set_quality", 2)
+	atmosphere.call("set_weather", 0, true)
+	await _main.call("change_map", "Moor")
+	atmosphere.call("set_mood", 0, true)
+	var start := (_main.get_node("Map/SpawnPoint") as Node3D).global_position
+	_main.call("show_dm_screen", true)
+	var land: MapLand = _main.get_node("Map").terrain
+	var spot := start + Vector3(0.0, 0.0, -9.0)
+	spot.y = land.height_at(spot.x, spot.z)
+	var monster := _dm.add(kind, spot, PI)
+	_dm.add("Jericho", spot + Vector3(-2.6, 0.0, 2.6), PI)
+	_dm.choose(null)
+	for part: CanvasLayer in _main.find_children("*", "CanvasLayer", true, false):
+		part.hide()
+	var camera := Camera3D.new()
+	camera.fov = 50.0
+	_main.add_child(camera)
+	camera.make_current()
+	var moves := monster.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	var shots: Array[Image] = []
+	for view: Array in [[Vector3(-3.4, 2.2, 6.4), "Stand", 0.5, 0], [Vector3(-1.2, 2.0, 4.1), "Stand", 2.0, 0], [Vector3(6.5, 3.0, 3.5), "Strike", 0.75, 0], [Vector3(-3.4, 2.2, 6.4), "Shriek", 1.5, 3]]:
+		atmosphere.call("set_mood", view[3], true)
+		await _frames(100)
+		moves.play(view[1])
+		moves.seek(view[2], true)
+		moves.pause()
+		camera.global_position = spot + (view[0] as Vector3)
+		camera.look_at(spot + Vector3(0.0, 2.1, 0.6))
+		camera.make_current()
+		await _frames(20)
+		shots.append(root.get_texture().get_image())
+	var size := shots[0].get_size()
+	var sheet := Image.create_empty(size.x * 2, size.y * 2, false, shots[0].get_format())
+	for index in 4:
+		sheet.blit_rect(shots[index], Rect2i(Vector2i.ZERO, size), Vector2i(index % 2, index / 2) * size)
+	PictureSaver.save(sheet, "monster")
+
+
 ## How much the tips on the ground slide while it walks, as a share of its speed.
-func _slide(monster: Creature) -> float:
+func _slide(monster: Creature, limb: String = "tendril_", last_part: String = "_5") -> float:
 	var skeleton := monster.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	var tips: Array[int] = []
 	for bone in skeleton.get_bone_count():
-		if skeleton.get_bone_name(bone).begins_with("tendril_") and skeleton.get_bone_name(bone).ends_with("_5"):
+		if skeleton.get_bone_name(bone).begins_with(limb) and skeleton.get_bone_name(bone).ends_with(last_part):
 			tips.append(bone)
 	_dm.send(monster, monster.global_position + Vector3(0.0, 0.0, -6.0 if monster.global_position.z > 0.0 else 6.0))
 	await _frames(60)
@@ -634,13 +743,13 @@ func _slide(monster: Creature) -> float:
 	for frame in 80:
 		var now: Array[Vector3] = []
 		for tip in tips:
-			now.append(skeleton.global_transform * skeleton.get_bone_global_pose(tip) * Vector3(0.0, 0.3, 0.0))
+			now.append(skeleton.global_transform * skeleton.get_bone_global_pose(tip) * Vector3(0.0, 0.3 if limb == "tendril_" else 1.03, 0.0))
 		if not last.is_empty():
 			var speeds: Array[float] = []
 			for index in now.size():
 				speeds.append(Vector2(now[index].x - last[index].x, now[index].z - last[index].z).length() * 60.0)
 			speeds.sort()
-			slowest += speeds[speeds.size() / 4] # More than half stand still at any time.
+			slowest += speeds[speeds.size() / 4 if limb == "tendril_" else 0] # More than half stand still at any time.
 			samples += 1
 		last = now
 		await physics_frame

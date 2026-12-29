@@ -1,4 +1,4 @@
-"""The dice: D2, D4, D6, D8, D10, D12 and D20, black with gold numbers. Saves dice/dice.glb and dice/dice.json.
+"""The dice: D2, D4, D6, D8, D10, D12, D20 and the tens of a D100 (00 to 90, thrown together with a D10), black with gold numbers. Saves dice/dice.glb and dice/dice.json.
 Run it inside Blender (5.3) after PROJECT = r"<project>". It works in a scene of its own called "Dice" and touches no other:
     exec(open(r"<project>/art/models/dice/build.py").read())    (seconds)
 dice.json holds each die's corners, for bumping into things, and which way each number faces. A die shows the number that faces up.
@@ -18,7 +18,7 @@ ROUND = 0.055         # How far edges and corners are rounded off.
 RAISED = 0.010        # How far the numbers stand out.
 BOLD = 0.034          # How much thicker than the font the numbers are.
 # Height of the numbers on each die, and how far toward the top of a face they sit.
-NUMBERS = {2: (0.95, 0.0), 4: (0.36, 0.0), 6: (0.72, 0.0), 8: (0.56, -0.05), 10: (0.42, -0.10), 12: (0.46, 0.0), 20: (0.33, -0.01)}
+NUMBERS = {2: (0.95, 0.0), 4: (0.36, 0.0), 6: (0.72, 0.0), 8: (0.56, -0.05), 10: (0.42, -0.10), 12: (0.46, 0.0), 20: (0.33, -0.01), 100: (0.34, -0.12)}
 COIN = 0.13           # Half the thickness of the D2.
 
 # Inter, a free font that comes with Blender. Its 1 cannot be mistaken for a dash.
@@ -58,7 +58,7 @@ def corners(sides):
         found = [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
     elif sides == 8:
         found = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
-    elif sides == 10:
+    elif sides in (10, 100):
         flat = (1 - math.cos(math.pi / 5)) / (1 + math.cos(math.pi / 5))  # Keeps the kites flat.
         tall = 1.02
         found = [(math.cos(k * math.pi / 5), math.sin(k * math.pi / 5), flat * tall * (1 if k % 2 else -1)) for k in range(10)] + [(0, 0, tall), (0, 0, -tall)]
@@ -153,7 +153,7 @@ def to_game(v):
 
 
 about, made_dice = {}, []
-for index, sides in enumerate((2, 4, 6, 8, 10, 12, 20)):
+for index, sides in enumerate((2, 4, 6, 8, 10, 12, 20, 100)):
     points = corners(sides)
     shape = solid(points)
     faces = [(f.normal.copy(), f.calc_center_median(), [v.co.copy() for v in f.verts]) for f in shape.faces]
@@ -170,18 +170,20 @@ for index, sides in enumerate((2, 4, 6, 8, 10, 12, 20)):
                 value = next(i for i, p in enumerate(points, 1) if (p - corner).length < 1e-4)
                 figures.append(number(str(value), height, middle + (corner - middle) * 0.44, normal, corner - middle, False))
     else:
-        given = [1, 2] if sides == 2 else values([f[0] for f in faces], sides)
+        given = [1, 2] if sides == 2 else values([f[0] for f in faces], min(sides, 20) if sides != 100 else 10)
+        if sides == 100:
+            given = [(value - 1) * 10 for value in given]
         for (normal, middle, ring), value in zip(faces, given):
             shown.append((normal, value))
             if sides == 2:
                 up = Vector((0, 1, 0))
             elif sides == 6:
                 up = (ring[0] + ring[1]) / 2 - middle
-            elif sides == 10:
+            elif sides in (10, 100):
                 up = max(ring, key=lambda p: abs(p.z)) - middle
             else:
                 up = max(ring, key=lambda p: (round((p - middle).length, 3), p.z, p.x)) - middle
-            figures.append(number(str(value), height, middle + up.normalized() * rise, normal, up, value in (6, 9) and sides > 8))
+            figures.append(number("%02d" % value if sides == 100 else str(value), height, middle + up.normalized() * rise, normal, up, value in (6, 9) and 8 < sides < 100))
     bmesh.ops.bevel(shape, geom=list(shape.edges) + list(shape.verts), offset=ROUND if sides > 2 else 0.035, segments=3, profile=0.5, affect="EDGES")
     for face in shape.faces:
         face.smooth = True

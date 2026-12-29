@@ -7,8 +7,8 @@ extends Node3D
 ## Combat started or ended.
 signal combat_changed
 
-const HINT: String = "WASD fly   |   Q E down, up   |   Hold right mouse to look   |   Wheel nearer, farther   |   Shift faster   |   T look down   |   G leave the DM screen\nClick or drag a box to choose   |   Shift+click adds   |   Drag, or right click, to move   |   R turn   |   H hide   |   Delete remove\nCtrl+C copy   |   Ctrl+V paste   |   Ctrl+A all   |   Ctrl+Z undo"
-const FIGHT_HINT: String = "Q E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   T fly freely   |   G the players' view\nClick or drag a box to choose   |   Shift+click adds   |   Drag, or right click, to move   |   R turn   |   H hide   |   Delete remove\nCtrl+C copy   |   Ctrl+V paste   |   Ctrl+A all   |   Ctrl+Z undo   |   Hold Shift to move past the blue squares"
+const HINT: String = "WASD fly   |   Q E down, up   |   Hold right mouse to look   |   Wheel nearer, farther   |   Shift faster   |   T look down   |   G leave the DM screen\nClick or drag a box to choose   |   Shift+click adds   |   Drag, or right click, to move   |   R turn   |   F attack   |   H hide   |   Delete remove\nCtrl+C copy   |   Ctrl+V paste   |   Ctrl+A all   |   Ctrl+Z undo"
+const FIGHT_HINT: String = "Q E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   T fly freely   |   G the players' view\nClick or drag a box to choose   |   Shift+click adds   |   Drag, or right click, to move   |   R turn   |   F attack   |   H hide   |   Delete remove\nCtrl+C copy   |   Ctrl+V paste   |   Ctrl+A all   |   Ctrl+Z undo   |   Hold Shift to move past the blue squares"
 const COMBAT_HINT: String = "Click a blue square to go there   |   Q E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   G DM screen"
 ## Mouse movement below this many pixels is still a click.
 const CLICK: float = 6.0
@@ -267,9 +267,12 @@ func send_all(these: Array[Creature], leader: Creature, place: Vector3, far: boo
 			continue
 		if not combat.active:
 			ways[creature] = combat.way_outside(_map, creature, goals[creature])
+	var together: Array[Creature] = []
+	if these.size() > 1:
+		together.assign(these)
 	for creature in goals:
 		if combat.active:
-			moved = combat.send(creature, goals[creature], far or these.size() > 1) or moved
+			moved = combat.send(creature, goals[creature], far or these.size() > 1, together) or moved
 		elif ways.has(creature):
 			creature.walk_along(ways[creature] as Array[Vector3])
 			moved = true
@@ -285,7 +288,7 @@ func _goals_for(these: Array[Creature], leader: Creature, place: Vector3, far: b
 		return goals
 	if these.size() == 1:
 		if not combat.active:
-			goals[leader] = place
+			goals[leader] = combat.room_near(place, leader, combat.places_of_others(these))
 			return goals
 		var base := combat.squares_at(place, leader)
 		if base != CombatGrid.NOWHERE and (far or combat.moves_of(leader).has(base)):
@@ -295,13 +298,12 @@ func _goals_for(these: Array[Creature], leader: Creature, place: Vector3, far: b
 	var sorted := these.duplicate()
 	sorted.sort_custom(func(a: Creature, b: Creature) -> bool: return a.squares > b.squares)
 	if not combat.active:
+		var others := combat.places_of_others(these)
 		for creature: Creature in sorted:
-			goals[creature] = _ground_near(creature.place_now() + shift)
+			goals[creature] = combat.room_near(_ground_near(creature.place_now() + shift), creature, others)
+			others[creature] = goals[creature]
 		return goals
-	var taken := combat.taken_by_others(null)
-	for creature: Creature in sorted:
-		for cell in CombatGrid.squares_of(CombatGrid.base_at(creature.place_now(), creature.squares), creature.squares):
-			taken.erase(cell)
+	var taken := combat.taken_by_others(null, these)
 	for creature: Creature in sorted:
 		var base := combat.grid.nearest(creature.place_now() + shift, creature.squares, taken)
 		if base == CombatGrid.NOWHERE:
@@ -372,7 +374,7 @@ func paste(place: Vector3 = Vector3.INF) -> void:
 		one.facing = saved["facing"]
 		one.rotation.y = one.facing
 		var spot := place + (saved["shift"] as Vector3)
-		one.put_at(combat.place_near(spot, one) if combat.active else _ground_near(spot))
+		one.put_at(combat.place_near(spot, one) if combat.active else combat.room_near(_ground_near(spot), one, combat.places_of_others([])))
 		creatures.append(one) # At once, so the next copy leaves its square alone.
 		made.append(one)
 	choose_all(made)
@@ -382,10 +384,12 @@ func paste(place: Vector3 = Vector3.INF) -> void:
 # --- Dice ---
 
 ## Throws dice, such as {20: 1, 6: 2}, onto the ground in the middle of the view.
-func roll(wanted: Dictionary[int, int]) -> void:
+## Secret ones, and what they show, are only ever seen on the DM screen.
+func roll(wanted: Dictionary[int, int], secret: bool = false) -> void:
 	var people: Array[RID] = _people_here()
-	dice.throw(wanted, camera.focus(), camera, people)
-	_dice_panel.show_rolling(wanted)
+	dice.throw(wanted, camera.focus(), camera, people, secret and open)
+	_dice_panel.show_rolling(wanted, dice.is_secret)
+	_refresh()
 
 
 func undo() -> void:
@@ -571,7 +575,7 @@ func _process(delta: float) -> void:
 	for creature in creatures:
 		if creature.visible:
 			fighters.append(creature)
-	_cutaway.open_up(combat.roof, combat.area(), -camera.global_basis.z, camera.focus(), fighters)
+	_cutaway.open_up(combat.roof, combat.room, -camera.global_basis.z, camera.focus(), fighters)
 
 
 func _physics_process(_delta: float) -> void:
@@ -773,6 +777,8 @@ func _key_pressed(event: InputEventKey) -> bool:
 		_do(&"view")
 	elif event.is_action(&"dm_turn"):
 		_do(&"turn")
+	elif event.is_action(&"dm_strike"):
+		_do(&"strike")
 	elif event.is_action(&"dm_hide"):
 		_do(&"hide")
 	elif event.is_action(&"dm_remove"):
@@ -799,6 +805,9 @@ func _do(what: StringName) -> void:
 			_refresh()
 		&"undo":
 			undo()
+		&"strike":
+			for one: Creature in picked:
+				one.strike()
 		&"turn", &"hide":
 			if chosen == null:
 				return
@@ -832,7 +841,7 @@ func _do(what: StringName) -> void:
 func _spot_for_held() -> Vector3:
 	var place := point_under(_mouse)
 	if not combat.active:
-		return place
+		return place if place == Vector3.INF else combat.room_near(place, _held, combat.places_of_others([]))
 	var base := combat.squares_at(place, _held)
 	return Vector3.INF if base == CombatGrid.NOWHERE else combat.grid.place_of(base, _held.squares)
 
@@ -1028,6 +1037,8 @@ func _refresh() -> void:
 	_tags.visible = open
 	_panel.show_chosen(picked, "" if combat.active else encounter, not _copied.is_empty(), combat.active)
 	_dice_panel.visible = watching
+	_dice_panel.show_for(open)
+	dice.visible = open or not dice.is_secret
 	_panel.show_view(("Fly freely" if camera.tactical else "Tactics view") if combat.active else ("Fly freely" if camera.top_down else "Look down"))
 	if _map != null:
 		var roof := _map.get_node_or_null("Ceiling") as Node3D

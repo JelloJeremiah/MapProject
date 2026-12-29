@@ -4,9 +4,10 @@ extends Node3D
 ## art/models/dice/build.py. Every die starts out turned at random, so each number is as likely as any other.
 
 ## Everybody has come to rest. Each roll is how many sides the die has (x) and the number it shows (y).
+## A D100 is two dice: one with tens (00 to 90) and a D10, which are added up. So 00 and 10 is 10, and 90 and 10 is 100.
 signal rolled(rolls: Array[Vector2i])
 
-const KINDS: Array[int] = [2, 4, 6, 8, 10, 12, 20]
+const KINDS: Array[int] = [2, 4, 6, 8, 10, 12, 20, 100]
 const MOST: int = 20
 ## How big dice are, as a share of how far away the camera is, and the smallest and largest in metres from the middle to a corner.
 const SIZE: float = 0.022
@@ -24,12 +25,15 @@ const LAYER: int = 1 << 7
 const SQUARELY: float = 0.93
 
 var is_rolling: bool = false
+## Thrown by the DM for nobody else to see or hear.
+var is_secret: bool = false
 
 var _about: Dictionary = {}
 var _meshes: Dictionary[int, Mesh] = {}
 var _dice: Array[RigidBody3D] = []
 var _sides: Dictionary[RigidBody3D, int] = {}
 var _knocks: Dictionary[RigidBody3D, int] = {}
+var _partners: Dictionary[RigidBody3D, RigidBody3D] = {} # For the tens of a D100, the D10 beside it.
 var _spot := Vector3.ZERO # Where they are thrown.
 var _size: float = 0.5
 var _time: float = 0.0
@@ -38,14 +42,17 @@ var _last_sound: float = 0.0
 
 
 ## `wanted` says how many of each kind, such as {20: 1, 6: 2}. They come flying from the side of `camera`.
-func throw(wanted: Dictionary[int, int], spot: Vector3, camera: Camera3D, people: Array[RID]) -> void:
+func throw(wanted: Dictionary[int, int], spot: Vector3, camera: Camera3D, people: Array[RID], secret: bool = false) -> void:
 	clear()
+	is_secret = secret
 	_prepare()
 	var kinds: Array[int] = []
 	for sides in KINDS:
 		for index in wanted.get(sides, 0):
 			if kinds.size() < MOST:
 				kinds.append(sides)
+				if sides == 100:
+					kinds.append(10)
 	if kinds.is_empty():
 		return
 	_size = clampf(camera.global_position.distance_to(spot) * SIZE, SMALLEST, LARGEST)
@@ -63,6 +70,8 @@ func throw(wanted: Dictionary[int, int], spot: Vector3, camera: Camera3D, people
 	var columns := ceili(sqrt(kinds.size()))
 	for index in kinds.size():
 		var die := _make(kinds[index])
+		if index > 0 and kinds[index - 1] == 100:
+			_partners[_dice[index - 1]] = die
 		var column := index % columns - (columns - 1) * 0.5
 		var layer := index / columns
 		die.position = from + (side * column + Vector3.UP * layer * 0.9 - ahead * layer * 0.3) * _size * 2.1
@@ -79,6 +88,8 @@ func throw(wanted: Dictionary[int, int], spot: Vector3, camera: Camera3D, people
 ## Takes all dice away at once.
 func clear() -> void:
 	is_rolling = false
+	is_secret = false
+	_partners.clear()
 	for die in _dice:
 		if is_instance_valid(die):
 			die.queue_free()
@@ -129,7 +140,10 @@ func _finish() -> void:
 	var rolls: Array[Vector2i] = []
 	for die in _dice:
 		die.freeze = true # Nobody walking by changes the result.
-		rolls.append(Vector2i(_sides[die], number_on(die)))
+		if _partners.has(die):
+			rolls.append(Vector2i(100, number_on(die) + number_on(_partners[die])))
+		elif not die in _partners.values():
+			rolls.append(Vector2i(_sides[die], number_on(die)))
 		var leaving := die.create_tween()
 		leaving.tween_interval(STAY)
 		leaving.tween_property(die.get_child(0), "scale", Vector3.ONE * 0.001, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
@@ -196,7 +210,7 @@ func _make(sides: int) -> RigidBody3D:
 
 func _knock_sound(die: RigidBody3D) -> void:
 	var speed := die.linear_velocity.length()
-	if speed < 0.6 or _time - _last_sound < 0.04 and _time >= _last_sound:
+	if is_secret or speed < 0.6 or _time - _last_sound < 0.04 and _time >= _last_sound:
 		return
 	_last_sound = _time
 	SoundKit.play("steps/tile_walk", die.global_position, lerpf(-14.0, 0.0, clampf(speed / 9.0, 0.0, 1.0)), 1.7, 1.5, 6.0)

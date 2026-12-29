@@ -23,7 +23,13 @@ var title: String = ""
 var grid := CombatGrid.new()
 ## For fights under a roof: how high things are left standing in front and at the back, and how far around. Nothing (zero) under open sky.
 var roof := Vector3.ZERO
+## The middle of what is cut open (x and z), and in y how far it reaches from there.
+var room := Vector3.ZERO
 
+var _map: GameMap
+var _roof_goal := Vector3.ZERO
+var _until_roof: int = 0
+var _roof_closed: float = 0.0 # How high the cut must rise before a roof is whole again.
 var _creatures: Array[Creature] = []
 var _party: Array[Player] = []
 var _ways: Dictionary[Player, Array] = {} # Places still to pass.
@@ -95,7 +101,9 @@ func begin(encounter: String, map: GameMap, creatures: Array[Creature], party: A
 		_add_ring(player)
 	active = true
 	title = encounter
-	roof = _find_roof(map, spots)
+	_map = map
+	_find_roof(spots)
+	roof = _roof_goal
 	grid.appear()
 	return ""
 
@@ -104,6 +112,7 @@ func finish(at_once: bool = false) -> void:
 	active = false
 	title = ""
 	roof = Vector3.ZERO
+	_roof_goal = Vector3.ZERO
 	_ways.clear()
 	for ring in _rings:
 		if is_instance_valid(ring):
@@ -122,11 +131,11 @@ static func width_of(who: Node3D) -> int:
 
 
 ## The squares somebody would stand on at a place, or CombatGrid.NOWHERE if they cannot.
-func squares_at(place: Vector3, who: Node3D) -> Vector2i:
+func squares_at(place: Vector3, who: Node3D, besides: Array[Creature] = []) -> Vector2i:
 	if place == Vector3.INF:
 		return CombatGrid.NOWHERE
 	var base := CombatGrid.base_at(place, width_of(who))
-	return base if grid.fits(base, width_of(who), taken_by_others(who)) else CombatGrid.NOWHERE
+	return base if grid.fits(base, width_of(who), taken_by_others(who, besides)) else CombatGrid.NOWHERE
 
 
 ## Where somebody can go in one move. See CombatGrid.within.
@@ -136,8 +145,8 @@ func moves_of(who: Node3D) -> Dictionary[Vector2i, Vector3i]:
 
 
 ## Sends somebody walking, square by square. False if there is no way there, or it is more than one move away.
-## `far` lets the DM break that rule.
-func send(who: Node3D, place: Vector3, far: bool = false) -> bool:
+## `far` lets the DM break that rule. Those in `besides` are on the move as well, so they are not in the way.
+func send(who: Node3D, place: Vector3, far: bool = false, besides: Array[Creature] = []) -> bool:
 	if not far:
 		var goal := squares_at(place, who)
 		var found := moves_of(who)
@@ -149,12 +158,12 @@ func send(who: Node3D, place: Vector3, far: bool = false) -> bool:
 		else:
 			_walk(who as Player, steps)
 		return true
-	var to := squares_at(place, who)
+	var to := squares_at(place, who, besides)
 	if to == CombatGrid.NOWHERE:
 		return false
 	var wide := width_of(who)
 	var from := CombatGrid.base_at(who.global_position, wide)
-	var way := grid.way_between(from, to, wide, taken_by_others(who))
+	var way := grid.way_between(from, to, wide, taken_by_others(who, besides))
 	if way.is_empty():
 		if from != to:
 			return false
@@ -238,14 +247,53 @@ func place_near(place: Vector3, who: Node3D) -> Vector3:
 	return place if base == CombatGrid.NOWHERE else grid.place_of(base, width_of(who))
 
 
-func taken_by_others(who: Node3D) -> Dictionary[Vector2i, bool]:
+## Squares somebody stands on, is on the way to, or is just passing. Nobody shares one.
+## Players are not told where a hidden creature stands. Those who wait for another fight are not there yet.
+func taken_by_others(who: Node3D, besides: Array[Creature] = []) -> Dictionary[Vector2i, bool]:
 	var taken: Dictionary[Vector2i, bool] = {}
 	for one: Node3D in _creatures + _party:
-		if one == who or (one is Creature and (one as Creature).is_hidden()):
+		if one == who or one is Creature and ((one as Creature).waiting or (one as Creature).secret and who is Player or one in besides):
 			continue
-		for cell in CombatGrid.squares_of(CombatGrid.base_at(_place_now(one), width_of(one)), width_of(one)):
-			taken[cell] = true
+		var wide := width_of(one)
+		for place: Vector3 in [_place_now(one), one.global_position]:
+			for cell in CombatGrid.squares_of(CombatGrid.base_at(place, wide), wide):
+				taken[cell] = true
 	return taken
+
+
+## Outside of a fight: the nearest place where somebody does not stand on anybody else.
+func room_near(place: Vector3, who: Creature, others: Dictionary[Node3D, Vector3]) -> Vector3:
+	if _has_room(place, who, others):
+		return place
+	var space := get_world_3d().direct_space_state
+	var people := _people()
+	for ring in range(1, 14):
+		for step in 12:
+			var spot := place + Vector3.RIGHT.rotated(Vector3.UP, (step + ring * 0.5) * TAU / 12.0) * ring * 0.5
+			if not _has_room(spot, who, others):
+				continue
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 1.2, spot + Vector3.DOWN * 1.2, 1, people))
+			var up := Vector3.UP * 1.0
+			if not hit.is_empty() and (hit["normal"] as Vector3).y > 0.6 and space.intersect_ray(PhysicsRayQueryParameters3D.create(place + up, spot + up, 1, people)).is_empty():
+				return hit["position"]
+	return place
+
+
+func _has_room(place: Vector3, who: Creature, others: Dictionary[Node3D, Vector3]) -> bool:
+	for one in others:
+		var apart := (who.squares + width_of(one)) * 0.5 * CombatGrid.SQUARE * 0.85
+		if absf(others[one].y - place.y) < 2.5 and Vector2(others[one].x - place.x, others[one].z - place.z).length() < apart:
+			return false
+	return true
+
+
+## Where everybody stands or is going, without those in `besides`.
+func places_of_others(besides: Array[Creature]) -> Dictionary[Node3D, Vector3]:
+	var found: Dictionary[Node3D, Vector3] = {}
+	for one: Node3D in _creatures + _party:
+		if not (one is Creature and one in besides):
+			found[one] = _place_now(one)
+	return found
 
 
 ## Which way a player should walk right now. `main.gd` passes it on.
@@ -311,38 +359,76 @@ func _people() -> Array[RID]:
 	return found
 
 
-## If anybody has a roof overhead, it is cut away, and so are the walls in front.
-func _find_roof(map: GameMap, spots: Dictionary[Node3D, Vector3]) -> Vector3:
+## The roof opens and closes softly as people walk in and out of buildings.
+func _physics_process(delta: float) -> void:
+	if not active:
+		return
+	_until_roof -= 1
+	if _until_roof <= 0:
+		_until_roof = 20
+		var spots: Dictionary[Node3D, Vector3] = {}
+		for one: Node3D in _party + _creatures:
+			if one is Player or not (one as Creature).is_hidden():
+				spots[one] = one.global_position
+		_find_roof(spots)
+	if _roof_goal.z > 0.0:
+		if roof.z == 0.0:
+			roof = _roof_goal + Vector3(7.0, 7.0, 0.0)
+		roof = Vector3(lerpf(roof.x, _roof_goal.x, 1.0 - exp(-4.0 * delta)), lerpf(roof.y, _roof_goal.y, 1.0 - exp(-4.0 * delta)), _roof_goal.z)
+	elif roof.z > 0.0:
+		roof += Vector3(1.0, 1.0, 0.0) * delta * 14.0
+		if roof.x > _roof_closed:
+			roof = Vector3.ZERO
+
+
+## If anybody has a roof overhead, it is cut away with the walls in front, as far as their rooms reach.
+func _find_roof(spots: Dictionary[Node3D, Vector3]) -> void:
 	var space := get_world_3d().direct_space_state
 	var skipped := _people()
-	var rock := map.get_node_or_null("Ceiling")
+	var rock := _map.get_node_or_null("Ceiling")
 	if rock != null: # A cave's roof is hidden as a whole.
 		for part: CollisionObject3D in rock.find_children("*", "CollisionObject3D", true, false):
 			skipped.append(part.get_rid())
-	if map.terrain.ceiling_at(grid.middle.x, grid.middle.y) != INF: # In a cave the floor rises and falls, so nothing low is cut.
-		var top := -INF
-		for cell in grid.cells:
-			top = maxf(top, grid.cells[cell].y)
-		return Vector3(top + 1.0, top + 30.0, 1000.0) # The rock at the back stays, or sky would show behind it.
+	if _map.terrain.ceiling_at(grid.middle.x, grid.middle.y) != INF: # In a cave the floor rises and falls, so nothing low is cut.
+		var highest_floor := -INF
+		for one in spots:
+			highest_floor = maxf(highest_floor, spots[one].y)
+		for index in range(0, 400, 3): # The floor around the fighters.
+			var spot := Vector2.from_angle(index * 2.4) * sqrt(index) * 0.9 + grid.middle
+			var cell := CombatGrid.cell_at(Vector3(spot.x, 0.0, spot.y))
+			if grid.cells.has(cell):
+				highest_floor = maxf(highest_floor, grid.cells[cell].y)
+		_roof_goal = Vector3(highest_floor + 1.0, highest_floor + 30.0, 1000.0) # The rock at the back stays, or sky would show behind it.
+		room = Vector3(grid.middle.x, grid.reach, grid.middle.y)
+		return
+	var is_under_roof := func(place: Vector3) -> bool:
+		var head := place + Vector3.UP * 1.9
+		return not space.intersect_ray(PhysicsRayQueryParameters3D.create(head, head + Vector3.UP * 40.0, 1, skipped)).is_empty()
+	var inside: Dictionary[Vector2i, bool] = {}
 	var lowest := INF
 	var highest := -INF
-	var roofed := false
+	var box := Rect2()
 	for one in spots:
-		var head := spots[one] + Vector3.UP * 1.9
-		lowest = minf(lowest, spots[one].y)
-		highest = maxf(highest, spots[one].y + maxf(2.6, (one as Creature).tall + 0.2 if one is Creature else 0.0))
-		roofed = roofed or not space.intersect_ray(PhysicsRayQueryParameters3D.create(head, head + Vector3.UP * 40.0, 1, skipped)).is_empty()
-	return Vector3(maxf(lowest + 0.9, highest - 2.4), highest, grid.reach + 3.0) if roofed else Vector3.ZERO
-
-
-## The middle of the squares (x and z), and in y how far they reach from it.
-func area() -> Vector3:
-	var box := Rect2(Vector2.INF, Vector2.ZERO)
-	for cell in grid.cells:
-		var spot := Vector2(grid.cells[cell].x, grid.cells[cell].z)
-		box = Rect2(spot, Vector2.ZERO) if box.position == Vector2.INF else box.expand(spot)
+		if not is_under_roof.call(spots[one]):
+			continue
+		var cell := CombatGrid.cell_at(spots[one])
+		if inside.is_empty():
+			if not grid.cells.has(cell): # Between two squares, such as on a wall's foot.
+				cell = grid.nearest(spots[one], 1, {})
+			for beside in grid.joined(cell, is_under_roof, 700):
+				inside[beside] = true
+				var spot := Vector2(grid.cells[beside].x, grid.cells[beside].z)
+				box = Rect2(spot, Vector2.ZERO) if inside.size() == 1 else box.expand(spot)
+		if inside.has(cell):
+			lowest = minf(lowest, spots[one].y)
+			highest = maxf(highest, spots[one].y + maxf(2.6, (one as Creature).tall + 0.2 if one is Creature else 0.0))
+	if inside.is_empty():
+		_roof_closed = _roof_goal.y + 9.0 if _roof_goal.z > 0.0 else _roof_closed
+		_roof_goal = Vector3.ZERO
+		return
 	var middle := box.get_center()
-	return Vector3(middle.x, box.size.length() * 0.35, middle.y)
+	_roof_goal = Vector3(maxf(lowest + 0.9, highest - 2.4), highest, box.size.length() * 0.5 + 4.0)
+	room = Vector3(middle.x, maxf(box.size.length() * 0.35, 2.0), middle.y)
 
 
 ## The corner from which the fewest fighters and squares are hidden, in degrees. `now` wins when it makes no difference.
@@ -354,8 +440,9 @@ func best_heading(tilt: float, now: float) -> float:
 		if one is Player or not (one as Creature).is_hidden():
 			var place := _place_now(one)
 			spots.append(Vector4(place.x, place.y + 1.2, place.z, 6.0))
-	for index in range(0, grid.cells.size(), 5):
-		var place: Vector3 = grid.cells.values()[index]
+	var squares := grid.cells.values()
+	for index in range(0, mini(squares.size(), 1800), 5): # Those found first are the ones around the fight.
+		var place: Vector3 = squares[index]
 		spots.append(Vector4(place.x, place.y + 0.4, place.z, 1.0))
 	var best := 0.0
 	var least := INF

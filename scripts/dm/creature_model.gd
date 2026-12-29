@@ -20,6 +20,8 @@ extends Node3D
 @export_range(0.1, 12.0, 0.05) var run_pace: float = 3.0
 ## A move shown when it is first put down, such as Roar. Empty shows none.
 @export var entrance: StringName = &""
+## The move shown when the DM presses F, such as Bite. Empty shows none.
+@export var attack: StringName = &""
 @export_group("Look")
 ## Makes the painted colors brighter.
 @export_range(0.3, 4.0, 0.05) var brightness: float = 1.0
@@ -28,6 +30,9 @@ extends Node3D
 ## 1 has one crisp shadow, 0 is soft watercolor.
 @export_range(0.0, 1.0, 0.05) var cel: float = 0.5
 @export_range(0.0, 3.0, 0.1) var line_width: float = 1.0
+## The light of parts whose material is called Glow in Blender. It tints their painted color.
+@export var glow_color: Color = Color.WHITE
+@export_range(0.0, 4.0, 0.05) var glow_energy: float = 0.7
 
 const BLEND: float = 0.35
 const GAITS: Array[StringName] = [&"Stand", &"Walk", &"Run"]
@@ -59,8 +64,13 @@ func _make_body() -> Node3D:
 		&"picture": picture, &"picture_brightness": brightness, &"metal_shine": shine, &"cel": cel, &"shadow_step": 0.04})
 	if line_width > 0.0:
 		look.next_pass = PaintKit.bare_material(PaintKit.INK_OUTLINE, {&"picture": picture, &"line_width": line_width})
+	var glow := look.duplicate() as ShaderMaterial # Painted like the rest, with a light of its own.
+	glow.next_pass = null
+	glow.set_shader_parameter(&"glow_light", Vector3(glow_color.r, glow_color.g, glow_color.b) * glow_energy)
 	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-		part.material_override = look
+		for surface in part.mesh.get_surface_count():
+			var made := part.mesh.surface_get_material(surface)
+			part.set_surface_override_material(surface, glow if made != null and made.resource_name.begins_with("Glow") else look)
 	return body
 
 
@@ -82,6 +92,10 @@ func animate(speed: float, _on_ground: bool, _delta: float) -> void:
 func show_move(move: StringName) -> void:
 	if _moves != null and _moves.has_animation(move):
 		_moves.play(move, 0.2)
+
+
+func strike() -> void:
+	show_move(attack)
 
 
 func enter() -> void:

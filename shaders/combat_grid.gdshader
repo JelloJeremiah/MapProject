@@ -35,8 +35,10 @@ void fragment() {
 	float width = max(0.022, soft * 0.6); // Never thinner than a pixel.
 	float line = 1.0 - smoothstep(width - soft * 0.5, width + soft * 0.5, edge);
 	float shade = (1.0 - smoothstep(width, width + 0.10, edge)) * 0.30; // Lets light lines show on light ground.
-	float front = shown * (reach + 4.0);
-	float here = smoothstep(front, front - 4.0, UV2.x) * (1.0 - 0.6 * smoothstep(reach * 0.7, reach, UV2.x));
+	float front = (reach + 4.0) * shown / max(1.0 - shown, 0.0001); // Reaches the whole map in the end.
+	line *= 1.0 - smoothstep(0.25, 0.7, soft); // Far away the lines would run together.
+	shade *= 1.0 - smoothstep(0.15, 0.4, soft);
+	float here = smoothstep(front, front - 4.0, UV2.x);
 	float wave = smoothstep(4.0, 0.0, abs(front - 2.0 - UV2.x)) * (1.0 - smoothstep(0.85, 1.0, shown)) * 0.35;
 	vec2 off = abs(ground - pointed.xy);
 	float under = pointed.w * step(max(off.x, off.y), pointed.z);

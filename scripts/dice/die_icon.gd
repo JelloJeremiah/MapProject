@@ -57,7 +57,7 @@ func _outline() -> PackedVector2Array:
 			return PackedVector2Array([Vector2(-0.80, -0.80), Vector2(0.80, -0.80), Vector2(0.80, 0.80), Vector2(-0.80, 0.80)])
 		8:
 			return PackedVector2Array([Vector2(0.0, -1.0), Vector2(0.90, 0.0), Vector2(0.0, 1.0), Vector2(-0.90, 0.0)])
-		10:
+		10, 100:
 			return PackedVector2Array([Vector2(0.0, -0.95), Vector2(0.98, -0.12), Vector2(0.98, 0.16), Vector2(0.0, 0.95), Vector2(-0.98, 0.16), Vector2(-0.98, -0.12)])
 		12:
 			return _ring(10, -PI / 2.0, 0.98)
@@ -79,7 +79,7 @@ func _creases() -> Array[PackedVector2Array]:
 		for index in 5:
 			lines.append(PackedVector2Array([inner[index], inner[(index + 1) % 5]]))
 			lines.append(PackedVector2Array([inner[index], outer[index * 2]]))
-	elif sides == 10:
+	elif sides == 10 or sides == 100:
 		for x: float in [-0.56, 0.56]:
 			lines.append(PackedVector2Array([Vector2(0.0, -0.95), Vector2(x, 0.24)]))
 			lines.append(PackedVector2Array([Vector2(x, 0.24), Vector2(0.0, 0.50)]))

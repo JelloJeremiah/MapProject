@@ -45,6 +45,7 @@ varying vec3 shape_seen; // The same, turned toward the viewer on the inside of 
 varying vec3 shade_tint;
 #ifdef METAL
 uniform float metal_shine = 1.0;
+uniform vec3 glow_light = vec3(0.0); // Parts that shine by themselves: how strongly, in their painted color.
 varying float polish; // How shiny this spot is, from the picture.
 #endif
 #ifdef HAIR
@@ -186,6 +187,9 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.0;
 	ALBEDO = max(color, vec3(0.0));
 	EMISSION = max(shine, vec3(0.0));
+#ifdef METAL
+	EMISSION += max(color, vec3(0.0)) * glow_light;
+#endif
 	ROUGHNESS = 0.75; // Tells finish.gdshader to keep the fine lines.
 	SPECULAR = 0.0;
 	edge_wobble = (texture(noise, UV * 4.0).r - 0.5) * 0.16 * (1.0 - cel);

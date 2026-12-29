@@ -16,6 +16,7 @@ const KEYS: Dictionary[StringName, Array] = {
 	&"dm_up": [KEY_E],
 	&"dm_view": [KEY_T],
 	&"dm_turn": [KEY_R],
+	&"dm_strike": [KEY_F],
 	&"dm_hide": [KEY_H],
 	&"dm_remove": [KEY_DELETE],
 }
