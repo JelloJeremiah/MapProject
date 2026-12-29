@@ -22,6 +22,8 @@ const FOLLOW: float = 7.0
 ## How far the blade leans from straight across the fingers toward them. It is built that way (form.py, sword).
 const LEAN: float = 0.22
 const CURLS: Array[float] = [0.95, 1.25, 0.75]
+## Where each part of the thumb points: along the fingers, out of the palm, and toward the blade.
+const THUMB: Array[Vector3] = [Vector3(0.72, 0.62, 0.30), Vector3(0.90, 0.34, 0.10), Vector3(0.80, -0.60, 0.05)]
 
 ## 1 holds the sword, 0 leaves the arm to the animation.
 var firm: float = 1.0
@@ -65,4 +67,12 @@ func _process_modification_with_delta(_delta: float) -> void:
 		for joint in 3:
 			curl += CURLS[joint]
 			var bone := _bones.find_bone("%s_%02d_r" % [finger, joint + 1])
-			_turn(bone, _facing(bone, Basis(ahead, -curl) * _swing(Vector3.RIGHT, Vector3.DOWN, fingers, palm)))
+			_turn(bone, _facing(bone, Basis(ahead, curl) * _swing(Vector3.RIGHT, Vector3.DOWN, fingers, palm)))
+	# The thumb comes round from the other side and lies across the grip, over the fingers.
+	var bent := _swing(Vector3.RIGHT, Vector3.DOWN, fingers, palm)
+	var thumb: Array[int] = [_bones.find_bone("thumb_01_r"), _bones.find_bone("thumb_02_r"), _bones.find_bone("thumb_03_r")]
+	for joint in 3:
+		var was := bent * _rest_way(thumb[mini(joint, 1)], thumb[mini(joint, 1) + 1])
+		var aim := THUMB[joint]
+		var way := (fingers * aim.x + palm * aim.y + ahead * aim.z).normalized()
+		_turn(thumb[joint], _facing(thumb[joint], Basis(Quaternion(was, way)) * bent))
