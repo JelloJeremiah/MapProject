@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays the DM: opens the screen, flies, puts creatures down with real clicks, moves, hides, removes and undoes.
 ## Usage: <godot> --headless --path . --fixed-fps 60 --quit-after 20000 -s res://tests/dm_test.gd   (exit code 0 = pass)
-## Add `-- table`, `-- maps`, `-- combat`, `-- grids`, `-- groups` or `-- dice` to run one part, so they can run side by side.
+## Add `-- table`, `-- maps`, `-- combat`, `-- grids`, `-- groups`, `-- dice` or `-- sheets` to run one part, so they can run side by side.
 ## Without --headless and with `-- pictures`, it saves test_output/small/dm.jpg instead, with `-- pictures combat` combat.jpg,
 ## and with `-- pictures moves` moves.jpg: the blue squares, somebody running, a box around several, and dice.
 
@@ -32,7 +32,9 @@ func _run() -> void:
 	_dm = _main.get_node("DmScreen")
 	var parts := OS.get_cmdline_user_args()
 	if pictures:
-		if parts.has("combat"):
+		if parts.has("sheet"):
+			await _take_sheet_picture()
+		elif parts.has("combat"):
 			await _take_combat_pictures()
 		elif parts.has("moves"):
 			await _take_move_pictures()
@@ -54,6 +56,8 @@ func _run() -> void:
 			await _test_groups()
 		if parts.is_empty() or parts.has("dice"):
 			await _test_dice()
+		if parts.is_empty() or parts.has("sheets"):
+			await _test_sheets()
 		var found := _errors.take()
 		_check("no errors along the way" + ("" if found.is_empty() else ": " + "; ".join(found.slice(0, 5))), found.is_empty())
 	print("RESULT: ", "all passed" if _failures == 0 else "%d failed" % _failures)
@@ -270,7 +274,7 @@ func _test_combat() -> void:
 	await _frames(5)
 	_check("undo puts it back", small.global_position.distance_to(from) < 0.05)
 	var goal := _dm.combat.place_near(monster.global_position + Vector3(-1.5, 0.0, -6.0), monster)
-	_check("it can move %d squares and no farther" % Combat.MOVE, _reaches_six(monster))
+	_check("it can move %d squares and no farther" % Combat.movement_of(monster), _reaches_as_far(monster))
 	var too_far := _dm.combat.place_near(monster.global_position + Vector3(-10.5, 0.0, 0.0), monster)
 	_dm.send(monster, too_far)
 	_check("sending it too far does nothing", not monster.is_walking())
@@ -341,14 +345,104 @@ func _test_combat() -> void:
 	_check("undo brings them back", _dm.encounters == ["Later"] and _dm.creatures.size() == 5)
 
 
-## Nobody gets farther than six steps from side to side, and most places that near can be reached.
-func _reaches_six(who: Creature) -> bool:
+## Nobody gets farther than their sheet says from side to side, and most places that near can be reached.
+func _reaches_as_far(who: Creature) -> bool:
 	var found := _dm.combat.moves_of(who)
 	var here := CombatGrid.base_at(who.global_position, who.squares)
 	for base in found:
-		if found[base].z > Combat.MOVE or absi(base.x - here.x) + absi(base.y - here.y) > found[base].z:
+		if found[base].z > Combat.movement_of(who) or absi(base.x - here.x) + absi(base.y - here.y) > found[base].z:
 			return false
 	return found.size() > 20
+
+
+## Character sheets: the sums, everybody's own movement, who may change what, undo and saving.
+func _test_sheets() -> void:
+	var player := _main.get_node("Player") as Player
+	var plain := CharacterSheet.new()
+	plain.might = 6
+	plain.insight = 10
+	_check("the sums are right for players", plain.most_hp() == 35 and plain.most_mp() == 45 and plain.defense() == 8 and plain.magic_defense() == 10 and plain.initiative() == 0 and plain.movement() == 6)
+	plain.is_npc = true
+	plain.level = 20
+	_check("and for monsters", plain.most_hp() == 70 and plain.initiative() == 9 and plain.attack_bonus() == 2 and plain.attack_damage() == 5)
+	var moves: Array[int] = []
+	for title: String in ["Yuna", "Beatrice", "Jericho", "Ranger"]:
+		_main.call("change_character", title)
+		await _frames(3)
+		moves.append(player.sheet.movement())
+	_check("everybody has a movement of their own %s" % [moves], moves == ([8, 6, 4, 7] as Array[int]))
+
+	var monster := _dm.add("Thornmaw", player.global_position + Vector3(6.0, 0.0, 0.0))
+	await _key(KEY_C)
+	_check("C opens the player's own sheet", _dm.sheet_is_open() and _dm.get("_sheet_who") == player)
+	var sheet := _dm.get("_sheet") as SheetPanel
+	var hp := (sheet.get("_numbers") as Dictionary)[&"hp"] as SpinBox
+	hp.value = 20
+	_check("a player can change it", player.sheet.hp() == 20)
+	_dm.change_sheet(monster, &"level", 9)
+	_check("but not a monster's", monster.sheet.level == 5)
+	_dm.open_sheet(monster)
+	_check("nor look at it", _dm.get("_sheet_who") == player)
+	var notes := sheet.get("_notes") as TextEdit
+	notes.grab_focus()
+	await _frames(2)
+	await _key(KEY_G)
+	_check("letters go to the sheet while writing", not _dm.open and _dm.is_writing())
+	notes.text = "Rogue 2"
+	await _key(KEY_ESCAPE)
+	if _dm.sheet_is_open(): # The first press may only end the writing.
+		await _key(KEY_ESCAPE)
+	_check("Esc closes it and keeps what was written", not _dm.sheet_is_open() and player.sheet.notes == "Rogue 2")
+
+	await _key(KEY_G)
+	await _frames(20)
+	_dm.choose(monster)
+	await _key(KEY_C)
+	_check("the DM opens a monster's", _dm.get("_sheet_who") == monster)
+	_dm.change_sheet(monster, &"dexterity", 12)
+	_check("more Dexterity, more movement", Combat.movement_of(monster) == 10)
+	_dm.change_sheet(monster, &"hp", 10)
+	_dm.undo()
+	_check("undo takes back one change", monster.sheet.hp() == monster.sheet.most_hp() and monster.sheet.dexterity == 12)
+	_dm.copy()
+	_dm.paste(monster.global_position + Vector3(0.0, 0.0, 6.0))
+	_check("a copy has the same numbers, but its own sheet", _dm.chosen != monster and _dm.chosen.sheet.dexterity == 12 and _dm.chosen.sheet != monster.sheet)
+	_check("an open sheet follows the chosen one", _dm.get("_sheet_who") == _dm.chosen)
+	_dm.remove(_dm.chosen)
+	await _frames(3)
+	_check("and closes when they are removed", not _dm.sheet_is_open())
+	_dm.open_sheet(player)
+	_dm.change_sheet(player, &"dexterity", 10)
+	_check("the DM can change a player's", player.sheet.movement() == 9)
+	_dm.open_sheet(monster)
+	await _key(KEY_G)
+	_check("the players never see the DM's sheets", not _dm.sheet_is_open())
+
+	_main.call("change_character", "Yuna")
+	_main.call("change_character", "Ranger")
+	_check("a character keeps their sheet", player.sheet.hp() == player.sheet.most_hp() - 15 + 0 and player.sheet.dexterity == 10)
+	(_dm.get("_sheets") as Dictionary).clear()
+	_dm.call("_load_sheets")
+	_dm.give_sheet(player)
+	_check("also after the game closes", player.sheet.dexterity == 10 and player.sheet.notes == "Rogue 2")
+	await _main.call("change_map", "Moor")
+	await _main.call("change_map", "Valley")
+	await _frames(30)
+	_check("and so do monsters", _dm.creatures.size() == 1 and _dm.creatures[0].sheet.dexterity == 12)
+
+
+func _take_sheet_picture() -> void:
+	var player := _main.get_node("Player") as Player
+	await _key(KEY_G)
+	_dm.choose(_dm.add("Thornmaw", player.global_position + Vector3(5.0, 0.0, 0.0)))
+	_dm.encounters.append("Ambush")
+	_dm.open_encounter("Ambush")
+	_dm.open_sheet(player)
+	_dm.choose(_dm.creatures[0])
+	await _frames(60)
+	var picture := root.get_texture().get_image()
+	picture.resize(1200, 675, Image.INTERPOLATE_LANCZOS)
+	picture.save_jpg("res://test_output/small/sheet.jpg", 0.85)
 
 
 ## Several at once: chosen with a box, moved, hidden, copied, pasted and removed, on the map and in a fight.

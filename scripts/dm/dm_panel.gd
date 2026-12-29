@@ -4,7 +4,7 @@ extends PanelContainer
 
 signal kind_wanted(kind: String)
 signal title_typed(title: String)
-## One of: "hide", "turn", "remove", "copy", "paste", "undo", "view", "join".
+## One of: "hide", "turn", "remove", "copy", "paste", "undo", "view", "join", "sheet", "own_sheet".
 signal asked(what: StringName)
 
 const HEADINGS: Array[String] = ["Monsters", "People", "Stand-ins"]
@@ -66,9 +66,11 @@ func build(kinds: Dictionary[String, int]) -> void:
 	_add_button(acts, "Attack (F)", func() -> void: asked.emit(&"strike"))
 	_add_button(acts, "Remove", func() -> void: asked.emit(&"remove"))
 	_join = _add_button(_chosen, "", func() -> void: asked.emit(&"join"))
+	_add_button(_chosen, "Character sheet (C)", func() -> void: asked.emit(&"sheet"))
 	_add_button(_chosen, "Copy (Ctrl+C)", func() -> void: asked.emit(&"copy"))
 	rows.add_child(HSeparator.new())
 	_paste = _add_button(rows, "Paste at the mouse (Ctrl+V)", func() -> void: asked.emit(&"paste"))
+	_add_button(rows, "The player's character sheet", func() -> void: asked.emit(&"own_sheet"))
 	var always := HBoxContainer.new()
 	rows.add_child(always)
 	_view = _add_button(always, "", func() -> void: asked.emit(&"view"))

@@ -32,6 +32,8 @@ const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
 ## How quickly steps speed up and slow down. Lower is weightier.
 @export_range(1.0, 20.0, 0.5) var step_response: float = 7.0
 
+## The numbers it starts with, for the rules of the game. Without one it gets plain ones.
+@export var sheet: CharacterSheet
 @export_group("Own moves")
 ## A walk only this character has. Empty uses the walk everyone shares.
 @export var own_walk: Animation

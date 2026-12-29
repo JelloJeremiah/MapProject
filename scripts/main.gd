@@ -31,6 +31,7 @@ func _ready() -> void:
 	add_child(_dm)
 	_dm.build($Hud as CanvasLayer, find_characters(), find_monsters(), [_player] as Array[Player])
 	_dm.combat_changed.connect(_show_view)
+	_dm.sheet_changed.connect(_make_room_for_sheet)
 	_enter_map()
 	_camera.follow(_player)
 	_panel.map_chosen.connect(change_map)
@@ -100,7 +101,9 @@ func change_character(title: String) -> void:
 	if title == _character or not _characters.has(title):
 		return
 	_character = title
+	_dm.close_sheet()
 	_player.wear(load(_characters[title]) as PackedScene)
+	_dm.give_sheet(_player)
 
 
 func _enter_map() -> void:
@@ -157,6 +160,12 @@ func _physics_process(delta: float) -> void:
 		_player.wants_run = _dm.combat.is_hurrying(_player)
 		_player.wants_brake = _player.vehicle != null
 		return
+	if _dm.is_writing(): # Those letters are not steps.
+		_player.move_direction = Vector3.ZERO
+		_player.drive_input = Vector2.ZERO
+		_player.wants_run = false
+		_player.wants_brake = _player.vehicle != null
+		return
 	var keys := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	_player.move_direction = _camera.to_world_direction(keys)
 	_player.drive_input = Vector2(keys.x, -keys.y)
@@ -169,14 +178,20 @@ func _physics_process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"toggle_look_panel"):
+	if event.is_action_pressed(&"toggle_look_panel") and not _dm.is_writing():
 		_show_panel(not _panel.visible)
 		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and _dm.is_writing() and not event.is_action(&"release_mouse"):
+		return
 	if event.is_action_pressed(&"toggle_dm_screen"):
 		show_dm_screen(not _dm.open)
+	elif event.is_action_pressed(&"toggle_sheet") and not _changing_map:
+		_dm.toggle_sheet()
+	elif event.is_action_pressed(&"release_mouse") and _dm.sheet_is_open():
+		_dm.close_sheet()
 	elif event.is_action_pressed(&"release_mouse"):
 		_show_panel(false)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -184,7 +199,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		_show_panel(false)
 
 
+## A sheet needs the mouse, and the corner where the Tab menu opens.
+func _make_room_for_sheet() -> void:
+	if _dm.sheet_is_open():
+		_panel.hide()
+		_dm.make_room(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if _dm.sheet_is_open() or _panel.visible or _dm.watching else Input.MOUSE_MODE_CAPTURED
+
+
 func _show_panel(open: bool) -> void:
+	if open or not _dm.watching: # On the DM screen a sheet stays open beside whatever is clicked.
+		_dm.close_sheet()
 	_panel.visible = open
 	_dm.make_room(open)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open or _dm.watching else Input.MOUSE_MODE_CAPTURED

@@ -76,8 +76,11 @@ Update it at the end of every session: tick what is done, note what the owner sa
 - Thornmaw (29 December 2026), the first monster, built in Blender through MCP from a painting Cinnjamin gave as a reference; the design is our own. 81,000 triangles, 134 bones, and the moves Stand, Walk, Roar and Bite. Bite is not used yet: it waits for combat. It has no sounds of its own yet. Speed with many monsters on a map has not been measured.
 - Known limits of the DM screen: walking is a straight line that stops at walls; from above, roofs of buildings hide their rooms (fly in instead); outside of a fight the player's own character cannot be moved with it.
 
+- Character sheets (29 December 2026), for Fabula Ultima with the grid rules of Fabula Tactica: C opens the player's own, and on the DM screen that of whoever is chosen. Level, four dice, HP, MP, bonuses, one weapon and notes. Everybody moves by their own Dexterity. The starting numbers (Yuna 8 squares, Ranger 7, Beatrice and Thornmaw 6, Jericho 4, Spindlejaw 8) are guesses for Cinnjamin to change. Awaiting Cinnjamin's test.
+- Not in the sheets yet: status effects, damage types, martial armor (type its Defense as a bonus), classes and skills other than as notes. With several players, the network must say whose sheet is whose.
+
 ## Start here in a new chat
-0. Cinnjamin's next steps on `Cinn-Dev`, one at a time: (a) turn order, HP, dice and movement range on the combat grid; (b) attacks, starting with the Thornmaw's Bite.
+0. Cinnjamin's next steps on `Cinn-Dev`, one at a time: (a) turns: the sides alternate, each choosing who goes next, with one move and one action each, HP seen in the fight, and the six status effects; (b) attacks from the sheet, with weapon ranges, starting with the Thornmaw's Bite; (c) grid rules: difficult ground, walking through allies, climbing by Might; (d) perhaps a guided character builder.
 The owner decided on 27 December 2026 to build things that serve every map, not only the valley. Do not fine-tune the valley unless something is broken.
 The owner was delighted that a new map takes about 100 lines, and wants other people to bring the project to their own Claude Code and make maps quickly and easily. Keep that guide working.
 1. Ask what the owner thinks of the cave, the sunken grove and the firelight, and fix what they dislike.

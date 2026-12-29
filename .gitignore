@@ -20,3 +20,6 @@ __pycache__/
 art/characters/*/new_head/plain_head.jpg
 # The whole sound pack as downloaded (tools/sound_kit copies out and makes the ones we use)
 /assets/Sounds/
+
+# Rulebooks, for private use only: never upload them
+/rules/

@@ -12,6 +12,7 @@ const KEYS: Dictionary[StringName, Array] = {
 	&"release_mouse": [KEY_ESCAPE],
 	&"toggle_look_panel": [KEY_TAB],
 	&"toggle_dm_screen": [KEY_G],
+	&"toggle_sheet": [KEY_C],
 	&"dm_down": [KEY_Q],
 	&"dm_up": [KEY_E],
 	&"dm_view": [KEY_T],

@@ -6,14 +6,18 @@ extends Node3D
 
 ## Combat started or ended.
 signal combat_changed
+## A character sheet opened or closed.
+signal sheet_changed
 
-const HINT: String = "WASD fly   |   Q E down, up   |   Hold right mouse to look   |   Wheel nearer, farther   |   Shift faster   |   T look down   |   G leave the DM screen\nClick or drag a box to choose   |   Shift+click adds   |   Drag, or right click, to move   |   R turn   |   F attack   |   H hide   |   Delete remove\nCtrl+C copy   |   Ctrl+V paste   |   Ctrl+A all   |   Ctrl+Z undo"
-const FIGHT_HINT: String = "Q E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   T fly freely   |   G the players' view\nClick or drag a box to choose   |   Shift+click adds   |   Drag, or right click, to move   |   R turn   |   F attack   |   H hide   |   Delete remove\nCtrl+C copy   |   Ctrl+V paste   |   Ctrl+A all   |   Ctrl+Z undo   |   Hold Shift to move past the blue squares"
-const COMBAT_HINT: String = "Drag your character onto a blue square, or click one, to go there   |   R turn it\nQ E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   G DM screen"
+const HINT: String = "WASD fly   |   Q E down, up   |   Hold right mouse to look   |   Wheel nearer, farther   |   Shift faster   |   T look down   |   G leave the DM screen\nClick or drag a box to choose   |   Shift+click adds   |   Drag, or right click, to move   |   R turn   |   F attack   |   C character sheet   |   H hide   |   Delete remove\nCtrl+C copy   |   Ctrl+V paste   |   Ctrl+A all   |   Ctrl+Z undo"
+const FIGHT_HINT: String = "Q E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   T fly freely   |   G the players' view\nClick or drag a box to choose   |   Shift+click adds   |   Drag, or right click, to move   |   R turn   |   F attack   |   C character sheet   |   H hide   |   Delete remove\nCtrl+C copy   |   Ctrl+V paste   |   Ctrl+A all   |   Ctrl+Z undo   |   Hold Shift to move past the blue squares"
+const COMBAT_HINT: String = "Drag your character onto a blue square, or click one, to go there   |   R turn it   |   C character sheet\nQ E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   G DM screen"
 ## Mouse movement below this many pixels is still a click.
 const CLICK: float = 6.0
 const MOST_UNDO: int = 100
 const TURN_STEP: float = PI / 4.0
+## Changes to the same number within this many milliseconds are undone together.
+const SAME_CHANGE: int = 2000
 
 ## Where each map's creatures are kept. Tests point it somewhere else.
 var folder: String = "user://creatures"
@@ -47,6 +51,10 @@ var _makes_room: bool = false
 var _cutaway := CutAway.new()
 var _tags := NameTags.new()
 var _dice_panel := DicePanel.new()
+var _sheet := SheetPanel.new()
+var _sheet_who: Node3D # Whose sheet is open.
+var _sheets: Dictionary[String, Dictionary] = {} # What is kept of every character a player has played.
+var _last_change: Array = [] # Whose number was changed last, which one, and when.
 var _people: Dictionary[String, String] = {}
 var _monsters: Dictionary[String, String] = {}
 var _stand_ins: Dictionary[String, Vector2] = {"Small": Vector2(1, 1.1), "Medium": Vector2(1, 1.7), "Large": Vector2(2, 2.8), "Huge": Vector2(3, 4.4)}
@@ -104,16 +112,25 @@ func build(hud: CanvasLayer, people: Dictionary[String, String], monsters: Dicti
 	_fights.asked.connect(_do_encounter)
 	_fights.hide()
 	_tags.hide()
+	hud.add_child(_sheet)
+	_sheet.build()
+	_sheet.hide()
+	_sheet.closed.connect(close_sheet)
+	_sheet.changed.connect(func(field: StringName, value: Variant) -> void: change_sheet(_sheet_who, field, value))
 	hud.add_child(_dice_panel)
 	_dice_panel.build()
 	_dice_panel.hide()
 	_dice_panel.wanted.connect(roll)
 	dice.rolled.connect(_dice_panel.show_result)
+	_load_sheets()
+	for player in _party:
+		give_sheet(player)
 
 
 # --- Opening and closing ---
 
 func enter(view: Transform3D) -> void:
+	close_sheet()
 	open = true
 	if combat.active: # The view is here already.
 		_refresh()
@@ -124,6 +141,7 @@ func enter(view: Transform3D) -> void:
 
 
 func leave() -> void:
+	close_sheet() # The players must not see a monster's.
 	drop_held()
 	_stop_looking()
 	_stop_typing()
@@ -147,6 +165,7 @@ func enter_map(map: GameMap) -> void:
 
 ## Call before a map goes away.
 func leave_map() -> void:
+	close_sheet()
 	drop_held()
 	_stop_typing()
 	choose(null)
@@ -212,6 +231,7 @@ func choose(creature: Creature) -> void:
 func choose_player(player: Player) -> void:
 	choose(null)
 	piece = player
+	_follow_sheet(player)
 	_refresh()
 
 
@@ -229,6 +249,8 @@ func choose_all(these: Array[Creature]) -> void:
 	picked = these.duplicate()
 	chosen = null if picked.is_empty() else picked[-1]
 	_tags.picked = picked
+	if chosen != null:
+		_follow_sheet(chosen)
 	if chosen != null and chosen.encounter != "" and not combat.active:
 		encounter = chosen.encounter
 	_refresh()
@@ -389,6 +411,7 @@ func paste(place: Vector3 = Vector3.INF) -> void:
 	var made: Array[Creature] = []
 	for saved in _copied:
 		var one := _make(saved["kind"])
+		one.sheet.apply(saved["sheet"])
 		one.title = _free_title(saved["title"])
 		one.secret = saved["secret"]
 		one.encounter = combat.title if combat.active else encounter
@@ -400,6 +423,95 @@ func paste(place: Vector3 = Vector3.INF) -> void:
 		made.append(one)
 	choose_all(made)
 	_changed()
+
+
+# --- Character sheets ---
+
+## Opens somebody's sheet. Players only ever get their own.
+func open_sheet(who: Node3D) -> void:
+	if who == null or (not open and who != _own_piece()):
+		return
+	_sheet.stop_typing()
+	_sheet_who = who
+	_refresh()
+	sheet_changed.emit()
+
+
+func close_sheet() -> void:
+	if not sheet_is_open():
+		return
+	_sheet.stop_typing()
+	_sheet.hide()
+	_sheet_who = null
+	sheet_changed.emit()
+
+
+func sheet_is_open() -> bool:
+	return _sheet.visible
+
+
+## The keys belong to the sheet while somebody writes on it.
+func is_writing() -> bool:
+	return _sheet.is_typing()
+
+
+## Opens the sheet of whoever is chosen, or else the player's own. Again closes it.
+func toggle_sheet() -> void:
+	if sheet_is_open():
+		close_sheet()
+	else:
+		open_sheet(chosen if open and chosen != null else _own_piece())
+
+
+## An open sheet always shows the one chosen last.
+func _follow_sheet(who: Node3D) -> void:
+	if open and sheet_is_open() and who != _sheet_who:
+		open_sheet(who)
+
+
+static func sheet_of(who: Node3D) -> CharacterSheet:
+	return (who as Creature).sheet if who is Creature else (who as Player).sheet
+
+
+## Changes one thing on a sheet. "hp" and "mp" stand for what is left of them.
+func change_sheet(who: Node3D, field: StringName, value: Variant) -> void:
+	if who == null or (not open and who != _own_piece()):
+		return
+	var sheet := sheet_of(who)
+	if field == &"hp":
+		field = &"hp_lost"
+		value = sheet.most_hp() - int(value)
+	elif field == &"mp":
+		field = &"mp_lost"
+		value = sheet.most_mp() - int(value)
+	if sheet.get(field) == value:
+		return
+	var same: bool = _last_change.size() == 3 and _last_change[0] == who.get_instance_id() and _last_change[1] == field and Time.get_ticks_msec() - int(_last_change[2]) < SAME_CHANGE
+	if not same and who != _held:
+		_remember()
+	_last_change = [who.get_instance_id(), field, Time.get_ticks_msec()]
+	sheet.apply({String(field): value})
+	_until_reach = 0
+	_changed()
+
+
+## Gives a player the sheet of the character they play: the one kept from before, or a new one.
+func give_sheet(player: Player) -> void:
+	var title := character_of(player)
+	player.sheet = CharacterSheet.starting(player.model().sheet, false)
+	if _sheets.has(title):
+		player.sheet.apply(_sheets[title])
+	_until_reach = 0
+	_refresh()
+
+
+static func character_of(player: Player) -> String:
+	return player.model().scene_file_path.get_file().get_basename().capitalize()
+
+
+func _keep_sheets() -> void:
+	for player in _party:
+		_sheets[character_of(player)] = player.sheet.state()
 
 
 # --- Dice ---
@@ -419,6 +531,8 @@ func undo() -> void:
 		return
 	if _undo.is_empty():
 		return
+	_last_change.clear()
+	_sheet.stop_typing()
 	_restore(_undo.pop_back())
 	_changed()
 
@@ -577,6 +691,7 @@ func make_room(wanted: bool) -> void:
 
 func _stop_typing() -> void:
 	_panel.stop_typing()
+	_sheet.stop_typing()
 	_fights.stop_typing()
 
 
@@ -586,7 +701,7 @@ func _process(delta: float) -> void:
 	if not watching or _map == null:
 		return
 	var wish := Vector3.ZERO
-	if not _panel.is_typing() and not _fights.is_typing() and not Input.is_key_pressed(KEY_CTRL):
+	if not _panel.is_typing() and not _fights.is_typing() and not _sheet.is_typing() and not Input.is_key_pressed(KEY_CTRL):
 		var keys := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 		wish = Vector3(keys.x, Input.get_axis(&"dm_down", &"dm_up"), keys.y)
 	camera.fly(wish, Input.is_action_pressed(&"run"), delta)
@@ -798,6 +913,11 @@ func _right_clicked() -> void:
 
 
 func _key_pressed(event: InputEventKey) -> bool:
+	if event.is_action(&"release_mouse") and sheet_is_open() and _held == null and not _dragging:
+		close_sheet()
+		return true
+	if _sheet.is_typing(): # Whatever the sheet has no use for does nothing here either.
+		return false
 	if camera.tactical and (event.is_action(&"dm_down") or event.is_action(&"dm_up")):
 		camera.turn_quarter(-1 if event.is_action(&"dm_down") else 1)
 		return true
@@ -845,6 +965,13 @@ func _key_pressed(event: InputEventKey) -> bool:
 
 func _do(what: StringName) -> void:
 	match what:
+		&"sheet":
+			toggle_sheet()
+		&"own_sheet":
+			if sheet_is_open() and _sheet_who is Player:
+				close_sheet()
+			else:
+				open_sheet(_party[0])
 		&"view":
 			if not combat.active:
 				look_down(not camera.top_down)
@@ -1025,7 +1152,7 @@ func _table() -> Array:
 
 
 func _snapshot() -> Dictionary:
-	var all := {"creatures": _table(), "encounters": encounters.duplicate()}
+	var all := {"creatures": _table(), "encounters": encounters.duplicate(), "sheets": _party.map(func(player: Player) -> Array: return [character_of(player), player.sheet.state()])}
 	if combat.active: # Outside of a fight players walk about by themselves, and nothing puts them back.
 		var places: Array[Vector3] = []
 		for player in _party:
@@ -1035,6 +1162,7 @@ func _snapshot() -> Dictionary:
 
 
 func _remember(what: Dictionary = {}) -> void:
+	_last_change.clear()
 	_undo.append(_snapshot() if what.is_empty() else what)
 	if _undo.size() > MOST_UNDO:
 		_undo.pop_front()
@@ -1059,6 +1187,8 @@ func _restore(all: Dictionary) -> void:
 			creature.rotation.y = saved["facing"]
 		here.erase(number)
 		creature.title = saved["title"]
+		if saved.get("sheet") is Dictionary: # Older saves have none.
+			creature.sheet.apply(saved["sheet"])
 		creature.facing = saved["facing"]
 		creature.secret = saved["secret"]
 		creature.encounter = saved.get("encounter", "")
@@ -1066,6 +1196,11 @@ func _restore(all: Dictionary) -> void:
 		if not creature.place_now().is_equal_approx(place):
 			creature.put_at(place)
 		creatures.append(creature)
+	for kept: Array in all.get("sheets", []):
+		_sheets[kept[0]] = kept[1]
+		for player in _party:
+			if character_of(player) == kept[0]:
+				player.sheet.apply(kept[1])
 	if all.has("party") and combat.active:
 		for index in _party.size():
 			if combat.goal_of(_party[index]).distance_to(all["party"][index]) > 0.1:
@@ -1110,6 +1245,12 @@ func _refresh() -> void:
 	_tags.piece = piece
 	for player in _party:
 		combat.mark_player(player, player == _own_piece() if not open else player == piece)
+	if _sheet_who != null and (not is_instance_valid(_sheet_who) or _sheet_who.is_queued_for_deletion()):
+		_sheet_who = null
+		_sheet.hide()
+		sheet_changed.emit()
+	if _sheet_who != null:
+		_sheet.show_sheet((_sheet_who as Creature).title if _sheet_who is Creature else character_of(_sheet_who as Player), sheet_of(_sheet_who), open)
 	_dice_panel.visible = watching
 	_dice_panel.show_for(open)
 	dice.visible = open or not dice.is_secret
@@ -1120,14 +1261,38 @@ func _refresh() -> void:
 			roof.visible = not (watching and (camera.top_down or camera.tactical))
 
 
+## Players keep their sheets on every map, so these have a file of their own.
+func _sheet_file() -> String:
+	return folder + "/_players.json"
+
+
+func _load_sheets() -> void:
+	if not remembers or not FileAccess.file_exists(_sheet_file()):
+		return
+	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(_sheet_file()))
+	if read is not Dictionary or (read as Dictionary).get("sheets") is not Dictionary:
+		push_warning("The saved character sheets could not be read.")
+		return
+	for title: String in read["sheets"]:
+		if read["sheets"][title] is Dictionary:
+			_sheets[title] = read["sheets"][title]
+
+
 func _file() -> String:
 	return "%s/%s.json" % [folder, _map.scene_file_path.get_file().get_basename()]
 
 
 func _save() -> void:
+	_keep_sheets()
 	if not remembers or _map == null:
 		return
 	DirAccess.make_dir_recursive_absolute(folder)
+	var people := FileAccess.open(_sheet_file(), FileAccess.WRITE)
+	if people == null:
+		push_warning("The character sheets could not be saved.")
+	else:
+		people.store_string(JSON.stringify({"version": 1, "sheets": _sheets}, "\t"))
+		people.close()
 	var file := FileAccess.open(_file(), FileAccess.WRITE)
 	if file == null:
 		push_warning("The creatures on this map could not be saved.")

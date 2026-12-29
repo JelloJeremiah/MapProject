@@ -48,6 +48,7 @@ var fighting: bool = false:
 var facing: float = 0.0
 var squares: int = 1
 var tall: float = 1.8
+var sheet := CharacterSheet.starting(null, true)
 
 var _model: Node3D
 var _speed: float = 0.0
@@ -68,6 +69,8 @@ var _lifted: bool = false
 ## `look` is a CreatureModel or a CharacterModel.
 func dress(look: Node3D) -> void:
 	_model = look
+	if look is CreatureModel or look is CharacterModel:
+		sheet = CharacterSheet.starting(look.get(&"sheet") as CharacterSheet, true)
 	if look is CreatureModel:
 		squares = (look as CreatureModel).squares
 		tall = (look as CreatureModel).tall
@@ -194,7 +197,7 @@ func enter() -> void:
 ## Everything needed to make it again.
 func state() -> Dictionary:
 	var place := place_now()
-	return {"number": number, "kind": kind, "title": title, "secret": secret, "encounter": encounter, "facing": facing, "place": [place.x, place.y, place.z]}
+	return {"number": number, "kind": kind, "title": title, "secret": secret, "encounter": encounter, "facing": facing, "place": [place.x, place.y, place.z], "sheet": sheet.state()}
 
 
 func _physics_process(delta: float) -> void:

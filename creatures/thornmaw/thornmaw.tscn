@@ -2,8 +2,11 @@
 
 [ext_resource type="Script" path="res://scripts/dm/creature_model.gd" id="1"]
 
+[ext_resource type="Resource" path="res://creatures/thornmaw/sheet.tres" id="sheet"]
+
 [node name="Model" type="Node3D"]
 script = ExtResource("1")
+sheet = ExtResource("sheet")
 size = 0.42
 tall = 1.25
 walking_speed = 0.8

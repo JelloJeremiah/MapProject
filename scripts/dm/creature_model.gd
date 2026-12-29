@@ -22,6 +22,8 @@ extends Node3D
 @export var entrance: StringName = &""
 ## The move shown when the DM presses F, such as Bite. Empty shows none.
 @export var attack: StringName = &""
+## The numbers it starts with, for the rules of the game. Without one it gets plain ones.
+@export var sheet: CharacterSheet
 @export_group("Look")
 ## Makes the painted colors brighter.
 @export_range(0.3, 4.0, 0.05) var brightness: float = 1.0

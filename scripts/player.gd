@@ -39,6 +39,8 @@ var wants_brake: bool = false
 ## What the character is riding, if anything.
 var vehicle: Motorcycle
 var spawn_position: Vector3 = Vector3.ZERO
+## The numbers of the character being played. DmScreen looks after it.
+var sheet := CharacterSheet.new()
 
 var _jump_requested_for: float = 0.0
 var _time_since_ground: float = 0.0

@@ -12,8 +12,6 @@ const SMALLEST: float = 15.0
 const LARGEST: float = 36.0
 ## Seconds without getting nearer before somebody is simply set down where they were going.
 const PATIENCE: float = 1.2
-## How many squares everybody can move, until the rules say otherwise.
-const MOVE: int = 6
 ## Players run at least this many squares, and walk less.
 const RUNS: int = 2
 
@@ -130,6 +128,11 @@ static func width_of(who: Node3D) -> int:
 	return (who as Creature).squares if who is Creature else 1
 
 
+## Squares somebody can go in one move, from their own sheet.
+static func movement_of(who: Node3D) -> int:
+	return (who as Creature).sheet.movement() if who is Creature else (who as Player).sheet.movement()
+
+
 ## The squares somebody would stand on at a place, or CombatGrid.NOWHERE if they cannot.
 func squares_at(place: Vector3, who: Node3D, besides: Array[Creature] = []) -> Vector2i:
 	if place == Vector3.INF:
@@ -141,7 +144,7 @@ func squares_at(place: Vector3, who: Node3D, besides: Array[Creature] = []) -> V
 ## Where somebody can go in one move. See CombatGrid.within.
 func moves_of(who: Node3D) -> Dictionary[Vector2i, Vector3i]:
 	var wide := width_of(who)
-	return grid.within(CombatGrid.base_at(goal_of(who), wide), wide, taken_by_others(who), MOVE)
+	return grid.within(CombatGrid.base_at(goal_of(who), wide), wide, taken_by_others(who), movement_of(who))
 
 
 ## Sends somebody walking, square by square. False if there is no way there, or it is more than one move away.
