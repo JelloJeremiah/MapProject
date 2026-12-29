@@ -6,6 +6,8 @@ SC = lambda: bpy.data.scenes['YunaBattle']
 def material(kind):
     m = bpy.data.materials.get('YB_' + kind) or bpy.data.materials.new('YB_' + kind); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; N.clear(); out = N.new('ShaderNodeOutputMaterial'); info = N.new('ShaderNodeObjectInfo')
     if kind == 'glow': e = N.new('ShaderNodeEmission'); e.inputs['Strength'].default_value = 1.7; L.new(info.outputs['Color'], e.inputs['Color']); L.new(e.outputs[0], out.inputs[0]); return m
+    if kind == 'glass':      # tinted glass nobody can see through: a deep colour under a clear, polished skin
+        b = N.new('ShaderNodeBsdfPrincipled'); L.new(b.outputs[0], out.inputs[0]); L.new(info.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .16; b.inputs['IOR'].default_value = 1.6; b.inputs['Coat Weight'].default_value = 1; b.inputs['Coat Roughness'].default_value = .03; return m
     b = N.new('ShaderNodeBsdfPrincipled'); L.new(b.outputs[0], out.inputs[0]); metal, rough = dict(metal=(.75, .36), paint=(.12, .52), mark=(0, .7), dark=(.6, .45), rubber=(0, .55), leather=(0, .75), steel=(1, .16))[kind]; b.inputs['Metallic'].default_value = metal
     tc = N.new('ShaderNodeTexCoord'); n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 26; n.inputs['Detail'].default_value = 9; n.inputs['Roughness'].default_value = .68; L.new(tc.outputs['Object'], n.inputs['Vector'])
     fine = N.new('ShaderNodeTexNoise'); fine.inputs['Scale'].default_value = 140; fine.inputs['Detail'].default_value = 5; L.new(tc.outputs['Object'], fine.inputs['Vector'])
@@ -29,7 +31,7 @@ def material(kind):
     col = mixc(math_('MULTIPLY', dirt, .45), base, (.42, .42, .45, 1), 'MULTIPLY'); col = mixc(math_('MULTIPLY', worn, .55), col, (.50, .53, .57, 1)); shade = math_('SUBTRACT', 1, ramp(ao.outputs['AO'], .25, .85)); col = mixc(math_('MULTIPLY', shade, .8), col, (.10, .10, .13, 1), 'MULTIPLY'); L.new(col, b.inputs['Base Color'])
     bump = N.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = .05; bump.inputs['Distance'].default_value = .002; L.new(fine.outputs[0], bump.inputs['Height']); L.new(bump.outputs[0], b.inputs['Normal']); return m
 def dress():
-    rig = bpy.data.objects['YunaRig']; mats = {k: material(k) for k in ('paint', 'mark', 'metal', 'dark', 'rubber', 'leather', 'steel', 'glow')}
+    rig = bpy.data.objects['YunaRig']; mats = {k: material(k) for k in ('paint', 'mark', 'metal', 'dark', 'rubber', 'leather', 'steel', 'glow', 'glass')}
     for o, w in PARTS:
         p = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', p); p = p.reshape(-1, 3); W = {o['bone']: np.ones(len(p))} if o['bone'] else {k: np.broadcast_to(v, len(p)) for k, v in w(p).items()}; o.vertex_groups.clear()
         for k, v in W.items():
@@ -103,7 +105,7 @@ def sheet(D):
     turn(0); lunge(); picture(D + '/hero.png', (1.75, -4.1, .72), (-.24, -.02, .76), 66, (2000, 1660), 96)
     ready()
     for n, a in (('front', 8), ('side', -82), ('back', 165)): turn(a); picture(D + f'/{n}.png', (0, -5.2, 1.0), (0, 0, .87), 88, (900, 1300), 64)
-    turn(-40); picture(D + '/face.png', (.05, -2.4, 1.42), (.05, 0, 1.36), 135, (900, 1100), 96)
+    turn(48); picture(D + '/face.png', (.05, -2.4, 1.42), (.05, 0, 1.36), 135, (900, 1100), 96)
     turn(-75); picture(D + '/detail.png', (0, -2.4, 1.42), (0, 0, 1.36), 135, (900, 1100), 96); turn(0); lunge()
 def keep(path):
     """A Blender file of her own, without touching the file that is open."""

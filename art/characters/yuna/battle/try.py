@@ -11,10 +11,12 @@ try:
     dress.picture(S + 'p1.png', (1.0, -1.9, 1.5), (.0, -.06, 1.36), 84, (1000, 1000), 32); dress.lunge(); dress.picture(S + 'p2.png', (2.6, -3.6, .80), (-.10, .02, .66), 70, (1400, 1100), 32)
 except Exception: e = traceback.format_exc()[-1500:]
 result = dict(err=e, t=time.time() - t)
-if not e:
-    dress.ready(); dress.turn(-52); dress.picture(S + 'h1.png', (0, -1.6, 1.50), (0, -.05, 1.46), 120, (1000, 1000), 32); dress.turn(-90); dress.picture(S + 'h2.png', (0, -1.6, 1.46), (0, -.05, 1.46), 120, (1000, 1000), 32); dress.turn(0)
-if not e:
-    dress.turn(-75); dress.picture(S + 's1.png', (0, -2.4, 1.40), (0, 0, 1.30), 120, (1000, 1000), 32); dress.turn(-40); dress.picture(S + 's2.png', (0, -2.4, 1.40), (0, 0, 1.30), 105, (1000, 1000), 32); dress.turn(0)
+if not e:      # the head beside the drawing it is traced from, at rest and seen flat from her right
+    rig = bpy.data.objects['YunaRig']; rig.data.pose_position = 'REST'; F = [o for o in bpy.data.collections['YunaLight'].objects if o.type == 'MESH']
+    for o in F: o.hide_render = True
+    sides.sheet(S + 'd1.jpg', [(a, .34, (0, .015, 1.49), 0) for a in (-90, 0, -40, 180)], (736, 736))
+    for o in F: o.hide_render = False
+    rig.data.pose_position = 'POSE'; dress.ready(); dress.turn(48); dress.picture(S + 'h1.png', (0, -1.6, 1.50), (0, -.03, 1.45), 120, (1000, 1000), 32); dress.turn(-75); dress.picture(S + 'h2.png', (0, -1.6, 1.46), (0, -.03, 1.45), 120, (1000, 1000), 32); dress.turn(0)
 if not e:      # her legs beside those of the base model, both at rest
     rig = bpy.data.objects['YunaRig']; rig.data.pose_position = 'REST'; B, K = bpy.data.collections['YunaBase'], bpy.data.collections['YunaBattle']; F = [o for o in bpy.data.collections['YunaLight'].objects if o.type == 'MESH']
     for o in F: o.hide_render = True
