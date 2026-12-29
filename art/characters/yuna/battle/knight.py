@@ -158,15 +158,18 @@ def arms():
     A = lambda p, n=(1, 0, 0), up=(0, 0, 1): limb_at(U, p, n, up); B = lambda p, n=(1, 0, 0), up=(0, 0, 1): limb_at(F, p, n, up)
     c = Carve('pauldron', 'upperarm_l', A((0, 0, -.010)), [(-.046, .044), (-.054, .010), (-.040, -.034), (.0, -.054), (.040, -.034), (.054, .010), (.046, .044)], [(.058, .60, 0, -.010, 0), (.058, -.60, 0, .012, 0), (.058, 0, -.40, 0, .012), (.058, 0, .30, 0, -.006)], SECOND, depth=-.010, trim=0)
     c = Carve('eave', 'upperarm_l', A((.004, 0, .044), (.42, 0, 1), (1, 0, 0)), [(.040, -.040), (.054, -.004), (.040, .032), (-.044, .032), (-.054, -.004), (-.040, -.040)][::-1], [(.034, .42, 0, -.008, 0), (.034, -.42, 0, .008, 0), (.034, 0, -.30, 0, .010), (.034, 0, .34, 0, -.006)], depth=.006, trim=0); c.groove([(-.034, .004), (.0, .020), (.034, .004)]); c.rivets((-.036, -.018), (.036, -.018))
-    # shoulder tiles: separate thick plates in three rows, each lapping the one below; every column hangs a step higher toward her back
-    for j, (y, turn, lift) in enumerate(((-.043, -24, -.010), (.0, 0, .008), (.043, 24, .026))):
-        a = math.radians(turn); o = np.array((math.cos(a), math.sin(a), 0)); x0 = .064 - .016 * abs(j - 1); lean = .20
-        for k in range(3):
-            n_ = o * math.cos(lean) + np.array((0, 0, math.sin(lean))); v_ = -o * math.sin(lean) + np.array((0, 0, math.cos(lean))); z = .030 + lift - k * .044; p = (x0 + k * .002, y, z); w_ = .0215
-            c = Carve(f'tile{j}{k}', 'upperarm_l', limb_at(U, p, n_, v_), [(-w_, -.026), (w_ - .007, -.026), (w_, -.019), (w_, .024), (w_ - .004, .028), (-w_, .028)], [(.0110, 0, 0, 0, 0), (.0110, 0, .9, 0, -.0225), (.0110, .9, 0, -w_ + .003, 0), (.0110, -.9, 0, w_ - .003, 0)], depth=.004, trim=0)
-            c.groove([(-w_ + .005, .012), (w_ - .005, .012)]); c.groove([(-w_ + .005, -.012), (-.002, -.012), (.003, -.018), (w_ - .008, -.018)], .0009); done(turned([(0, .0027), (.7, .0027), (1, .0018)], c.spot(-w_ + .0075, -.0055, -.001), c.spot(-w_ + .0075, -.0055, .0016), 10), tag('dot', True), 'upperarm_l', CORD, 'mark', None)
-            if k == 1: c.slots(.004, -.006, 2, .006, .011, .0, .0026)
-        q = lambda x, z: U(np.array((0, y, z)) + o * x); beam(q(x0 - .006, .052 + lift), q(x0 - .002, -.076 + lift), .012, .006, 'rail', 'upperarm_l', EDGE, face=way(U, *o[:2]))      # the dark rail that carries a column, along which its tiles can slide
+    # shoulders: three V's stacked down the arm. Each is a front and a back plate that meet at a low point on the outside of the arm and rise away from it; each V laps the next
+    tall, lean, front = .043, .24, math.radians(-14)      # front: how far the points are turned toward her front
+    for k in range(3):
+        for g in (-1, 1):
+            rise = 1.20 if g < 0 else .84; a = front + math.radians(g * 20); o = np.array((math.cos(a), math.sin(a), 0)); n_, v_ = o * math.cos(lean) + np.array((0, 0, math.sin(lean))), -o * math.sin(lean) + np.array((0, 0, math.cos(lean))); L = (.074 if g > 0 else .060) * (1 - .06 * k); e = L - tall * rise / (1 + rise * rise)
+            P_ = [(.0012, -tall / 2), (L - .005, (L - .005) * rise - tall / 2), (L, L * rise - tall / 2 + .006), (e, e * rise + tall / 2), (.0012, tall / 2)]; q = lambda x, z: (g * x, x * rise + z)      # along the arm of the V, and across it
+            c = Carve(f'vee{k}' + 'fb'[g > 0], 'upperarm_l', limb_at(U, ((.0705 + k * .0015) * math.cos(front), (.0705 + k * .0015) * math.sin(front), .000 - k * .0445), n_, v_), [(g * x, z) for x, z in P_][::g], [(.0125, 0, 0, 0, 0), (.0125, -g * rise * .9, .9, 0, -tall / 2 + .0045), (.0125, g * rise * .9, -.9, 0, tall / 2 - .0035), (.0125, -g * .8, 0, g * (L - .008), 0)], depth=.004, trim=0)
+            c.groove([q(.006, .009), q(e - .006, .009)]); c.groove([q(.014, -.009), q(L * .52, -.009), q(L * .60, -.003), q(L - .012, -.003)], .0009); c.groove([q(L * .30, .009), q(L * .30, -.009)], .0009)
+            done(turned([(0, .0030), (.7, .0030), (1, .0020)], c.spot(*q(.0085, .0), -.001), c.spot(*q(.0085, .0), .0018), 10), tag('dot', True), 'upperarm_l', CORD, 'mark', None)
+            if k != 1: [c.groove([q(L * .72 + d, .0020), q(L * .72 + d, .0075)], .0026) for d in (0, .006)]
+            c.rivets(q(L * .42, -.0135))
+    q = lambda x, z: U(np.array((x * math.cos(front), x * math.sin(front), z))); beam(q(.058, .022), q(.062, -.116), .016, .012, 'rail', 'upperarm_l', EDGE, face=way(U, math.cos(front), math.sin(front)))      # the dark rail behind the points, along which the V's can slide apart
     for z in (.020, -.040): cable([U(np.array((.030, -.052, z))), U(np.array((.052, -.026, z + .004))), U(np.array((.056, .010, z + .010))), U(np.array((.034, .050, z + .018)))], .0042, tag('hoop', True), 'upperarm_l', SINEW, 'dark', n=16, m=8)
     c = Carve('rerebrace', 'upperarm_l', A((.0, -.004, -.150), (1, -.25, 0)), [(-.020, .030), (-.026, .0), (-.012, -.030), (.012, -.030), (.026, .0), (.020, .030)], [(.038, .6, 0, -.006, 0), (.038, -.6, 0, .006, 0)], SECOND, depth=-.018, trim=0)
     # couter over the elbow, and a vambrace in two layers

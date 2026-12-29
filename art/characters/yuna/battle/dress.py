@@ -103,8 +103,8 @@ def sheet(D):
     turn(0); lunge(); picture(D + '/hero.png', (1.75, -4.1, .72), (-.24, -.02, .76), 66, (2000, 1660), 96)
     ready()
     for n, a in (('front', 8), ('side', -82), ('back', 165)): turn(a); picture(D + f'/{n}.png', (0, -5.2, 1.0), (0, 0, .87), 88, (900, 1300), 64)
-    turn(-40); picture(D + '/face.png', (.02, -2.2, 1.50), (.04, -.10, 1.44), 150, (900, 1100), 96)
-    turn(-88); picture(D + '/detail.png', (0, -2.2, 1.46), (.02, 0, 1.40), 135, (900, 1100), 96); turn(0); lunge()
+    turn(-40); picture(D + '/face.png', (.05, -2.4, 1.42), (.05, 0, 1.36), 135, (900, 1100), 96)
+    turn(-75); picture(D + '/detail.png', (0, -2.4, 1.42), (0, 0, 1.36), 135, (900, 1100), 96); turn(0); lunge()
 def keep(path):
     """A Blender file of her own, without touching the file that is open."""
     bpy.data.libraries.write(path, {SC()}, fake_user=True, compress=True)
