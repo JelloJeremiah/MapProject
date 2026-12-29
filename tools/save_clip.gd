@@ -1,6 +1,7 @@
 extends SceneTree
 ## Turns the moves written by a Blender script (see art/characters/jericho/moves/make_moves.py) into clips for one character.
 ## Usage: <godot> --headless --path . -s res://tools/save_clip.gd -- <moves.json> <character folder name>
+## Add the word creatures for somebody in creatures/ instead.
 ## The file holds, for every clip, bone and frame, how far the bone is turned from rest, and where the hips are.
 ## Jumps go together into jumps.tres.
 ## Loops become walk.tres, stand.tres and run.tres. Habits go together into habits.tres (see scripts/habits.gd).
@@ -10,7 +11,7 @@ var _shaped: Array[Quaternion] = []
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var folder := "res://characters/%s/" % args[1]
+	var folder := "res://%s/%s/" % [args[2] if args.size() > 2 else "characters", args[1]]
 	var body := (load(folder + "body.glb") as PackedScene).instantiate()
 	var skeleton := body.find_children("*", "Skeleton3D")[0] as Skeleton3D
 	_find_shape(skeleton)

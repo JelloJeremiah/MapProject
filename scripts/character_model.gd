@@ -189,6 +189,11 @@ func jump_height(usual: float) -> float:
 	return usual if own_jump_height <= 0.0 else own_jump_height
 
 
+## Whether the last step is over.
+func is_still() -> bool:
+	return _pace < 0.2
+
+
 func habits_now() -> Habits:
 	return _habits
 
