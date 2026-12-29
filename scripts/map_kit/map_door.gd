@@ -18,15 +18,18 @@ func build(size: Vector2, color: Color, starts_open: bool, random: RandomNumberG
 	is_open = starts_open
 	add_child(_hinge)
 	_hinge.rotation.y = SWING if is_open else 0.0
-	var wood := PaintKit.paint(color.lightened(random.randf() * 0.06), PaintKit.Surface.PLANKS, PaintKit.Grain.Y)
-	var bar := PaintKit.paint(color.darkened(0.2), PaintKit.Surface.WOOD, PaintKit.Grain.X)
+	color = color.lightened(random.randf() * 0.06)
+	var wood := SurfaceTool.new()
+	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Timber.prepare(wood)
+	Timber.add_boards(wood, Transform3D(Basis(), Vector3(size.x * 0.5, size.y * 0.5, 0.0)), Vector3(size.x, size.y, 0.06), color, 1, 0)
 	var iron := PaintKit.metal(Color("3a3a40"), 0.35, PaintKit.Grain.X)
-	_part(Vector3(size.x * 0.5, size.y * 0.5, 0.0), Vector3(size.x, size.y, 0.06), wood)
 	for up: float in [0.18, 0.82]:
-		_part(Vector3(size.x * 0.5, size.y * up, -0.045), Vector3(size.x - 0.1, 0.16, 0.035), bar)
+		Timber.add(wood, Transform3D(Basis(), Vector3(size.x * 0.5, size.y * up, -0.045)), Vector3(size.x - 0.1, 0.16, 0.035), color.darkened(0.12), 0)
 		_part(Vector3(size.x * 0.36, size.y * up, 0.04), Vector3(size.x * 0.7, 0.06, 0.02), iron)
 	for face: float in [-1.0, 1.0]:
 		_part(Vector3(size.x - 0.12, size.y * 0.47, face * 0.07), Vector3(0.045, 0.16, 0.045), iron)
+	PaintKit.add_mesh(_hinge, wood.commit(), PaintKit.paint(Color.WHITE, PaintKit.Surface.WOOD))
 	var body := StaticBody3D.new()
 	_hinge.add_child(body)
 	_shape = CollisionShape3D.new()
@@ -89,4 +92,10 @@ func _is_blocked() -> bool:
 
 
 func _part(at: Vector3, size: Vector3, look: Material) -> void:
-	PaintKit.add_mesh(_hinge, Timber.mesh(size), look, Transform3D(Basis(), at))
+	PaintKit.add_mesh(_hinge, _box_mesh(size), look, Transform3D(Basis(), at))
+
+
+func _box_mesh(size: Vector3) -> BoxMesh:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return mesh

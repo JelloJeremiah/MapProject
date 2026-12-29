@@ -70,6 +70,8 @@ func set_light(light: Color, darkness: float) -> void:
 
 func _add(list: Array[Array], place: Transform3D, size: Vector2, room: Room, wear: float, frame: Color, panes: Vector2i, lit: float) -> void:
 	place.basis = place.basis.orthonormalized()
+	if frame == FRAME: # Each house has its own wood. Neighboring windows match.
+		frame = Timber.kind(frame, Timber.number_at((place.origin / 12.0).round() * 0.13))
 	if panes == Vector2i.ZERO:
 		panes = Vector2i.ONE if frame.a == 0.0 else Vector2i((size / 0.55).round())
 	panes = panes.clamp(Vector2i.ONE, Vector2i(7, 7))
@@ -136,5 +138,4 @@ func _box(place: Transform3D, size: Vector3, color: Color) -> void:
 		_frames[cell].begin(Mesh.PRIMITIVE_TRIANGLES)
 		Timber.prepare(_frames[cell])
 	var tool := _frames[cell]
-	tool.set_color(color.srgb_to_linear())
-	Timber.add(tool, place, size)
+	Timber.add(tool, place, size, color)

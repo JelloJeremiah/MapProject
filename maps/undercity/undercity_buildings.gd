@@ -306,6 +306,7 @@ func _build_inn(base: Transform3D) -> void:
 	_scrap.planks(base * Transform3D(Basis(), Vector3(1.4, 0.55, -3.1)), 2.4, 1.1, Color("5c4838"), _random)
 	_scrap.stuff = WOOD
 	_scrap.box(base * Transform3D(Basis(), Vector3(1.4, 1.12, -3.4)), Vector3(2.7, 0.08, 0.8), Color("8a6a48"))
+	_scrap.stuff = ScrapBuilder.DULL
 	for bottle in 9:
 		var at := Vector3(0.35 + bottle * 0.26, 1.16, -3.5 + _random.randf_range(-0.15, 0.15))
 		_scrap.pipe(base * at, base * (at + Vector3.UP * 0.2), 0.045, [Color("5c6f4a"), Color("7a4a34"), Color("8f8a78")][bottle % 3], 7)
@@ -411,7 +412,7 @@ func _rug(place: Transform3D, size: Vector2, color: Color) -> void:
 # --- Shared by all three ---
 
 func _floor(base: Transform3D, wide: float, deep: float, color: Color) -> void:
-	_scrap.stuff = WOOD
+	_scrap.stuff = ScrapBuilder.DULL
 	var steps := Vector2i(roundi(wide / 2.5), roundi(deep / 2.5))
 	var slab := Vector2(wide / steps.x, deep / steps.y)
 	for x in steps.x: # Cracked slabs of poured concrete.

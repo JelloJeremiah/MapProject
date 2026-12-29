@@ -93,11 +93,17 @@ static func add_block(parent: Node3D, size: Vector3, place: Transform3D, look: M
 		corners.append(corner * size * (Vector3.ONE - wear))
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var made_of: Variant = (look as ShaderMaterial).get_shader_parameter(&"surface_kind") if look is ShaderMaterial else null
+	var is_wood: bool = made_of == Surface.WOOD or made_of == Surface.PLANKS
+	if is_wood:
+		Timber.prepare(tool)
+		Timber.add(tool, Transform3D(Basis(), Vector3.ZERO), size, Timber.vary(Color.WHITE, Timber.number_at(place.origin)), -1, corners)
 	tool.set_smooth_group(-1)
-	for face: Array in [[0, 1, 3, 2], [5, 4, 6, 7], [4, 0, 2, 6], [1, 5, 7, 3], [2, 3, 7, 6], [4, 5, 1, 0]]:
+	for face: Array in [] if is_wood else [[0, 1, 3, 2], [5, 4, 6, 7], [4, 0, 2, 6], [1, 5, 7, 3], [2, 3, 7, 6], [4, 5, 1, 0]]:
 		for index: int in [0, 2, 1, 0, 3, 2]:
 			tool.add_vertex(corners[face[index]])
-	tool.generate_normals()
+	if not is_wood:
+		tool.generate_normals()
 	var body := StaticBody3D.new()
 	body.transform = place
 	add_mesh(body, tool.commit(), look)

@@ -66,7 +66,7 @@ void vertex() {
 	pressed = CUSTOM0.xyz;
 #endif
 	timber_place = CUSTOM0.xy;
-	timber_size = surface_kind == 6 ? CUSTOM0.zw : vec2(0.0);
+	timber_size = surface_kind == 6 || surface_kind == 7 ? CUSTOM0.zw : vec2(0.0);
 	own_axes = mat3(1.0);
 	own_middle = vec3(0.0);
 	if (grain_axis >= 0) {
@@ -197,7 +197,7 @@ void fragment() {
 			shares = pow(abs(facing_out), vec3(4.0));
 			shares /= shares.x + shares.y + shares.z;
 		}
-		bool sawn = timber_size.y > 0.0;
+		bool sawn = timber_size.y > 0.0 && surface_kind == 6;
 		vec3 sides = max(shares - 0.06, vec3(0.0));
 		sides /= sides.x + sides.y + sides.z;
 		if (parallax_steps > 0 && crag <= 0.0 && !sawn && distance_to_eye < PARALLAX_REACH) {
@@ -260,6 +260,15 @@ void fragment() {
 			if (grain_axis >= 0) {
 				skin.tilt = own_axes * skin.tilt;
 			}
+		}
+		if (surface_kind == 7 && timber_size.y > 0.0) {
+			// Something planked, such as a crate, has worn corners too.
+			vec3 right;
+			vec3 up_way;
+			picture_ways(dFdx(VERTEX), dFdy(VERTEX), NORMAL, dFdx(timber_place), dFdy(timber_place), right, up_way);
+			Timber timber = timber_at(noise, timber_place, timber_size, right, up_way, 0.0);
+			color *= timber.tint;
+			skin.tilt += (INV_VIEW_MATRIX * vec4(timber.lean, 0.0)).xyz;
 		}
 		if (blends_ground) {
 			if (surface_kind == 3) {

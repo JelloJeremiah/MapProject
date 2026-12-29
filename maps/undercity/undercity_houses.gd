@@ -23,7 +23,7 @@ func build(map: UndercityMap, scrap: ScrapBuilder) -> void:
 ## Pieces of Quaternius' village pack, painted as scrap or old brick.
 func _bring_props() -> void:
 	var folder := "res://assets/quaternius/village/"
-	var brick: Dictionary[String, Array] = {"Rock": [1.0, WOOD], "Brick": [0.85, WOOD]}
+	var brick: Dictionary[String, Array] = {"Rock": [1.0, ScrapBuilder.DULL], "Brick": [0.85, ScrapBuilder.DULL]}
 	var wood: Dictionary[String, Array] = {"Wear": [0.85, WOOD], "Wood": [1.0, WOOD]}
 	var iron: Dictionary[String, Array] = {"Metal": [1.0, METAL]}
 	_scrap.add_look("brick", PaintKit.paint(Color.WHITE, PaintKit.Surface.STONE))
@@ -332,6 +332,7 @@ func _washing(house: ScrapHouse, level: int, from: Vector2, to: Vector2, high: f
 func _seedlings(place: Transform3D) -> void:
 	_scrap.stuff = WOOD
 	_scrap.box(place * Transform3D(Basis(), Vector3.UP * 0.17), Vector3(1.1, 0.34, 0.45), _any(UndercityMap.BOARDS))
+	_scrap.stuff = ScrapBuilder.DULL
 	_scrap.box(place * Transform3D(Basis(), Vector3.UP * 0.33), Vector3(1.0, 0.04, 0.36), Color("3a2c24"))
 	for shoot in 16:
 		var foot := Vector3(_random.randf_range(-0.45, 0.45), 0.34, _random.randf_range(-0.14, 0.14))

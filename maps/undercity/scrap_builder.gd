@@ -8,7 +8,10 @@ const CELL: float = 26.0 # Pieces this close together share a mesh.
 
 const METAL := Vector2(0.9, 0.62) # How metallic, and how rough.
 const WOOD := Vector2(0.0, 0.88)
+const DULL := Vector2(0.0, 0.9) # Brick, concrete, soil, glass: anything plain that is not wood.
 const CLOTH := Vector2(0.0, 0.97)
+
+const WOODEN: Array[String] = ["crate", "board", "old_crate", "wagon", "wood_awning", "shutters"] # Props that are never twice the same brown.
 
 ## What the next pieces are made of.
 var stuff: Vector2 = METAL
@@ -30,9 +33,8 @@ func add_look(title: String, look: Material) -> void:
 func box(place: Transform3D, size: Vector3, color: Color, look: String = "paint") -> void:
 	var tool := _tool_at(place.origin, look)
 	if stuff == WOOD:
-		tool.set_color(color.srgb_to_linear())
 		tool.set_uv(stuff)
-		Timber.add(tool, place, size)
+		Timber.add(tool, place, size, color)
 		return
 	var half := size * 0.5
 	for axis in 3:
@@ -64,6 +66,10 @@ func sheet(place: Transform3D, wide: float, tall: float, color: Color) -> void:
 ## A round pipe, drum or tank between two points.
 func pipe(from: Vector3, to: Vector3, radius: float, color: Color, sides: int = 8, look: String = "paint", top: float = -1.0) -> void:
 	var tool := _tool_at((from + to) * 0.5, look)
+	if stuff == WOOD and look == "paint":
+		tool.set_uv(stuff)
+		Timber.add_pole(tool, from, to, radius, color, sides, top)
+		return
 	var along := (to - from).normalized()
 	var a := along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT).normalized()
 	var b := along.cross(a)
@@ -119,13 +125,14 @@ func cable(from: Vector3, to: Vector3, sag: float, color: Color, thick: float = 
 func planks(place: Transform3D, wide: float, tall: float, color: Color, random: RandomNumberGenerator) -> void:
 	var before := stuff
 	stuff = WOOD
+	color = Timber.kind(color, Timber.number_at(place.origin))
 	var x := -wide * 0.5
 	while x < wide * 0.5 - 0.05:
 		var board := minf(random.randf_range(0.14, 0.27), wide * 0.5 - x)
 		var length := tall * random.randf_range(0.86, 1.05)
 		var turn := Basis(Vector3.BACK, random.randf_range(-0.025, 0.025))
 		box(place * Transform3D(turn, Vector3(x + board * 0.5, (length - tall) * 0.5, random.randf_range(-0.015, 0.02))),
-				Vector3(board - 0.015, length, 0.035), color.darkened(random.randf() * 0.35))
+				Vector3(board - 0.015, length, 0.035), color.darkened(random.randf() * 0.2))
 		x += board
 	stuff = before
 
@@ -199,6 +206,8 @@ func borrow_props(other: ScrapBuilder) -> void:
 
 
 func put(title: String, place: Transform3D, color: Color) -> void:
+	if title in WOODEN:
+		color = Timber.vary(Timber.kind(color, Timber.number_at(place.origin)), Timber.number_at(place.origin * 1.7))
 	var key := "%s %d %d" % [title, floori(place.origin.x / CELL), floori(place.origin.z / CELL)]
 	_copies.get_or_add(key, []).append([place, color.srgb_to_linear()])
 

@@ -19,7 +19,7 @@ func hang_door(place: Transform3D, opening: Vector2, starts_open: bool) -> void:
 	var door := MapDoor.new()
 	door.transform = place
 	add_child(door)
-	door.build(opening, Color("6f5540"), starts_open, _random)
+	door.build(opening, Timber.kind(Color("6f5540"), Timber.number_at(place.origin.round() * 0.13)), starts_open, _random)
 	doors.append(door)
 
 

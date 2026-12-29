@@ -171,14 +171,14 @@ func spot_on(level: int, at: Vector2, turn: float = 0.0) -> Transform3D:
 
 func add_table(level: int, at: Vector2, turn: float = 0.0, long: float = 1.7) -> void:
 	var place := _on_floor(level, at, turn)
-	var wood := floor_color.darkened(0.15)
-	_put(place, Vector3(0.0, 0.76, 0.0), Vector3(long, 0.07, 0.85), wood, PaintKit.Surface.PLANKS, 0)
+	var wood := _wood_like(floor_color, 0.61)
+	_boards(place, Vector3(0.0, 0.76, 0.0), Vector3(long, 0.07, 0.85), wood, 0, 2)
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
-			_put(place, Vector3(x * (long * 0.5 - 0.12), 0.37, z * 0.32), Vector3(0.09, 0.74, 0.09), beam_color, PaintKit.Surface.WOOD, 1)
+			_put(place, Vector3(x * (long * 0.5 - 0.12), 0.37, z * 0.32), Vector3(0.09, 0.74, 0.09), _beams(), PaintKit.Surface.WOOD, 1)
 		_put(place, Vector3(0.0, 0.44, x * 0.72), Vector3(long - 0.2, 0.06, 0.28), wood, PaintKit.Surface.WOOD, 0)
 		for end: float in [-1.0, 1.0]:
-			_put(place, Vector3(end * (long * 0.5 - 0.3), 0.21, x * 0.72), Vector3(0.07, 0.42, 0.24), beam_color, PaintKit.Surface.WOOD, 1)
+			_put(place, Vector3(end * (long * 0.5 - 0.3), 0.21, x * 0.72), Vector3(0.07, 0.42, 0.24), _beams(), PaintKit.Surface.WOOD, 1)
 	_solid(place * Transform3D(Basis(), Vector3(0.0, 0.4, 0.0)), Vector3(long, 0.8, 0.85))
 	for x: float in [-1.0, 1.0]:
 		_solid(place * Transform3D(Basis(), Vector3(0.0, 0.23, x * 0.72)), Vector3(long - 0.2, 0.46, 0.28))
@@ -187,12 +187,12 @@ func add_table(level: int, at: Vector2, turn: float = 0.0, long: float = 1.7) ->
 ## A bed with its head at the back.
 func add_bed(level: int, at: Vector2, turn: float = 0.0, blanket: Color = Color("7a3f3a")) -> void:
 	var place := _on_floor(level, at, turn)
-	_put(place, Vector3(0.0, 0.25, 0.0), Vector3(1.05, 0.22, 2.05), beam_color, PaintKit.Surface.WOOD, 2)
+	_put(place, Vector3(0.0, 0.25, 0.0), Vector3(1.05, 0.22, 2.05), _beams(), PaintKit.Surface.WOOD, 2)
 	_put(place, Vector3(0.0, 0.42, 0.0), Vector3(0.95, 0.16, 1.95), Color("d6cbb4"), PaintKit.Surface.CLOTH, -1)
 	_put(place, Vector3(0.0, 0.47, 0.3), Vector3(1.03, 0.14, 1.4), blanket, PaintKit.Surface.CLOTH, -1)
 	_put(place, Vector3(0.0, 0.55, -0.74), Vector3(0.62, 0.13, 0.36), Color("e6dfcd"), PaintKit.Surface.CLOTH, -1)
 	for end: float in [-1.0, 1.0]:
-		_put(place, Vector3(0.0, 0.5 if end < 0.0 else 0.32, end * 1.04), Vector3(1.12, 1.0 if end < 0.0 else 0.64, 0.07), beam_color, PaintKit.Surface.PLANKS, 0)
+		_boards(place, Vector3(0.0, 0.5 if end < 0.0 else 0.32, end * 1.04), Vector3(1.12, 1.0 if end < 0.0 else 0.64, 0.07), _beams(), 0, 1)
 	_solid(place * Transform3D(Basis(), Vector3(0.0, 0.3, 0.0)), Vector3(1.1, 0.6, 2.15))
 
 
@@ -200,11 +200,11 @@ func add_bed(level: int, at: Vector2, turn: float = 0.0, blanket: Color = Color(
 func add_shelves(level: int, at: Vector2, turn: float = 0.0, wide: float = 1.4) -> void:
 	var place := _on_floor(level, at, turn)
 	for end: float in [-0.5, 0.5]:
-		_put(place, Vector3(end * wide, 0.95, 0.0), Vector3(0.05, 1.9, 0.34), beam_color, PaintKit.Surface.WOOD, 1)
-	_put(place, Vector3(0.0, 0.95, -0.15), Vector3(wide, 1.88, 0.03), beam_color.darkened(0.2), PaintKit.Surface.PLANKS, 1)
+		_put(place, Vector3(end * wide, 0.95, 0.0), Vector3(0.05, 1.9, 0.34), _beams(), PaintKit.Surface.WOOD, 1)
+	_boards(place, Vector3(0.0, 0.95, -0.15), Vector3(wide, 1.88, 0.03), _beams().darkened(0.2), 1, 0)
 	for row in 5:
 		var up := 0.1 + row * 0.44
-		_put(place, Vector3(0.0, up, 0.0), Vector3(wide, 0.04, 0.32), beam_color.lightened(0.08), PaintKit.Surface.WOOD, 0)
+		_put(place, Vector3(0.0, up, 0.0), Vector3(wide, 0.04, 0.32), _beams().lightened(0.08), PaintKit.Surface.WOOD, 0)
 		var x := -wide * 0.5 + 0.08
 		while row < 4 and x < wide * 0.5 - 0.12:
 			var thing := Vector3(_random.randf_range(0.04, 0.09), _random.randf_range(0.2, 0.32), 0.2)
@@ -410,7 +410,7 @@ func _raise_wall(line: Transform3D, length: float, tall: float, thick: float, op
 		if one.hole == Hole.WINDOW:
 			var pane := Vector2(one.wide, one.tall - one.sill)
 			_solid(hole, Vector3(pane.x, pane.y, 0.1)) # Glass stops people.
-			_map.windows.add_clear_window(transform * hole, pane, wear, beam_color)
+			_map.windows.add_clear_window(transform * hole, pane, wear, _beams())
 		else:
 			_frame_doorway(line, one, thick)
 	_panel(line, from, length * 0.5, 0.0, tall, thick, outer)
@@ -433,12 +433,12 @@ func _panel(line: Transform3D, from: float, to: float, low: float, high: float, 
 
 func _frame_doorway(line: Transform3D, one: Opening, thick: float) -> void:
 	for end: float in [-1.0, 1.0]:
-		_put(line, Vector3(one.at + end * (one.wide * 0.5 - 0.03), one.tall * 0.5, 0.0), Vector3(0.12, one.tall, thick + 0.1), beam_color, PaintKit.Surface.WOOD, 1)
-	_put(line, Vector3(one.at, one.tall, 0.0), Vector3(one.wide + 0.24, 0.16, thick + 0.12), beam_color, PaintKit.Surface.WOOD, 0)
+		_put(line, Vector3(one.at + end * (one.wide * 0.5 - 0.03), one.tall * 0.5, 0.0), Vector3(0.12, one.tall, thick + 0.1), _beams(), PaintKit.Surface.WOOD, 1)
+	_put(line, Vector3(one.at, one.tall, 0.0), Vector3(one.wide + 0.24, 0.16, thick + 0.12), _beams(), PaintKit.Surface.WOOD, 0)
 	if one.hole == Hole.DOOR:
 		var leaf := MapDoor.new()
 		leaf.transform = line * Transform3D(Basis(), Vector3(one.at - one.wide * 0.5 + 0.03, 0.02, 0.0))
-		leaf.build(Vector2(one.wide - 0.08, one.tall - 0.1), door_color, one.is_open, _random)
+		leaf.build(Vector2(one.wide - 0.08, one.tall - 0.1), _wood_like(door_color, 0.37), one.is_open, _random)
 		add_child(leaf)
 		doors.append(leaf)
 
@@ -454,12 +454,12 @@ func _dress_wall(line: Transform3D, length: float, tall: float, openings: Array,
 		if style == Style.STONE or (style == Style.TIMBER and level == 0):
 			_put(line, Vector3(one.at, one.tall + 0.17, face), Vector3(one.wide + 0.5, 0.26, 0.1), stone_color.lightened(0.12), PaintKit.Surface.STONE, -1, false)
 		else:
-			_put(line, Vector3(one.at, one.tall + 0.13, face), Vector3(one.wide + 0.4, 0.16, 0.12), beam_color, PaintKit.Surface.WOOD, 0, false)
+			_put(line, Vector3(one.at, one.tall + 0.13, face), Vector3(one.wide + 0.4, 0.16, 0.12), _beams(), PaintKit.Surface.WOOD, 0, false)
 		if style != Style.STONE and style != Style.ADOBE and _random.randf() < 0.75:
 			for end: float in [-1.0, 1.0]:
 				var hinge := one.at + end * (one.wide * 0.75 + 0.1)
 				if _is_free(openings, hinge, one.wide * 0.25, one) and absf(hinge) + one.wide * 0.25 < reach - 0.15:
-					_put(line, Vector3(hinge, (one.sill + one.tall) * 0.5, face + 0.05), Vector3(one.wide * 0.48, one.tall - one.sill, 0.05), door_color, PaintKit.Surface.PLANKS, 1, false)
+					_boards(line, Vector3(hinge, (one.sill + one.tall) * 0.5, face + 0.05), Vector3(one.wide * 0.48, one.tall - one.sill, 0.05), _wood_like(door_color, 0.37), 1, 0, false)
 	if style == Style.STONE or (style == Style.TIMBER and level == 0):
 		var up := 0.2
 		var row := 0
@@ -473,7 +473,7 @@ func _dress_wall(line: Transform3D, length: float, tall: float, openings: Array,
 		var logs := int(length / 1.1)
 		for index in logs:
 			if not is_end:
-				_put(line, Vector3(((index + 0.5) / logs - 0.5) * length, tall - 0.3, face + 0.18), Vector3(0.15, 0.15, 0.4), beam_color, PaintKit.Surface.WOOD, 2, false)
+				_put(line, Vector3(((index + 0.5) / logs - 0.5) * length, tall - 0.3, face + 0.18), Vector3(0.15, 0.15, 0.4), _beams(), PaintKit.Surface.WOOD, 2, false)
 	else:
 		_dress_with_beams(line, length, reach, tall, openings, style == Style.TIMBER)
 
@@ -481,10 +481,10 @@ func _dress_wall(line: Transform3D, length: float, tall: float, openings: Array,
 func _dress_with_beams(line: Transform3D, length: float, reach: float, tall: float, openings: Array, is_frame: bool) -> void:
 	var face := THICK * 0.5 + 0.02
 	for end: float in [-1.0, 1.0]:
-		_put(line, Vector3(end * (reach - 0.08), tall * 0.5, face), Vector3(0.2, tall, 0.1), beam_color, PaintKit.Surface.WOOD, 1, false)
+		_put(line, Vector3(end * (reach - 0.08), tall * 0.5, face), Vector3(0.2, tall, 0.1), _beams(), PaintKit.Surface.WOOD, 1, false)
 	for up: float in [0.09, tall - 0.1]:
 		if up > 0.2 or _is_free(openings, 0.0, reach, null, true):
-			_put(line, Vector3(0.0, up, face), Vector3(reach * 2.0, 0.2, 0.09), beam_color, PaintKit.Surface.WOOD, 0, false)
+			_put(line, Vector3(0.0, up, face), Vector3(reach * 2.0, 0.2, 0.09), _beams(), PaintKit.Surface.WOOD, 0, false)
 	if not is_frame:
 		return
 	var bays := maxi(roundi(length / 1.35), 1)
@@ -492,13 +492,13 @@ func _dress_with_beams(line: Transform3D, length: float, reach: float, tall: flo
 	for index in range(1, bays):
 		var x: float = -length * 0.5 + index * bay
 		if _is_free(openings, x, 0.12):
-			_put(line, Vector3(x, tall * 0.5, face), Vector3(0.15, tall - 0.3, 0.08), beam_color, PaintKit.Surface.WOOD, 1, false)
+			_put(line, Vector3(x, tall * 0.5, face), Vector3(0.15, tall - 0.3, 0.08), _beams(), PaintKit.Surface.WOOD, 1, false)
 	for index in [0, bays - 1]: # A leaning brace in each end bay.
 		var x: float = -length * 0.5 + (index + 0.5) * bay
 		if bays > 1 and _is_free(openings, x, bay * 0.5):
 			var lean := atan2(bay - 0.15, tall - 0.4) * (1.0 if index == 0 else -1.0)
 			_put(line * Transform3D(Basis(), Vector3(x, tall * 0.5, face - 0.01)) * Transform3D(Basis(Vector3.BACK, -lean), Vector3.ZERO), Vector3.ZERO,
-					Vector3(0.13, Vector2(bay - 0.15, tall - 0.4).length(), 0.07), beam_color, PaintKit.Surface.WOOD, 1, false)
+					Vector3(0.13, Vector2(bay - 0.15, tall - 0.4).length(), 0.07), _beams(), PaintKit.Surface.WOOD, 1, false)
 
 
 ## Whether nothing opens within `half` metres of x along a wall.
@@ -521,7 +521,7 @@ func _lay_floor(level: int) -> void:
 	_is_attic = is_top and roof == Roof.GABLE
 	for piece in _cut(whole, holes):
 		var middle := piece.get_center()
-		var top_color := stone_color.darkened(0.05) if is_terrace else floor_color
+		var top_color := stone_color.darkened(0.05) if is_terrace else _wood_like(floor_color, 0.61)
 		_add(Transform3D(Basis(), Vector3(middle.x, up - 0.04, middle.y)), Vector3(piece.size.x, 0.08, piece.size.y), top_color,
 				PaintKit.Surface.STONE if is_terrace else PaintKit.Surface.PLANKS, 0, not is_terrace)
 		_add(Transform3D(Basis(), Vector3(middle.x, up - 0.18, middle.y)), Vector3(piece.size.x, SLAB - 0.08, piece.size.y),
@@ -538,7 +538,7 @@ func _lay_floor(level: int) -> void:
 		beam.size[along] = 0.18
 		for piece in _cut(beam, holes):
 			var middle := piece.get_center()
-			_add(Transform3D(Basis(), Vector3(middle.x, up - SLAB - 0.08, middle.y)), Vector3(piece.size.x, 0.18, piece.size.y), beam_color,
+			_add(Transform3D(Basis(), Vector3(middle.x, up - SLAB - 0.08, middle.y)), Vector3(piece.size.x, 0.18, piece.size.y), _beams(),
 					PaintKit.Surface.WOOD, 2 if along == 0 else 0, true)
 	for stairs in _stairs:
 		if stairs.has("level") and stairs.level == level - 1:
@@ -588,12 +588,12 @@ func _rail(from: Vector3, to: Vector3, solid: bool = true, dry: bool = true) -> 
 		return
 	var turn := Basis(flat.normalized(), Vector3.UP, flat.normalized().cross(Vector3.UP))
 	var tilt := turn * Basis(Vector3.BACK, atan2(to.y - from.y, flat.length()))
-	_add(Transform3D(tilt, (from + to) * 0.5 + Vector3.UP * 0.98), Vector3(length + 0.08, 0.07, 0.1), beam_color, PaintKit.Surface.WOOD, 0, dry, Transform3D(turn))
+	_add(Transform3D(tilt, (from + to) * 0.5 + Vector3.UP * 0.98), Vector3(length + 0.08, 0.07, 0.1), _beams(), PaintKit.Surface.WOOD, 0, dry, Transform3D(turn))
 	var count := maxi(roundi(flat.length() / 0.24), 1)
 	for index in count + 1:
 		var post := index == 0 or index == count or index % 5 == 0
 		var wide := 0.1 if post else 0.04
-		_add(Transform3D(turn, from.lerp(to, index / float(count)) + Vector3.UP * 0.48), Vector3(wide, 0.96, wide), beam_color, PaintKit.Surface.WOOD, 1, dry)
+		_add(Transform3D(turn, from.lerp(to, index / float(count)) + Vector3.UP * 0.48), Vector3(wide, 0.96, wide), _beams(), PaintKit.Surface.WOOD, 1, dry)
 	if solid:
 		_solid(Transform3D(tilt, (from + to) * 0.5 + Vector3.UP * 0.52), Vector3(length, 1.04, 0.08))
 
@@ -629,12 +629,12 @@ func _build_stairs(stairs: Dictionary) -> void:
 		if stone:
 			_put(line, Vector3(0.0, top - 0.17, -(step + 0.5) * tread), Vector3(wide, 0.34, tread + 0.02), stone_color.lightened(_random.randf() * 0.08), PaintKit.Surface.STONE, -1)
 		else:
-			_put(line, Vector3(0.0, top - 0.025, -(step + 0.5) * tread), Vector3(wide, 0.05, tread + 0.05), floor_color.lightened(_random.randf() * 0.08), PaintKit.Surface.WOOD, 0)
+			_put(line, Vector3(0.0, top - 0.025, -(step + 0.5) * tread), Vector3(wide, 0.05, tread + 0.05), _wood_like(floor_color, 0.61).lightened(_random.randf() * 0.08), PaintKit.Surface.WOOD, 0)
 			_put(line, Vector3(0.0, top - 0.11, -(step + 0.06) * tread), Vector3(wide - 0.06, 0.16, 0.025), floor_color.darkened(0.25), PaintKit.Surface.WOOD, 0)
 	var lean := atan2(rise, run)
 	for edge: float in [-1.0, 1.0]:
 		var board := line * Transform3D(Basis(Vector3.RIGHT, lean), Vector3(edge * (wide * 0.5 - 0.01), rise * 0.5 - 0.1, -run * 0.5))
-		_put(board, Vector3.ZERO, Vector3(0.06, 0.3, Vector2(rise, run).length() - 0.2), beam_color, PaintKit.Surface.WOOD, 2)
+		_put(board, Vector3.ZERO, Vector3(0.06, 0.3, Vector2(rise, run).length() - 0.2), _beams(), PaintKit.Surface.WOOD, 2)
 		# A handrail on the open side only.
 		var beside: Vector2 = stairs.foot + stairs.way * run * 0.5 + Vector2(line.basis.x.x, line.basis.x.z) * edge * (wide * 0.5 + 0.35)
 		if absf(beside.x) < room.x and absf(beside.y) < room.y:
@@ -665,9 +665,9 @@ func _build_balcony(balcony: Dictionary) -> void:
 	_solid(line * Transform3D(Basis(), Vector3(0.0, -0.1, deep * 0.5 - 0.05)), Vector3(wide, 0.2, deep + 0.1))
 	for end: float in [-1.0, 1.0]:
 		var x := end * (wide * 0.5 - 0.12)
-		_put(line, Vector3(x, -0.18, deep * 0.5), Vector3(0.16, 0.18, deep), beam_color, PaintKit.Surface.WOOD, 2, false)
+		_put(line, Vector3(x, -0.18, deep * 0.5), Vector3(0.16, 0.18, deep), _beams(), PaintKit.Surface.WOOD, 2, false)
 		var brace := line * Transform3D(Basis(Vector3.RIGHT, -PI * 0.25), Vector3(x, -0.62, deep * 0.32))
-		_put(brace, Vector3.ZERO, Vector3(0.12, 0.12, deep * 0.95), beam_color, PaintKit.Surface.WOOD, 2, false)
+		_put(brace, Vector3.ZERO, Vector3(0.12, 0.12, deep * 0.95), _beams(), PaintKit.Surface.WOOD, 2, false)
 		_rail(line * Vector3(end * (wide * 0.5 - 0.06), 0.0, 0.05), line * Vector3(end * (wide * 0.5 - 0.06), 0.0, deep - 0.06), true, false)
 	_rail(line * Vector3(-wide * 0.5 + 0.06, 0.0, deep - 0.06), line * Vector3(wide * 0.5 - 0.06, 0.0, deep - 0.06), true, false)
 
@@ -700,15 +700,15 @@ func _build_gable() -> void:
 		var turn := frame.basis * Basis(Vector3.UP, 0.0 if half > 0.0 else PI) * Basis(Vector3.RIGHT, lean)
 		var ridge := frame * Vector3(0.0, rise, 0.0)
 		var sheet := Transform3D(turn, ridge)
-		_put(sheet, Vector3(0.0, 0.03, slope * 0.5), Vector3(length + over * 1.6, 0.06, slope), beam_color.lightened(0.05), PaintKit.Surface.PLANKS, 0)
-		_put(frame, Vector3(0.0, 0.09, half * (span * 0.5 - THICK * 0.8)), Vector3(length - 0.1, 0.22, THICK * 0.4), beam_color, PaintKit.Surface.WOOD, 0) # Closes the eaves.
+		_put(sheet, Vector3(0.0, 0.03, slope * 0.5), Vector3(length + over * 1.6, 0.06, slope), _beams().lightened(0.05), PaintKit.Surface.PLANKS, 0)
+		_put(frame, Vector3(0.0, 0.09, half * (span * 0.5 - THICK * 0.8)), Vector3(length - 0.1, 0.22, THICK * 0.4), _beams(), PaintKit.Surface.WOOD, 0) # Closes the eaves.
 		_solid(sheet * Transform3D(Basis(), Vector3(0.0, 0.12, slope * 0.5)), Vector3(length + over * 1.6, 0.24, slope))
 		var rafters := int(length / 1.3)
 		for index in rafters:
-			_put(sheet, Vector3(((index + 0.5) / rafters - 0.5) * (length - THICK * 2.0), -0.05, slope * 0.5 - 0.1), Vector3(0.12, 0.14, slope - 0.5), beam_color, PaintKit.Surface.WOOD, 2)
+			_put(sheet, Vector3(((index + 0.5) / rafters - 0.5) * (length - THICK * 2.0), -0.05, slope * 0.5 - 0.1), Vector3(0.12, 0.14, slope - 0.5), _beams(), PaintKit.Surface.WOOD, 2)
 		_shingle(sheet, length + over * 1.8, slope)
 		for end: float in [-1.0, 1.0]: # Boards along the gable's edge.
-			_put(sheet, Vector3(end * (length * 0.5 + over * 0.82), 0.04, slope * 0.5), Vector3(0.08, 0.24, slope), beam_color, PaintKit.Surface.WOOD, 2, false)
+			_put(sheet, Vector3(end * (length * 0.5 + over * 0.82), 0.04, slope * 0.5), Vector3(0.08, 0.24, slope), _beams(), PaintKit.Surface.WOOD, 2, false)
 	_is_attic = false
 	_put(frame, Vector3(0.0, rise + 0.2, 0.0), Vector3(length + over * 1.9, 0.14, 0.26), roof_color.darkened(0.2), PaintKit.Surface.WOOD, 0, false)
 
@@ -793,8 +793,7 @@ func _put(line: Transform3D, at: Vector3, plan: Vector3, color: Color, surface: 
 func _add(place: Transform3D, plan: Vector3, color: Color, surface: PaintKit.Surface, grain: int = -1, dry: bool = false, line: Transform3D = Transform3D.IDENTITY) -> void:
 	if surface == PaintKit.Surface.WOOD:
 		var beams := _tool(_look(surface, -1, dry))
-		beams.set_color(color.srgb_to_linear())
-		Timber.add(beams, place, plan, grain)
+		Timber.add(beams, place, plan, color, grain)
 		return
 	if grain >= 0: # Which of the building's own directions that is.
 		var along := line.basis[grain].abs()
@@ -814,6 +813,20 @@ func _add(place: Transform3D, plan: Vector3, color: Color, surface: PaintKit.Sur
 			tool.set_normal(place.basis * out)
 			for corner: Vector3 in [out - a - b, out + a + b, out + a - b, out - a - b, out - a + b, out + a + b]:
 				tool.add_vertex(place * (corner * plan * 0.5))
+
+
+## A flat thing made of boards. They run along `grain` and lie side by side along `across`.
+func _boards(line: Transform3D, at: Vector3, plan: Vector3, color: Color, grain: int, across: int, dry: bool = true) -> void:
+	Timber.add_boards(_tool(_look(PaintKit.Surface.WOOD, -1, dry)), line * Transform3D(Basis(), at), plan, color, grain, across)
+
+
+## The kind of wood this house was framed with. Painted beams stay painted.
+func _beams() -> Color:
+	return _wood_like(beam_color, 0.0)
+
+
+func _wood_like(color: Color, other: float) -> Color:
+	return Timber.kind(color, Timber.number_at(Vector3(position.x, 0.0, position.z).round() * 0.13) + other)
 
 
 func _look(surface: PaintKit.Surface, grain: int, dry: bool) -> Material:

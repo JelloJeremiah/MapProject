@@ -105,6 +105,12 @@ void fragment() {
 		grain = map_around(metal_map, deep * 0.5, weights);
 	} else if (UV.y > 0.93) {
 		grain = map_around(cloth_map, place * 1.6, weights);
+	} else if (UV.y < 0.89) {
+		// Wood of any other shape: the same grain, from three sides.
+		vec3 at = place / TIMBER_WIDTH;
+		vec4 look = texture(surfaces, vec3(at.zy, TIMBER)) * weights.x + texture(surfaces, vec3(at.xz, TIMBER)) * weights.y + texture(surfaces, vec3(at.xy, TIMBER)) * weights.z;
+		timber.tint *= (1.0 + (look.b - 0.5) * vec3(1.25, 1.15, 1.0)) * mix(0.68, 1.08, look.a);
+		grain = vec3(0.7 + look.g * 0.25, 0.0, look.r);
 	} else {
 		grain = map_around(wood_map, place * 0.9, weights);
 	}

@@ -1,13 +1,14 @@
 """Tools for modeling Granvale in Blender. Everything is written the way the game sees it: metres, X right, Y up, and a model's
 front toward +Z. A Model gathers faces, and notes for the game: solid blocks, doors, windows, lamps, props and smoke.
 Colors tint the painted materials; "bcbcbc" leaves a material as it is. See textures.py for the materials."""
-import bpy, math, json, os, random
+import bpy, math, json, os, random, zlib
 from mathutils import Vector as V, Matrix as M, noise as N
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import tessellate_polygon
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, "..", "..", "..", "maps", "granvale", "models"); os.makedirs(OUT, exist_ok=True)
 LOOKS = ["plate", "corrugated", "rust", "iron", "planks", "wood", "brick", "plaster", "stone", "concrete", "canvas", "glass"]
 PLAIN = "bcbcbc"; TAU = math.tau
+WOODS = ["d8b68a", "c09c72", "b27a58", "b6b0a4", "96765c", "cc9a60"] # Pine, oak, chestnut, silvered, walnut, larch: as tints.
 WARM, AMBER, TEAL, RED = "ffb45e", "ff8a2e", "4fe8c0", "ff3a24"
 for _o in list(bpy.data.objects): bpy.data.objects.remove(_o)
 models = []
@@ -36,14 +37,20 @@ class Model:
     def prop(s, kind, c, t=M(), color=PLAIN, size=1.): s.note("props", move(*c) @ t @ M.Scale(size, 4), kind=kind, color=color)
     def lamp(s, c, color=WARM, power=1.6, reach=8., flicker=.03): s.note("lamps", move(*c), color=color, power=power, reach=reach, flicker=flicker)
     # --- raw faces ---
+    def _wood(s, look, color, vary=None, n=0):
+        """Each model is built from its own kinds of wood, and no two pieces are quite alike. Uses no random numbers, so nothing else moves."""
+        if look not in ("wood", "planks") or not isinstance(color, str): return color
+        h = lambda t: zlib.crc32(t.encode()) / 2 ** 32
+        k = .78 + .5 * h("%s %d %d" % (s.name, len(s.v), n)) if vary is None or vary > .02 else 1.; c, d = lin(color), lin(WOODS[int(h(s.name + color + look) * 6)]); return c.lerp(d, .7) * k
     def _tone(s, color, vary=None):
         k = 1 + (s.rnd.random() - .5) * 2 * (s.vary if vary is None else vary); w = (s.rnd.random() - .5) * .08; c = lin(color) if isinstance(color, str) else color; return V((c.x * k * (1 + w), c.y * k, c.z * k * (1 - w)))
-    def put(s, pts, faces, uvs, look, color=PLAIN, glow=0., vary=None, tim=None):
+    def put(s, pts, faces, uvs, look, color=PLAIN, glow=0., vary=None, tim=None, tims=None):
         """Shared points make smooth edges where the angle is slight."""
-        b = len(s.v); q = s.m[-1]; s.v += [q @ V(p) for p in pts]; tone = s._tone(color, vary); l = LOOKS.index(look); flip = q.to_3x3().determinant() < 0
-        for f, u in zip(faces, uvs):
-            if flip: f, u = f[::-1], u[::-1]
-            s.f.append([b + i for i in f]); s.uv.append(u); s.tim.append([tim[i] for i in f] if tim else None); s.info.append((l, glow, tone))
+        b = len(s.v); q = s.m[-1]; s.v += [q @ V(p) for p in pts]; tone = s._tone(s._wood(look, color, vary), vary); l = LOOKS.index(look); flip = q.to_3x3().determinant() < 0
+        for f, u, w in zip(faces, uvs, tims or [None] * len(faces)):
+            if w is None and tim: w = [tim[i] for i in f]
+            if flip: f, u, w = f[::-1], u[::-1], w and w[::-1]
+            s.f.append([b + i for i in f]); s.uv.append(u); s.tim.append(w); s.info.append((l, glow, tone))
     def quad(s, a, b, c, d, look, color=PLAIN, uv=None, cell=1.5, glow=0., vary=None):
         """a, b, c, d run counterclockwise as seen from outside; a to b is along the picture."""
         a, b, c, d = map(V, (a, b, c, d)); w, h = (b - a).length, (d - a).length; n, k = max(1, round(w / cell)), max(1, round(h / cell)); u0, v0 = uv or (s.rnd.random() * 9, s.rnd.random() * 9); pts = []; tex = []
@@ -54,7 +61,7 @@ class Model:
     def box(s, c, size, look, color=PLAIN, t=M(), solid=False, bevel=0., along=None, glow=0., vary=None, cell=1.5):
         """`along` is the way wood grain runs; the longest side if left out."""
         if solid: s.solid(c, size, t)
-        x, y, z = (k / 2 for k in size); along = along or "xyz"[max(range(3), key=lambda i: size[i])]; grain = look in ("planks", "wood"); tone = s._tone(color, vary); u0, v0 = s.rnd.random() * 9, s.rnd.random() * 9
+        x, y, z = (k / 2 for k in size); along = along or "xyz"[max(range(3), key=lambda i: size[i])]; grain = look in ("planks", "wood"); tone = s._tone(s._wood(look, color, vary), vary); u0, v0 = s.rnd.random() * 9, s.rnd.random() * 9
         with s.at(move(*c) @ t):
             if bevel:
                 b = min(bevel, x * .9, y * .9, z * .9); h = (x, y, z); pts = []; idx = {}
@@ -89,7 +96,7 @@ class Model:
         """Tells the game how big each side of a beam or single board is (see shaders/timber.gdshaderinc). None for sheets of many boards."""
         if look != "wood" and not (look == "planks" and sorted(size)[1] <= 1.3 and max(size) <= 6): return None
         g = "xyz".index(along); one = g if ax != g else (ax + 1) % 3; two = 3 - ax - one; own = (u0 * 7.31 + ax * .31 + (.13 if q[0][ax] > 0 else 0)) % 1 * .98 + .01
-        return [(p[one], p[two], size[one] * (-.5 if ax == g else .5), math.floor(size[two] * 500) + own) for p in pts]
+        return [(p[one], p[two], size[one] * (-.5 if ax == g else .5), min(math.floor(size[two] * 500), 3999) + own) for p in pts]
     def _flat(s, p, ax, along, grain, u0, v0):
         u, v = {0: (p.z, p.y), 1: (p.x, p.z), 2: (p.x, p.y)}[ax]
         if grain and {0: "zy", 1: "xz", 2: "xy"}[ax][1] == along: u, v = v, u
@@ -100,17 +107,20 @@ class Model:
     def rings(s, circles, look, color=PLAIN, caps=True, upright=True, glow=0., vary=None):
         """Joins circles of points into a skin."""
         n = len(circles[0]); pts = [p for c in circles for p in c]; fs = []; tex = []; r = sum((V(circles[0][i]) - V(circles[0][i - 1])).length for i in range(n)) or sum((V(circles[-1][i]) - V(circles[-1][i - 1])).length for i in range(n)); far = [0.]
-        r = max(.25, round(max(r, .2) * 2) / 4); tone = s._tone(color, vary); u0 = s.rnd.random() * 4
+        round_ = r; r = max(.25, round(max(r, .2) * 2) / 4); tone = s._tone(s._wood(look, color, vary), vary); u0 = s.rnd.random() * 4; pole = look == "wood" and .02 < round_ < 4.4; own = (u0 * 7.31) % 1 * .98 + .01; tims = [] if pole else None
         for a, b in zip(circles, circles[1:]): far.append(far[-1] + (V(a[0]) - V(b[0])).length)
         for j in range(len(circles) - 1):
             for i in range(n):
                 k = (i + 1) % n; fs.append((j * n + i, j * n + k, (j + 1) * n + k, (j + 1) * n + i)); g = ((i / n * r, far[j]), ((i + 1) / n * r, far[j]), ((i + 1) / n * r, far[j + 1]), (i / n * r, far[j + 1])); tex.append([(a + u0, b * .5) if upright else (b * .5 + u0, a) for a, b in g])
-        s.put(pts, fs, tex, look, tone, glow, 0)
+        if pole: # Round wood, with the grain along it (see shaders/timber.gdshaderinc).
+            for j in range(len(circles) - 1):
+                for i in range(n): tims.append([(far[j + e] - far[-1] / 2, ((i + d) / n - .5) * round_, far[-1] / 2, 4000 + math.floor(round_ * 500) + own) for d, e in ((0, 0), (1, 0), (1, 1), (0, 1))])
+        s.put(pts, fs, tex, look, tone, glow, 0, None, tims)
         if caps:
             for c, rev in ((circles[0], True), (circles[-1], False)):
                 mid = sum((V(p) for p in c), V()) / n
                 if (V(c[0]) - mid).length < .004: continue
-                e = (V(c[0]) - mid).normalized(); g = (V(c[n // 4]) - mid).normalized(); f = list(range(n)); f = f[::-1] if rev else f; s.put(c, [f], [[((V(c[i]) - mid).dot(e) * .5, (V(c[i]) - mid).dot(g) * .5) for i in f]], look, tone, glow, 0)
+                e = (V(c[0]) - mid).normalized(); g = (V(c[n // 4]) - mid).normalized(); f = list(range(n)); f = f[::-1] if rev else f; s.put(c, [f], [[((V(c[i]) - mid).dot(e) * .5, (V(c[i]) - mid).dot(g) * .5) for i in f]], look, tone, glow, 0, [((V(p) - mid).dot(e), (V(p) - mid).dot(g), -(V(c[0]) - mid).length, 4000 + math.floor((V(c[0]) - mid).length * 1000) + own) for p in c] if pole else None)
     def lathe(s, a, axis, prof, look, color=PLAIN, sides=16, caps=True, glow=0., vary=None):
         """prof lists (radius, distance along the axis)."""
         q = move(*a) @ aim(axis); up = abs(V(axis).normalized().y) > .6

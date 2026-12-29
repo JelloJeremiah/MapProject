@@ -4,7 +4,8 @@
 // Each side of a beam knows its own size. Four numbers come from Timber.gd (or kit.py for Granvale):
 //   x, y  the place on this side in metres from its middle, x along the grain (on a cut end, just across)
 //   z     half its length along x, negative on a cut end
-//   w     half its width in whole millimetres, plus a fraction that makes every side of every beam different
+//   w     half its width in whole millimetres, plus a fraction that makes every side of every beam different.
+//         4000 more means a round pole: y runs around it, and a cut end is a disc with z and w its radius
 // All zero means this is not such a piece, and nothing here should be asked for.
 
 const float RING_WIDTH = 0.0075; // Metres between year rings.
@@ -24,7 +25,8 @@ float timber_chance(float number, float own) {
 Timber timber_at(sampler2D noise_picture, vec2 at, vec2 sizes, vec3 right, vec3 up_way, float cracks) {
 	Timber made = Timber(vec3(1.0), vec3(0.0), 1.0);
 	float own = fract(sizes.y);
-	vec2 reach = vec2(abs(sizes.x), floor(sizes.y) * 0.001);
+	bool is_round = sizes.y >= 4000.0;
+	vec2 reach = vec2(abs(sizes.x), (floor(sizes.y) - (is_round ? 4000.0 : 0.0)) * 0.001);
 	float pixel = max(max(length(dFdx(at)), length(dFdy(at))), 0.00001);
 
 	// Corners: some places are rubbed rounder than others.
@@ -32,6 +34,9 @@ Timber timber_at(sampler2D noise_picture, vec2 at, vec2 sizes, vec3 right, vec3 
 	float knocked = smoothstep(0.42, 0.72, knocks);
 	float rounding = clamp(min(reach.x, reach.y) * 0.22, 0.003, 0.018) * mix(0.8, 2.0, knocked);
 	vec2 bent = clamp(1.0 - (reach - abs(at)) / rounding, 0.0, 1.0);
+	if (is_round) { // Only the rim of its ends is worn.
+		bent = sizes.x < 0.0 ? abs(at) / reach.x * clamp(1.0 - (reach.x - length(at)) / rounding, 0.0, 1.0) : vec2(bent.x, 0.0);
+	}
 	bent *= 1.0 - smoothstep(0.5, 1.6, pixel / rounding);
 	made.lean = right * sign(at.x) * bent.x + up_way * sign(at.y) * bent.y;
 	float rubbed = smoothstep(0.0, 0.6, max(bent.x, bent.y));
@@ -42,6 +47,9 @@ Timber timber_at(sampler2D noise_picture, vec2 at, vec2 sizes, vec3 right, vec3 
 	if (cracks > 0.0 && sizes.x < 0.0) {
 		// A cut end: rings around the heart of the tree, which may lie outside the piece, and splits running out from it.
 		vec2 heart = vec2((timber_chance(1.0, own) - 0.5) * reach.x, (timber_chance(2.0, own) - 0.5) * 2.2 * max(reach.y, 0.05));
+		if (is_round) {
+			heart *= 0.25;
+		}
 		vec2 from = at - heart;
 		float far = length(from);
 		float wobble = texture(noise_picture, from * 1.3 + own).r - 0.5;

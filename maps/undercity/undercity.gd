@@ -16,7 +16,7 @@ const REACTOR := Vector3(0.0, 0.0, -135.0)
 const RUST: Array[Color] = [
 	Color("7d5140"), Color("6a4a3c"), Color("8a6a50"), Color("5a5250"), Color("596064"),
 	Color("56696a"), Color("8a877c"), Color("85754f"), Color("62504e")]
-const BOARDS: Array[Color] = [Color("7a6248"), Color("6a5640"), Color("8a7a66"), Color("5c4c40")]
+const BOARDS: Array[Color] = [Color("9a7850"), Color("85583c"), Color("a08d72"), Color("705844")]
 const CLOTHS: Array[Color] = [Color("5f6a58"), Color("4f6070"), Color("7d5446"), Color("8c7c5c"), Color("6e6a66")]
 const STEEL := Color("4a4f56")
 const DARK := Color("2b2b30")
@@ -139,9 +139,10 @@ func _model_props() -> void:
 	tool.pipe(Vector3(-0.4, 0.06, 0.0), Vector3(0.35, 0.06, 0.0), 0.06, Color.WHITE, 8)
 	tool.pipe(Vector3(0.35, 0.06, 0.0), Vector3(0.43, 0.06, 0.0), 0.085, Color(0.8, 0.8, 0.8), 8)
 	_scrap.make_prop("stub", tool.take_mesh(), 45.0)
-	tool.stuff = ScrapBuilder.WOOD
+	tool.stuff = ScrapBuilder.DULL
 	tool.box(Transform3D(Basis(), up * 0.045), Vector3(0.23, 0.1, 0.12), Color.WHITE)
 	_scrap.make_prop("brick", tool.take_mesh(), 36.0)
+	tool.stuff = ScrapBuilder.WOOD
 	tool.box(Transform3D(Basis(), up * 0.03), Vector3(1.3, 0.035, 0.16), Color.WHITE)
 	_scrap.make_prop("board", tool.take_mesh(), 45.0)
 	tool.stuff = Vector2(1.0, 0.55)
