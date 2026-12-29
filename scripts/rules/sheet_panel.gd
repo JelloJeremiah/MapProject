@@ -5,7 +5,8 @@ extends PanelContainer
 signal changed(field: StringName, value: Variant)
 signal closed
 
-const WIDTH: float = 500.0
+const WIDTH: float = 540.0
+const PAGES: Array[String] = ["Sheet", "Classes", "Abilities", "Gear"]
 
 var _title: Label
 var _about: Label
@@ -15,6 +16,12 @@ var _weapon: LineEdit
 var _numbers: Dictionary[StringName, SpinBox] = {}
 var _choices: Dictionary[StringName, OptionButton] = {}
 var _most: Dictionary[StringName, Label] = {}
+var _tabs: Array[Button] = []
+var _page: int = 0
+var _first: VBoxContainer # The sheet itself. The other pages are lists.
+var _lists := SheetLists.new()
+var _problems: Label
+var _sheet: CharacterSheet
 var _filling: bool = false # Showing numbers must not count as typing them.
 
 
@@ -42,6 +49,27 @@ func build() -> void:
 	close.pressed.connect(func() -> void: closed.emit())
 	top.add_child(close)
 
+	var tabs := HBoxContainer.new()
+	rows.add_child(tabs)
+	for index in PAGES.size():
+		var tab := Button.new()
+		tab.text = PAGES[index]
+		tab.toggle_mode = true
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.pressed.connect(turn_to.bind(index))
+		tabs.add_child(tab)
+		_tabs.append(tab)
+	_problems = _add_words(rows, "")
+	_problems.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_problems.add_theme_color_override("font_color", SheetLists.WARNING)
+	rows.add_child(_lists)
+	_lists.changed.connect(func(what: StringName, value: Variant) -> void: changed.emit(what, value))
+	_first = VBoxContainer.new()
+	_first.add_theme_constant_override("separation", 8)
+	rows.add_child(_first)
+	rows = _first
+
 	var stats := _add_grid(rows, 4)
 	for field in CharacterSheet.ATTRIBUTES:
 		var box := _add_choice(stats, StringName(field))
@@ -51,7 +79,7 @@ func build() -> void:
 
 	var health := HBoxContainer.new()
 	rows.add_child(health)
-	for field: StringName in [&"hp", &"mp"]:
+	for field: StringName in [&"hp", &"mp", &"ip"]:
 		_add_words(health, String(field).to_upper()).add_theme_font_size_override("font_size", 20)
 		_add_number(health, field, 0, 999)
 		_most[field] = _add_words(health, "")
@@ -60,11 +88,11 @@ func build() -> void:
 	_about.add_theme_color_override("font_color", DicePanel.GOLD)
 
 	rows.add_child(HSeparator.new())
-	_add_words(rows, "Added by class, armor and gear")
+	_add_words(rows, "Added by anything the other pages do not know")
 	var extras := _add_grid(rows, 6)
-	for one: Array in [[&"hp_bonus", "HP"], [&"defense_bonus", "Defense"], [&"move_bonus", "Movement"], [&"mp_bonus", "MP"], [&"magic_defense_bonus", "Magic def."], [&"initiative_bonus", "Initiative"]]:
+	for one: Array in [[&"hp_bonus", "HP"], [&"defense_bonus", "Defense"], [&"move_bonus", "Movement"], [&"mp_bonus", "MP"], [&"magic_defense_bonus", "Magic def."], [&"initiative_bonus", "Initiative"], [&"ip_bonus", "IP"], [&"zenit", "Zenit"]]:
 		_add_words(extras, one[1])
-		_add_number(extras, one[0], -99, 199)
+		_add_number(extras, one[0], 0 if one[0] == &"zenit" else -99, 999999 if one[0] == &"zenit" else 199)
 
 	rows.add_child(HSeparator.new())
 	var weapon := HBoxContainer.new()
@@ -102,16 +130,19 @@ func build() -> void:
 ## `beside` keeps it clear of the list of encounters on the DM screen.
 func show_sheet(title: String, sheet: CharacterSheet, beside: bool) -> void:
 	_filling = true
+	_sheet = sheet
 	offset_left = 356.0 if beside else 24.0
 	offset_top = 108.0
 	_title.text = title
 	_most[&"hp"].text = "of %d" % sheet.most_hp()
 	_most[&"mp"].text = "of %d" % sheet.most_mp()
+	_most[&"ip"].text = "of %d" % sheet.most_ip()
+	_numbers[&"ip"].max_value = sheet.most_ip()
 	_numbers[&"hp"].max_value = sheet.most_hp()
 	_numbers[&"mp"].max_value = sheet.most_mp()
 	for field in _numbers:
 		if not _numbers[field].get_line_edit().has_focus():
-			_numbers[field].value = sheet.hp() if field == &"hp" else (sheet.mp() if field == &"mp" else int(sheet.get(field)))
+			_numbers[field].value = int(sheet.call(field)) if _most.has(field) else int(sheet.get(field))
 	for field in _choices:
 		var box := _choices[field]
 		for index in box.item_count:
@@ -123,10 +154,27 @@ func show_sheet(title: String, sheet: CharacterSheet, beside: bool) -> void:
 		_notes.text = sheet.notes
 	_about.text = "Moves %d squares   |   Defense %d   |   Magic defense %d   |   Initiative %+d%s" % [
 			sheet.movement(), sheet.defense(), sheet.magic_defense(), sheet.initiative(), "\nIn Crisis" if sheet.in_crisis() else "\n"]
-	_attack.text = "Rolls d%d + d%d %+d to hit. Damage is the higher die %+d." % [
-			sheet.get(sheet.accuracy_first), sheet.get(sheet.accuracy_second), sheet.attack_bonus(), sheet.attack_damage()]
+	_attack.text = "Rolls d%d + d%d %+d to hit. Damage is the higher die %+d.\nReaches %d %s%s." % [
+			sheet.get(sheet.accuracy_first), sheet.get(sheet.accuracy_second), sheet.attack_bonus(), sheet.attack_damage(),
+			sheet.reach().x, "square" if sheet.reach().x == 1 else "squares", ", but not within %d" % sheet.reach().y if sheet.reach().y > 0 else ""]
+	var problems := sheet.problems()
+	_problems.text = "\n".join(problems)
+	_problems.visible = not problems.is_empty()
+	turn_to(_page)
 	_filling = false
 	show()
+	reset_size.call_deferred()
+
+
+## 0 is the sheet itself, then as in PAGES.
+func turn_to(page: int) -> void:
+	_page = page
+	for index in _tabs.size():
+		_tabs[index].set_pressed_no_signal(index == page)
+	_first.visible = page == 0
+	_lists.visible = page > 0
+	if page > 0:
+		_lists.show_page((page - 1) as SheetLists.Page, _sheet)
 	reset_size.call_deferred()
 
 

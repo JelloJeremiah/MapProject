@@ -1,0 +1,189 @@
+{
+ "classes": {
+  "Baker": {
+   "free": {
+    "hp": 5,
+    "mp": 0,
+    "ip": 0,
+    "choose": 0
+   },
+   "martial": [
+    "melee"
+   ],
+   "also": [],
+   "grid": "Loaves reach 3 squares.",
+   "skills": [
+    {
+     "name": "Crusty",
+     "most": 5,
+     "text": "{3} more maximum HP.",
+     "hp": 3
+    },
+    {
+     "name": "Bread Magic",
+     "most": 10,
+     "text": "Learn one loaf each time.",
+     "learns": {
+      "list": "Loaves",
+      "first": 1,
+      "more": 1
+     }
+    },
+    {
+     "name": "Kneading",
+     "most": 4,
+     "text": "+{1} to hit in melee.",
+     "melee": 1
+    }
+   ]
+  },
+  "Tailor": {
+   "free": {
+    "hp": 0,
+    "mp": 0,
+    "ip": 0,
+    "choose": 5
+   },
+   "martial": [],
+   "also": [],
+   "grid": "",
+   "skills": [
+    {
+     "name": "Light Feet",
+     "most": 3,
+     "text": "+{1} Defense in light clothes.",
+     "dodge": 1
+    }
+   ]
+  }
+ },
+ "abilities": {
+  "Loaves": [
+   {
+    "name": "Hot Bun",
+    "offensive": true,
+    "cost": "10 per target",
+    "mp": 10,
+    "each": true,
+    "target": "Up to three creatures",
+    "lasts": "Instantaneous",
+    "text": "Higher die + 5 fire damage."
+   },
+   {
+    "name": "Soft Roll",
+    "offensive": false,
+    "cost": "20",
+    "mp": 20,
+    "each": false,
+    "target": "One creature",
+    "lasts": "Scene",
+    "text": "Comfort."
+   }
+  ]
+ },
+ "weapons": [
+  {
+   "type": "weapon",
+   "name": "Bread Knife",
+   "kind": "Knife",
+   "cost": 10,
+   "accuracy_first": "dexterity",
+   "accuracy_second": "insight",
+   "accuracy_bonus": 1,
+   "damage_bonus": 4,
+   "hands": 1,
+   "ranged": false,
+   "martial": false
+  },
+  {
+   "type": "weapon",
+   "name": "Oven Peel",
+   "kind": "Pole",
+   "cost": 20,
+   "accuracy_first": "might",
+   "accuracy_second": "might",
+   "accuracy_bonus": 0,
+   "damage_bonus": 12,
+   "hands": 2,
+   "ranged": false,
+   "martial": true
+  },
+  {
+   "type": "weapon",
+   "name": "Flour Bag",
+   "kind": "Bag",
+   "cost": 5,
+   "accuracy_first": "dexterity",
+   "accuracy_second": "insight",
+   "accuracy_bonus": 0,
+   "damage_bonus": 2,
+   "hands": 1,
+   "ranged": true,
+   "martial": false
+  }
+ ],
+ "armor": [
+  {
+   "type": "armor",
+   "name": "Apron",
+   "cost": 5,
+   "fixed": 0,
+   "defense": 1,
+   "magic_defense": 1,
+   "initiative": -1,
+   "martial": false
+  },
+  {
+   "type": "armor",
+   "name": "Oven Door",
+   "cost": 50,
+   "fixed": 11,
+   "defense": 0,
+   "magic_defense": 0,
+   "initiative": -3,
+   "martial": true
+  }
+ ],
+ "shields": [
+  {
+   "type": "shield",
+   "name": "Tray",
+   "cost": 5,
+   "fixed": 0,
+   "defense": 2,
+   "magic_defense": 0,
+   "initiative": 0,
+   "martial": false
+  }
+ ],
+ "supplies": [
+  {
+   "name": "Cookie",
+   "cost": 3,
+   "text": "One creature recovers 50 HP."
+  }
+ ],
+ "kinds": {
+  "Knife": {
+   "reach": 1,
+   "die": "",
+   "least": 0,
+   "moves": 1,
+   "text": "Quick."
+  },
+  "Pole": {
+   "reach": 2,
+   "die": "",
+   "least": 0,
+   "moves": 0,
+   "text": ""
+  },
+  "Bag": {
+   "reach": 8,
+   "die": "insight",
+   "least": 2,
+   "moves": 0,
+   "text": ""
+  }
+ }
+}

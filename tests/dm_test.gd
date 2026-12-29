@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays the DM: opens the screen, flies, puts creatures down with real clicks, moves, hides, removes and undoes.
 ## Usage: <godot> --headless --path . --fixed-fps 60 --quit-after 20000 -s res://tests/dm_test.gd   (exit code 0 = pass)
-## Add `-- table`, `-- maps`, `-- combat`, `-- grids`, `-- groups`, `-- dice` or `-- sheets` to run one part, so they can run side by side.
+## Add `-- table`, `-- maps`, `-- combat`, `-- grids`, `-- groups`, `-- dice`, `-- sheets` or `-- classes` to run one part, so they can run side by side.
 ## Without --headless and with `-- pictures`, it saves test_output/small/dm.jpg instead, with `-- pictures combat` combat.jpg,
 ## and with `-- pictures moves` moves.jpg: the blue squares, somebody running, a box around several, and dice.
 
@@ -58,6 +58,8 @@ func _run() -> void:
 			await _test_dice()
 		if parts.is_empty() or parts.has("sheets"):
 			await _test_sheets()
+		if parts.is_empty() or parts.has("classes"):
+			await _test_classes()
 		var found := _errors.take()
 		_check("no errors along the way" + ("" if found.is_empty() else ": " + "; ".join(found.slice(0, 5))), found.is_empty())
 	print("RESULT: ", "all passed" if _failures == 0 else "%d failed" % _failures)
@@ -431,6 +433,110 @@ func _test_sheets() -> void:
 	_check("and so do monsters", _dm.creatures.size() == 1 and _dm.creatures[0].sheet.dexterity == 12)
 
 
+## Classes, abilities and gear, with a small made-up rulebook, so nobody needs the real one to test.
+func _test_classes() -> void:
+	var player := _main.get_node("Player") as Player
+	var real := Rulebook.is_there()
+	if real: # The one on this computer: everything it promises must be there.
+		var lost: Array[String] = []
+		for title: String in Rulebook.classes():
+			var all := CharacterSheet.new()
+			all.change(&"add_class", title)
+			for skill: Dictionary in Rulebook.skills_of(title):
+				all.change(&"skill", [title, skill["name"], 1])
+				if Rulebook.words(skill["text"], 2).contains("{"):
+					lost.append(skill["name"])
+			if all.class_level(title) != Rulebook.skills_of(title).size():
+				lost.append(title)
+		_check("the rulebook here is whole (%d classes) %s" % [Rulebook.classes().size(), lost], lost.is_empty())
+	_check("the sample is read", Rulebook.read("res://tests/rulebook_sample/rulebook.json"))
+	_check("words count along", Rulebook.words("{5} and {2+3}", 2) == "10 and 7")
+	var old := CharacterSheet.starting(player.model().sheet, false)
+	old.apply({"level": 5, "move_bonus": 1})
+	_check("a dagger from before is not counted twice", old.movement() == 7)
+
+	await _key(KEY_C)
+	var sheet := player.sheet
+	var hp := sheet.most_hp()
+	_dm.change_sheet(player, &"add_class", "Baker")
+	_check("an empty class gives nothing yet", sheet.most_hp() == hp)
+	_dm.change_sheet(player, &"skill", ["Baker", "Crusty", 2])
+	_check("a class and its skills raise HP", sheet.most_hp() == hp + 11 and sheet.class_level("Baker") == 2)
+	_dm.change_sheet(player, &"skill", ["Baker", "Crusty", 9])
+	_check("no skill goes past its limit", sheet.skill_level("Baker", "Crusty") == 5)
+	_dm.change_sheet(player, &"skill", ["Baker", "Crusty", 1])
+	_dm.change_sheet(player, &"skill", ["Baker", "Bread Magic", 1])
+	_dm.change_sheet(player, &"learn", ["Loaves", "Hot Bun", true])
+	_check("a skill teaches abilities", sheet.knows("Loaves", "Hot Bun") and sheet.learns()["Loaves"] == 1 and sheet.problems().is_empty())
+	_dm.change_sheet(player, &"learn", ["Loaves", "Soft Roll", true])
+	_check("too many are pointed out", sheet.problems().size() == 1)
+	var mp := sheet.mp()
+	_dm.change_sheet(player, &"pay_mp", 30)
+	_check("casting costs MP", sheet.mp() == mp - 30)
+	_dm.change_sheet(player, &"pay_mp", 30)
+	_check("but never more than there is", sheet.mp() == mp - 30)
+	_dm.change_sheet(player, &"skill", ["Baker", "Bread Magic", 0])
+	_check("abilities go with their skill", not sheet.knows("Loaves", "Hot Bun"))
+	_dm.change_sheet(player, &"add_class", "Tailor")
+	_dm.change_sheet(player, &"skill", ["Tailor", "Light Feet", 1])
+	mp = sheet.most_mp()
+	_dm.change_sheet(player, &"class_choice", ["Tailor", "mp"])
+	_check("some classes let you choose", sheet.most_mp() == mp + 5)
+
+	var book := Rulebook.book()
+	var items: Array = [book["weapons"][0], book["weapons"][1], book["weapons"][2], book["armor"][0], book["armor"][1], book["shields"][0]]
+	for item: Dictionary in items:
+		_dm.change_sheet(player, &"add_item", Rulebook.item(item)) # 1 knife, 2 peel, 3 bag, 4 apron, 5 door, 6 tray, after the dagger.
+	_dm.change_sheet(player, &"wear", [1, true])
+	_check("two daggers, two squares more", sheet.movement() == 8 and sheet.weapon == "Bread Knife")
+	_dm.change_sheet(player, &"wear", [2, true])
+	_check("a big weapon takes both hands", sheet.worn().size() == 1 and sheet.movement() == 6 and sheet.damage_bonus == 12 and sheet.reach() == Vector2i(2, 0))
+	_check("the class does allow it", sheet.problems().is_empty())
+	_dm.change_sheet(player, &"damage_bonus", 15)
+	_dm.change_sheet(player, &"wear", [3, true])
+	_check("ranged weapons reach far, but not near", sheet.reach() == Vector2i(18, 2) and sheet.damage_bonus == 2)
+	_dm.change_sheet(player, &"wear", [6, true])
+	_check("a shield fits beside it", sheet.worn().size() == 2 and sheet.defense() == 10)
+	_dm.change_sheet(player, &"wear", [6, false])
+	_dm.change_sheet(player, &"wear", [4, true])
+	_check("light armor adds to the die, and light feet", sheet.defense() == 10 and sheet.magic_defense() == 11 and sheet.initiative() == -1)
+	_dm.change_sheet(player, &"wear", [5, true])
+	_check("heavy armor has its own number", sheet.defense() == 11 and sheet.problems().size() == 1)
+	_dm.change_sheet(player, &"wear", [2, true])
+	_check("changes to a weapon stay with it", sheet.damage_bonus == 15)
+	_dm.change_sheet(player, &"drop_item", 2)
+	_check("without a weapon there are bare hands", sheet.weapon == "Unarmed" and sheet.damage_bonus == 0)
+
+	var before := sheet.state()
+	_dm.change_sheet(player, &"pay_ip", 3)
+	_check("supplies cost IP", sheet.ip() == 3)
+	await _key(KEY_G)
+	_dm.undo()
+	_check("undo knows all of it", sheet.state() == before)
+	var panel := _dm.get("_sheet") as SheetPanel
+	_dm.open_sheet(player)
+	var lists := panel.get("_lists") as SheetLists
+	for page in [1, 2, 3, 0]:
+		panel.turn_to(page)
+		await _frames(4)
+		if page > 0:
+			_check("page %d has rows" % page, (lists.get("_rows") as Node).get_child_count() > 0)
+	panel.turn_to(1)
+	await _frames(4)
+	var level := sheet.skill_level("Baker", "Crusty")
+	for button: Button in lists.find_children("*", "Button", true, false):
+		if button.text == " + ":
+			button.pressed.emit()
+			break
+	await _frames(4)
+	_check("the + on the page works", sheet.skill_level("Baker", "Crusty") == level + 1)
+	(_dm.get("_sheets") as Dictionary).clear()
+	before = sheet.state()
+	_dm.call("_load_sheets")
+	_dm.give_sheet(player)
+	_check("all of it is saved", player.sheet.class_level("Baker") == level + 1 and player.sheet.gear.size() == (before["gear"] as Array).size() and player.sheet.defense() == 11)
+
+
 func _take_sheet_picture() -> void:
 	var player := _main.get_node("Player") as Player
 	await _key(KEY_G)
@@ -443,6 +549,20 @@ func _take_sheet_picture() -> void:
 	var picture := root.get_texture().get_image()
 	picture.resize(1200, 675, Image.INTERPOLATE_LANCZOS)
 	picture.save_jpg("res://test_output/small/sheet.jpg", 0.85)
+	if not Rulebook.is_there():
+		return
+	for change: Array in [[&"add_class", "Elementalist"], [&"skill", ["Elementalist", "Elemental Magic", 2]], [&"skill", ["Elementalist", "Cataclysm", 1]], [&"learn", ["Elementalist spells", "Ignis", true]], [&"add_item", Rulebook.item(Rulebook.book()["armor"][3])], [&"wear", [1, true]]]:
+		_dm.change_sheet(player, change[0], change[1])
+	_dm.choose(null)
+	_dm.open_sheet(player)
+	var sheet := Image.create_empty(1650, 720, false, Image.FORMAT_RGB8)
+	for page in [1, 2, 3]:
+		(_dm.get("_sheet") as SheetPanel).turn_to(page)
+		await _frames(20)
+		picture = root.get_texture().get_image()
+		picture.convert(Image.FORMAT_RGB8)
+		sheet.blit_rect(picture, Rect2i(350, 90, 610, 720), Vector2i((page - 1) * 550, 0))
+	sheet.save_jpg("res://test_output/small/sheet_pages.jpg", 0.85)
 
 
 ## Several at once: chosen with a box, moved, hidden, copied, pasted and removed, on the map and in a fight.

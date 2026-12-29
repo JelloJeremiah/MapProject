@@ -473,24 +473,20 @@ static func sheet_of(who: Node3D) -> CharacterSheet:
 	return (who as Creature).sheet if who is Creature else (who as Player).sheet
 
 
-## Changes one thing on a sheet. "hp" and "mp" stand for what is left of them.
+## Changes one thing on a sheet. See CharacterSheet.change.
 func change_sheet(who: Node3D, field: StringName, value: Variant) -> void:
 	if who == null or (not open and who != _own_piece()):
 		return
 	var sheet := sheet_of(who)
-	if field == &"hp":
-		field = &"hp_lost"
-		value = sheet.most_hp() - int(value)
-	elif field == &"mp":
-		field = &"mp_lost"
-		value = sheet.most_mp() - int(value)
-	if sheet.get(field) == value:
+	var next := CharacterSheet.starting(sheet, sheet.is_npc)
+	next.change(field, value)
+	if next.state() == sheet.state():
 		return
-	var same: bool = _last_change.size() == 3 and _last_change[0] == who.get_instance_id() and _last_change[1] == field and Time.get_ticks_msec() - int(_last_change[2]) < SAME_CHANGE
+	var same: bool = value is int and _last_change.size() == 3 and _last_change[0] == who.get_instance_id() and _last_change[1] == field and Time.get_ticks_msec() - int(_last_change[2]) < SAME_CHANGE
 	if not same and who != _held:
 		_remember()
 	_last_change = [who.get_instance_id(), field, Time.get_ticks_msec()]
-	sheet.apply({String(field): value})
+	sheet.apply(next.state())
 	_until_reach = 0
 	_changed()
 

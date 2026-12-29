@@ -8,7 +8,21 @@ dexterity = 8
 insight = 10
 might = 6
 willpower = 8
-move_bonus = 1
+gear = [{
+"type": "weapon",
+"name": "Dagger",
+"kind": "Dagger",
+"accuracy_first": "dexterity",
+"accuracy_second": "insight",
+"accuracy_bonus": 1,
+"damage_bonus": 4,
+"hands": 1,
+"ranged": false,
+"martial": false,
+"moves": 1,
+"worn": true,
+"main": true
+}]
 weapon = "Dagger"
 accuracy_second = "insight"
 accuracy_bonus = 1
