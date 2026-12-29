@@ -18,21 +18,26 @@ uniform float glow = 1.0; // How bright lamps are; the map turns this up after d
 const float METAL[12] = {0.45, 0.5, 0.15, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3};
 const float PAINTED[12] = {1.0, 1.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.7, 0.0, 0.0, 0.0, 0.0};
 
-// How deep each material's hollows are, in metres. Timber stays flat until beams get their own treatment.
-const float RELIEF[12] = {0.005, 0.02, 0.0, 0.0, 0.012, 0.0, 0.018, 0.014, 0.03, 0.008, 0.0, 0.0};
+// How deep each material's hollows are, in metres.
+const float RELIEF[12] = {0.005, 0.02, 0.0, 0.0, 0.012, 0.007, 0.018, 0.014, 0.03, 0.008, 0.0, 0.0};
 
 float height_in(float sheet, vec2 at, vec2 run, vec2 fall) {
 	return textureGrad(heights, vec3(at, sheet), run, fall).r;
 }
 
 #include "res://shaders/depth.gdshaderinc"
+#include "res://shaders/timber.gdshaderinc"
 
 varying flat int layer;
 varying vec3 place;
 varying vec3 facing;
+varying vec2 timber_place; // Beams and single boards only (see timber.gdshaderinc).
+varying flat vec2 timber_size;
 
 void vertex() {
 	layer = int(round(UV2.x));
+	timber_place = CUSTOM0.xy;
+	timber_size = CUSTOM0.zw;
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
@@ -43,34 +48,31 @@ void fragment() {
 	vec2 run = dFdx(UV);
 	vec2 fall = dFdy(UV);
 	vec2 at = UV;
-	float relief = RELIEF[layer] * depth_share(away);
+	bool sawn = timber_size.y > 0.0;
+	bool cut = sawn && timber_size.x < 0.0 && layer == 5;
+	float relief = cut ? 0.0 : RELIEF[layer] * depth_share(away);
 	float sun_here = 1.0;
-	if (parallax_steps > 0 && relief > 0.001) {
-		// Which ways across the surface the picture's two directions run, from how both change between pixels.
-		vec3 along = dFdx(VERTEX);
-		vec3 down = dFdy(VERTEX);
-		vec3 one = cross(down, NORMAL);
-		vec3 two = cross(NORMAL, along);
-		float area = dot(along, one);
-		if (abs(area) > 0.0000000001) {
-			vec3 right = (one * run.x + two * fall.x) / area;
-			vec3 up_way = (one * run.y + two * fall.y) / area;
-			vec3 slide = way_across(-VIEW, NORMAL, relief);
-			vec2 shift = vec2(dot(slide, right), dot(slide, up_way));
-			float depth = sink_into(sheet, at, shift, run, fall);
-			at += shift * depth;
-			vec3 toward_sun = (VIEW_MATRIX * vec4(sun_way, 0.0)).xyz;
-			if (parallax_steps >= 12 && depth > 0.05 && dot(toward_sun, NORMAL) > 0.0) {
-				slide = way_across(toward_sun, NORMAL, relief);
-				sun_here = mix(1.0, sun_into(sheet, at, depth, vec2(dot(slide, right), dot(slide, up_way)), run, fall), depth_share(away));
-			}
-		}
+	vec3 right;
+	vec3 up_way;
+	if (parallax_steps > 0 && relief > 0.001 && picture_ways(dFdx(VERTEX), dFdy(VERTEX), NORMAL, run, fall, right, up_way)) {
+		float depth;
+		sun_here = sink_flat(sheet, at, right, up_way, relief, VIEW, NORMAL, (VIEW_MATRIX * vec4(sun_way, 0.0)).xyz, run, fall, depth);
+		sun_here = mix(1.0, sun_here, depth_share(away));
 	}
 	vec3 paint = textureGrad(colors, vec3(at, sheet), run, fall).rgb;
 	vec3 bump = textureGrad(bumps, vec3(at, sheet), run, fall).rgb;
+	Timber timber = Timber(vec3(1.0), vec3(0.0), 1.0);
+	if (cut) { // Rings instead of grain.
+		paint = textureLod(colors, vec3(at, sheet), 7.0).rgb;
+		bump = vec3(0.5, 0.5, bump.b);
+	}
+	if (sawn && away < 60.0 && picture_ways(dFdx(VERTEX), dFdy(VERTEX), NORMAL, dFdx(timber_place), dFdy(timber_place), right, up_way)) {
+		timber = timber_at(noise, timber_place, timber_size, right, up_way, layer == 5 ? 1.0 : 0.0);
+		timber.tint = pow(timber.tint, vec3(1.8)); // Wood is dark here, so wear must be stronger to show.
+	}
 	// Places lower than what lies around them see less of the sky.
 	float hollow = 0.0;
-	if (RELIEF[layer] > 0.0) {
+	if (RELIEF[layer] > 0.0 && !cut) {
 		hollow = clamp((textureLod(heights, vec3(at, sheet), 5.0).r - height_in(sheet, at, run, fall)) * 1.3, 0.0, 1.0) * (1.0 - smoothstep(20.0, 60.0, away));
 	}
 	float most = max(paint.r, max(paint.g, paint.b));
@@ -88,7 +90,7 @@ void fragment() {
 	settled = max(settled, dust * smoothstep(1.1, 0.0, place.y + blotch * 0.7) * 0.6 * step(-0.3, place.y)); // Kicked up along the foot of walls.
 	color = mix(color, dust_color * (0.6 + fine * 0.6), settled * COLOR.a);
 	color *= mix(vec3(0.5, 0.45, 0.42), vec3(1.0), smoothstep(0.0, 0.8, COLOR.a)); // Soot gathers in corners.
-	color *= 1.0 - hollow * 0.4;
+	color *= timber.tint * (1.0 - hollow * 0.4);
 	color *= 1.0 - wetness * 0.35;
 	float snowy = snow_cover * smoothstep(0.35, 0.8, up + (blotch - 0.5) * 0.5) * COLOR.a;
 	ALBEDO = mix(color, SNOW_COLOR, snowy);
@@ -97,10 +99,10 @@ void fragment() {
 	METALLIC = METAL[layer] * (1.0 - rusted) * (1.0 - settled) * smoothstep(0.85, 0.4, rough) * (1.0 - snowy);
 	ROUGHNESS = min(rough, 0.72); // 0.75 is taken: it marks characters.
 	SPECULAR = 0.35;
-	AO = COLOR.a * (1.0 - hollow * 0.55);
+	AO = COLOR.a * (1.0 - hollow * 0.55) * timber.open;
 	AO_LIGHT_AFFECT = 0.25;
 	vec3 tilt = vec3(bump.rg * 2.0 - 1.0, 0.0) * (1.0 - smoothstep(18.0, 45.0, away)) * 1.1;
-	bumpy_normal = normalize(NORMAL + TANGENT * tilt.x + BINORMAL * tilt.y);
+	bumpy_normal = normalize(NORMAL + TANGENT * tilt.x + BINORMAL * tilt.y + timber.lean);
 	// In the shade, bumps facing the sky are lighter, so walls keep their shape without any sun.
 	AO = clamp(AO * (0.92 + ((INV_VIEW_MATRIX * vec4(bumpy_normal, 0.0)).y - up) * 0.55), 0.0, 1.0);
 	roughness_here = rough;

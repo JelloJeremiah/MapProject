@@ -52,7 +52,10 @@ static func bare_material(shader: Shader, settings: Dictionary[StringName, Varia
 
 ## A solid look in one color. Say what it is made of, or it stays plain.
 static func paint(color: Color, surface: Surface = Surface.PLAIN, grain: Grain = Grain.WORLD) -> ShaderMaterial:
-	return material(PAINT, {&"base_color": color, &"surface_kind": surface, &"grain_axis": grain})
+	var look := material(PAINT, {&"base_color": color, &"surface_kind": surface, &"grain_axis": grain})
+	if surface == Surface.WOOD:
+		look.set_shader_parameter(&"rim_amount", 0.15) # The bright rim would wash the grain out of flat, sawn sides.
+	return look
 
 
 ## Metal, from clean (rust 0) to rusted through (rust 1).

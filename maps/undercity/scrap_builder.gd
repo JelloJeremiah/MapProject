@@ -29,6 +29,11 @@ func add_look(title: String, look: Material) -> void:
 
 func box(place: Transform3D, size: Vector3, color: Color, look: String = "paint") -> void:
 	var tool := _tool_at(place.origin, look)
+	if stuff == WOOD:
+		tool.set_color(color.srgb_to_linear())
+		tool.set_uv(stuff)
+		Timber.add(tool, place, size)
+		return
 	var half := size * 0.5
 	for axis in 3:
 		for side: float in [-1.0, 1.0]:
@@ -244,6 +249,7 @@ func _tool_at(place: Vector3, look: String) -> SurfaceTool:
 	if not _tools.has(key):
 		_tools[key] = SurfaceTool.new()
 		_tools[key].begin(Mesh.PRIMITIVE_TRIANGLES)
+		Timber.prepare(_tools[key])
 	return _tools[key]
 
 

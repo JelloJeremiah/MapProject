@@ -10,6 +10,7 @@ uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
 // Painted by make_roughness_maps.gd. Red: roughness. Green: where rust or dirt settles. Blue: height.
 uniform sampler2D metal_map : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D wood_map : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2DArray surfaces : repeat_enable, filter_linear_mipmap_anisotropic; // The shared materials, for timber.
 uniform sampler2D cloth_map : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 rust_dark : source_color = vec3(0.27, 0.17, 0.125);
 uniform vec3 rust_light : source_color = vec3(0.5, 0.315, 0.2);
@@ -17,19 +18,31 @@ uniform float rust_amount = 0.5;
 uniform float bumps = 0.012; // Depth of dents and flakes, in metres.
 uniform bool moves = false; // Turning things carry their rust along with them.
 
-const float METAL_RELIEF = 0.016; // How deep dents and flaked paint go, in metres. Boards and cloth stay flat.
+const float METAL_RELIEF = 0.016; // How deep dents and flaked paint go, in metres.
 
 float height_in(float unused, vec2 at, vec2 run, vec2 fall) {
+	if (unused > 0.0) {
+		return textureGrad(surfaces, vec3(at, unused), run, fall).r;
+	}
 	// Wider steps blur the finest grit, which would only shimmer.
 	return clamp((textureGrad(metal_map, at, run * 3.0, fall * 3.0).b - 0.35) * 2.6, 0.0, 1.0);
 }
 
 #include "res://shaders/depth.gdshaderinc"
+#include "res://shaders/timber.gdshaderinc"
+
+const float TIMBER = 6.0; // Wood among the shared materials, and how many metres it covers.
+const float TIMBER_WIDTH = 0.8;
+const float TIMBER_RELIEF = 0.007;
 
 varying vec3 place;
 varying vec3 facing;
+varying vec2 timber_place; // Beams and boards only (see timber.gdshaderinc).
+varying flat vec2 timber_size;
 
 void vertex() {
+	timber_place = CUSTOM0.xy;
+	timber_size = CUSTOM0.zw;
 	place = moves ? VERTEX : (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = moves ? NORMAL : normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
@@ -65,8 +78,30 @@ void fragment() {
 	float blotches = around(noise, place * 0.13, weights);
 	// Rain has drawn the rust downward in streaks.
 	float streaks = around(noise, place * vec3(0.55, 0.05, 0.55), weights);
+	Timber timber = Timber(vec3(1.0), vec3(0.0), 1.0);
 	vec3 grain; // Roughness, dirt and height from the maps.
-	if (metal > 0.05) {
+	if (timber_size.y > 0.0) {
+		vec2 at = timber_place.yx / TIMBER_WIDTH + fract(timber_size.y) * vec2(7.3, 3.1);
+		vec2 run = dFdx(timber_place.yx) / TIMBER_WIDTH;
+		vec2 fall = dFdy(timber_place.yx) / TIMBER_WIDTH;
+		vec3 across_way;
+		vec3 grain_way;
+		picture_ways(dFdx(VERTEX), dFdy(VERTEX), NORMAL, run, fall, across_way, grain_way);
+		vec4 look;
+		if (timber_size.x < 0.0) {
+			look = textureLod(surfaces, vec3(at, TIMBER), 7.0); // A cut end has rings instead of grain.
+		} else {
+			if (parallax_steps > 0 && away < PARALLAX_REACH) {
+				float depth;
+				sink_flat(TIMBER, at, across_way, grain_way, TIMBER_RELIEF * depth_share(away), VIEW, NORMAL, -NORMAL, run, fall, depth);
+				hollow = smoothstep(0.4, 0.95, depth) * depth_share(away);
+			}
+			look = textureGrad(surfaces, vec3(at, TIMBER), run, fall);
+		}
+		timber = timber_at(noise, timber_place, timber_size, grain_way * TIMBER_WIDTH, across_way * TIMBER_WIDTH, 1.0);
+		timber.tint *= (1.0 + (look.b - 0.5) * vec3(1.25, 1.15, 1.0)) * mix(0.68, 1.08, look.a);
+		grain = vec3(0.7 + look.g * 0.25, 0.0, look.r);
+	} else if (metal > 0.05) {
 		grain = map_around(metal_map, deep * 0.5, weights);
 	} else if (UV.y > 0.93) {
 		grain = map_around(cloth_map, place * 1.6, weights);
@@ -83,7 +118,7 @@ void fragment() {
 	color *= 1.0 - grain.g * 0.22 * (1.0 - is_metal);
 	// Mud and soot gather low down.
 	color *= mix(0.65, 1.0, smoothstep(-0.2, 1.3, place.y + strokes * 0.5));
-	color *= 1.0 - hollow * 0.42;
+	color *= timber.tint * (1.0 - hollow * 0.42);
 	color *= 1.0 - wetness * 0.35;
 
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
@@ -102,4 +137,5 @@ void fragment() {
 	float size = dot(across, one);
 	vec3 tilt = sign(size) * (dFdx(height) * one + dFdy(height) * two);
 	NORMAL = normalize(abs(size) * NORMAL - clamp(tilt, vec3(-abs(size)), vec3(abs(size))));
+	NORMAL = normalize(NORMAL + timber.lean);
 }

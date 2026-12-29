@@ -134,16 +134,7 @@ func _box(place: Transform3D, size: Vector3, color: Color) -> void:
 	if not _frames.has(cell):
 		_frames[cell] = SurfaceTool.new()
 		_frames[cell].begin(Mesh.PRIMITIVE_TRIANGLES)
+		Timber.prepare(_frames[cell])
 	var tool := _frames[cell]
 	tool.set_color(color.srgb_to_linear())
-	for axis in 3:
-		for side: float in [-1.0, 1.0]:
-			var out := Vector3.ZERO
-			out[axis] = side
-			var a := Vector3.ZERO
-			a[(axis + 1) % 3] = 1.0
-			var b := Vector3.ZERO
-			b[(axis + 2) % 3] = side # Keeps every side facing outward.
-			tool.set_normal(place.basis * out)
-			for corner: Vector3 in [out - a - b, out + a + b, out + a - b, out - a - b, out - a + b, out + a + b]:
-				tool.add_vertex(place * (corner * size * 0.5))
+	Timber.add(tool, place, size)

@@ -48,3 +48,34 @@ vec3 way_across(vec3 way, vec3 outward, float reach) {
 	float straight = dot(way, outward);
 	return (way - outward * straight) * reach / max(abs(straight), 0.3);
 }
+
+// The same for a flat piece whose picture may lie any way around: `at` moves to the place the eye really sees.
+// `right` and `up_way` say how much of the picture goes by per metre in the two directions (see `picture_ways`).
+// Returns how much sun gets there, and `depth` from 0 to 1.
+float sink_flat(float layer, inout vec2 at, vec3 right, vec3 up_way, float relief, vec3 view, vec3 outward, vec3 toward_sun, vec2 run, vec2 fall, out float depth) {
+	vec3 slide = way_across(-view, outward, relief);
+	vec2 shift = vec2(dot(slide, right), dot(slide, up_way));
+	depth = sink_into(layer, at, shift, run, fall);
+	at += shift * depth;
+	if (parallax_steps < 12 || depth <= 0.05 || dot(toward_sun, outward) <= 0.0) {
+		return 1.0;
+	}
+	slide = way_across(toward_sun, outward, relief);
+	return sun_into(layer, at, depth, vec2(dot(slide, right), dot(slide, up_way)), run, fall);
+}
+
+// Which ways across a surface a picture's two directions run, from how the place on it and the place in the
+// picture both change between pixels. False where that cannot be told.
+bool picture_ways(vec3 along, vec3 down, vec3 outward, vec2 run, vec2 fall, out vec3 right, out vec3 up_way) {
+	vec3 one = cross(down, outward);
+	vec3 two = cross(outward, along);
+	float area = dot(along, one);
+	right = vec3(0.0);
+	up_way = vec3(0.0);
+	if (abs(area) <= 0.0000000001) {
+		return false;
+	}
+	right = (one * run.x + two * fall.x) / area;
+	up_way = (one * run.y + two * fall.y) / area;
+	return true;
+}

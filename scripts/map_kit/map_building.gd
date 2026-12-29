@@ -32,7 +32,7 @@ class Opening:
 ## How much deeper than usual the hollows of walls and floors look (see shaders/depth.gdshaderinc).
 ## Plaster and clay (EARTH) are smoothed over, so they need the most to show at all.
 const WALL_RELIEF: Dictionary[PaintKit.Surface, float] = {
-	PaintKit.Surface.STONE: 1.7, PaintKit.Surface.EARTH: 2.6, PaintKit.Surface.PLANKS: 1.5}
+	PaintKit.Surface.STONE: 1.7, PaintKit.Surface.EARTH: 2.6, PaintKit.Surface.PLANKS: 1.5, PaintKit.Surface.WOOD: 1.3}
 
 
 ## The colors, to change before the map has finished building.
@@ -791,6 +791,11 @@ func _put(line: Transform3D, at: Vector3, plan: Vector3, color: Color, surface: 
 ## `grain` is the axis of `line` that boards and beams run along: 0, 1 or 2, or -1 for none.
 ## `dry` things are indoors, so rain and snow leave them alone.
 func _add(place: Transform3D, plan: Vector3, color: Color, surface: PaintKit.Surface, grain: int = -1, dry: bool = false, line: Transform3D = Transform3D.IDENTITY) -> void:
+	if surface == PaintKit.Surface.WOOD:
+		var beams := _tool(_look(surface, -1, dry))
+		beams.set_color(color.srgb_to_linear())
+		Timber.add(beams, place, plan, grain)
+		return
 	if grain >= 0: # Which of the building's own directions that is.
 		var along := line.basis[grain].abs()
 		grain = along.max_axis_index()
@@ -833,6 +838,8 @@ func _tool(look: Material) -> SurfaceTool:
 	if not _tools.has(look):
 		_tools[look] = SurfaceTool.new()
 		_tools[look].begin(Mesh.PRIMITIVE_TRIANGLES)
+		if (look as ShaderMaterial).get_shader_parameter(&"surface_kind") == PaintKit.Surface.WOOD:
+			Timber.prepare(_tools[look])
 	return _tools[look]
 
 

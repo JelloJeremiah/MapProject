@@ -89,6 +89,4 @@ func _is_blocked() -> bool:
 
 
 func _part(at: Vector3, size: Vector3, look: Material) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	PaintKit.add_mesh(_hinge, mesh, look, Transform3D(Basis(), at))
+	PaintKit.add_mesh(_hinge, Timber.mesh(size), look, Transform3D(Basis(), at))

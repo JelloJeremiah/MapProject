@@ -53,6 +53,8 @@ varying vec3 world_position;
 varying vec3 world_normal;
 varying flat mat3 own_axes; // Only used with grain_axis: the thing's directions, its grain second.
 varying flat vec3 own_middle;
+varying vec2 timber_place; // Sawn timber only (see timber.gdshaderinc).
+varying flat vec2 timber_size;
 #ifdef TIRE_TRACK
 varying vec3 pressed; // Metres along the track, place across it, and half its width.
 #endif
@@ -63,6 +65,8 @@ void vertex() {
 #ifdef TIRE_TRACK
 	pressed = CUSTOM0.xyz;
 #endif
+	timber_place = CUSTOM0.xy;
+	timber_size = surface_kind == 6 ? CUSTOM0.zw : vec2(0.0);
 	own_axes = mat3(1.0);
 	own_middle = vec3(0.0);
 	if (grain_axis >= 0) {
@@ -113,12 +117,13 @@ Skin skin_at(int kind, vec3 at, vec3 along, vec3 down, vec3 sides) {
 }
 
 // How deep each material's hollows are, in metres. Turf has none, because grass hides it.
-const float SURFACE_RELIEF[11] = {0.09, 0.03, 0.01, 0.0, 0.06, 0.035, 0.0, 0.014, 0.0, 0.0, 0.0};
+const float SURFACE_RELIEF[11] = {0.09, 0.03, 0.01, 0.0, 0.06, 0.035, 0.005, 0.014, 0.0, 0.0, 0.0};
 float height_in(float layer, vec2 at, vec2 run, vec2 fall) {
 	return textureGrad(surfaces, vec3(at, layer), run, fall).r;
 }
 
 #include "res://shaders/depth.gdshaderinc"
+#include "res://shaders/timber.gdshaderinc"
 
 vec2 seen_from(int side, vec3 at) {
 	return side == 1 ? at.xz : (side == 0 ? at.zy : at.xy);
@@ -192,9 +197,10 @@ void fragment() {
 			shares = pow(abs(facing_out), vec3(4.0));
 			shares /= shares.x + shares.y + shares.z;
 		}
+		bool sawn = timber_size.y > 0.0;
 		vec3 sides = max(shares - 0.06, vec3(0.0));
 		sides /= sides.x + sides.y + sides.z;
-		if (parallax_steps > 0 && crag <= 0.0 && distance_to_eye < PARALLAX_REACH) {
+		if (parallax_steps > 0 && crag <= 0.0 && !sawn && distance_to_eye < PARALLAX_REACH) {
 			int deep_kind = surface_kind;
 			float sure = 1.0;
 			if (blends_ground) {
@@ -211,7 +217,33 @@ void fragment() {
 				sun_here = mix(1.0, sun_here, depth_share(distance_to_eye));
 			}
 		}
-		if (crag > 0.0) {
+		if (sawn) {
+			// Each side of a beam has its own piece of the wood, with the grain along it however it leans.
+			float size = 1.0 / (SURFACE_WIDTH[6] * surface_scale);
+			vec2 at = timber_place.yx * size + fract(timber_size.y) * vec2(7.3, 3.1);
+			vec2 run = dFdx(timber_place.yx) * size;
+			vec2 fall = dFdy(timber_place.yx) * size;
+			vec3 across_way;
+			vec3 grain_way;
+			picture_ways(dFdx(VERTEX), dFdy(VERTEX), NORMAL, run, fall, across_way, grain_way);
+			vec3 lean = vec3(0.0);
+			if (timber_size.x < 0.0) {
+				skin.look = textureLod(surfaces, vec3(at, 6.0), 7.0); // A cut end has rings instead of grain.
+			} else {
+				float relief = SURFACE_RELIEF[6] * surface_depth * relief_scale * depth_share(distance_to_eye);
+				if (parallax_steps > 0 && relief > 0.0005) {
+					sun_here = sink_flat(6.0, at, across_way, grain_way, relief, VIEW, NORMAL, (VIEW_MATRIX * vec4(sun_way, 0.0)).xyz, run, fall, sunk);
+					sun_here = mix(1.0, sun_here, depth_share(distance_to_eye));
+				}
+				skin.look = textureGrad(surfaces, vec3(at, 6.0), run, fall);
+				vec2 bump = textureGrad(bumps, vec3(at, 6.0), run, fall).rg * 2.0 - 1.0;
+				lean = (across_way * bump.x + grain_way * bump.y) / size;
+			}
+			Timber timber = timber_at(noise, timber_place, timber_size, grain_way / size, across_way / size, 1.0);
+			color *= timber.tint;
+			skin.look.a *= timber.open;
+			skin.tilt = (INV_VIEW_MATRIX * vec4(lean + timber.lean, 0.0)).xyz;
+		} else if (crag > 0.0) {
 			// Cliffs are too big for one pattern: great split faces first, then the same rock's grain up close.
 			// The great pattern is turned and shifted by noise, so it never visibly repeats.
 			vec3 wander = (texture(noise, world_position.zy * 0.006).rgb - 0.5) * 5.0;

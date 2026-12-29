@@ -22,7 +22,7 @@ def aim(d):
 
 class Model:
     def __init__(s, name, seed=1, ground=True):
-        s.name = name; s.v = []; s.f = []; s.uv = []; s.info = []; s.m = [M()]; s.rnd = random.Random(seed); s.ground = ground; s.vary = .13
+        s.name = name; s.v = []; s.f = []; s.uv = []; s.tim = []; s.info = []; s.m = [M()]; s.rnd = random.Random(seed); s.ground = ground; s.vary = .13
         s.notes = {k: [] for k in ("solids", "doors", "windows", "lamps", "props", "smoke", "climbs", "glows", "puts", "turns")}; s.origin = V(); models.append(s)
     # --- where things go ---
     def at(s, m):
@@ -38,12 +38,12 @@ class Model:
     # --- raw faces ---
     def _tone(s, color, vary=None):
         k = 1 + (s.rnd.random() - .5) * 2 * (s.vary if vary is None else vary); w = (s.rnd.random() - .5) * .08; c = lin(color) if isinstance(color, str) else color; return V((c.x * k * (1 + w), c.y * k, c.z * k * (1 - w)))
-    def put(s, pts, faces, uvs, look, color=PLAIN, glow=0., vary=None):
+    def put(s, pts, faces, uvs, look, color=PLAIN, glow=0., vary=None, tim=None):
         """Shared points make smooth edges where the angle is slight."""
         b = len(s.v); q = s.m[-1]; s.v += [q @ V(p) for p in pts]; tone = s._tone(color, vary); l = LOOKS.index(look); flip = q.to_3x3().determinant() < 0
         for f, u in zip(faces, uvs):
             if flip: f, u = f[::-1], u[::-1]
-            s.f.append([b + i for i in f]); s.uv.append(u); s.info.append((l, glow, tone))
+            s.f.append([b + i for i in f]); s.uv.append(u); s.tim.append([tim[i] for i in f] if tim else None); s.info.append((l, glow, tone))
     def quad(s, a, b, c, d, look, color=PLAIN, uv=None, cell=1.5, glow=0., vary=None):
         """a, b, c, d run counterclockwise as seen from outside; a to b is along the picture."""
         a, b, c, d = map(V, (a, b, c, d)); w, h = (b - a).length, (d - a).length; n, k = max(1, round(w / cell)), max(1, round(h / cell)); u0, v0 = uv or (s.rnd.random() * 9, s.rnd.random() * 9); pts = []; tex = []
@@ -84,7 +84,12 @@ class Model:
             for ax, a, b_, c_, d in ((2, (-x, -y, z), (x, -y, z), (x, y, z), (-x, y, z)), (2, (x, -y, -z), (-x, -y, -z), (-x, y, -z), (x, y, -z)), (0, (x, -y, z), (x, -y, -z), (x, y, -z), (x, y, z)),
                                      (0, (-x, -y, -z), (-x, -y, z), (-x, y, z), (-x, y, -z)), (1, (-x, y, z), (x, y, z), (x, y, -z), (-x, y, -z)), (1, (-x, -y, -z), (x, -y, -z), (x, -y, z), (-x, -y, z))):
                 q = [V(p) for p in (a, b_, c_, d)]; w, h = (q[1] - q[0]).length, (q[3] - q[0]).length; n, k = max(1, round(w / cell)), max(1, round(h / cell)); pts = [q[0].lerp(q[1], i / n).lerp(q[3].lerp(q[2], i / n), j / k) for j in range(k + 1) for i in range(n + 1)]
-                fs = [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(k) for i in range(n)]; s.put(pts, fs, [[s._flat(pts[i], ax, along, grain, u0, v0) for i in f] for f in fs], look, tone, glow, 0)
+                fs = [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(k) for i in range(n)]; s.put(pts, fs, [[s._flat(pts[i], ax, along, grain, u0, v0) for i in f] for f in fs], look, tone, glow, 0, s._sawn(pts, q, ax, size, look, along, u0))
+    def _sawn(s, pts, q, ax, size, look, along, u0):
+        """Tells the game how big each side of a beam or single board is (see shaders/timber.gdshaderinc). None for sheets of many boards."""
+        if look != "wood" and not (look == "planks" and sorted(size)[1] <= 1.3 and max(size) <= 6): return None
+        g = "xyz".index(along); one = g if ax != g else (ax + 1) % 3; two = 3 - ax - one; own = (u0 * 7.31 + ax * .31 + (.13 if q[0][ax] > 0 else 0)) % 1 * .98 + .01
+        return [(p[one], p[two], size[one] * (-.5 if ax == g else .5), math.floor(size[two] * 500) + own) for p in pts]
     def _flat(s, p, ax, along, grain, u0, v0):
         u, v = {0: (p.z, p.y), 1: (p.x, p.z), 2: (p.x, p.y)}[ax]
         if grain and {0: "zy", 1: "xz", 2: "xy"}[ax][1] == along: u, v = v, u
@@ -257,13 +262,13 @@ class Model:
     # --- shade and saving ---
     def finish(s, rays=14, reach=2.2):
         me = bpy.data.meshes.new(s.name); flip = lambda p: (p.x - s.origin.x, -(p.z - s.origin.z), p.y - s.origin.y); pts = [flip(p) for p in s.v]; me.from_pydata(pts, [], s.f); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.update(); me.set_sharp_from_angle(angle=math.radians(36))
-        one, two = me.uv_layers.new(name="UVMap"), me.uv_layers.new(name="Kind"); col = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER"); me.color_attributes.active_color = col; vs = [V(p) for p in pts]; fs = list(s.f)
+        one, two, three, four = (me.uv_layers.new(name=k) for k in ("UVMap", "Kind", "TimberPlace", "TimberSize")); col = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER"); me.color_attributes.active_color = col; vs = [V(p) for p in pts]; fs = list(s.f)
         if s.ground: k = len(vs); r = 60; vs += [V((-r, -r, 0)), V((r, -r, 0)), V((r, r, 0)), V((-r, r, 0))]; fs = fs + [[k, k + 1, k + 2, k + 3]]
         tree = BVHTree.FromPolygons(vs, fs); rnd = random.Random(3); ways = []
         for i in range(rays): z = math.sqrt((i + .5) / rays); a = i * 2.39996; q = math.sqrt(1 - z * z); ways.append(V((math.cos(a) * q, math.sin(a) * q, z)))
-        seen = {}; normals = [tuple(c.vector) for c in me.corner_normals]; u1, u2, cc = [], [], []; li = 0
-        for p, uv, (l, glow, tone) in zip(me.polygons, s.uv, s.info):
-            for i, t in zip(p.vertices, uv):
+        seen = {}; normals = [tuple(c.vector) for c in me.corner_normals]; u1, u2, u3, u4, cc = [], [], [], [], []; li = 0
+        for p, uv, tim, (l, glow, tone) in zip(me.polygons, s.uv, s.tim, s.info):
+            for i, t, sawn in zip(p.vertices, uv, tim or [(0, 0, 0, 0)] * len(uv)):
                 n = normals[li]; li += 1; key = (i, round(n[0], 1), round(n[1], 1), round(n[2], 1)); ao = seen.get(key)
                 if ao is None:
                     n = V(n); mid = p.center; o = vs[i].lerp(mid, .3) + n * .02; e = n.orthogonal().normalized(); g = n.cross(e); hit = 0.
@@ -271,8 +276,8 @@ class Model:
                         d = tree.ray_cast(o, e * w.x + g * w.y + n * w.z, reach)[3]
                         if d is not None: hit += 1 - (d / reach) ** .7 * .8
                     ao = seen[key] = max(0., 1 - hit / rays)
-                u1 += t; u2 += (l, 1 - glow); cc += (*tone, ao)
-        one.data.foreach_set("uv", u1); two.data.foreach_set("uv", u2); col.data.foreach_set("color", cc); me.materials.append(bpy.data.materials.get("grunge") or bpy.data.materials.new("grunge")); o = bpy.data.objects.new(s.name, me); bpy.context.scene.collection.objects.link(o); me.calc_loop_triangles(); s.tris = len(me.loop_triangles); return o
+                u1 += t; u2 += (l, 1 - glow); u3 += (sawn[0], 1 - sawn[1]); u4 += (sawn[2], 1 - sawn[3]); cc += (*tone, ao)
+        one.data.foreach_set("uv", u1); two.data.foreach_set("uv", u2); three.data.foreach_set("uv", u3); four.data.foreach_set("uv", u4); col.data.foreach_set("color", cc); me.materials.append(bpy.data.materials.get("grunge") or bpy.data.materials.new("grunge")); o = bpy.data.objects.new(s.name, me); bpy.context.scene.collection.objects.link(o); me.calc_loop_triangles(); s.tris = len(me.loop_triangles); return o
 
 def export(name):
     done = [m.finish() for m in models]; bpy.ops.object.select_all(action="DESELECT")
