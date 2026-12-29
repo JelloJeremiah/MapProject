@@ -28,7 +28,13 @@ os.makedirs(KEEP, exist_ok=True); BUILT, BODY = KEEP + '/body_unfinished.glb', W
 def load(path): d = open(path, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; return json.loads(d[20:20 + n]), bytearray(d[28 + n:])
 j, blob = load(BODY)
 if j['asset'].get('extras', {}).get('finished_head'): j, blob = load(BUILT)
-else: shutil.copyfile(BODY, BUILT)
+else:
+    import time
+    for go in range(10):      # Windows sometimes holds a file for a moment, for instance while it is scanned
+        try: shutil.copyfile(BODY, BUILT); break
+        except OSError:
+            if go == 9: raise
+            time.sleep(1)
 taste = dict(PLANES); own = {}
 if os.path.exists(KEEP + '/character.json'): own = json.load(open(KEEP + '/character.json', encoding='utf-8')).get('planes', {})
 elif os.path.exists(KEEP + '/planes.json'): own = json.load(open(KEEP + '/planes.json', encoding='utf-8'))

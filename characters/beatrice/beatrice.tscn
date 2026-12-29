@@ -9,6 +9,7 @@
 script = ExtResource("1")
 voice = 1
 step_pitch = 1.04
+coat_stiffness = 4.5
 tail_stiffness = 1.6
 idle_look = "smile"
 own_walk = ExtResource("2")

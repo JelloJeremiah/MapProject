@@ -117,7 +117,7 @@ For every named character once face and hair are right, and for an older one who
 
 1. **List what is already approved** (figure, face, hair, moves, design) and keep it. Render the old shape and measure it before changing it. Read approved forms off the old model, as `CHEST` in `shape.py` does. Never replace them with a formula.
 2. **`make.py dress <name>`** copies Beatrice's `build` folder. Change the tables at the top of `shape.py` to the new drawing, and replace the garments they do not share. For somebody new the approved shape is the drawing: measure it, and use the sculpt's body for the figure. The first pose sheet looks wrong, because the tables are still Beatrice's while arms and hands already follow the new skeleton. Fit them in this order: body tables (`TORSO`, `HIPS`, `LEG`) to the new joints, then garments from the inside out, then collars, straps and pockets last. Work in live Blender: `make.py live` opens a window of its own for the MCP add-on. Never touch a Blender the person has open.
-3. **Shape, all of it, in Blender only.** After each round run `make.py poses <name>` (8 seconds) and look at `work/check_poses.png` once: standing, hand on hip, arms forward, running. Fix everything you see in one edit, then look again. Do not go on while cloth pokes through.
+3. **Shape, all of it, in Blender only.** After each round run `make.py poses <name>` (15 seconds) and look at `work/check_poses.png` once. First save how the character really stands and runs, about 10 seconds: `<godot> --headless --path . --fixed-fps 60 -s res://tests/save_poses.gd -- <Name>` writes `poses.json`, and the sheet then shows those poses. Without it the sheet has four made-up ones, which miss what running does. Fix everything you see in one edit, then look again. Do not go on while cloth pokes through.
 4. **Paint once the shape is settled.** Skin gets warm shade, flush and light, never one flat color. Round forms are shaded by their own direction, never by outlines around them.
 5. **Into the game once:** `make.py outfit <name>` (1 minute).
 6. **One look, one test:** the character sheet (`tests/character_sheet.gd`) and the smoke test part `characters`, side by side. If the character works on a map, add `helper_test.gd`. Then commit and hand over.
@@ -130,6 +130,10 @@ Two trips into the game is normal. At a third, stop and find the cause in Blende
 - Work out what follows which bone before removing hidden leather, or a collar copies the wrong spots.
 - Layers that lie on each other share one set of weights (`w_drape`).
 - `build` and `clothes` refuse to run for a character with a `build` folder, because they would bring the sculpt back.
+- The front of a jacket, a collar and the chest never follow an arm: only the armhole does, and a collar takes at most a few hundredths (`COLLAR_ARM`). Otherwise running drags the coat and warps the chest.
+- The chest moves as one piece with the upper spine; the bend lies below it. It hangs: fullest low, with a slope above, never straight out.
+- Loose hems hang from `coat0_1`, `coat0_2` and so on, which swing by themselves. A short jacket needs `coat_stiffness` near 4.5 on the scene, a long coat 1.8, or the hem flies up like a shelf.
+- Leather texture is fine and quiet. Large pale patches look like camouflage.
 - A garment made for the old body does not fit the new one. Build it new instead of bending it.
 - A high collar, a boxy jacket and a flat chest make a grown woman look like a child, even with the same face. Keep the neck in sight.
 

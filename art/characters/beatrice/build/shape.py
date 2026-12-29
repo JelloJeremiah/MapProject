@@ -14,7 +14,7 @@ LEATHER, RIB, FLEECE, LINING, OLIVE, DENIM, BOOT, SOLE, BLACK, PAD, STRAP, STEEL
 TORSO = [(.905, .128, -.121, .058), (.95, .113, -.116, .050), (.99, .101, -.108, .044), (1.03, .102, -.106, .046), (1.08, .114, -.104, .056), (1.13, .128, -.106, .068), (1.18, .137, -.104, .076), (1.23, .135, -.088, .080), (1.27, .118, -.066, .078), (1.30, .090, -.052, .068), (1.325, .064, -.050, .052), (1.345, .046, -.038, .034), (1.365, .036, -.028, .022), (1.42, .034, -.026, .020)]      # it goes on inside the neck, or a slit shows under the jaw
 HIPS = [(.70, .168, -.104, .080), (.74, .171, -.107, .090), (.78, .170, -.112, .098), (.82, .163, -.118, .098), (.86, .150, -.125, .088), (.90, .134, -.127, .070), (.93, .126, -.125, .060)]
 LEG = [(.205, .070, .160, -.040, .072), (.225, .062, .170, -.052, .080), (.250, .053, .180, -.060, .088), (.29, .049, .183, -.066, .090), (.34, .049, .177, -.073, .085), (.40, .049, .165, -.083, .068), (.46, .046, .160, -.092, .056), (.52, .040, .161, -.096, .055), (.60, .030, .165, -.099, .062), (.68, .018, .168, -.103, .074), (.76, .008, .170, -.110, .092), (.94, .008, .150, -.12, .08)]      # inner, outer, front, back
-JACKET = [(.758, .182, -.152, .104), (.772, .185, -.155, .108), (.812, .187, -.158, .111), (.822, .198, -.168, .122), (.842, .212, -.177, .138), (.89, .206, -.172, .135), (.95, .188, -.164, .114), (.985, .178, -.162, .105), (1.03, .173, -.168, .101), (1.08, .177, -.196, .106), (1.13, .185, -.219, .114), (1.17, .188, -.210, .119), (1.21, .188, -.168, .121), (1.25, .178, -.114, .118), (1.28, .158, -.078, .113), (1.31, .124, -.048, .104), (1.335, .090, -.026, .090), (1.35, .074, -.014, .078)]
+JACKET = [(.758, .182, -.152, .104), (.772, .185, -.155, .108), (.812, .187, -.158, .111), (.822, .198, -.168, .122), (.842, .212, -.177, .138), (.89, .206, -.172, .135), (.95, .188, -.164, .114), (.985, .178, -.162, .105), (1.03, .173, -.167, .101), (1.08, .177, -.186, .106), (1.13, .185, -.194, .114), (1.17, .188, -.178, .119), (1.21, .188, -.146, .121), (1.25, .178, -.114, .118), (1.28, .158, -.078, .113), (1.31, .124, -.048, .104), (1.335, .090, -.026, .090), (1.35, .074, -.014, .078)]
 SLEEVE = [(-.075, .040), (-.055, .066), (-.03, .078), (0, .081), (.05, .076), (.11, .068), (.17, .066), (.22, .066), (.28, .067), (.34, .068), (.375, .064), (.395, .054), (.402, .047), (.43, .046), (.448, .045), (.4485, .041), (.430, .039)]      # along the arm, thickness
 table = lambda T, z, k: np.interp(z, [r[0] for r in T], [r[k] for r in T])
 def even(T, n):      # the same table without corners between its rows
@@ -81,7 +81,8 @@ fixed = lambda bone: (lambda p: {bone: np.ones(len(p))})
 
 # ---- what follows which bone
 def spine(p):
-    z = p[:, 2]; a, b, c = step(.90, .97, z), step(1.02, 1.10, z), step(1.13, 1.22, z); n = step(1.315, 1.345, z); return {'pelvis': 1 - a, 'spine_01': a * (1 - b), 'spine_02': b * (1 - c), 'spine_03': c * (1 - n), 'neck_01': n}
+    z = p[:, 2]; f = step(-.070, -.125, p[:, 1]); a, b, c = step(.90, .97, z), step(1.02 - .05 * f, 1.10 - .06 * f, z), step(1.13 - .09 * f, 1.22 - .12 * f, z);      # in front the bend lies below the chest, which must never warp
+    n = step(1.315, 1.345, z); return {'pelvis': 1 - a, 'spine_01': a * (1 - b), 'spine_02': b * (1 - c), 'spine_03': c * (1 - n), 'neck_01': n}
 def legs(p):
     x, y, z = p.T; up = step(.785, .892, z + .20 * np.maximum(0, y + .035)); left = step(-.024, .024, x); calf = 1 - step(.418, .518, z); foot = 1 - step(.095, .150, z); ball = (1 - step(-.118, -.082, y)) * (z < .15); out = {'pelvis': up}
     for s, k in (('_l', left), ('_r', 1 - left)): d = (1 - up) * k; out['thigh' + s] = d * (1 - calf); out['calf' + s] = d * calf * (1 - foot); out['foot' + s] = d * calf * foot * (1 - ball); out['ball' + s] = d * calf * foot * ball
@@ -116,7 +117,26 @@ def off_legs(w):      # a jacket hangs from the back: whatever would follow a le
         for k, v in w(p).items(): k = 'spine_01' if k.startswith(('thigh', 'calf', 'foot', 'ball')) else k; out[k] = out.get(k, 0) + v
         return out
     return of
-w_jacket = copied(OLD['Jacket']) if 'Jacket' in OLD else off_legs(copied(OLD['Body'])); w_sleeve = copied(was('SleeveL')); w_fleece = copied(was('Collar'))
+# The jacket's own bones: coat0_1, coat0_2 and so on, which the game swings by itself. All round her, open in front. Angles: 0 front, 90 her left
+COAT, COAT_Z = [24, 58, 92, 136, 180, 224, 268, 302, 336], (1.055, .915, .765)
+bpy.context.view_layer.objects.active = arm; arm.hide_set(False); arm.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); eb = arm.data.edit_bones
+for b in [b for b in eb if b.name.startswith('flap')]: eb.remove(b)
+for i_, a_ in enumerate(COAT):
+    ring = [V((*[float(q) for q in oval(math.radians(a_), *[np.interp(z_, [r[0] for r in JACKET], [r[k] for r in JACKET]) for k in (1, 2, 3)])], z_)) for z_ in COAT_Z]; last = eb['spine_02']
+    for k_ in (0, 1): b = eb.new(f'coat{i_}_{k_ + 1}'); b.head, b.tail, b.parent, last = ring[k_], ring[k_ + 1], last, b
+bpy.ops.object.mode_set(mode='OBJECT')
+hang = off_legs(copied(was('Jacket')))
+def w_jacket(p):
+    z, side = p[:, 2], np.abs(p[:, 0]); out = {}; arms = step(.140, .180, side) * step(1.10, 1.20, z); up_ = step(1.00, 1.15, z); body = {'spine_02': 1 - up_, 'spine_03': up_}      # it hangs from the shoulders, so it bends slowly. Only the armhole knows about the arm, never the front
+    for k, v in hang(p).items():
+        if k.startswith(('flap', 'coat')): k = 'spine_01'
+        out[k] = out.get(k, 0) + v * arms
+    for k, v in body.items(): out[k] = out.get(k, 0) + v * (1 - arms)
+    free = step(1.075, .940, z); second = step(.965, .860, z); out = {k: v * (1 - free) for k, v in out.items()}; a = np.degrees(np.arctan2(p[:, 0], -(p[:, 1] + .02))) % 360; a = np.clip(a, COAT[0], COAT[-1])
+    for i in range(len(COAT)):
+        near = np.maximum(0, np.where(a <= COAT[i], 1 - (COAT[i] - a) / (COAT[i] - COAT[i - 1] if i else 99), 1 - (a - COAT[i]) / (COAT[i + 1] - COAT[i] if i < len(COAT) - 1 else 99))); near = near * near * (3 - 2 * near); out[f'coat{i}_1'] = free * near * (1 - second); out[f'coat{i}_2'] = free * near * second
+    return out
+w_sleeve = copied(was('SleeveL')); w_fleece = copied(was('Collar'))
 scene = bpy.context.scene; made_before = set(bpy.data.objects)
 
 # ---- body: chest, waist and belly
@@ -125,9 +145,10 @@ f_v = points(was('Front')); f_t = BVHTree.FromPolygons([tuple(q) for q in f_v], 
 for i_, z_ in enumerate(CZ):
     for k_, x_ in enumerate(CX): got_ = [h[0].y for h in (f_t.ray_cast(V((sg * x_, -.6, z_)), V((0, 1, 0)), .7) for sg in (1, -1)) if h[0]]; CHEST[i_, k_] = np.mean(got_) if got_ else 0
 for _ in range(3): e = np.pad(CHEST, 1, 'edge'); CHEST = CHEST * .4 + (e[:-2, 1:-1] + e[2:, 1:-1] + e[1:-1, :-2] + e[1:-1, 2:]) * .15
+CHEST_SIZE, CHEST_DROP = .74, .017      # how far forward, and how much lower it hangs than in her former top (metres)
 def bust(x, z, yf, valley):      # how far forward of a flat chest
-    x = np.abs(x); z = np.broadcast_to(z, x.shape); u, w = np.clip(x / CX[1], 0, 47.999), np.clip((z - CZ[0]) / (CZ[1] - CZ[0]), 0, 86.999); i, k = w.astype(int), u.astype(int); fu, fw = u - k, w - i; y = (CHEST[i, k] * (1 - fu) + CHEST[i, k + 1] * fu) * (1 - fw) + (CHEST[i + 1, k] * (1 - fu) + CHEST[i + 1, k + 1] * fu) * fw
-    b = np.maximum(0, yf - y) * step(.136, .112, x) * step(1.052, 1.092, z) * step(1.275, 1.235, z); return b - valley * np.exp(-(x / .017) ** 2) * np.clip(b / .06, 0, 1)
+    x = np.abs(x); z = np.broadcast_to(z, x.shape); low = z; z = z + CHEST_DROP; u, w = np.clip(x / CX[1], 0, 47.999), np.clip((z - CZ[0]) / (CZ[1] - CZ[0]), 0, 86.999); i, k = w.astype(int), u.astype(int); fu, fw = u - k, w - i; y = (CHEST[i, k] * (1 - fu) + CHEST[i, k + 1] * fu) * (1 - fw) + (CHEST[i + 1, k] * (1 - fu) + CHEST[i + 1, k + 1] * fu) * fw
+    b = np.maximum(0, yf - y) * step(.136, .112, x) * step(1.052, 1.092, z) * step(1.275, 1.235, z); b = b * CHEST_SIZE * (1 - .22 * step(1.115, 1.20, low)); return b - valley * np.exp(-(x / .017) ** 2) * np.clip(b / .06, 0, 1)
 def torso_at(a, z, more=0., valley=.026):
     T = even(TORSO, 90); hw, yf, yb = (np.interp(z, T[:, 0], T[:, k]) for k in (1, 2, 3)); x, y = oval(a, hw + more, yf - more, yb + more, .88); front = np.cos(a) > 0; b = bust(x, z, y + more, valley)
     if np.ndim(b): b = (b + np.roll(b, 1, -1) + np.roll(b, -1, -1)) / 3
@@ -244,7 +265,7 @@ def sleeves():
 KS = sleeves(); ST = tree_of('sleeve_l')
 # ---- fleece: the collar's back is her old one, which had the drawing's outline. The lapels are laid over jacket and shoulder like heavy cloth: never through them
 OUT_Y, OUT_X = np.array([37, 62, 90, 112, 124, 134, 146, 158, 168, 178, 188, 215, 250, 300, 345, 420, 480, 540, 600, 628], float), np.array([424, 466, 512, 548, 553, 540, 512, 492, 486, 500, 519, 503, 485, 465, 460, 453, 457, 469, 482, 489], float)
-DRAPE = {}
+DRAPE = {}; COLLAR_ARM = .07      # how much of an arm's movement the collar takes
 def w_drape(p):      # collar and lapels share one way of moving, so they never slide through each other
     out = {k: np.zeros(len(p)) for k in DRAPE['w']}
     for i, c in enumerate(p):
@@ -268,7 +289,7 @@ def lapel():
     wide = np.clip((xo - xi) / .06, .25, 1)[:, None]; Y_ -= .0050 + .0065 * wide * np.sin(math.pi * np.clip(.10 + .88 * tt, 0, 1)) ** .6; G = np.stack([X, Y_, Z], -1); roll = [G[:, 0] + (.016, .030, 0), G[:, 0] + (.005, .017, 0), G[:, 0] + (.0008, .006, 0)]; edge = [G[:, -1] + (.0004, .0035, 0), G[:, -1] + (-.004, .0075, 0)]; G = np.stack(roll + [G[:, j] for j in range(17)] + edge, 1); cap = lambda R: R * (1, 1, 1) + (0, .006, 0); G = np.concatenate([cap(G[:1]), G, cap(G[-1:])]); sheet(G, 'lapel_l', FLEECE, w_lapel, both=True, kind='fleece', centre=(.08, .3, 1.1))
 lapel()
 def w_on(p):      # the collar rides on the shoulders: there it moves exactly as the outer leather below it does, so an arm on the hip cannot push through
-    j = np.concatenate([points(o) for o, _ in PARTS if o['of'] == 'jacket']); q = np.concatenate([points(o) for o, _ in PARTS if o['of'] == 'sleeve_l']); j, q = j[j[:, 0] > -.002], q[(q[:, 0] > 0) & (q[:, 2] > 1.05)]; left = p * np.where(p[:, :1] < 0, -1, 1); found = []
+    j = np.concatenate([points(o) for o, _ in PARTS if o['of'] == 'jacket']); q = np.concatenate([points(o) for o, _ in PARTS if o['of'] == 'sleeve_l']); j, q = j[j[:, 0] > -.002], q[(q[:, 0] > 0) & (q[:, 2] > 1.05)]; left = np.abs(p * (1, 0, 0)) + p * (0, 1, 1); found = []
     for c, w in ((j, w_jacket), (q, w_sleeve)):
         t = KDTree(len(c)); [t.insert(V(a), i) for i, a in enumerate(c)]; t.balance(); W_ = w(c); far, mix = np.zeros(len(p)), {k: np.zeros(len(p)) for k in W_}
         for i, a in enumerate(left):
@@ -280,8 +301,11 @@ def w_on(p):      # the collar rides on the shoulders: there it moves exactly as
         for k, v in mix.items():
             for k2, side in ((k, p[:, 0] >= 0), (swap(k), p[:, 0] < 0)): out[k2] = out.get(k2, 0) + v * part * near * side
     n2 = (p ** 2).sum(1); soft = np.exp(-np.maximum(n2[:, None] + n2[None] - 2 * p @ p.T, 0) / .030 ** 2); soft /= soft.sum(1, keepdims=True)      # neighbours move alike, so it bends and never tears
-    return {k: soft @ (soft @ v) for k, v in out.items()}
-def bare_under_collar(rim=.018, reach=.05):      # leather well inside the collar's edge is never seen, so it goes
+    out = {k: soft @ (soft @ v) for k, v in out.items()}
+    for s in ('_l', '_r'):      # it hangs from neck and shoulders: a swinging arm turns below it
+        arm_ = sum((out.pop(k) for k in ('upperarm' + s, 'lowerarm' + s) if k in out), np.zeros(len(p))); out['upperarm' + s] = arm_ * COLLAR_ARM; out['clavicle' + s] = out.get('clavicle' + s, 0) + arm_ * (1 - COLLAR_ARM)
+    return out
+def bare_under_collar(rim=.018, reach=.05):      # in front more stays, or a lifting collar shows a hole. Leather well inside the collar's edge is never seen, so it goes
     t = tree_of('collar'); gone = 0
     for o, _ in PARTS:
         if o['of'] not in ('jacket', 'sleeve_l', 'lapel_l'): continue
@@ -291,7 +315,7 @@ def bare_under_collar(rim=.018, reach=.05):      # leather well inside the colla
             if c.z > 1.280 and abs(c.x) < .128 and o['of'] != 'lapel_l': dead.append(f); continue      # inside the collar's opening
             if c.z < 1.12 or o['of'] == 'lapel_l': continue
             out = V((c.x * .9, c.y - .0, max(.05, c.z - 1.20))).normalized(); a = out.orthogonal().normalized(); e = out.cross(a)
-            if all(t.ray_cast(c + (a * math.cos(u) + e * math.sin(u)) * r, out, reach)[0] is not None for r, us in ((0, (0,)), (rim, [k * math.pi / 4 for k in range(8)])) for u in us): dead.append(f)
+            if all(t.ray_cast(c + (a * math.cos(u) + e * math.sin(u)) * r, out, reach)[0] is not None for r, us in ((0, (0,)), (.036 if o['of'] == 'jacket' and c.y < 0 else rim, [k * math.pi / 4 for k in range(8)])) for u in us): dead.append(f)
         gone += len(dead); bmesh.ops.delete(b, geom=dead, context='FACES'); low = []
         for v in b.verts:      # and what is left under it sinks a little, for room to move
             out = V((v.co.x * .9, v.co.y, max(.05, v.co.z - 1.20))).normalized()
