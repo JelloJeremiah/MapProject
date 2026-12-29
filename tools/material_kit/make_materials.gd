@@ -286,6 +286,13 @@ func _run() -> void:
 			var strip := Image.create(_size, _size * ORDER.size(), false, Image.FORMAT_RGBA8)
 			for index in results.size():
 				strip.blit_rect(results[index][part], Rect2i(0, 0, _size, _size), Vector2i(0, index * _size))
+			# Layers after these are made by make_walls.py, and stay.
+			var path := project.path_join("art/materials/" + ["surface", "bumps"][part] + ".png")
+			var old := Image.load_from_file(path) if FileAccess.file_exists(path) else null
+			if old != null and old.get_height() > strip.get_height():
+				old.convert(Image.FORMAT_RGBA8)
+				old.blit_rect(strip, Rect2i(Vector2i.ZERO, strip.get_size()), Vector2i.ZERO)
+				strip = old
 			strip.save_png(project.path_join("art/materials/" + ["surface", "bumps"][part] + ".png"))
 	print("Made %s in %.1f s%s" % [", ".join(chosen), (Time.get_ticks_msec() - began) / 1000.0, "" if whole else " (preview only)"])
 	quit()

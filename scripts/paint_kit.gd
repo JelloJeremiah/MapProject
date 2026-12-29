@@ -22,11 +22,15 @@ const BUMPS: CompressedTexture2DArray = preload("res://art/materials/bumps.png")
 const FABRICS: CompressedTexture2DArray = preload("res://art/materials/fabric.png")
 
 ## What a thing is made of. Each has its own pattern, bumps and shine (see tools/material_kit).
-enum Surface { PLAIN = -1, ROCK, STONE, EARTH, TURF, PEBBLES, BARK, WOOD, PLANKS, METAL, CLOTH, BONE }
+enum Surface { PLAIN = -1, ROCK, STONE, EARTH, TURF, PEBBLES, BARK, WOOD, PLANKS, METAL, CLOTH, BONE,
+	PLASTER, CLAY, BLOCKS, FIELDSTONE, BRICK, FLAGSTONES }
 
 ## How cloth is woven (see tools/material_kit/make_fabrics.py). LINEN is uneven, CANVAS thick and even, TWILL has slanted ribs,
 ## WOOL is brushed and soft, KNIT has columns of small Vs, SATIN shines along its threads.
 enum Fabric { LINEN, CANVAS, TWILL, WOOL, KNIT, SATIN }
+
+## Walls and floors that are laid in rows. PLASTER to FLAGSTONES are made by tools/material_kit/make_walls.py. Give them a
+## [enum Grain] of Y on anything that does not face north, south, east or west, or two pictures cross on it.
 
 ## Which way the grain runs. WORLD lays the pattern over everything alike, with the grain upright.
 ## X, Y and Z follow the thing itself, for boards, beams, doors and anything that leans or turns.
@@ -72,6 +76,16 @@ static func paint(color: Color, surface: Surface = Surface.PLAIN, grain: Grain =
 static func fabric(color: Color, weave: Fabric, grain: Grain = Grain.WORLD, threads: float = 2.0) -> ShaderMaterial:
 	return material(FABRIC, {&"base_color": color, &"surface_kind": Surface.CLOTH, &"grain_axis": grain, &"fabric_kind": weave, &"weave_scale": threads,
 		&"rim_amount": 0.2}) # Cloth has soft hairs at its edges instead of the bright rim.
+
+
+## Plaster that has come off in places, baring what is behind it: truly deeper, with a broken edge. `crumble` 0.2 is a few
+## holes, 0.6 a ruin. `behind` can be BRICK, FIELDSTONE or BLOCKS.
+static func old_plaster(color: Color, crumble: float, behind: Surface = Surface.BRICK, behind_color: Color = Color("7f4a38"), grain: Grain = Grain.Y) -> ShaderMaterial:
+	var look := paint(color, Surface.PLASTER, grain)
+	look.set_shader_parameter(&"crumble", crumble)
+	look.set_shader_parameter(&"under_kind", behind)
+	look.set_shader_parameter(&"under_color", behind_color)
+	return look
 
 
 ## Metal, from clean (rust 0) to rusted through (rust 1).

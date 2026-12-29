@@ -67,6 +67,8 @@ For stonework use `PaintKit`: `add_block`, `broken_column`, `arc`, `faceted`, `a
 
 Always say what a thing is made of, or it looks flat: `ROCK`, `STONE` (worked and worn), `EARTH`, `TURF`, `PEBBLES`, `BARK` (trees and rough logs), `WOOD` (beams, posts, single boards), `PLANKS` (floors, walls, crates, doors), `CLOTH`, `BONE`, or metal through `PaintKit.metal(color, rust)`, where rust runs from 0 to 1.
 
+Walls and stone floors have their own: `PLASTER`, `CLAY`, `BLOCKS` (cut stone in rows), `FIELDSTONE` (rough stones), `BRICK`, `FLAGSTONES`. Give them `PaintKit.Grain.Y` as the third argument on anything turned at an angle. Old walls: `PaintKit.old_plaster(color, 0.3)` has holes with brick behind them; never lay bricks on top of plaster.
+
 Cloth is woven: `PaintKit.fabric(color, PaintKit.Fabric.CANVAS)` for tents, sails and awnings, `WOOL` for blankets and rugs, `LINEN` for sheets and sacks, `SATIN` for banners and fine curtains, also `TWILL` and `KNIT`. Give folds real shape in the mesh; the material brings only threads and their shine.
 
 Wood has a grain. Make beams, posts and single boards with `Timber.mesh(size)` instead of a box or `add_block`: they get cracks, rings on their cut ends and worn corners, and the grain follows their length by itself. Round poles are `Timber.pole(top, bottom, height)`. Give each thing its own wood with `Timber.kind(color, Timber.number_at(place))`, so that a map is not all one brown. For anything that leans, turns or lies down, say which way its length runs: `PaintKit.paint(color, PaintKit.Surface.WOOD, PaintKit.Grain.X)`. `X`, `Y` and `Z` are the thing's own directions, and the pattern then turns with it. The camp in `maps/moor/moor.gd` uses wood, planks, cloth and metal.
@@ -87,7 +89,7 @@ inn.add_inner_wall(1, Vector2(-6.4, -1.0), Vector2(6.4, -1.0), [MapBuilding.door
 inn.add_lamp(0, Vector2(0.0, 1.0))
 ```
 
-- Styles: `TIMBER` (plaster and beams over stone), `STONE`, `WOOD`, `ADOBE`. Set `wall_color`, `roof_color`, `wear` and the other colors on the building. `roof` is `GABLE` (an attic) or `FLAT` (a terrace); stairs from the top story lead up to either.
+- Styles: `TIMBER` (plaster and beams over stone), `STONE`, `WOOD`, `ADOBE`. Set `wall_color`, `roof_color`, `wear` and the other colors on the building. `roof` is `GABLE` (an attic) or `FLAT` (a terrace); stairs from the top story lead up to either. `masonry` is what stone parts are built of (`PaintKit.Surface.FIELDSTONE`, `BLOCKS` or `BRICK`), `chimney` and `chimney_color` do the same for chimneys, and `crumble` (0 to 0.6) lets plaster fall off a `TIMBER` house, baring brick.
 - Plans are metres from the middle of the building: x to the right, y toward the front.
 - A story is 3.2 m tall unless you say so. Its stairs run 1.35 m forward for each metre up (4.3 m), and need 0.8 m free before and after. Put the next flight along another part of the wall. Attic stairs must arrive under the ridge, where there is headroom.
 - Also: `gap` (a doorway without a door), `add_balcony` (give that story a door in the same place), `add_chimney`, `add_table`, `add_bed`, `add_shelves`, and `spot_on(level, place)` for your own things.

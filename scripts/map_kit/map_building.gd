@@ -30,9 +30,9 @@ class Opening:
 
 
 ## How much deeper than usual the hollows of walls and floors look (see shaders/depth.gdshaderinc).
-## Plaster and clay (EARTH) are smoothed over, so they need the most to show at all.
 const WALL_RELIEF: Dictionary[PaintKit.Surface, float] = {
-	PaintKit.Surface.STONE: 1.7, PaintKit.Surface.EARTH: 2.6, PaintKit.Surface.PLANKS: 1.5, PaintKit.Surface.WOOD: 1.3}
+	PaintKit.Surface.STONE: 0.8, PaintKit.Surface.PLANKS: 1.5, PaintKit.Surface.WOOD: 1.3,
+	PaintKit.Surface.BLOCKS: 1.4, PaintKit.Surface.FIELDSTONE: 1.4, PaintKit.Surface.BRICK: 1.4, PaintKit.Surface.FLAGSTONES: 1.3}
 
 
 ## The colors, to change before the map has finished building.
@@ -43,6 +43,14 @@ var floor_color := Color("8a6a48")
 var inner_color := Color("c9b898")
 var roof_color := Color("7a4a3a")
 var door_color := Color("6a4a34")
+var chimney_color := Color("8a5442")
+var mortar_color := Color("9c9484")
+## What stone walls are built of: BLOCKS, FIELDSTONE or BRICK. The style chooses, and the map can change it.
+var masonry: PaintKit.Surface = PaintKit.Surface.FIELDSTONE
+var chimney: PaintKit.Surface = PaintKit.Surface.BRICK
+## How much plaster has fallen off the outside, baring brick behind it. 0 is none, 0.3 some, 0.6 a ruin.
+var crumble: float = 0.0
+var bare_color := Color("7f4a38") ## The brick behind the plaster.
 ## How dusty and broken the windows are, against the rest of the map.
 var wear: float = 1.0
 ## How steep a gable is. 1 is 45 degrees.
@@ -82,12 +90,19 @@ func set_up(map: GameMap, spot: Vector2, turn: float, plan: Vector2, kind: Style
 		wall_color = Color("c89a6a")
 		inner_color = Color("d8bc94")
 		roof = Roof.FLAT
+		chimney = PaintKit.Surface.CLAY
+		chimney_color = wall_color
 	elif kind == Style.WOOD:
 		wall_color = Color("80624a")
 		inner_color = Color("94765a")
+		chimney = PaintKit.Surface.FIELDSTONE
+		chimney_color = stone_color
 	elif kind == Style.STONE:
 		wall_color = stone_color
 		inner_color = Color("aca294")
+		masonry = PaintKit.Surface.BLOCKS
+		chimney = PaintKit.Surface.BLOCKS
+		chimney_color = stone_color
 	rotation.y = turn
 	var highest := -INF
 	var lowest := INF
@@ -325,11 +340,11 @@ func _stair_hole(stairs: Dictionary) -> Rect2:
 func _lay_foundation() -> void:
 	var plan := _plan(0)
 	var deep := -_bottom
-	_add(Transform3D(Basis(), Vector3(0.0, _bottom * 0.5 - 0.05, 0.0)), Vector3(plan.x + 0.16, deep - 0.1, plan.y + 0.16), stone_color.darkened(0.12), PaintKit.Surface.STONE)
+	_add(Transform3D(Basis(), Vector3(0.0, _bottom * 0.5 - 0.05, 0.0)), Vector3(plan.x + 0.16, deep - 0.1, plan.y + 0.16), stone_color.darkened(0.12), masonry)
 	_solid(Transform3D(Basis(), Vector3(0.0, _bottom * 0.5, 0.0)), Vector3(plan.x + 0.1, deep, plan.y + 0.1))
 	var boards := style != Style.STONE and style != Style.ADOBE
 	_add(Transform3D(Basis(), Vector3(0.0, -0.06, 0.0)), Vector3(plan.x - 0.1, 0.12, plan.y - 0.1), floor_color if boards else stone_color.darkened(0.05),
-			PaintKit.Surface.PLANKS if boards else PaintKit.Surface.STONE, 0, true)
+			PaintKit.Surface.PLANKS if boards else PaintKit.Surface.FLAGSTONES, 0, true)
 	for opening: Opening in _stories[0]:
 		if opening.hole != Hole.WINDOW:
 			_build_doorstep(opening)
@@ -371,12 +386,12 @@ func _raise_story(level: int) -> void:
 func _outside(level: int) -> Array:
 	match style:
 		Style.TIMBER:
-			return [stone_color, PaintKit.Surface.STONE] if level == 0 else [wall_color, PaintKit.Surface.EARTH]
+			return [stone_color, masonry] if level == 0 else [wall_color, PaintKit.Surface.PLASTER]
 		Style.WOOD:
 			return [wall_color, PaintKit.Surface.PLANKS]
 		Style.ADOBE:
-			return [wall_color, PaintKit.Surface.EARTH]
-	return [wall_color, PaintKit.Surface.STONE]
+			return [wall_color, PaintKit.Surface.CLAY]
+	return [wall_color, masonry]
 
 
 func _inside() -> Array:
@@ -384,8 +399,10 @@ func _inside() -> Array:
 		Style.WOOD:
 			return [inner_color, PaintKit.Surface.PLANKS]
 		Style.STONE:
-			return [inner_color, PaintKit.Surface.STONE]
-	return [inner_color, PaintKit.Surface.EARTH]
+			return [inner_color, masonry]
+		Style.ADOBE:
+			return [inner_color, PaintKit.Surface.CLAY]
+	return [inner_color, PaintKit.Surface.PLASTER]
 
 
 func _check_openings(openings: Array, length: float, tall: float, level: int) -> void:
@@ -526,7 +543,7 @@ func _lay_floor(level: int) -> void:
 		var middle := piece.get_center()
 		var top_color := stone_color.darkened(0.05) if is_terrace else _wood_like(floor_color, 0.61)
 		_add(Transform3D(Basis(), Vector3(middle.x, up - 0.04, middle.y)), Vector3(piece.size.x, 0.08, piece.size.y), top_color,
-				PaintKit.Surface.STONE if is_terrace else PaintKit.Surface.PLANKS, 0, not is_terrace)
+				PaintKit.Surface.FLAGSTONES if is_terrace else PaintKit.Surface.PLANKS, 0, not is_terrace)
 		_add(Transform3D(Basis(), Vector3(middle.x, up - 0.18, middle.y)), Vector3(piece.size.x, SLAB - 0.08, piece.size.y),
 				inner_color.darkened(0.12) if stone else floor_color.darkened(0.25), PaintKit.Surface.PLANKS, 2, true)
 		_solid(Transform3D(Basis(), Vector3(middle.x, up - SLAB * 0.5, middle.y)), Vector3(piece.size.x, SLAB, piece.size.y))
@@ -767,7 +784,7 @@ func _build_parapet() -> void:
 			var count := maxi(roundi(length / 1.3), 2)
 			for index in count:
 				var x := ((index + 0.5) / count - 0.5) * length
-				_put(line, Vector3(x, 0.88, 0.0), Vector3(length / count * 0.55, 0.52, THICK), wall_color.lightened(_random.randf() * 0.08), PaintKit.Surface.STONE, -1, false)
+				_put(line, Vector3(x, 0.88, 0.0), Vector3(length / count * 0.55, 0.52, THICK), wall_color.lightened(_random.randf() * 0.08), masonry, -1, false)
 			_put(line, Vector3(0.0, 0.02, THICK * 0.5 + 0.04), Vector3(length + (THICK * 2.0 if side >= Wall.LEFT else 0.1), 0.2, 0.14), wall_color.lightened(0.1), PaintKit.Surface.STONE, -1, false)
 
 
@@ -779,8 +796,8 @@ func _build_chimneys() -> void:
 		var stack: Rect2 = one.chimney
 		var middle := stack.get_center()
 		var indoors := levels[-1]
-		_add(Transform3D(Basis(), Vector3(middle.x, indoors * 0.5, middle.y)), Vector3(stack.size.x, indoors, stack.size.y), stone_color.darkened(0.08), PaintKit.Surface.STONE, -1, true)
-		_add(Transform3D(Basis(), Vector3(middle.x, (indoors + peak) * 0.5, middle.y)), Vector3(stack.size.x, peak - indoors, stack.size.y), stone_color.darkened(0.08), PaintKit.Surface.STONE)
+		_add(Transform3D(Basis(), Vector3(middle.x, indoors * 0.5, middle.y)), Vector3(stack.size.x, indoors, stack.size.y), chimney_color, chimney, -1, true)
+		_add(Transform3D(Basis(), Vector3(middle.x, (indoors + peak) * 0.5, middle.y)), Vector3(stack.size.x, peak - indoors, stack.size.y), chimney_color, chimney)
 		_add(Transform3D(Basis(), Vector3(middle.x, peak, middle.y)), Vector3(stack.size.x + 0.2, 0.16, stack.size.y + 0.2), stone_color.lightened(0.05), PaintKit.Surface.STONE)
 		_solid(Transform3D(Basis(), Vector3(middle.x, peak * 0.5, middle.y)), Vector3(stack.size.x, peak, stack.size.y))
 
@@ -803,6 +820,8 @@ func _add(place: Transform3D, plan: Vector3, color: Color, surface: PaintKit.Sur
 		grain = along.max_axis_index()
 	if surface == PaintKit.Surface.STONE or surface == PaintKit.Surface.EARTH or surface == PaintKit.Surface.CLOTH:
 		grain = -1
+	elif surface >= PaintKit.Surface.PLASTER:
+		grain = PaintKit.Grain.Y # Rows of brick and stone lie level and turn with the building.
 	var tool := _tool(_look(surface, grain, dry))
 	tool.set_color(color.srgb_to_linear())
 	for axis in 3:
@@ -836,14 +855,14 @@ func _look(surface: PaintKit.Surface, grain: int, dry: bool) -> Material:
 	var shelter := 0.0 if not dry else (2.0 if _is_attic else 1.0)
 	var key := "%d %d %d %d" % [surface, grain, shelter, _weave if surface == PaintKit.Surface.CLOTH else 0]
 	if not _looks.has(key):
-		# Plaster and clay are asked for as EARTH, but look best as stone smoothed over.
-		var is_plaster := surface == PaintKit.Surface.EARTH
-		var look := PaintKit.paint(Color.WHITE, PaintKit.Surface.STONE if is_plaster else surface, grain as PaintKit.Grain)
+		var look := PaintKit.paint(Color.WHITE, surface, grain as PaintKit.Grain)
+		if surface == PaintKit.Surface.PLASTER and crumble > 0.0 and not dry:
+			look = PaintKit.old_plaster(Color.WHITE, crumble, PaintKit.Surface.BRICK, bare_color)
+		look.set_shader_parameter(&"mortar_color", mortar_color)
 		if surface == PaintKit.Surface.CLOTH:
 			look = PaintKit.fabric(Color.WHITE, _weave, grain as PaintKit.Grain)
-		if is_plaster:
-			look.set_shader_parameter(&"surface_depth", 0.4)
-			look.set_shader_parameter(&"surface_scale", 1.4)
+		if surface == PaintKit.Surface.STONE: # Only corner stones, lintels and steps: too small for deep veins.
+			look.set_shader_parameter(&"surface_depth", 0.45)
 		if WALL_RELIEF.has(surface):
 			look.set_shader_parameter(&"relief_scale", WALL_RELIEF[surface])
 		if dry:

@@ -31,7 +31,7 @@ func _make_land() -> MapLand:
 func _build_landmarks() -> void:
 	_random.seed = map_seed
 	_add_looks(_scrap)
-	_walls.add_look("paint", PaintKit.paint(Color.WHITE, PaintKit.Surface.STONE))
+	_walls.add_look("paint", PaintKit.paint(Color.WHITE, PaintKit.Surface.CLAY))
 	_model_props()
 	_model_desert_props()
 	_build_town()

@@ -220,8 +220,10 @@ func footing(place: Vector3, body: CollisionObject3D) -> String:
 			return "grass" if map.lushness > 0.05 else "dirt"
 		PaintKit.Surface.ROCK:
 			return "rock"
-		PaintKit.Surface.STONE:
+		PaintKit.Surface.STONE, PaintKit.Surface.BLOCKS, PaintKit.Surface.BRICK, PaintKit.Surface.FLAGSTONES:
 			return "tile"
+		PaintKit.Surface.FIELDSTONE:
+			return "rock"
 		PaintKit.Surface.PEBBLES:
 			return "gravel"
 		PaintKit.Surface.WOOD, PaintKit.Surface.PLANKS, PaintKit.Surface.BARK:
