@@ -7,7 +7,6 @@ import metal, katana, form
 from form import Limb, blade, cable, line
 PLATE, SECOND, EDGE, MUSCLE, SINEW, BLOOD = 'a3a9ab', '555b61', '24272c', '1b1d21', '32363c', '5e1512'; CORD = '8a1a14'
 _a, _b, _c = form._a, form._b, form._c; U = frame_at(_a, _b); F = frame_at(_b, _c)
-KEEP = ('waist', 'vertebra', 'neck_core', 'pelvis_core')
 
 def muscle(pts, r, name, bone, colour=MUSCLE, flat=.62, face=(0, -1, 0), both=True, weights=None, fibres=9, n=20, full=.5):
     """A bundle of fibres that swells between two sinews. pts: its line; r: its half width at the fullest; face: where its flat side looks."""
@@ -39,7 +38,7 @@ class Shell:
         R_, C_ = s.G.shape[:2]; y, x = np.clip(g, 0, 1) * (R_ - 1), np.clip(u, 0, 1) * (C_ - 1); i, j = min(int(y), R_ - 2), min(int(x), C_ - 2); a, b = y - i, x - j; w = ((1 - a) * (1 - b), (1 - a) * b, a * (1 - b), a * b); k = ((i, j), (i, j + 1), (i + 1, j), (i + 1, j + 1)); return sum(c * (s.G[q] + s.N[q] * off) for c, q in zip(w, k))
     def q(s, i, j):
         G = s.G; c = [G[i, j], G[i, j + 1], G[i + 1, j + 1], G[i + 1, j]]; q = Quad(c, s); return q if q.n @ s.N[i, j] > 0 else Quad([c[1], c[0], c[3], c[2]], s)
-    def groove(s, pts, wide=.0012, colour=BLACK, **k): line(s.name, pts, wide, colour, lift=.0004, **k); return s
+    def groove(s, pts, wide=.0012, colour=BLACK, **k): line(s.name, pts, wide, colour, **{"lift": .0004, **k}); return s
     def slots(s, g, u, n=3, step=.05, long=.12, lean=.03, wide=.0034, colour=BLACK, **k): [line(s.name, [(g, u + i * step), (g + long, u + i * step + lean)], wide, colour, lift=.0004, ends=.8, **k) for i in range(n)]; return s
     def light(s, pts, wide=.003): line(s.name, pts, wide * 2.1, BLACK, lift=.0004, ends=.6); line(s.name, pts, wide, RED, 'glow', lift=.0009, ends=.3); return s
 def yaw(o, turn, pitch=0):      # a place to lay a plate: 0 faces forward, 90 outward, 180 back; pitch tips it upward
@@ -64,7 +63,7 @@ class Carve:
             if e: bmesh.ops.holes_fill(b, edges=e, sides=0)
         o, U_, V_, N = s.at; bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-5); bmesh.ops.recalc_face_normals(b, faces=b.faces); me = bpy.data.meshes.new(name); b.to_mesh(me); b.free(); me.transform(M(((U_[0], V_[0], N[0], o[0]), (U_[1], V_[1], N[1], o[1]), (U_[2], V_[2], N[2], o[2]), (0, 0, 0, 1)))); q = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(q); return done(q, name, s.bone, colour, kind, bevel, 2, angle=9, both=s.both, weights=s.weights)
     def layer(s, outline, h=.0045, colour=None, kind='paint', depth=.004): s.solid(tag('layer', s.both), np.array(outline, float), h, depth - 0, colour or s.colour, kind, .0009); return s
-    def groove(s, pts, wide=.0011, colour=BLACK, **k): line(s.name, pts, wide, colour, lift=.0004, **k); return s
+    def groove(s, pts, wide=.0011, colour=BLACK, **k): line(s.name, pts, wide, colour, **{"lift": .0004, **k}); return s
     def slots(s, u, v, n=3, gap=.008, long=.016, lean=.004, wide=.0036, colour=BLACK, h=.0004, **k): [line(s.name, [(u + i * gap, v), (u + i * gap + lean, v + long)], wide, colour, lift=h, **k) for i in range(n)]; return s
     def light(s, a, b, wide=.0026): line(s.name, [a, b], wide * 2.4, BLACK, lift=.0004); line(s.name, [a, b], wide, RED, 'glow', lift=.0009, ends=.4); return s
     def rivets(s, *pts, h=0.): [done(turned([(0, .0021), (.7, .0021), (1, .0014)], s.spot(u, v, h - .001), s.spot(u, v, h + .0011), 8), tag('rivet', s.both), s.bone, STEEL, 'dark', None, both=s.both, weights=s.weights) for u, v in pts]; return s
@@ -92,51 +91,33 @@ SHIN = Limb([(0, (.0925, .008, .520), .032, .036, .036), (.22, (.096, .014, .430
 TORSO = Limb([(0, (0, -.002, .965), .080, .056, .060), (.18, (0, .000, 1.045), .060, .050, .052), (.38, (0, .006, 1.130), .078, .064, .064), (.56, (0, .008, 1.205), .102, .084, .076), (.75, (0, .014, 1.285), .118, .074, .082), (.9, (0, .018, 1.340), .094, .046, .062), (1, (0, .020, 1.375), .044, .038, .044)], power=2.2)
 
 def legs():
-    THIGH.core('x_thigh_core_l', 'thigh_l', .04, 1.0, off=-.012); SHIN.core('x_shin_core_l', 'calf_l', .02, 1.0, off=-.010)
-    a, b = np.linspace(0, math.pi, 11), np.arange(18) * math.pi / 9; done(loft([[np.array((.088, .000, .895)) + (.052 * max(math.sin(t), .02) * math.cos(u), .058 * max(math.sin(t), .02) * math.sin(u), .056 * math.cos(t)) for u in b] for t in a]), 'x_hipball_l', 'thigh_l', MUSCLE, 'rubber', 0)
-    T = lambda t, a, o=-.010: tuple(THIGH.at(t, a, o)); S = lambda t, a, o=-.008: tuple(SHIN.at(t, a, o)); d = lambda L, t, a: L.at(t, a, .1) - L.at(t, a, 0)
-    for k, (a0, a1, a2, r, t0, t1) in enumerate(((-6, -2, 0, .023, .06, .96), (34, 32, 26, .026, .0, .97), (72, 74, 62, .026, .0, .94), (-46, -44, -34, .026, .08, .97), (-84, -88, -80, .022, .10, .80), (112, 116, 124, .022, .02, .98), (146, 150, 146, .026, .05, 1.0), (-128, -138, -146, .026, .08, 1.0), (180, 180, 178, .022, .08, .92))):
-        muscle([T(t0, a0), T(lerp(t0, t1, .35), a1, -.006), T(lerp(t0, t1, .7), a1, -.008), T(t1, a2, -.010)], r, 'quad', 'thigh_l', face=d(THIGH, .5, a1), full=.4)
-    for k, (a0, a1, a2, r, t0, t1) in enumerate(((148, 146, 170, .024, .02, .62), (-148, -146, -170, .024, .02, .58), (100, 104, 130, .016, .04, .84), (-100, -104, -130, .016, .04, .84), (50, 48, 40, .014, .05, .9), (-50, -48, -40, .014, .05, .9))): muscle([S(t0, a0), S(lerp(t0, t1, .35), a1, -.004), S(lerp(t0, t1, .7), a1, -.008), S(t1, a2, -.006)], r, 'calf', 'calf_l', face=d(SHIN, .3, a1), full=.38)
-    # behind the knee: red sinews that stretch between thigh and shin
-    w = lambda p: {'thigh_l': step(.480, .550, p[:, 2]), 'calf_l': 1 - step(.480, .550, p[:, 2])}
-    for x in (.066, .080, .105, .119): muscle([(x, .034, .600), (x, .046, .545), (x, .046, .495), (x, .040, .430)], .0075, 'sinew', None, BLOOD, flat=.8, face=(0, 1, 0), weights=w, fibres=5)
-    for g in (-1, 1): done(turned([(0, .019), (.25, .022), (.6, .022), (.7, .016), (1, .014)], (.0925 + g * .026, .008, .515), (.0925 + g * .045, .008, .515), 24), 'x_knee' + ('o' if g > 0 else 'i') + '_l', 'calf_l', SINEW, 'dark', .0007); done(turned([(0, .008), (1, .007)], (.0925 + g * .044, .008, .515), (.0925 + g * .048, .008, .515), 6), 'x_kneehub' + ('o' if g > 0 else 'i') + '_l', 'calf_l', STEEL, 'dark', None)
-    ridge = lambda h, k, a, c, *more: [(h, a, 0, -k, 0), (h, -c, 0, k, 0), *more]
-    c = Carve('cuisse', 'thigh_l', yaw((.103, -.064, .735), 24), [(-.030, .098), (-.045, .030), (-.040, -.080), (-.016, -.142), (.018, -.128), (.030, -.062), (.050, -.030), (.054, .066), (.022, .120), (-.004, .112)], ridge(.014, .008, .50, .62, (.014, 0, -.22, 0, .062), (.014, 0, .16, 0, -.040)), depth=.034, trim=0)
-    c.layer([(-.026, .080), (-.036, .024), (-.032, -.030), (.0, -.050), (.040, -.022), (.044, .058), (.018, .098)], .0045); c.groove([(-.020, .066), (-.026, .010), (.004, -.004), (.004, .080)]); c.slots(.014, .010, 3, h=.0052); c.groove([(-.036, -.066), (.026, -.066)]); c.rivets((-.028, -.078), (.018, -.078)); c.groove([(-.010, -.074), (-.010, -.126)])
-    c = Carve('cuisse_side', 'thigh_l', yaw((.156, .006, .748), 92), [(-.036, .082), (-.044, .010), (-.034, -.064), (-.010, -.124), (.014, -.110), (.036, -.034), (.042, .050), (.020, .086)], ridge(.008, .006, .5, .6, (.008, 0, .17, 0, -.02), (.008, 0, -.12, 0, .04)), SECOND, depth=.026, trim=.78); c.light((.002, -.060), (.002, .010)); c.rivets((-.028, .062), (.026, .062))
-    c = Carve('cuisse_back', 'thigh_l', yaw((.104, .074, .740), 168), [(-.034, .060), (-.038, -.020), (-.014, -.090), (.014, -.090), (.038, -.020), (.034, .060), (0, .076)], ridge(.006, .010, .55, .55, (.006, 0, .15, 0, -.02)), SECOND, depth=.016, trim=.76)
-    # poleyn: a hard cop, a smaller one riding under it, and a cap over the joint
-    c = Carve('poleyn', 'calf_l', yaw((.0925, -.052, .520), 0), mirror([(0, -.062), (.014, -.044), (.031, -.004), (.027, .034), (.010, .064), (0, .058)]), [(.022, .80, 0, -.003, 0), (.022, -.80, 0, .003, 0), (.022, 0, -.42, 0, .010), (.022, 0, .30, 0, -.004)], depth=.034, trim=0); c.groove([(-.020, .006), (0, -.014), (.020, .006)]); c.groove([(-.015, .030), (0, .016), (.015, .030)])
-    c = Carve('poleyn_low', 'calf_l', yaw((.094, -.030, .450), 0), mirror([(0, -.044), (.030, -.022), (.042, .022), (0, .030)]), [(.018, .62, 0, -.006, 0), (.018, -.62, 0, .006, 0), (.018, 0, .12, 0, 0)], SECOND, depth=.030, trim=0)
-    c = Carve('knee_cap', 'calf_l', yaw((.133, .006, .515), 90), [(-.026, .012), (-.020, -.020), (.004, -.034), (.024, -.016), (.026, .014), (.004, .032)], [(.012, .5, 0, -.010, 0), (.012, -.5, 0, .012, 0), (.012, 0, -.4, 0, .010)], depth=.012, trim=.66); c.rivets((0, 0))
-    # greave: a blade of a shin with a plate laid on each side of its edge
-    c = Carve('greave', 'calf_l', yaw((.099, -.020, .305), 0), [(-.018, -.158), (-.030, -.060), (-.042, .050), (-.036, .104), (0, .128), (.038, .104), (.046, .050), (.033, -.060), (.020, -.158), (0, -.136)], [(.016, .85, 0, -.003, 0), (.016, -.85, 0, .003, 0), (.016, 0, .13, 0, .020), (.016, 0, -.20, 0, .080)], depth=.030, trim=0)
-    for g in (-1, 1): c.layer([(g * .005, .088), (g * .030, .074), (g * .036, .030), (g * .026, -.030), (g * .005, -.052)][::g], .0042, PLATE)
-    c.groove([(-.024, -.066), (0, -.080), (.026, -.066)]); c.groove([(-.020, -.110), (0, -.122), (.021, -.110)]); c.rivets((.018, -.086), (-.017, -.086))
+    """Thin battle plates that slide out over her own legs. Nothing here changes their outline by more than a centimetre."""
+    m = .0925; side = lambda x, q, z, pitch=0, turn=90: yaw((x, Y(q), z), turn, pitch)
+    # thigh: a plate over the front above the seam, one on the outside, one behind
+    c = Carve('cuisse', 'thigh_l', yaw((.106, Y(.0770), .790), 4, -1), [(-.050, -.058), (-.026, -.074), (.010, -.074), (.050, -.050), (.056, .010), (.040, .050), (-.036, .036), (-.054, .010)], [(.0065, 0, 0, 0, 0), (.0065, .30, 0, -.038, 0), (.0065, -.35, 0, .040, 0)], depth=.008, trim=0); c.layer([(-.034, -.046), (-.018, -.056), (.006, -.056), (.034, -.038), (.038, .008), (.026, .030), (-.024, .020), (-.036, .002)], .0035); c.slots(.010, -.024, 3, .0075, .022, .0, .0032, h=.0040); c.rivets((-.042, -.040), (.044, -.038), (-.044, .012), (.044, .030)); c.groove([(-.020, .006), (-.020, -.030), (-.008, -.042)], lift=.0040)
+    c = Carve('cuisse_low', 'thigh_l', yaw((.104, Y(.0700), .652), 3, -7), [(-.040, .036), (-.034, .0), (-.018, .010), (-.018, .022), (.014, .022), (.014, .010), (.032, .002), (.048, .046), (.006, .032)], [(.0055, 0, 0, 0, 0)], SECOND, depth=.008, trim=0); c.rivets((-.030, .018), (.032, .024))
+    c = Carve('cuisse_side', 'thigh_l', side(.1735, .034, .785, 2, 84), [(-.030, -.042), (.010, -.042), (.030, -.022), (.030, .056), (.012, .068), (-.026, .060)], [(.0060, 0, 0, 0, 0), (.0060, .3, 0, -.020, 0), (.0060, -.3, 0, .020, 0)], depth=.010, trim=.80); c.slots(-.012, .022, 3, .0085, .020, .003, .0036); c.rivets((-.020, -.032), (.018, -.024))
+    c = Carve('cuisse_side_low', 'thigh_l', side(.1640, .024, .665, -12, 84), [(-.030, .044), (-.034, .0), (-.010, -.036), (.012, -.030), (.024, .014), (.0, .044)], [(.0060, 0, 0, 0, 0)], SECOND, depth=.012, trim=.76); c.light((-.004, -.014), (-.004, .020), .003)
+    c = Carve('cuisse_back', 'thigh_l', yaw((.104, Y(-.1035), .775), 180), [(-.026, .020), (-.030, -.018), (-.012, -.034), (.012, -.034), (.030, -.018), (.026, .020)], [(.0060, 0, 0, 0, 0), (.0060, .4, 0, -.016, 0), (.0060, -.4, 0, .016, 0)], SECOND, depth=.006, trim=.74)
+    c = Carve('hip_plate', 'thigh_l', side(.1645, -.006, .884, 8), [(-.044, -.010), (-.030, -.034), (.034, -.030), (.046, -.004), (.030, .032), (-.024, .034)], [(.0075, 0, 0, 0, 0), (.0075, 0, .4, 0, -.018), (.0075, 0, -.4, 0, .014)], depth=.012, trim=.80); c.slots(-.004, -.010, 2, .010, .022, .0, .0044); c.rivets((-.028, -.006), (.030, .002))
+    # knee: a pointed cop over her own kneecap, caps on the drums, red sinews stretched behind the joint
+    c = Carve('poleyn', 'calf_l', yaw((m, Y(.0450), .518), 0), mirror([(0, -.070), (.016, -.050), (.032, -.010), (.027, .030), (.011, .056), (0, .050)]), [(.016, .70, 0, -.003, 0), (.016, -.70, 0, .003, 0), (.016, 0, -.45, 0, .010), (.016, 0, .42, 0, .0)], depth=.026, trim=0); c.groove([(-.020, .004), (0, -.016), (.020, .004)]); c.groove([(-.014, .028), (0, .014), (.014, .028)])
+    c = Carve('knee_cap', 'thigh_l', side(m + .053, -.040, .515, 0), [(-.012, -.026), (.012, -.026), (.026, -.010), (.026, .010), (.012, .026), (-.012, .026), (-.026, .010), (-.026, -.010)], [(.0050, 0, 0, 0, 0)], depth=.004, trim=.72); c.rivets((0, 0))
+    w = lambda p: {'thigh_l': step(.480, .550, p[:, 2]), 'calf_l': 1 - step(.480, .550, p[:, 2])}; b = Y(-.040)
+    for x in (-.0125, 0, .0125): muscle([(m + x, b + .024, .600), (m + x, b + .044, .550), (m + x, b + .046, .500), (m + x, b + .030, .440)], .0085, 'sinew', None, BLOOD, flat=.8, face=(0, 1, 0), weights=w, fibres=6)
+    # shin: a cutting edge down the front in two lengths, set over the seams; a jet behind each calf
+    c = Carve('greave', 'calf_l', yaw((.096, Y(.0125), .372), 0, -4), mirror([(0, -.062), (.022, -.050), (.033, .010), (.030, .040), (.014, .034), (0, .046)]), [(.0135, .42, 0, -.002, 0), (.0135, -.42, 0, .002, 0), (.0135, 0, -.30, 0, .030)], depth=.012, trim=0); c.groove([(-.024, .012), (0, -.004), (.024, .012)]); c.rivets((-.022, .026), (.022, .026)); c.slots(-.004, -.034, 1, 1, .014, 0, .0028)
+    c = Carve('greave_low', 'calf_l', yaw((.095, Y(-.0060), .254), 0, -1), mirror([(0, -.044), (.018, -.036), (.026, .034), (0, .020)]), [(.0105, .40, 0, -.002, 0), (.0105, -.40, 0, .002, 0)], SECOND, depth=.012, trim=0); c.groove([(-.016, -.012), (0, -.024), (.016, -.012)])
     for g, n in ((1, 'out'), (-1, 'in')):
-        c = Carve(f'calf_{n}', 'calf_l', yaw((.098 + g * .031, .044, .375), g * 128), [(-g * .024, .066), (-g * .031, .006), (-g * .014, -.100), (g * .006, -.112), (g * .026, -.030), (g * .029, .030), (g * .014, .070)][::g], [(.012, .6, 0, -.006, 0), (.012, -.6, 0, .006, 0), (.012, 0, .20, 0, -.010), (.012, 0, -.35, 0, .040)], PLATE if g > 0 else SECOND, depth=.022, trim=0 if g < 0 else .76)
-        if g > 0: c.light((.0, -.056), (.0, .016), .003)
-    # sabatons: overlapping lames down to a point, and a raised heel
-    m = .1015
-    for x in (-1, 1): done(turned([(0, .014), (.3, .017), (.8, .017), (1, .013)], (m + x * .016, .025, .115), (m + x * .029, .025, .115), 20), 'x_ankle' + ('o' if x > 0 else 'i') + '_l', 'foot_l', SINEW, 'dark', .0006)
-    done(loft([[(m - w, y, lo), (m - w, y, lo + h * .5), (m - w * .5, y, lo + h), (m + w * .5, y, lo + h), (m + w, y, lo + h * .5), (m + w, y, lo)] for y, w, lo, h in ((.058, .016, .036, .070), (.030, .021, .034, .088), (-.010, .023, .020, .074), (-.050, .027, .008, .040), (-.066, .027, .006, .030))]), 'x_foot_l', 'foot_l', MUSCLE, 'rubber', .002)
-    lame = lambda y0, y1, w0, w1, z0, z1, lo0, lo1: [[(m - w1, y1, lo1), (m - w1 * .72, y1, z1 * .72 + lo1 * .28), (m, y1, z1), (m + w1 * .72, y1, z1 * .72 + lo1 * .28), (m + w1, y1, lo1)], [(m - w0, y0, lo0), (m - w0 * .72, y0, z0 * .74 + lo0 * .26), (m, y0, z0), (m + w0 * .72, y0, z0 * .74 + lo0 * .26), (m + w0, y0, lo0)]]
-    for k, (a, col) in enumerate((((.012, -.024, .030, .035, .128, .098, .050, .022), PLATE), ((-.018, -.046, .0335, .036, .098, .074, .024, .012), SECOND), ((-.040, -.066, .035, .037, .075, .056, .013, .006), PLATE))): Shell(f'instep{k}', 'foot_l', lame(*a), col, trim=0, out=(0, -.5, 1), lip=.003)
-    Shell('toe', 'ball_l', [[(m - .018, -.160, .003), (m - .013, -.164, .014), (m, -.168, .017), (m + .013, -.164, .014), (m + .020, -.158, .003)], [(m - .030, -.120, .003), (m - .021, -.120, .029), (m, -.122, .037), (m + .021, -.120, .029), (m + .032, -.118, .003)], [(m - .037, -.060, .004), (m - .026, -.058, .040), (m, -.056, .054), (m + .026, -.058, .040), (m + .038, -.060, .004)]], out=(0, -.3, 1), trim=0, lip=.003).groove([(.5, .5), (.95, .5)]); done(loft([[(m + x * w, y, z) for x, z in ((-1, .002), (-1, h), (1, h), (1, .002))] for y, w, h in ((-.058, .034, .020), (-.128, .027, .014), (-.160, .017, .008))]), 'x_toe_core_l', 'ball_l', MUSCLE, 'rubber', .001)
-    hull('heel', 'foot_l', (m - .026, m + .026, .020, .092, .002, .124), [((m, .086, .04), (0, 1, .10)), ((m, .070, .09), (0, 1, .75)), ((m + .022, .05, .05), (1, .12, .30)), ((m - .022, .05, .05), (-1, .12, .30)), ((m + .012, .084, .04), (1, 1, 0)), ((m - .012, .084, .04), (-1, 1, 0)), ((m, .04, .012), (0, -1, -.75))], SECOND, both=True, twin=False, inlays=(((0, 1, .1), .004, .003, PLATE),))
-    for g in (-1, 1): c = Carve('ankle_' + ('out' if g > 0 else 'in'), 'foot_l', yaw((m + g * .030, .012, .084), g * 90), [(-g * .034, -.034), (g * .034, -.040), (g * .040, .004), (g * .018, .036), (-g * .004, .038), (-g * .030, .004)][::g], [(.006, .35, 0, -.01, 0), (.006, -.35, 0, .01, 0), (.006, 0, -.30, 0, .0), (.006, 0, .12, 0, 0)], PLATE if g > 0 else SECOND, depth=.012, trim=.70)
+        c = Carve(f'calf_{n}', 'calf_l', side(m + .003 + g * (.0590 if g > 0 else .0600), -.070, .392, -6, g * 90), [(-g * .024, .040), (-g * .034, .004), (-g * .016, -.052), (g * .012, -.052), (g * .032, -.010), (g * .020, .036)][::g], [(.0055, 0, 0, 0, 0)], PLATE if g > 0 else SECOND, depth=.012, trim=.78)
+        if g > 0: c.light((.0, -.026), (.0, .018), .003)
+    done(turned([(0, .012), (.5, .015), (1, .0165), (1, .0130), (.45, .010), (.45, .001)], (.096, Y(-.080), .336), (.096, Y(-.106), .296), 20), 'x_jet_l', 'calf_l', STEEL, 'dark', .0006); done(turned([(0, .009), (1, .009)], (.096, Y(-.090), .3205), (.096, Y(-.0925), .3165), 16), 'x_jet_glow_l', 'calf_l', RED, 'glow', None)
+    # foot: her own wheels and heel stay; only thin lames over the instep and heel
+    c = Carve('instep_plate', 'foot_l', yaw((.102, Y(.0265), .1115), 0, 36), mirror([(0, -.024), (.024, -.018), (.022, .012), (.014, .022), (0, .018)]), [(.0070, .3, 0, -.006, 0), (.0070, -.3, 0, .006, 0)], depth=.010, trim=0); c.groove([(-.015, -.004), (0, -.012), (.015, -.004)])
+    c = Carve('heel_guard', 'foot_l', yaw((.102, Y(-.1130), .103), 180, 12), mirror([(0, -.022), (.018, -.016), (.022, .008), (.012, .024), (0, .020)]), [(.0120, .4, 0, -.004, 0), (.0120, -.4, 0, .004, 0)], SECOND, depth=.012, trim=0)
+    for g in (-1, 1): done(turned([(0, .017), (.6, .017), (1, .013)], (.102 + g * .044, .025, .115), (.102 + g * .049, .025, .115), 6), 'x_ankle' + ('o' if g > 0 else 'i') + '_l', 'foot_l', STEEL, 'dark', .0006)
 def hips():
-    w = half('pelvis', 'thigh_l', .40)
-    for a in (((.030, -.052, 1.020), (.062, -.066, .965), (.090, -.062, .900)), ((.052, .056, 1.020), (.070, .078, .950), (.076, .078, .870)), ((.026, .058, 1.010), (.040, .090, .940), (.052, .086, .866)), ((.072, .010, 1.020), (.106, .016, .960), (.118, .012, .890))): muscle(a, .030, 'hip', None, face=np.array(a[1]) - (0, 0, a[1][2]), weights=lambda p: {'pelvis': step(.875, .955, p[:, 2]), 'thigh_l': 1 - step(.875, .955, p[:, 2])}, fibres=11)
-    c = Carve('belt_front', 'pelvis', yaw((.064, -.074, .984), 34, 8), [(-.042, .018), (-.036, -.018), (-.006, -.034), (.040, -.020), (.054, .008), (.044, .026), (-.010, .030)], [(.012, 0, -.45, 0, .004), (.012, 0, .55, 0, -.004), (.012, .5, 0, -.026, 0), (.012, -.45, 0, .022, 0)], depth=.026, trim=0); c.groove([(-.030, -.006), (.046, -.002)]); c.rivets((-.024, .012), (.034, .014))
-    c = Carve('belt_side', 'pelvis', yaw((.106, .006, .990), 92, 10), [(-.036, .016), (-.040, -.010), (-.010, -.026), (.030, -.022), (.042, .004), (.030, .022)], [(.008, 0, -.4, 0, 0), (.008, 0, .4, 0, -.006), (.008, -.4, 0, .02, 0)], SECOND, depth=.022, trim=0)
-    c = Carve('belt_back', 'pelvis', yaw((.054, .084, .985), 152, 6), [(-.040, .018), (-.044, -.012), (-.010, -.034), (.034, -.030), (.040, .010), (.020, .028)], [(.010, 0, -.4, 0, 0), (.010, 0, .5, 0, -.008), (.010, -.35, 0, .01, 0)], SECOND, depth=.026, trim=.7)
-    c = Carve('cod', 'pelvis', yaw((0, -.084, .925), 0), mirror([(0, -.082), (.010, -.066), (.026, .0), (.030, .034), (.018, .056), (0, .050)]), [(.026, .62, 0, -.004, 0), (.026, -.62, 0, .004, 0), (.026, 0, .42, 0, .004), (.026, 0, -.45, 0, .018)], both=False, depth=.040, trim=0); c.layer(mirror([(0, -.050), (.010, -.036), (.018, .006), (.014, .030), (0, .036)]), .0042, SECOND); c.groove([(0, -.030), (0, .020)], .002, lift=.005) if False else None
-    c = Carve('tasset', None, yaw((.084, -.096, .872), 26, -4), [(-.036, .060), (-.041, .004), (-.024, -.058), (-.002, -.086), (.018, -.066), (.042, -.018), (.046, .044), (.026, .066)], [(.012, .48, 0, -.004, 0), (.012, -.52, 0, .008, 0), (.012, 0, -.35, 0, .034)], weights=w, depth=.010, trim=0); c.layer([(-.028, .044), (-.032, .0), (-.018, -.040), (.004, -.054), (.032, -.012), (.036, .034), (.018, .050)], .0042); c.slots(-.018, .010, 2, .009, .020, .0, h=.005); c.rivets((-.026, .053), (.030, .050))
-    c = Carve('tasset_low', None, yaw((.152, .004, .826), 90, -5), [(-.044, .050), (-.048, .0), (-.022, -.060), (.006, -.080), (.034, -.040), (.050, .010), (.046, .050)], [(.010, .42, 0, -.004, 0), (.010, -.42, 0, .008, 0)], SECOND, weights=w, depth=.008, trim=.76)
-    c = Carve('tasset_side', None, yaw((.154, .004, .908), 90, 6), [(-.044, .058), (-.056, .010), (-.038, -.044), (.004, -.070), (.040, -.040), (.056, .012), (.046, .058)], [(.014, .45, 0, -.004, 0), (.014, -.45, 0, .008, 0), (.014, 0, -.45, 0, .026)], weights=w, depth=.012, trim=0); c.layer([(-.032, .044), (-.042, .008), (-.026, -.030), (.004, -.046), (.030, -.026), (.042, .010), (.034, .044)], .0042); c.groove([(-.030, .010), (.0, -.004), (.034, .010)]); c.slots(.008, .014, 3, .008, .018, .004, h=.005)
+    c = Carve('belt_plate', 'pelvis', yaw((.088, -.044, .996), 46, 24), [(-.036, .010), (-.026, -.022), (.020, -.020), (.034, .006), (.026, .024), (-.024, .026)], [(.0060, 0, 0, 0, 0)], depth=.012, trim=.80); c.rivets((-.022, .0), (.022, .004))
     # two slim blades behind, for balance in the air
     blade([(.086, .082, .985), (.116, .124, .915), (.128, .164, .820), (.130, .206, .715)], [(0, .020), (.25, .048), (.65, .034), (1, .002)], [(0, .006), (.3, .010), (1, .002)], (1, .5, .2), 'x_tail_l', 'pelvis', PLATE, back=.36, n=7, width=.0010); blade([(.050, .088, .985), (.066, .128, .920), (.074, .165, .835), (.070, .205, .745)], [(0, .018), (.25, .040), (.65, .028), (1, .002)], [(0, .006), (.3, .009), (1, .002)], (1, .7, .2), 'x_tail_low_l', 'pelvis', SECOND, back=.36, n=7, width=.0010)
 def half(a, b, k=.5): return lambda p: {a: np.full(len(p), 1 - k), b: np.full(len(p), k)}
@@ -177,19 +158,16 @@ def arms():
     A = lambda p, n=(1, 0, 0), up=(0, 0, 1): limb_at(U, p, n, up); B = lambda p, n=(1, 0, 0), up=(0, 0, 1): limb_at(F, p, n, up)
     c = Carve('pauldron', 'upperarm_l', A((0, 0, -.010)), [(-.046, .044), (-.054, .010), (-.040, -.034), (.0, -.054), (.040, -.034), (.054, .010), (.046, .044)], [(.058, .60, 0, -.010, 0), (.058, -.60, 0, .012, 0), (.058, 0, -.40, 0, .012), (.058, 0, .30, 0, -.006)], SECOND, depth=-.010, trim=0)
     c = Carve('eave', 'upperarm_l', A((.004, 0, .044), (.42, 0, 1), (1, 0, 0)), [(.040, -.040), (.054, -.004), (.040, .032), (-.044, .032), (-.054, -.004), (-.040, -.040)][::-1], [(.034, .42, 0, -.008, 0), (.034, -.42, 0, .008, 0), (.034, 0, -.30, 0, .010), (.034, 0, .34, 0, -.006)], depth=.006, trim=0); c.groove([(-.034, .004), (.0, .020), (.034, .004)]); c.rivets((-.036, -.018), (.036, -.018))
-    # sode: a samurai's shoulder boards. A solid head plate, then lames that hang from one another on red silk and slide when she moves
-    ys = (-1, -.90, -.45, 0, .45, .90, 1); N_ = 6; bow = lambda y: .020 * abs(y) ** 2.2; top, pitch, tall = .040, .0295, .0385
-    def lame(k, z0, z1, x0, x1, half, col, cut=0., **q): return Shell(f'sode{k}', 'upperarm_l', local(U, [[(x0 - bow(y), y * half * 1.02, z0 + cut * max(0, abs(y) - .4)) for y in ys], [((x0 + x1) / 2 - bow(y), y * half * 1.01, (z0 + z1) / 2) for y in ys], [(x1 - bow(y), y * half, z1) for y in ys]]), col, out=way(U, 1, 0), trim=0, **q)
-    for k in range(N_):
-        z1 = top - k * pitch; x1 = .0790 + k * .0016; h_ = .066 + k * .0016; last = k == N_ - 1; c = lame(k, z1 - tall - (.010 if last else 0), z1, x1 + .0052, x1, h_, PLATE if k in (0, 2, 4) or last else SECOND, .034 if last else 0, thick=.0038, lip=.0022)
-        if k:
-            for a_ in np.linspace(.06, .94, 14): lace(above.spot(.24, a_, .0026), c.spot(.46, a_, .0016), way(U, 1, 0), 'upperarm_l', wide=.0046)
-        above = c
-        if last:      # the crossed knots of the last row, which are also her mark
-            for a_ in (.24, .33, .62, .71): [lace(c.spot(.20, a_ - .026 * g, .0014), c.spot(.38, a_ + .026 * g, .0014), way(U, 1, 0), 'upperarm_l', wide=.0030) for g in (-1, 1)]
-    G = local(U, [[(.0800 - bow(y), y * .067, top - .010) for y in ys], [(.0860 - bow(y), y * .070, top + .010) for y in ys], [(.0780 - bow(y), y * .066, top + .026) for y in ys]]); c = Shell('sode_head', 'upperarm_l', G, PLATE, out=way(U, 1, 0), trim=0, thick=.0055); c.groove([(.30, .06), (.30, .94)])
-    for a_ in (.10, .36, .64, .90): done(turned([(0, .0036), (.6, .0036), (1, .0022)], c.spot(.62, a_, -.001), c.spot(.62, a_, .0030), 8), tag('stud', True), 'upperarm_l', STEEL, 'dark', None)
-    for y in (-.036, .0, .036): cable([u(.034, y * .8, .072), u(.056, y * .9, .080), u(.076 - bow(y / .066), y, top + .022)], .0036, tag('sode_cord', True), 'upperarm_l', CORD, n=14, m=8)
+    # shoulder tiles: separate thick plates in three rows, each lapping the one below; every column hangs a step higher toward her back
+    for j, (y, turn, lift) in enumerate(((-.043, -24, -.010), (.0, 0, .008), (.043, 24, .026))):
+        a = math.radians(turn); o = np.array((math.cos(a), math.sin(a), 0)); x0 = .064 - .016 * abs(j - 1); lean = .20
+        for k in range(3):
+            n_ = o * math.cos(lean) + np.array((0, 0, math.sin(lean))); v_ = -o * math.sin(lean) + np.array((0, 0, math.cos(lean))); z = .030 + lift - k * .044; p = (x0 + k * .002, y, z); w_ = .0215
+            c = Carve(f'tile{j}{k}', 'upperarm_l', limb_at(U, p, n_, v_), [(-w_, -.026), (w_ - .007, -.026), (w_, -.019), (w_, .024), (w_ - .004, .028), (-w_, .028)], [(.0110, 0, 0, 0, 0), (.0110, 0, .9, 0, -.0225), (.0110, .9, 0, -w_ + .003, 0), (.0110, -.9, 0, w_ - .003, 0)], depth=.004, trim=0)
+            c.groove([(-w_ + .005, .012), (w_ - .005, .012)]); c.groove([(-w_ + .005, -.012), (-.002, -.012), (.003, -.018), (w_ - .008, -.018)], .0009); done(turned([(0, .0027), (.7, .0027), (1, .0018)], c.spot(-w_ + .0075, -.0055, -.001), c.spot(-w_ + .0075, -.0055, .0016), 10), tag('dot', True), 'upperarm_l', CORD, 'mark', None)
+            if k == 1: c.slots(.004, -.006, 2, .006, .011, .0, .0026)
+        q = lambda x, z: U(np.array((0, y, z)) + o * x); beam(q(x0 - .006, .052 + lift), q(x0 - .002, -.076 + lift), .012, .006, 'rail', 'upperarm_l', EDGE, face=way(U, *o[:2]))      # the dark rail that carries a column, along which its tiles can slide
+    for z in (.020, -.040): cable([U(np.array((.030, -.052, z))), U(np.array((.052, -.026, z + .004))), U(np.array((.056, .010, z + .010))), U(np.array((.034, .050, z + .018)))], .0042, tag('hoop', True), 'upperarm_l', SINEW, 'dark', n=16, m=8)
     c = Carve('rerebrace', 'upperarm_l', A((.0, -.004, -.150), (1, -.25, 0)), [(-.020, .030), (-.026, .0), (-.012, -.030), (.012, -.030), (.026, .0), (.020, .030)], [(.038, .6, 0, -.006, 0), (.038, -.6, 0, .006, 0)], SECOND, depth=-.018, trim=0)
     # couter over the elbow, and a vambrace in two layers
     c = Carve('couter', 'lowerarm_l', B((0, .004, -.002), (1, .30, 0)), [(-.022, .022), (-.030, -.004), (-.010, -.034), (.012, -.034), (.030, -.004), (.024, .026), (.0, .040)], [(.046, .6, 0, -.005, 0), (.046, -.6, 0, .005, 0), (.046, 0, -.5, 0, .004), (.046, 0, .4, 0, -.006)], depth=-.016, trim=0); c.layer([(-.012, .010), (-.016, -.004), (.0, -.020), (.016, -.004), (.012, .012), (.0, .020)], .004, SECOND)
@@ -252,14 +230,28 @@ def head():
     for k in range(3):
         g, z = 1 + k * .055, 1.506 - k * .024; P_ = [(.080, .062), (.066, .106), (.036, .136), (0, .144)]; R0, R1 = [(x * (g + .06), y * (g + .05), z - .029) for x, y in P_], [(x * g, y * g, z) for x, y in P_]
         c = Shell(f'nape{k}', H, [R0, [tuple((np.array(a) * .55 + np.array(b) * .45)) for a, b in zip(R0, R1)], R1], (PLATE, G_, G_)[k], thick=.0035, trim=0, both=True, out=(.5, 1, 0), lip=.003)
-        if k: [lace(c.spot(.92, u, .0012), c.spot(.40, u, .0012), c.spot(.6, u, .02) - c.spot(.6, u), H) for u in (.12, .20, .45, .53, .80, .88)]
+        line(c.name, [(.45, .12), (.45, .88)], .0014, BLACK, lift=.0004)
     # vanes, laid back along the head
     for a, b_, wd in (((.086, .006, 1.566), (.104, .176, 1.632), .013), ((.087, .012, 1.553), (.103, .142, 1.588), .009)): beam(a, b_, wd, .0042, 'vane', H, G_, kind='paint')
     hull('vane_root', H, (.074, .092, -.012, .022, 1.553, 1.574), [((.090, 0, 1.56), (1, -.3, .2)), ((.08, .024, 1.56), (0, 1, .4))], EDGE, both=True, twin=False, kind='dark')
     for o, _ in PARTS[first:]: o.data.transform(M.Translation((0, 0, 1.405)) @ M.Scale(.82, 4) @ M.Translation((0, 0, -1.405)))
-def own_frame():      # her own waist, joints and spine
-    first = len(PARTS); metal.thigh(); metal.hips(); metal.waist(); metal.neck()
-    for o, w in list(PARTS[first:]):
-        if not o['of'].startswith(KEEP): PARTS.remove((o, w)); bpy.data.objects.remove(o); continue
-        o['colour'] = {'33363d': BLACK, '565b65': SINEW}.get(o['colour'], o['colour']); o['kind'] = 'rubber' if o['kind'] == 'rubber' else 'dark'
+Y = metal.Y
+def opened():      # where her own plates part along seams when she changes: cuts made in the untouched base pieces
+    fr = lambda pts, s_, back=-.3: slab(pts, 'y', back, Y(s_)); si = lambda pts, a, b: slab([(Y(q), z) for q, z in pts], 'x', a, b); rear = lambda pts, s_: slab(pts, 'y', Y(s_), .3)
+    return {'thigh_plate_l': lambda: (fr([(.02, .712), (.070, .690), (.112, .690), (.19, .728), (.19, .736), (.110, .698), (.072, .698), (.02, .720)], .050), si([(.10, .7245), (.022, .7245), (-.012, .690), (-.012, .60), (-.019, .60), (-.019, .693), (.019, .7325), (.10, .7325)], .151, .3), si([(-.012, .905), (-.012, .770), (-.050, .735), (-.12, .735), (-.12, .728), (-.047, .728), (-.005, .767), (-.005, .905)], .151, .3)),
+        'shin_plate_l': lambda: (fr([(.02, .318), (.097, .286), (.17, .322), (.17, .329), (.097, .293), (.02, .325)], -.012), fr([(.02, .218), (.097, .190), (.17, .222), (.17, .228), (.097, .196), (.02, .224)], -.018)),
+        'calf_plate_l': lambda: (rear([(.0925, .30), (.0985, .30), (.0985, .50), (.0925, .50)], -.080),),
+        'toe_plate_l': lambda: (slab([(-.3, .012), (Y(.074), .012), (Y(.074), .2), (-.3, .2)], 'x', .1000, .1040),),
+        'hip_cap_l': lambda: (si([(.10, .894), (-.10, .894), (-.10, .901), (.10, .901)], .152, .3),)}
+def own_frame():
+    """Her own legs, hips, waist and neck from build/metal.py at their exact size and place, so that each battle piece has a base piece to turn back into. Only paint and seams differ."""
+    seams, real = opened(), metal.done; paint = {metal.PLATE: PLATE, metal.SHADE: SECOND, metal.DARK: BLACK, metal.MID: SINEW}
+    def done_(o, name, bone, colour, kind='metal', *a, **k):
+        if name in seams: metal.cut(o, *seams[name]())
+        return real(o, name, bone, paint.get(colour, colour), kind if kind in ('rubber', 'dark') else 'paint', *a, **k)
+    metal.done = done_
+    try: metal.thigh(); metal.knee(); metal.shin(); metal.foot(); metal.hips(); metal.waist(); first = len(PARTS); metal.neck()
+    finally: metal.done = real
+    for o, w in list(PARTS[first:]):      # of her neck only the core and the vertebrae: the armour's own collar takes the place of the rest
+        if not o['of'].startswith(('neck_core', 'vertebra')): PARTS.remove((o, w)); bpy.data.objects.remove(o)
 def build(): own_frame(); legs(); hips(); torso(); arms(); head(); form.sword()

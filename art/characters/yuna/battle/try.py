@@ -13,3 +13,10 @@ except Exception: e = traceback.format_exc()[-1500:]
 result = dict(err=e, t=time.time() - t)
 if not e:
     dress.ready(); dress.turn(-52); dress.picture(S + 'h1.png', (0, -1.6, 1.50), (0, -.05, 1.46), 120, (1000, 1000), 32); dress.turn(-90); dress.picture(S + 'h2.png', (0, -1.6, 1.46), (0, -.05, 1.46), 120, (1000, 1000), 32); dress.turn(0)
+if not e:      # her legs beside those of the base model, both at rest
+    rig = bpy.data.objects['YunaRig']; rig.data.pose_position = 'REST'; B, K = bpy.data.collections['YunaBase'], bpy.data.collections['YunaBattle']; F = [o for o in bpy.data.collections['YunaLight'].objects if o.type == 'MESH']
+    for o in F: o.hide_render = True
+    sides.sheet(S + 'c1.jpg', [(a, 1.15, (0, .02, .52), 0) for a in (0, 45, 90, 180)], (520, 900)); B.hide_viewport = B.hide_render = False; K.hide_viewport = K.hide_render = True
+    sides.sheet(S + 'c2.jpg', [(a, 1.15, (0, .02, .52), 0) for a in (0, 45, 90, 180)], (520, 900)); B.hide_viewport = B.hide_render = True; K.hide_viewport = K.hide_render = False
+    for o in F: o.hide_render = False
+    rig.data.pose_position = 'POSE'
