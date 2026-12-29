@@ -1,5 +1,6 @@
 // How a gun comes together from dust, shared by everything on it. `built` runs from 0 (nothing) to 1 (whole), and backward when the gun
-// is sent away. Each part forms grain by grain while it floats beside its place. Then the gun
+// is sent away. Each part gathers as a shape of loose, churning dust that floats beside its
+// place. A glowing edge sweeps over it and leaves real material behind. By then the gun
 // takes hold of it like a magnet: it leans in, trembles, and snaps home.
 // The lists come from art/characters/jericho/gun/export_game.py, by way of scripts/gun.gd.
 
@@ -29,6 +30,12 @@ float loose_at(int part) {
 	float leap = clamp((built - locks[part]) / SNAP + 1.0, 0.0, 1.0);
 	float pull = pull_at(part);
 	return (1.0 - 0.22 * pull * pull) * (1.0 - leap * leap);
+}
+
+// How far it has turned from dust into the real thing. It is done just after it hits.
+float solid_at(int part) {
+	float from = mix(parts[part].w + forms[part], locks[part], 0.25);
+	return clamp((built - from) / max(locks[part] - from + 0.012, 0.001), 0.0, 1.0);
 }
 
 // 1 at the moment it hits, fading fast.
@@ -67,22 +74,50 @@ float speck(vec3 cell) {
 	return fract((cell.x + cell.y) * cell.z);
 }
 
-// How long this spot has been there: below 0 it is not there yet. It fills in grain by grain, in drifting patches.
-float settled(vec3 place, float grown) {
-	if (grown >= 1.0) {
-		return 1.0;
-	}
-	float patches = 0.5 + 0.25 * (sin(place.z * 95.0 + place.y * 60.0) + sin(place.y * 130.0 - place.x * 90.0 + place.z * 41.0));
-	float when = speck(floor(place * 450.0) + 200.0) * 0.45 + patches * 0.45;
-	return grown * 1.15 - 0.05 - when;
+// Everything a spot needs to know about its part: how much has gathered, how loose it is, whether it just hit, how solid it is.
+vec4 state_of(int part) {
+	return vec4(grown_at(part), loose_at(part), struck_at(part), solid_at(part));
 }
 
-// Fresh grains glow, then the part cools.
-vec3 fresh_glow(vec3 place, float since, float grown, float loose, float struck) {
-	if (loose + struck <= 0.0) {
+float grain_at(vec3 place) {
+	return speck(floor(place * 450.0) + 200.0);
+}
+
+// Slow currents through the dust.
+float current_at(vec3 place) {
+	vec3 at = place + vec3(0.0, 0.4, 1.0) * built * 0.25;
+	return 0.5 + 0.25 * (sin(at.z * 95.0 + at.y * 60.0) + sin(at.y * 130.0 - at.x * 90.0 + at.z * 41.0));
+}
+
+// Whether there is no grain at this spot right now. Dust gathers in patches, and as long as it is dust, grains keep blowing off and coming back.
+bool empty_at(vec3 place, vec4 state) {
+	if (state.w >= 1.0) {
+		return false;
+	}
+	float grain = grain_at(place);
+	if (state.x * 1.15 - 0.05 < grain * 0.45 + current_at(place) * 0.45) {
+		return true;
+	}
+	return fract(grain * 7.3 + built * 8.0) > mix(0.62, 1.01, state.w);
+}
+
+// Below 0 it is still dust, above 0 the real thing.
+float turned_at(vec3 place, vec4 state) {
+	return state.w >= 1.0 ? 1.0 : state.w * 1.1 - 0.08 - grain_at(place) * 0.25 - current_at(place) * 0.65;
+}
+
+vec3 dust_color(vec3 place) {
+	float kind = speck(floor(place * 450.0) + 77.0);
+	return kind < 0.42 ? GOLD_DUST : (kind < 0.85 ? RUST_DUST : vec3(0.60, 0.47, 0.32));
+}
+
+// Light from the dust itself: glints, a bright edge where it turns real, and a flash as the part hits.
+vec3 dust_glow(vec3 place, vec4 state, float turned) {
+	if (state.w >= 1.0 && state.z <= 0.0) {
 		return vec3(0.0);
 	}
-	vec3 tone = mix(RUST_DUST, GOLD_DUST, speck(floor(place * 450.0) + 77.0));
-	float edge = grown >= 1.0 ? 0.0 : 1.0 - smoothstep(0.0, 0.22, since);
-	return tone * (edge * 1.5 + 0.16 * loose + 0.55 * struck);
+	float dust = 1.0 - smoothstep(0.0, 0.05, turned);
+	float glint = step(0.88, fract(grain_at(place) * 13.7 + built * 11.0));
+	float edge = state.w >= 1.0 || state.w <= 0.0 ? 0.0 : 1.0 - smoothstep(0.0, 0.10, abs(turned - 0.02));
+	return dust_color(place) * dust * (0.16 + 1.3 * glint) + mix(GOLD_DUST, vec3(1.0, 0.85, 0.55), 0.4) * edge * 1.5 + GOLD_DUST * state.z * 0.5;
 }

@@ -13,20 +13,20 @@ const vec3 COLORS[6] = {vec3(1.0, 0.07, 0.005), vec3(1.0, 0.42, 0.01), vec3(0.03
 #include "res://shaders/gun_build.gdshaderinc"
 
 varying vec3 place;
-varying vec3 build_state;
+varying vec4 build_state;
 
 void vertex() {
 	place = VERTEX;
 	int part = int(round(UV.x));
-	build_state = vec3(grown_at(part), loose_at(part), struck_at(part));
+	build_state = state_of(part);
 	VERTEX = assemble(VERTEX, part, NORMAL);
 }
 
 void fragment() {
-	float since = settled(place, build_state.x);
-	if (since < 0.0) {
+	if (empty_at(place, build_state)) {
 		discard;
 	}
+	float turned = turned_at(place, build_state);
 	// Once everything has locked in, the energy runs out from the drum to the muzzle, with a bright front.
 	float behind = mix(-0.15, 0.95, smoothstep(0.925, 0.995, built)) + place.z;
 	float lit = built >= 1.0 ? 1.0 : smoothstep(0.0, 0.05, behind) * (1.0 + 2.2 * (1.0 - smoothstep(0.02, 0.22, behind)));
@@ -37,7 +37,7 @@ void fragment() {
 	vec3 color = mix(COLORS[first], COLORS[(first + 1) % 6], smoothstep(0.0, 1.0, fract(run)));
 	float surge = sin((-place.z / wave * 3.0 + swirl * 1.6 - now * 4.0) * TAU);
 	ALBEDO = vec3(0.0);
-	EMISSION = color * power * (1.0 + 0.35 * surge) * lit + fresh_glow(place, since, build_state.x, build_state.y, build_state.z) * 0.6;
+	EMISSION = color * power * (1.0 + 0.35 * surge) * lit * smoothstep(0.0, 0.05, turned) + dust_glow(place, build_state, turned);
 	ROUGHNESS = 0.0; // No lines inside it.
 	SPECULAR = 0.0;
 }

@@ -46,7 +46,7 @@ varying vec3 shade_tint;
 #ifdef VERTEX_PAINT
 varying vec4 painted; // Things without pictures keep their color, and how shiny they are, in their corners.
 varying vec3 build_place; // They can also come together from dust (gun_build.gdshaderinc).
-varying vec3 build_state;
+varying vec4 build_state;
 #endif
 #ifdef METAL
 uniform float metal_shine = 1.0;
@@ -74,7 +74,7 @@ void vertex() {
 	painted = COLOR;
 	int part = int(round(UV.x));
 	build_place = VERTEX;
-	build_state = vec3(grown_at(part), loose_at(part), struck_at(part));
+	build_state = state_of(part);
 	UV = vec2(VERTEX.z, VERTEX.x + VERTEX.y) * 2.5;
 	mat3 swing = hang(VERTEX, mat3(MODEL_MATRIX), TIME);
 	VERTEX = KNOT + swing * (VERTEX - KNOT);
@@ -110,10 +110,10 @@ float pencil(vec2 at, float angle, float width) {
 void fragment() {
 #ifdef VERTEX_PAINT
 	vec4 paint = vec4(painted.rgb * painted.rgb, painted.a);
-	float since = settled(build_place, build_state.x);
-	if (since < 0.0) {
+	if (empty_at(build_place, build_state)) {
 		discard;
 	}
+	float turned = turned_at(build_place, build_state);
 #else
 	vec4 paint = texture(picture, UV);
 #endif
@@ -211,7 +211,10 @@ void fragment() {
 	ALBEDO = max(color, vec3(0.0));
 	EMISSION = max(shine, vec3(0.0));
 #ifdef VERTEX_PAINT
-	EMISSION += fresh_glow(build_place, since, build_state.x, build_state.y, build_state.z);
+	float real = smoothstep(0.0, 0.05, turned);
+	ALBEDO = mix(dust_color(build_place) * (0.45 + 0.4 * grain_at(build_place)), ALBEDO, real);
+	polish *= real;
+	EMISSION += dust_glow(build_place, build_state, turned);
 #endif
 	ROUGHNESS = 0.75; // Tells finish.gdshader to keep the fine lines.
 	SPECULAR = 0.0;

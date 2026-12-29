@@ -8,7 +8,7 @@ varying float there;
 
 void vertex() {
 	int part = int(round(UV.x));
-	there = smoothstep(0.6, 1.0, grown_at(part));
+	there = solid_at(part);
 	VERTEX = assemble(VERTEX, part, NORMAL);
 }
 

@@ -14,7 +14,7 @@ MIDDLE = dict(drum=.17, ampoule=.20, yoke=.21, pivot=.21)
 LAYERS = [('barrel', 'lance', 'barrel_lower', 'bridge'), ('spine', 'keel', 'shoulder'), ('slide', 'barrel_upper', 'armor', 'shard', 'shroud', 'muzzle'), ('band', 'rib', 'rail', 'inlay', 'sight')]
 FRONT, SPREAD, LAYER = .24, .24, .032 # when the front begins, how much later the muzzle is than the drum, and each layer than the one below
 LONG, CUT = .20, .10 # parts longer than LONG metres are cut into lengths of about CUT
-GRAINS = 3200
+GRAINS = 4600
 SMALL = .0004 # square metres: only faces below this get dirt and shade in their corners, or it would smear over whole plates
 ns = {'DETAIL': .5}; t0 = time.time()
 for f in ('shape.py', *{'rust': ['finish.py'], 'copper': ['sleek.py', 'copper.py']}.get(LOOK, [LOOK + '.py']), 'energy.py'): exec(open(os.path.join(HERE, f), encoding='utf-8').read(), ns)
