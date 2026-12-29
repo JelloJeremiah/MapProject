@@ -21,7 +21,7 @@ ROOT['apart'] = 0.0; ROOT.id_properties_ui('apart').update(min=0, max=1.5, soft_
 PIECES = []
 
 # ---------- materials ----------
-def mat(name, color, metal=0., rough=.5, vary=.25, scale=60, worn=None, worn_at=.5, bump=0., grime=.55, streak=(1, 1, 1), heat=None):
+def mat(name, color, metal=0., rough=.5, vary=.25, scale=60, worn=None, worn_at=.5, bump=0., grime=.55, streak=(1, 1, 1), polish=1.):
     """A painted or metal surface: uneven tone and polish, dirt in the corners, and where asked, chips that show another color."""
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); L = t.links.new
     def N(kind, **k):
@@ -39,18 +39,13 @@ def mat(name, color, metal=0., rough=.5, vary=.25, scale=60, worn=None, worn_at=
             elif i: s[i].default_value = (*v, 1)
             else: s[i].default_value = v
         return x.outputs[2]
-    if heat: # colors along the barrel, as heat stains bare steel; the wavering comes from the noise
-        w = N('Attribute', attribute_name='along'); add = N('Math', operation='MULTIPLY_ADD'); add.inputs[1].default_value = 9; L(n1.outputs[0], add.inputs[0]); L(w.outputs['Fac'], add.inputs[2]); q = N('MapRange'); q.inputs['From Min'].default_value = 19; q.inputs['From Max'].default_value = 65; L(add.outputs[0], q.inputs[0])
-        r0 = N('ValToRGB'); e = r0.color_ramp.elements; e[0].position, e[1].position = heat[0][0], heat[-1][0]; e[0].color, e[1].color = (*heat[0][1], 1), (*heat[-1][1], 1)
-        for p, c in heat[1:-1]: e.new(p).color = (*c, 1)
-        L(q.outputs[0], r0.inputs[0]); color_in = r0.outputs[0]
-    col = mix('MULTIPLY', color_in if heat else color, tone.outputs[0])
+    col = mix('MULTIPLY', color, tone.outputs[0])
     if worn:
         n2 = N('TexNoise'); n2.inputs['Scale'].default_value = 130; n2.inputs['Detail'].default_value = 5; L(at.outputs['Object'], n2.inputs['Vector'])
         chip = N('MapRange'); chip.inputs['From Min'].default_value = worn_at; chip.inputs['From Max'].default_value = worn_at + .05; L(n2.outputs[0], chip.inputs[0]); col = mix('MIX', col, worn, chip.outputs[0])
     ao = N('AmbientOcclusion'); ao.inputs['Distance'].default_value = .012; dirt = N('MapRange'); dirt.inputs['From Min'].default_value = .25; dirt.inputs['From Max'].default_value = .85; dirt.inputs['To Min'].default_value = 1 - grime; L(ao.outputs['AO'], dirt.inputs[0])
     L(mix('MULTIPLY', col, dirt.outputs[0]), b.inputs['Base Color'])
-    r = N('MapRange'); r.inputs['From Min'].default_value = .3; r.inputs['From Max'].default_value = .7; r.inputs['To Min'].default_value = max(rough - .1, .05); r.inputs['To Max'].default_value = min(rough + .12, 1); L(n1.outputs[0], r.inputs[0]); L(r.outputs[0], b.inputs['Roughness'])
+    r = N('MapRange'); r.inputs['From Min'].default_value = .3; r.inputs['From Max'].default_value = .7; r.inputs['To Min'].default_value = max(rough - .1 * polish, .05); r.inputs['To Max'].default_value = min(rough + .12 * polish, 1); L(n1.outputs[0], r.inputs[0]); L(r.outputs[0], b.inputs['Roughness'])
     b.inputs['Metallic'].default_value = metal
     if bump:
         q = N('Bump'); q.inputs['Strength'].default_value = bump; q.inputs['Distance'].default_value = .0006; L(n1.outputs[0], q.inputs['Height']); L(q.outputs[0], b.inputs['Normal'])

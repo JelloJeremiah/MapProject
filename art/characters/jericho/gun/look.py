@@ -4,7 +4,13 @@ from mathutils import Vector
 S = bpy.context.scene; S.render.engine = 'BLENDER_EEVEE'; S.eevee.taa_render_samples = 24; S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'; S.render.image_settings.file_format = 'JPEG'; S.render.film_transparent = False
 try: S.eevee.use_raytracing = True
 except Exception: pass
-w = S.world or bpy.data.worlds.new('World'); S.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.045, .055, .075, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 1
+# Metal shows what stands around it, so there is a painted room: dark floor, bright band at the horizon, soft lamps above. The camera sees only plain blue
+w = S.world or bpy.data.worlds.new('World'); S.world = w; w.use_nodes = True; t = w.node_tree; t.nodes.clear(); K = t.links.new
+co, sp, ra, br, ba, lp, mx, ow = [t.nodes.new('ShaderNode' + k) for k in ('TexCoord', 'SeparateXYZ', 'ValToRGB', 'Background', 'Background', 'LightPath', 'MixShader', 'OutputWorld')]
+K(co.outputs['Generated'], sp.inputs[0]); up = t.nodes.new('ShaderNodeMapRange'); up.inputs['From Min'].default_value = -1; K(sp.outputs[2], up.inputs[0]); K(up.outputs[0], ra.inputs[0]); e = ra.color_ramp.elements
+e[0].position, e[0].color = 0, (.03, .04, .06, 1); e[1].position, e[1].color = 1, (.30, .36, .46, 1)
+for p, c in ((.44, (.05, .06, .09, 1)), (.50, (.17, .19, .23, 1)), (.56, (.95, .93, .90, 1)), (.64, (1.25, 1.2, 1.12, 1)), (.72, (.30, .34, .42, 1))): e.new(p).color = c
+K(ra.outputs[0], br.inputs[0]); ba.inputs[0].default_value = (.045, .055, .075, 1); K(lp.outputs['Is Camera Ray'], mx.inputs[0]); K(br.outputs[0], mx.inputs[1]); K(ba.outputs[0], mx.inputs[2]); K(mx.outputs[0], ow.inputs[0])
 rig = bpy.data.collections.get('Studio') or bpy.data.collections.new('Studio')
 if rig.name not in S.collection.children: S.collection.children.link(rig)
 for o in list(rig.objects):

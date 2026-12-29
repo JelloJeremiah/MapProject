@@ -51,12 +51,21 @@ piece('muzzle', [crown, tube(44.6 + G, 47.4 + G, 1.55, 2.6, STEEL, .16, 64, u=BO
 for s, n in SIDES: piece('muzzle_cheek_' + n, [slab([(41.5 + G, 6.9), (45.0 + G, 6.9), (45.0 + G, 5.2), (43.9 + G, 3.6), (41.5 + G, 3.6)], s * 3.4, s * 3.95, STEEL, .2, .25, both=False), bolt(42.4 + G, 5.9, s, 3.9, .4)], (18, -2, s * 12), (0, 0, s * 35))
 
 # ---------- bone armor on the upper block; the last plates have cracked and are breaking loose ----------
-def armor(name, pts, s, away, turn, extra=(), x=2.45, thick=.7, cut=(), m=BONE): return piece(name, [slab(pts, s * x, s * (x + thick), m, .24, .30, both=False, bevel=.05, cut=cut), *extra], away, turn)
+CREASE, SWELL = 13.3, .34
+def swell(u): return SWELL * (1 - abs(u - CREASE) / 3.9)
+def armor(name, pts, s, away, turn, extra=(), x=2.45, thick=.7, cut=(), m=BONE):
+    """A plate with a shallow crease along it, so its upper half catches the sky and its lower half stays deep."""
+    bm = prism(pts, s * x, s * (x + thick), .24, .30, both=False); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=P(0, CREASE), plane_no=(0, 0, 1)); out = max(abs(v.co.x) for v in bm.verts)
+    top = [v for v in bm.verts if abs(v.co.x) > out - 1e-6]
+    for v in top: v.co.x += s * swell(v.co.z / CM) * CM
+    for e in bm.edges:
+        if all(v in top and abs(v.co.z - CREASE * CM) < 1e-6 for v in e.verts): e.smooth = False
+    return piece(name, [thing(bm, m, .05, cut=cut), *extra], away, turn)
 def grown(pts, f=0.): return [(a + f, 9.6 + (b - 11) * 1.35) for a, b in pts]
 for s, n in SIDES:
     lines = [[(17.6 + i * 1.15, 11.1), (18.1 + i * 1.15, 11.1), (19.5 + i * 1.15, 13.6), (19.0 + i * 1.15, 13.6)] for i in range(5)]
-    armor('armor_back_' + n, grown([(15.1, 11.0), (15.1, 14.3), (16.2, 15.0), (30.0, 15.0), (27.6, 11.0)]), s, (2, 7, s * 9), (0, 0, s * 14), [bolt(16.0, 10.6, s, 3.15), bolt(26.9, 10.6, s, 3.15)], cut=[cutter(l, s * 2.7, s * 4) for l in lines])
-    branch = leaves([(31.0, 10.8), (34.5, 12.4), (38.8, 12.0), (44.6, 13.4)], lambda a, b, h, s=s: P(a, b, s * (3.12 + h)), 1.7, 12)
+    armor('armor_back_' + n, grown([(15.1, 11.0), (15.1, 14.3), (16.2, 15.0), (30.0, 15.0), (27.6, 11.0)]), s, (2, 7, s * 9), (0, 0, s * 14), [bolt(16.0, 10.6, s, 3.25), bolt(26.9, 10.6, s, 3.25)], cut=[cutter(l, s * 2.7, s * 4.4) for l in lines])
+    branch = leaves([(31.0, 10.8), (34.5, 12.4), (38.8, 12.0), (44.6, 13.4)], lambda a, b, h, s=s: P(a, b, s * (3.15 + swell(b) + h)), 1.7, 12)
     armor('armor_middle_' + n, grown([(28.1, 11.0), (30.5, 15.0), (47.6, 15.0), (45.2, 11.0)]), s, (7, 9, s * 13), (0, 0, s * 9), [branch])
     armor('shard_1_' + n, grown([(32.7, 11.0), (35.1, 15.0), (38.4, 15.0), (36.7, 13.1), (36.3, 11.0)], G), s, (12, 9, s * 11), (30, 0, s * 25))
     armor('shard_2_' + n, grown([(36.65, 11.0), (37.05, 13.0), (38.85, 15.0), (40.5, 15.0), (39.2, 12.5), (39.3, 11.0)], G), s, (17, 11, s * 14), (-35, 25, s * 40), x=2.55)
