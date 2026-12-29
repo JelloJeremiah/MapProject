@@ -22,6 +22,7 @@ const SLIDERS: Dictionary[StringName, Array] = {
 	&"living_air": ["Leaves, birds, fireflies", 0.0, 1.5],
 }
 
+var _people: Dictionary[String, Button] = {}
 var _atmosphere: Atmosphere
 var _defaults: Dictionary[StringName, float] = {}
 var _rows: VBoxContainer
@@ -32,6 +33,12 @@ func remember_defaults(atmosphere: Atmosphere) -> void:
 	_atmosphere = atmosphere
 	for key: StringName in SLIDERS:
 		_defaults[key] = atmosphere.get(key)
+
+
+## Marks who is being played, after a change that did not come from this menu.
+func show_character(title: String) -> void:
+	if _people.has(title):
+		_people[title].set_pressed_no_signal(true)
 
 
 func build(maps: Array, characters: Array, current_character: String) -> void:
@@ -78,6 +85,7 @@ func build(maps: Array, characters: Array, current_character: String) -> void:
 		button.custom_minimum_size.x = 170.0
 		button.pressed.connect(func() -> void: character_chosen.emit(title))
 		people.add_child(button)
+		_people[title] = button
 
 	_add_title("Mood")
 	var moods := GridContainer.new()

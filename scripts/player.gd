@@ -3,6 +3,9 @@ extends CharacterBody3D
 ## A character that walks, runs and jumps. It does not read the keyboard itself:
 ## something else sets [member move_direction] and calls [method request_jump].
 
+## Someone begins to change into the character of this folder.
+signal form_changed(folder: String)
+
 @export_group("Speed")
 ## Walking speed, in metres per second.
 @export_range(1.0, 10.0, 0.1) var walk_speed: float = 2.0
@@ -51,6 +54,7 @@ var aim_point: Vector3 = Vector3.ZERO
 var vehicle: Motorcycle
 var spawn_position: Vector3 = Vector3.ZERO
 
+var _suit: SuitUp # While changing form.
 var _jump_requested_for: float = 0.0
 var _time_since_ground: float = 0.0
 var _carry_left: float = 0.0
@@ -71,6 +75,8 @@ func is_grounded() -> bool:
 
 ## Changes who is seen. Position, speed and direction stay the same.
 func wear(character: PackedScene) -> void:
+	if _suit != null:
+		_suit.finish()
 	var next := character.instantiate() as CharacterModel
 	next.rotation = _model.rotation
 	remove_child(_model)
@@ -80,6 +86,34 @@ func wear(character: PackedScene) -> void:
 	add_child(_model)
 	if vehicle != null:
 		vehicle.seat_rider()
+
+
+## Characters with a second form change into it, or back. Pressing again hurries it along.
+func change_form() -> void:
+	if _suit != null:
+		_suit.hurry()
+		return
+	if vehicle != null or not is_grounded() or _model.other_form == "":
+		return
+	var folder := _model.other_form
+	var next := (load("res://characters/%s/%s.tscn" % [folder, folder]) as PackedScene).instantiate() as CharacterModel
+	next.rotation = _model.rotation
+	var last := _model
+	last.name = "LastModel"
+	next.name = "Model"
+	add_child(next)
+	_model = next
+	_suit = SuitUp.new()
+	_suit.name = "SuitUp"
+	_suit.done.connect(func() -> void: _suit = null)
+	add_child(_suit)
+	_suit.begin(last, next)
+	form_changed.emit(folder)
+
+
+## The change of form that is going on, if any.
+func suit() -> SuitUp:
+	return _suit
 
 
 func model() -> CharacterModel:
@@ -114,6 +148,8 @@ func interact() -> void:
 
 ## The vehicle moves the character from here on, until [method end_ride].
 func begin_ride(what: Motorcycle) -> void:
+	if _suit != null:
+		_suit.finish()
 	vehicle = what
 	_model.aim_gun(false, aim_point)
 	_model.show_gun(false) # Both hands are needed.
@@ -141,7 +177,7 @@ func rush() -> float:
 
 ## Summons a gun or sends it away.
 func toggle_gun() -> void:
-	if vehicle == null:
+	if vehicle == null and _suit == null:
 		_model.show_gun(not _model.gun_out())
 
 
@@ -170,6 +206,10 @@ func _physics_process(delta: float) -> void:
 	if vehicle != null:
 		_jump_requested_for = 0.0
 		return
+	if _suit != null: # Rooted to the spot until it is done.
+		move_direction = Vector3.ZERO
+		wants_aim = false
+		_jump_requested_for = 0.0
 	var on_ground := is_on_floor()
 	_time_since_ground = 0.0 if on_ground else _time_since_ground + delta
 	if not on_ground:

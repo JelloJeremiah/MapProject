@@ -70,6 +70,14 @@ const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
 ## How the right arm reaches out for a gun. See SUMMON in art/characters/jericho/moves/make_moves.py.
 @export var summon_move: Animation
 
+@export_group("Second form")
+## The folder of the character this one can turn into with T, such as yuna_battle. Give that one this folder's name in turn.
+@export var other_form: String = ""
+## How the body moves meanwhile, on both forms. Only the form without armor needs it. See scripts/suit_up.gd.
+@export var change_move: Animation
+## The plates of this form's armor. Only the form with armor has it.
+@export var armor: ArmorPlan
+
 @export_group("Sword")
 ## Carries a drawn sword in the right hand: the mesh called Sword in body.glb. See scripts/blade_pose.gd.
 @export var drawn_sword: bool = false
@@ -102,6 +110,8 @@ var busy_with: StringName = &""
 var _habits: Habits
 var _sounds: BodySounds
 var _held: bool = false
+var _other_files: PackedStringArray = []
+var _other_kept: Array[Resource] = []
 var _gun_pose: GunPose
 var _blade_pose: BladePose
 var _gun: int = 0 # Which of the guns comes next.
@@ -143,10 +153,49 @@ func _ready() -> void:
 		_blade_pose.name = "BladePose"
 		_blade_pose.frame = self
 		(body.find_children("*", "Skeleton3D")[0] as Skeleton3D).add_child(_blade_pose)
+	if other_form != "":
+		_fetch_other_form()
 	_sounds = BodySounds.new()
 	_sounds.name = "Sounds"
 	_sounds.model = self
 	add_child(_sounds)
+
+
+## Loads the other form in the background, so the change starts without a hitch.
+func _fetch_other_form() -> void:
+	var folder := "res://characters/%s/" % other_form
+	var files := PackedStringArray([folder + other_form + ".tscn", folder + "body.glb"])
+	for file in ResourceLoader.list_directory(folder):
+		if file.ends_with(".png"):
+			files.append(folder + file)
+	for file in files:
+		if not ResourceLoader.has_cached(file):
+			ResourceLoader.load_threaded_request(file)
+	_other_files = files
+
+
+## Files on their way are held on to here, or they would be forgotten again at once.
+func _keep_other_form() -> void:
+	for file in _other_files:
+		if ResourceLoader.load_threaded_get_status(file) == ResourceLoader.THREAD_LOAD_LOADED:
+			_other_kept.append(ResourceLoader.load_threaded_get(file))
+			_other_files.erase(file)
+			return
+
+
+func bones() -> Skeleton3D:
+	return find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+
+
+## While true, something else decides how this body moves: no habits and no footsteps.
+func set_led(led: bool) -> void:
+	_held = led
+	if _habits != null:
+		_habits.stop()
+
+
+func blade_pose() -> BladePose:
+	return _blade_pose
 
 
 ## The body must hold the shared skeleton at Armature/Skeleton3D, so every animation fits it.
@@ -160,6 +209,8 @@ func _make_body() -> Node3D:
 
 ## Call every physics frame with the real movement. Walking `backward` plays the steps in reverse.
 func animate(speed: float, on_ground: bool, delta: float, backward: bool = false) -> void:
+	if not _other_files.is_empty():
+		_keep_other_form()
 	_pace = lerpf(_pace, speed, 1.0 - exp(-step_response * delta))
 	_landing_left = maxf(_landing_left - delta, 0.0)
 	_jump_left = maxf(_jump_left - delta, 0.0)
@@ -324,7 +375,8 @@ func hold_pose(pose: SkeletonModifier3D) -> void:
 func _put_sword_away(away: bool) -> void:
 	if _blade_pose != null:
 		_blade_pose.firm = 0.0 if away else 1.0
-		(_blade_pose.get_skeleton().get_node("Sword") as Node3D).visible = not away
+		for part: String in ["Sword", "SwordGlow"]:
+			(_blade_pose.get_skeleton().get_node(part) as Node3D).visible = not away
 
 
 func release_pose(pose: SkeletonModifier3D) -> void:

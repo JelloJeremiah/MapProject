@@ -39,6 +39,17 @@ const MAX_PITCH: float = 35.0
 
 var target: Player
 
+## How wide the view is meanwhile, in degrees. Narrow flatters people and brings them closer.
+const STAGE_VIEW: float = 40.0
+
+## How much a change of form leads the view, from 0 to 1, and where it wants it: turned and tilted (radians), distance, height.
+var staged: float = 0.0
+var stage := Vector4.ZERO
+## A burst of streaks past the edges of the picture, from 0 to 1.
+var punch: float = 0.0
+
+var _own_turn := Vector2.ZERO # Where the player left the view, to come back to.
+var _was_staged: bool = false
 var _mouse_rest: float = 0.0 # Seconds since the mouse last moved.
 var _view: float = 0.0 # The normal width of the view.
 var _seen: Motorcycle
@@ -69,6 +80,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_mouse_rest = 0.0
 		var motion := (event as InputEventMouseMotion).screen_relative * mouse_sensitivity
+		if _was_staged:
+			return
 		rotation_degrees.y = wrapf(rotation_degrees.y - motion.x, -180.0, 180.0)
 		var tilt := motion.y if invert_y else -motion.y
 		rotation_degrees.x = clampf(rotation_degrees.x + tilt, MIN_PITCH, MAX_PITCH)
@@ -83,12 +96,24 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if target == null:
 		return
+	_lead_view()
 	_aim = lerpf(_aim, 1.0 if target.is_aiming() else 0.0, 1.0 - exp(-9.0 * delta))
 	global_position = global_position.lerp(_focus_point() + _over_shoulder(), 1.0 - exp(-lerpf(follow_speed, 40.0, _aim) * delta))
 	var back := lerpf(distance + _ride_along(delta), minf(aim_distance, distance), _aim)
-	spring_length = lerpf(spring_length, back, 1.0 - exp(-10.0 * delta))
+	spring_length = lerpf(spring_length, lerpf(back, stage.z, staged), 1.0 - exp(-10.0 * delta))
 	if _aim > 0.001:
 		($Camera as Camera3D).fov = _view - aim_narrow * _aim
+	if staged > 0.0:
+		($Camera as Camera3D).fov = lerpf(_view, STAGE_VIEW, staged)
+
+
+## While someone changes form the view goes around them, and then back to where the player had it.
+func _lead_view() -> void:
+	if staged > 0.0 and not _was_staged:
+		_own_turn = Vector2(rotation.x, rotation.y)
+	if staged > 0.0 or _was_staged:
+		rotation = Vector3(lerpf(_own_turn.x, stage.y, staged), lerp_angle(_own_turn.y, stage.x, staged), 0.0)
+	_was_staged = staged > 0.0
 
 
 ## To the right, but never into a wall.
@@ -143,8 +168,8 @@ func _ride_along(delta: float) -> float:
 
 ## How strongly the world should streak past, for the final picture.
 func rush() -> float:
-	return _rush
+	return maxf(_rush, punch)
 
 
 func _focus_point() -> Vector3:
-	return target.global_position + Vector3.UP * look_height
+	return target.global_position + Vector3.UP * lerpf(look_height, stage.w, staged)

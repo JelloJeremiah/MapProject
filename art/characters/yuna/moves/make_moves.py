@@ -1,6 +1,7 @@
 """Yuna's own moves: how she walks, stands and runs, and her small habits (habits.py). Run in Blender:
 blender -b --factory-startup -P make_moves.py -- <game folder> <moves.json>
 <godot> --headless --path . -s res://tools/save_clip.gd -- <moves.json> yuna
+Set ONLY=Change (or other names) to make just those; save_clip.gd then leaves the rest alone.
 Add "pictures <folder> <name> <name> ..." to the first command to draw some of them instead. Taste settings are at the top.
 Made from Jericho's."""
 import bpy, math, json, sys, os
@@ -298,15 +299,21 @@ def habit(name, h):
     print('CHECK %s: reach %.3f, fastest turn %.0f degrees a second, %s at %.2f s' % (name, far, math.degrees(fast[0]) * n_frames / T, *fast[1:]))
     return dict(name=name, length=T, loop=False, speed=0, poses=made, whole=whole, added=added, base=base, hips_too=legs, settings={k: h[k] for k in ('when', 'after', 'chance', 'looks') if k in h})
 
+from change import CHANGE
+def change():      # her whole body, so both of her forms can play it from whatever pose they stand in
+    c = habit('Change', CHANGE); del c['base']; c.update(whole=list(KEEP), added=[], move=True, hips_too=True); return c
+
 want = REST[2:] if REST[:1] == ['pictures'] else None; BVH = os.environ.get('MOCAP', '')
 TRY = [w for w in want or [] if w.startswith('try:')]      # try:09_01 or try:40_10:5:8 (seconds in, seconds long) draws a recording as it is
 clips = [loop('Walk', walk, WALK, 30), loop('Stand', stand, STAND, 96), loop('Run', running, RUN, 40), loop('Sprint', lambda p: running(p, sprint), SPRINT, 40)] if not want or {'Walk', 'Stand', 'Run', 'Sprint'} & set(want) else []
-clips = [c for c in clips if not want or c['name'] in want] + [habit(n, h) for n, h in HABITS.items() if not want or n in want] + [jump(n, h) for n, h in JUMPS.items() if not want or n in want]
+clips = [c for c in clips if not want or c['name'] in want] + [habit(n, h) for n, h in HABITS.items() if not want or n in want] + [jump(n, h) for n, h in JUMPS.items() if not want or n in want] + ([change()] if not want or 'Change' in want else [])
 for w in TRY:
     _, n, *span = w.split(':'); f = f'{BVH}/{n}.bvh'
     if span: R_ = Recorded(f, float(span[0]), float(span[1]), False)
     else: c0, c1, e = cycle(f); R_ = Recorded(f, c0, c1); print('CHECK %s: from %.2f s, %.2f s long, joins within %.2f, %.2f m/s' % (n, c0, c1, e, R_.speed))
     clips.append(loop(n, R_, dict(length=R_.length, speed=R_.speed), max(12, int(R_.length * (40 if not span else 6)))))
+only = os.environ.get('ONLY', '').split()
+if only: clips = [c for c in clips if c['name'] in only]
 if not want:
     q = lambda m: [round(c, 5) for c in m.to_quaternion()]
     for c in clips:
@@ -321,7 +328,7 @@ for o in [o for o in bpy.data.objects if o.type == 'MESH']:
         t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(C + (m.name.split('_')[-1] if m.name.startswith('Face') else {'Metal': 'metal', 'Hair': 'hair'}.get(m.name, 'paint')) + '.png', check_existing=True); t.image.alpha_mode = 'NONE' if m.name == 'Metal' else 'STRAIGHT'; m.node_tree.nodes.active = t
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'
 for c in clips:
-    close = 'whole' in c and not c['hips_too']; cam.data.ortho_scale = 1.15 if close else 1.95; mid = V((0, 0, 1.30 if close else .88)); count = 8 if 'whole' not in c else 5
+    close = 'whole' in c and not c['hips_too']; cam.data.ortho_scale = 1.15 if close else 1.95; mid = V((0, 0, 1.30 if close else .88)); count = 8 if 'whole' not in c else 14 if c['name'] == 'Change' else 5
     for i in range(count):
         R, W = c['poses'][round((len(c['poses']) - 1) * ((i + .5) / count if 'whole' in c else i / count))]
         for b in arm.data.bones:

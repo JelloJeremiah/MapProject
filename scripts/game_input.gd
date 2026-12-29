@@ -11,6 +11,7 @@ const KEYS: Dictionary[StringName, Array] = {
 	&"interact": [KEY_E],
 	&"summon_gun": [KEY_F],
 	&"switch_gun": [KEY_Q],
+	&"change_form": [KEY_T],
 	&"release_mouse": [KEY_ESCAPE],
 	&"toggle_look_panel": [KEY_TAB],
 }

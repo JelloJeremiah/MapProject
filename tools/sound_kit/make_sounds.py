@@ -1,5 +1,5 @@
 """Makes every sound in sounds/ from the downloaded pack in assets/Sounds, plus the ones the pack lacks:
-thunder, the motorcycle, creaking doors, sparks, steam, a train and a heartbeat are worked out here from scratch.
+thunder, the motorcycle, creaking doors, sparks, steam, a train, a heartbeat and flying armor are worked out here from scratch.
 Run it with Blender, which brings what it needs to read and write sound:
     blender -b --factory-startup --python tools/sound_kit/make_sounds.py            (everything)
     blender -b --factory-startup --python tools/sound_kit/make_sounds.py -- thunder engine   (only those folders)
@@ -319,7 +319,31 @@ def make_things():
             train[(at + np.arange(n)) % count] += clack[:n] * loud * rng.uniform(.6, .9) * .8
     save_bed(train, 'train')
 
-for folder, make in {'beds': make_beds, 'steps': make_steps, 'voices': make_voices, 'work': make_work, 'thunder': make_thunder,
+def make_suit():
+    """Armor that flies in and locks on (scripts/suit_up.gd), a blast of light, a visor, and a sword drawn from its sheath."""
+    rng = np.random.default_rng(47); noise = lambda n: rng.normal(0, 1, n); T = lambda long: np.arange(int(RATE * long)) / RATE; norm = lambda x: x / np.abs(x).max()
+    def sweep(t, a, b, bend=1.): f = a * (b / a) ** ((t / t[-1]) ** bend); return np.sin(2 * np.pi * np.cumsum(f) / RATE)
+    def clank(size, long=.5):      # a hard knock, ringing through a plate, and the bolt behind it
+        t = T(long); hit = noise(len(t)) * np.exp(-t * 900); x = ring(hit, [(h * size, d, a) for h, d, a in ((190, .05, 1.6), (430, .045, 1), (905, .035, .8), (1730, .028, .55), (2890, .020, .4), (4700, .012, .25))]); out = norm(x)
+        place(out, norm(band(noise(int(RATE * .03)) * np.exp(-T(.03) * 260), 1500, 9000)), rng.uniform(.035, .06), .5); return out + norm(np.sin(2 * np.pi * (75 * t + 1.2 * (1 - np.exp(-t * 40)))) * np.exp(-t * 26)) * .8
+    save_set([clank(rng.uniform(.8, 1.3))[:, None] for _ in range(8)], 'suit/lock', -15)
+    def rush():
+        t = T(rng.uniform(.35, .5)); u = t / t[-1]; x = band(noise(len(t)), 300, 2600) * np.sin(np.pi * u ** 1.6) ** 2; return (norm(x) + .25 * sweep(t, 240, 620) * np.sin(np.pi * u) ** 2)[:, None]
+    save_set([rush() for _ in range(5)], 'suit/rush', -22)
+    def charge():
+        t = T(.95); u = t / t[-1]; x = sum(sweep(t, f * k, f * 3.2 * k, 1.4) / k for k in (1, 2.01, 3.02) for f in (rng.uniform(68, 74),)); return ((norm(x) * .7 + norm(band(noise(len(t)), 900, 6000)) * .5 * u ** 2 + .3 * sweep(t, 700, 2600, 1.7) * u ** 2) * u ** 1.5 * np.clip((1 - u) * 30, 0, 1))[:, None]
+    save_set([charge() for _ in range(4)], 'suit/charge', -17)
+    def burst():
+        t = T(1.7); low = np.sin(2 * np.pi * (34 * t + 3.2 * (1 - np.exp(-t * 14)))) * np.exp(-t * 3.4); air = band(noise(len(t)), 120, 5000) * np.exp(-t * 7); glass = ring(noise(len(t)) * (rng.random(len(t)) > .9985) * np.exp(-t * 2.6), [(rng.uniform(1800, 6500), rng.uniform(.05, .14), 1) for _ in range(9)]); return (norm(low) + norm(air) * .8 + norm(glass) * .32)[:, None]
+    save_set([burst() for _ in range(4)], 'suit/burst', -11)
+    def visor():
+        t = T(.75); u = t / t[-1]; slide = band(noise(len(t)), 1200, 7000) * np.sin(np.pi * np.clip(u / .62, 0, 1)) ** .7; motor = np.sign(sweep(t, 150, 310)) * (u < .62) * .12; out = norm(slide) * .35 + band(motor, 200, 2400); place(out, clank(1.7, .28), .47, .9); place(out, norm(band(noise(int(RATE * .2)) * np.exp(-T(.2) * 16), 2500, 11000)), .52, .3); return out[:, None]
+    save_set([visor() for _ in range(4)], 'suit/visor', -16)
+    def draw():
+        t = T(1.5); u = np.clip(t / .24, 0, 1); scrape = band(noise(len(t)), 2200, 11000) * np.where(t < .24, .3 + u, 0) * (.7 + .3 * np.sin(2 * np.pi * 95 * t)); k = rng.uniform(.93, 1.07); bell = sum(a * np.sin(2 * np.pi * h * k * t) * np.exp(-t * d) for h, a, d in ((1890, .6, 4), (3170, 1, 3.4), (3190, .8, 3.1), (5230, .5, 5), (7410, .3, 7))) * np.clip((t - .16) * 14, 0, 1); return (norm(scrape) * .6 + norm(bell) * .42)[:, None]
+    save_set([draw() for _ in range(4)], 'suit/draw', -17)
+
+for folder, make in {'suit': make_suit, 'beds': make_beds, 'steps': make_steps, 'voices': make_voices, 'work': make_work, 'thunder': make_thunder,
                      'engine': make_engine, 'doors': make_doors, 'things': make_things}.items():
     if wanted(folder):
         make()

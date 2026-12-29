@@ -3,6 +3,10 @@
 // Shared by ink.gdshader and ink_cut.gdshader.
 
 #include "res://shaders/weather.gdshaderinc"
+#ifdef METAL
+#define SUIT_PARTS
+#endif
+#include "res://shaders/suit.gdshaderinc"
 
 global uniform float band_softness;
 global uniform float rim_strength;
@@ -85,6 +89,11 @@ void vertex() {
 	NORMAL = swing * NORMAL;
 	VERTEX = assemble(VERTEX, part, NORMAL);
 #endif
+#ifdef SUIT_PARTS
+	vec2 flown = fly(VERTEX, NORMAL, UV2.x);
+	suit_glow = flown.x;
+	suit_loose = flown.y;
+#endif
 #ifdef HAIR
 	up_seen = normalize(mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
 #endif
@@ -112,6 +121,9 @@ float pencil(vec2 at, float angle, float width) {
 }
 
 void fragment() {
+	if (suit_gone(world_position)) {
+		discard;
+	}
 #ifdef VERTEX_PAINT
 	vec4 paint = vec4(painted.rgb * painted.rgb, painted.a);
 	if (empty_at(build_place, build_state)) {
@@ -230,7 +242,7 @@ void fragment() {
 	shade_tint = mix(vec3(1.0), color / strongest, shadow_richness) * shadow_hue * shadow_light;
 	AO_LIGHT_AFFECT = 0.0;
 	ALBEDO = max(color, vec3(0.0));
-	EMISSION = max(shine, vec3(0.0));
+	EMISSION = max(shine, vec3(0.0)) + suit_shine(world_position);
 #ifdef VERTEX_PAINT
 	float real = smoothstep(0.0, 0.05, turned);
 	ALBEDO = mix(dust_color(build_place) * (0.45 + 0.4 * grain_at(build_place)), ALBEDO, real);

@@ -3,6 +3,8 @@ extends Node3D
 
 const DEFAULT_CHARACTER: String = "Ranger"
 ## Shown for characters who can summon guns.
+## Shown for characters with a second form.
+const FORM_KEYS: String = "T battle mode and back"
 const GUN_KEYS: String = "F summon or put away the gun   |   Q switch guns   |   Hold right mouse to aim"
 
 var _changing_map: bool = false
@@ -31,6 +33,9 @@ func _ready() -> void:
 	_sound.listen(_player, _atmosphere)
 	_enter_map()
 	_camera.follow(_player)
+	_player.form_changed.connect(func(folder: String) -> void:
+		_character = folder.capitalize()
+		_panel.show_character(_character))
 	_panel.map_chosen.connect(change_map)
 	_panel.remember_defaults(_atmosphere)
 	_atmosphere.start()
@@ -50,6 +55,8 @@ func _show_controls() -> void:
 	if _hint != null:
 		_hint.kill()
 	_controls.text = GUN_KEYS if _player.model().has_guns() else _keys_text
+	if _player.model().other_form != "":
+		_controls.text = FORM_KEYS + "   |   " + _controls.text
 	_controls.modulate.a = 1.0
 	_hint = create_tween()
 	_hint.tween_property(_controls, "modulate:a", 0.0, 2.0).set_delay(12.0)
@@ -132,6 +139,8 @@ func _physics_process(_delta: float) -> void:
 	_player.aim_point = _camera.aim_point()
 	if Input.is_action_just_pressed(&"summon_gun") and not _panel.visible:
 		_player.toggle_gun()
+	if Input.is_action_just_pressed(&"change_form") and not _panel.visible:
+		_player.change_form()
 	if Input.is_action_just_pressed(&"switch_gun") and not _panel.visible:
 		_player.switch_gun()
 	if Input.is_action_just_pressed(&"jump") and not _panel.visible:
