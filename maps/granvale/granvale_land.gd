@@ -9,8 +9,9 @@ const DROP: float = 98.0 ## Metres north of the middle where the ground falls aw
 const CITY := Vector3(0.0, -18.0, -690.0)
 const CITY_SIZE: float = 1.25
 ## Hollows that melt together into the quarry: x, z, and their reach along each.
-const HOLLOWS: Array[Vector4] = [Vector4(0.0, 12.0, 50.0, 62.0), Vector4(0.0, -76.0, 74.0, 46.0)]
+const HOLLOWS: Array[Vector4] = [Vector4(0.0, 12.0, 55.0, 64.0), Vector4(0.0, -76.0, 74.0, 46.0)]
 const TOWN := Rect2(-42.0, -50.0, 84.0, 100.0)
+const YARD := Vector2(0.0, 6.0) ## The middle of the open yard where the lanes meet, around the great boiler.
 
 
 func _init(map_seed: int) -> void:
@@ -46,6 +47,7 @@ func in_town(x: float, z: float) -> float:
 func height_at(x: float, z: float) -> float:
 	var is_far := Vector2(x, z).length_squared() > 32400.0 # Out here nothing of the quarry is left to work out.
 	var level := _noise.get_noise_2d(x * 1.3, z * 1.3) * lerpf(1.7, 0.1, in_town(x, z))
+	level *= smoothstep(11.0, 16.0, Vector2(x, z).distance_to(YARD)) # Flagstones lie flat.
 	level += 2.2 * smoothstep(50.0, 68.0, z) # The way in comes down a slope.
 	var wall := 1.0 if is_far else wall_at(x, z)
 	if wall > 0.0:
