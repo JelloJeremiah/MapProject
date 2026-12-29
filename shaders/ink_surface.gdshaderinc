@@ -179,7 +179,7 @@ void fragment() {
 #endif
 	float upward = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 #ifdef METAL
-	bump_seen = NORMAL;
+	bump_seen = normalize(NORMAL); // Smoothed edges stretch it a little, and a highlight would turn that into white dots.
 	if (bump_amount > 0.0) {
 		vec3 across;
 		vec3 up_picture;
@@ -292,7 +292,7 @@ void light() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * smoothstep(-0.35, 0.35, facing) * (0.35 + behind);
 #ifdef METAL
 	// A crisp highlight with a soft halo around it.
-	float catches = max(dot(bump_seen, normalize(LIGHT + VIEW)), 0.0);
+	float catches = clamp(dot(normalize(bump_seen), normalize(LIGHT + VIEW)), 0.0, 1.0);
 	SPECULAR_LIGHT += (smoothstep(0.970, 0.982, catches) * 0.55 + pow(catches, 26.0) * 0.30) * polish * smoothstep(0.0, 0.15, facing) * shade * LIGHT_COLOR / PI;
 #endif
 	// In cel shading the edge light is a clean band in a pale tone of the thing's own color.

@@ -302,6 +302,10 @@ func _surface_look(made: BaseMaterial3D) -> Material:
 		settings[&"picture"] = _picture("hair")
 		settings[&"rim_amount"] = hair_rim
 		return PaintKit.material(PaintKit.INK_HAIR, settings)
+	elif part.begins_with("Metal_"): # A piece taken over from another character, in that one's paint.
+		settings[&"picture"] = load("res://characters/%s/metal.png" % part.trim_prefix("Metal_"))
+		settings[&"metal_shine"] = metal_shine
+		return PaintKit.material(PaintKit.INK_METAL, settings)
 	elif part == "Metal": # Polished plates: metal.png holds the color, and in its alpha how shiny each spot is.
 		settings[&"picture"] = _picture("metal")
 		settings[&"metal_shine"] = metal_shine

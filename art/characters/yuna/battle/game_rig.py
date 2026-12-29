@@ -1,16 +1,36 @@
-"""Puts the painted battle form on the skeleton every animation uses and saves characters/yuna_battle/body.glb: Armor, Sword, Glass and Glow.
+"""Puts the painted battle form on the skeleton every animation uses and saves characters/yuna_battle/body.glb: Armor, Sword, Glass, Glow, and Scabbard, which is her own from ../work/rigged.blend, untouched, in her own paint.
 blender -b --factory-startup --python-exit-code 1 -P game_rig.py"""
 import sys, os; D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(os.path.dirname(D), 'build'))
 from shapes import *
-bpy.ops.wm.open_mainfile(filepath=W + '/rigged.blend'); s = bpy.context.scene; arm = next(o for o in s.objects if o.type == 'ARMATURE'); [bpy.data.objects.remove(o) for o in list(s.objects) if o != arm]; [bpy.data.materials.remove(m) for m in list(bpy.data.materials)]
+bpy.ops.wm.open_mainfile(filepath=W + '/rigged.blend'); s = bpy.context.scene; arm = next(o for o in s.objects if o.type == 'ARMATURE')
+def only(o, keep):      # leaves the loose pieces of which most faces are wanted
+    b = bmesh.new(); b.from_mesh(o.data); b.faces.ensure_lookup_table(); seen = set(); dead = []
+    for f in b.faces:
+        if f.index in seen: continue
+        piece, todo = [], [f]; seen.add(f.index)
+        while todo: q = todo.pop(); piece.append(q); new = [w for v in q.verts for w in v.link_faces if w.index not in seen]; seen.update(w.index for w in new); todo += {w.index: w for w in new}.values()
+        votes = [keep[q.index] for q in piece if keep[q.index] is not None]
+        if not votes or sum(votes) * 2 <= len(votes): dead += piece
+    bmesh.ops.delete(b, geom=dead, context='FACES'); b.to_mesh(o.data); b.free()
+scabbard = bpy.data.objects['Metal']; names = json.load(open(W + '/parts.json'))['names']; tags = np.load(W + '/map_Metal_tag.npy', mmap_mode='r'); size = tags.shape[0]; uv = scabbard.data.uv_layers['UVMap'].data; part_at = {}
+for p in scabbard.data.polygons:
+    c = np.mean([uv[l].uv for l in p.loop_indices], 0); t = tags[int(np.clip(c[1] * size, 0, size - 1)), int(np.clip(c[0] * size, 0, size - 1))]; part_at[p.index] = names[int(round(float(t[0])))] if t[3] > .5 else None
+dark = next(tuple(uv[p.loop_indices[0]].uv.lerp(uv[p.loop_indices[2]].uv, .5)) for p in sorted(scabbard.data.polygons, key=lambda p: -p.area) if part_at[p.index] == 'sheath_drive')
+only(scabbard, {i: None if n is None else n.startswith('sheath') for i, n in part_at.items()}); scabbard.name = 'Scabbard'; scabbard.data.materials[0].name = 'Metal_yuna'
+import katana      # the sword is out: a dark slot where it goes in
+b = bmesh.new(); b.from_mesh(scabbard.data); layer = b.loops.layers.uv['UVMap']; skin = b.verts.layers.deform.verify(); hole = b.faces.new([b.verts.new(katana.at(-.0048, u, o)) for u, o in katana.OCT(.0235, .0085)]); b.normal_update(); hole.normal.dot(V(katana.D)) > 0 and hole.normal_flip()
+for l in hole.loops: l[layer].uv = dark; l.vert[skin][scabbard.vertex_groups['pelvis'].index] = 1.
+b.to_mesh(scabbard.data); b.free()
+[bpy.data.objects.remove(o) for o in list(s.objects) if o not in (arm, scabbard)]; [bpy.data.materials.remove(m) for m in list(bpy.data.materials) if m.name != 'Metal_yuna']
 with bpy.data.libraries.load(W + '/battle_model.blend') as (a, b): b.objects = [n for n in a.objects if n in ('Armor', 'Glass', 'Glow')]
 [s.collection.objects.link(o) for o in b.objects]; body = next(o for o in b.objects if o.name == 'Armor')
+ours = json.load(open(W + '/battle_parts.json'))['names']; t = np.empty(len(body.data.loops) * 4, np.float32); body.data.attributes['tag'].data.foreach_get('color', t); t = np.round(t[::4]).astype(int); q = bmesh.new(); q.from_mesh(body.data); q.faces.ensure_lookup_table(); bmesh.ops.delete(q, geom=[q.faces[p.index] for p in body.data.polygons if ours[t[p.loop_start]].startswith('sheath')], context='FACES'); q.to_mesh(body.data); q.free()
 for o in b.objects:      # the drawn sword is a mesh of its own, so it can be put away
     me = o.data; d = np.zeros(len(me.polygons), np.int32); me.attributes['drawn'].data.foreach_get('value', d)
     if o == body and d.any():
         for p, k in zip(me.polygons, d): p.select = bool(k)
         for q in list(me.edges) + list(me.vertices): q.select = False
-        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.mode_set(mode='EDIT'); bpy.context.tool_settings.mesh_select_mode = (False, False, True); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT'); next(q for q in s.objects if q.type == 'MESH' and q.name not in ('Armor', 'Glass', 'Glow')).name = 'Sword'
+        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.mode_set(mode='EDIT'); bpy.context.tool_settings.mesh_select_mode = (False, False, True); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT'); next(q for q in s.objects if q.type == 'MESH' and q.name not in ('Armor', 'Glass', 'Glow', 'Scabbard')).name = 'Sword'
 meshes = [o for o in s.objects if o.type == 'MESH']
 for m in {o.data.materials[0] for o in meshes}: m.name = m.name.split('.')[0]      # the game tells materials by name
 for o in meshes:
