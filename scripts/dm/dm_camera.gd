@@ -19,6 +19,8 @@ extends Camera3D
 @export_range(10.0, 55.0, 1.0) var tactics_lens: float = 28.0
 
 const FREE_LENS: float = 55.0
+## Metres that somebody glanced at stands below the middle, clear of the result of the dice.
+const GLANCE_BELOW: float = 4.0
 ## Share of the way to the fight that is left out, so hills and houses right in front of the lens do not fill the view.
 const TACTICS_NEAR: float = 0.6
 const LOWEST: float = 0.6
@@ -124,7 +126,7 @@ func watch_fight(middle: Vector3 = Vector3.INF, radius: float = 11.0, heading: f
 ## Lets the tactics view glide over to somebody.
 func glance(place: Vector3) -> void:
 	if tactical:
-		_aim = place
+		_aim = place + Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(_turn.y)) * GLANCE_BELOW
 		_velocity = Vector3.ZERO
 
 

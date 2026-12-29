@@ -160,7 +160,7 @@ func _show_controls(words: String) -> void:
 	_controls.size = Vector2(840.0, 0.0) if in_fight else Vector2(1076.0, 32.0)
 	_controls.modulate.a = 1.0
 	_controls_fade = create_tween()
-	_controls_fade.tween_property(_controls, "modulate:a", 0.0, 2.0).set_delay(12.0)
+	_controls_fade.tween_property(_controls, "modulate:a", 0.0, 2.0).set_delay(6.0 if in_fight else 12.0)
 
 
 func _process(delta: float) -> void:

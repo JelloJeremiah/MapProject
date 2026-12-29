@@ -99,7 +99,7 @@ func _show_rest(sheet: CharacterSheet) -> void:
 
 
 func _about_moving(sheet: CharacterSheet) -> String:
-	return "Already moved." if _turns.battle.moved else "Can still move %d squares, before or after acting." % sheet.movement()
+	return "Already moved." if _turns.battle.moved else "Can still move %d squares%s." % [sheet.movement(), "" if _turns.battle.acted else ", before or after acting"]
 
 
 func _add_end() -> void:
