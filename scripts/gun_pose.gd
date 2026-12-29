@@ -14,10 +14,27 @@ const MOST_TWIST: float = 1.3
 const MOST_TURN: float = 1.75
 ## Where the gun is raised, from between the shoulders.
 const RAISED := Vector3(0.15, 0.04, -0.58)
-## Where it is carried, and how it points there: down, and a little outward.
-const CARRIED := Vector3(0.25, 0.92, -0.08)
-const CARRIED_DOWN: float = 0.95
-const CARRIED_OUT: float = 0.14
+## Lowered, the arm hangs loosely and swings along with every step, as in the animation, but calmer: the gun is heavy.
+## Which way the upper arm and forearm hang when carrying it, standing or walking, and at a run.
+const HANG_UPPER := Vector3(0.20, -1.0, 0.10)
+const HANG_LOWER := Vector3(0.10, -1.0, -0.50)
+const RUN_UPPER := Vector3(0.22, -1.0, 0.32)
+const RUN_LOWER := Vector3(0.08, -0.75, -1.0)
+## How much of the animation's own swing the arm keeps, at a walk and at a run.
+const WALK_SWING: float = 0.75
+const RUN_SWING: float = 0.55
+## The same in the middle of a jump, where the arm flies out for balance.
+const AIR_SWING: float = 0.85
+## How far down and up, and how far across the body (negative is outward) the barrel may point, in radians.
+const LOWEST: float = -1.0
+const HIGHEST: float = 0.25
+const INWARD: float = 0.10
+const OUTWARD: float = -0.30
+## The same as OUTWARD in the middle of a jump, so the wrist does not wring when the arm flies out.
+const AIR_OUTWARD: float = -1.1
+## The barrel trails behind the hand and swings through a little. Higher is stiffer, and below 1 it swings through.
+const WEIGHT: float = 15.0
+const SETTLE: float = 0.6
 ## The summoning reach is a recording of a real person (summon_move of the character). Seconds into it where the arm is stretched furthest,
 ## and where it has relaxed and waits for the gun.
 const STRETCHED: float = 0.68
@@ -43,6 +60,11 @@ var _time: float = -1.0 # Into the summoning reach, or below 0 when he is not do
 var _clock: float = 0.0
 var _shown_at: float = 0.0
 var _spot: BoneAttachment3D
+var _running: float = 0.0 # 0 at a walk or slower, 1 at a run.
+var _flying: float = 0.0 # 1 in the middle of a jump.
+var _barrel := Vector2(-0.9, -0.1) # Up and to the left, in radians.
+var _barrel_speed := Vector2.ZERO
+var _elbow := Vector3(0.2, -0.5, 1.0)
 
 
 ## Call once the pose is inside a skeleton.
@@ -78,7 +100,9 @@ func raised() -> float:
 	return _aim
 
 
-func live(delta: float) -> void:
+func live(delta: float, running: float = 0.0, in_air: bool = false) -> void:
+	_running = running
+	_flying = move_toward(_flying, 1.0 if in_air else 0.0, delta / 0.2)
 	var there := is_instance_valid(gun)
 	_out = move_toward(_out, 1.0 if shown or there and gun.built > 0.13 else 0.0, delta / REACH_OUT)
 	_reach_out(delta, there)
@@ -105,13 +129,12 @@ func _reach_out(delta: float, there: bool) -> void:
 		_shown_at = _time
 
 
-func _process_modification_with_delta(_delta: float) -> void:
+func _process_modification_with_delta(delta: float) -> void:
 	_bones = get_skeleton()
 	if _bones == null or not is_instance_valid(gun) or _out <= 0.0 or not is_instance_valid(frame):
 		return
 	_place = _bones.global_transform.affine_inverse() * frame.global_transform
 	var up := smoothstep(0.0, 1.0, _aim)
-	var swinging := _at(_bones.find_bone("hand_r"))
 	var chest := _at(_bones.find_bone("spine_03"))
 	var middle := Vector3(chest.x * 0.5, chest.y + 0.10, chest.z)
 	var goal := frame.global_transform.affine_inverse() * aim_point - middle
@@ -119,9 +142,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var pitch := clampf(atan2(goal.y, Vector2(goal.x, goal.z).length()), -1.2, 1.1)
 	if up > 0.0:
 		_twist(yaw, pitch, up)
-	# Bobbing along with the arm it hangs from.
-	var bob := ((swinging - Vector3(0.27, 0.85, 0.0)) * 0.3).limit_length(0.09)
-	var low := Transform3D(Basis(Vector3.UP, -CARRIED_OUT) * Basis(Vector3.RIGHT, -CARRIED_DOWN), CARRIED + bob)
+	var low := _carried(delta)
 	var place := low
 	var showing := smoothstep(0.0, 1.0, _show)
 	showing *= 1.0 - up
@@ -133,9 +154,32 @@ func _process_modification_with_delta(_delta: float) -> void:
 		if goal.length() > 1.2 and absf(atan2(-goal.x, -goal.z)) < MOST_TURN:
 			high.basis = Basis.looking_at(goal + middle - high.origin, Vector3.UP)
 		place = place.interpolate_with(high, up)
-	_hold(place, _out)
+	_hold(place, _out, _elbow.lerp(Vector3(0.55, -0.85, 0.25), up))
 	if showing > 0.0:
 		_offer(showing)
+
+
+## Where the gun is while lowered: in the hand of an arm that swings with the steps, with the barrel following the forearm.
+func _carried(delta: float) -> Transform3D:
+	var shoulder := _bones.find_bone("upperarm_r")
+	var middle := _bones.find_bone("lowerarm_r")
+	var hand := _bones.find_bone("hand_r")
+	var start := _at(shoulder)
+	var bend := _at(middle)
+	var swing := lerpf(lerpf(WALK_SWING, RUN_SWING, _running), AIR_SWING, smoothstep(0.0, 1.0, _flying))
+	var upper := HANG_UPPER.lerp(RUN_UPPER, _running).normalized().slerp((bend - start).normalized(), swing)
+	var lower := HANG_LOWER.lerp(RUN_LOWER, _running).normalized().slerp((_at(hand) - bend).normalized(), swing)
+	_elbow = upper - lower # The elbow lies exactly where these two put it.
+	var tilt := deg_to_rad(gun.hand_tilt)
+	var wanted := Vector2(clampf(asin(clampf(lower.y, -1.0, 1.0)) + tilt, LOWEST, HIGHEST), 0.0)
+	wanted.y = clampf(atan2(-lower.x, maxf(-lower.z, lerpf(0.35, 0.1, _flying))), lerpf(OUTWARD, AIR_OUTWARD, _flying), INWARD)
+	var step := minf(delta, 0.05) / 4.0
+	for part in 4: # In small steps, so it swings the same at any frame rate.
+		_barrel_speed += ((wanted - _barrel) * WEIGHT * WEIGHT - _barrel_speed * 2.0 * SETTLE * WEIGHT) * step
+		_barrel += _barrel_speed * step
+	var basis := Basis(Vector3.UP, _barrel.y) * Basis(Vector3.RIGHT, _barrel.x)
+	var wrist := start + upper * _length(shoulder, middle) + lower * _length(middle, hand)
+	return Transform3D(basis, wrist - basis * gun.wrist)
 
 
 ## Turns the upper body toward the target, more with every bone, and lets the head look along the gun.
@@ -180,11 +224,11 @@ func _offer(share: float) -> void:
 
 
 ## The right hand closes around the grip. Fingers lie on the trigger and around the front. The hand is open until there is a grip to hold.
-func _hold(place: Transform3D, share: float) -> void:
+func _hold(place: Transform3D, share: float, elbow: Vector3) -> void:
 	var tilt := deg_to_rad(gun.hand_tilt)
 	var fingers := place.basis * Vector3(0.0, -sin(tilt), -cos(tilt))
 	var palm := place.basis * Vector3.LEFT
-	_arm(place * gun.wrist, fingers, palm, Vector3(0.55, -0.85, 0.25), [[0.55, 0.75, 0.5], [0.85, 1.25, 0.8], [0.9, 1.3, 0.8], [0.95, 1.3, 0.8]], lerpf(0.22, 1.0, smoothstep(0.09, 0.135, gun.built)), share)
+	_arm(place * gun.wrist, fingers, palm, elbow, [[0.55, 0.75, 0.5], [0.85, 1.25, 0.8], [0.9, 1.3, 0.8], [0.95, 1.3, 0.8]], lerpf(0.22, 1.0, smoothstep(0.09, 0.135, gun.built)), share)
 	var hand := _bones.find_bone("hand_r")
 	var held := Transform3D(_facing(hand, _swing(Vector3.RIGHT, Vector3.DOWN, fingers, palm)), _place * (place * gun.wrist))
 	gun.transform = (held.affine_inverse() * (_place * place)).orthonormalized()

@@ -26,9 +26,11 @@ func _run() -> void:
 	await create_timer(1.0).timeout
 	_skeleton = main.get_node("Player/Model").find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	_coat = "coat" in words
-	var swinger: SkeletonModifier3D = _skeleton.get_node("HairSway")
-	if _coat:
-		swinger = _skeleton.get_node("CoatSway" if _skeleton.has_node("CoatSway") else "Cloth")
+	if not _coat and not _skeleton.has_node("HairSway"):
+		print("FAIL  %s has no swinging hair. Add the word coat to measure a coat." % words[0])
+		quit(1)
+		return
+	var swinger: SkeletonModifier3D = _skeleton.get_node("CoatSway" if _coat and _skeleton.has_node("CoatSway") else ("Cloth" if _coat else "HairSway"))
 	for bone in _skeleton.get_bone_count():
 		var called := _skeleton.get_bone_name(bone)
 		if (called.begins_with("coat") and called.ends_with("_2")) if _coat else (called.begins_with("hair_tail") and called.ends_with("_4")):

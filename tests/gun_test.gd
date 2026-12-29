@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks the guns: summon, switch, aim, walk while aiming, put away. Exit code 0 = pass.
 ## Usage: --headless --fixed-fps 60 -s res://tests/gun_test.gd
-## In a window and with `-- pictures`, it also saves test_output/small/guns.jpg.
+## In a window and with `-- pictures`, it also saves test_output/small/guns.jpg. Add `moving` for only walking, running and jumping (guns_moving.jpg).
 
 var _failed: int = 0
 var _main: Node
@@ -62,6 +62,13 @@ func _run() -> void:
 	await _frames(40)
 	_check("nothing in the hand at first", not model.gun_out())
 	await _tap(&"summon_gun")
+	if "moving" in OS.get_cmdline_user_args():
+		await _frames(225)
+		await _moving()
+		if _pictures:
+			_save("guns_moving")
+		quit(1 if _failed > 0 else 0)
+		return
 	_check("it starts as dust", model.gun_out() and _gun().built < 0.1)
 	for part: float in [0.11, 0.17, 0.30, 0.40, 0.48, 0.55, 0.65, 0.75]:
 		while _gun().built < part:
@@ -117,12 +124,7 @@ func _run() -> void:
 	Input.action_release(&"aim")
 	await _frames(40)
 	_check("letting go lowers it again", model.gun_out() and model.aimed() == 0.0)
-	await _walk(&"move_forward", 10)
-	Input.action_press(&"run")
-	await _frames(80)
-	await _shoot(Vector3(0.9, 0.1, -0.7), 2.9, "spine_02")
-	Input.action_release(&"run")
-	Input.action_release(&"move_forward")
+	await _moving()
 	await _tap(&"summon_gun")
 	await _frames(18)
 	await _shoot(Vector3(-0.1, 0.12, -1.0), 1.9, "spine_03")
@@ -132,8 +134,46 @@ func _run() -> void:
 	await _frames(10)
 	_check("changing character is fine", not _player.model().gun_out())
 	if _pictures:
-		_save()
+		_save("guns")
 	quit(1 if _failed > 0 else 0)
+
+
+## Running, jumping and walking with the gun lowered.
+func _moving() -> void:
+	await _walk(&"move_forward", 10)
+	Input.action_press(&"run")
+	await _frames(80)
+	_check("the arm swings with the steps (%.0f cm)" % (100.0 * await _arm_swing()), _swung > 0.08)
+	for step in 6:
+		await _shoot(Vector3(1.0, 0.1, -0.25) if step < 3 else Vector3(0.5, 0.1, -1.0), 2.9, "spine_02")
+		await _frames(7)
+	_player.request_jump()
+	for step in 6:
+		await _frames(7)
+		await _shoot(Vector3(1.0, 0.05, -0.3), 3.6, "spine_01")
+	await _frames(30)
+	Input.action_release(&"run")
+	await _frames(60)
+	for step in 6:
+		await _shoot(Vector3(1.0, 0.1, -0.25) if step < 3 else Vector3(-0.3, 0.1, 1.0), 2.9, "spine_02")
+		await _frames(10)
+	Input.action_release(&"move_forward")
+
+
+var _swung: float = 0.0
+
+
+## How far the hand travels forward and back beside the body, in metres.
+func _arm_swing() -> float:
+	var least := INF
+	var most := -INF
+	for frame in 60:
+		await _frames(1)
+		var ahead := (_player.model().global_transform.affine_inverse() * _place_of("hand_r")).z
+		least = minf(least, ahead)
+		most = maxf(most, ahead)
+	_swung = most - least
+	return _swung
 
 
 func _gun() -> Gun:
@@ -187,9 +227,9 @@ func _shoot(way: Vector3, far: float, bone: String) -> void:
 	_shots.append(picture)
 
 
-func _save() -> void:
+func _save(title: String) -> void:
 	var sheet := Image.create(1920, 400 * ceili(_shots.size() / 3.0), false, Image.FORMAT_RGB8)
 	for index in _shots.size():
 		sheet.blit_rect(_shots[index], Rect2i(0, 0, 640, 400), Vector2i(index % 3 * 640, index / 3 * 400))
 	DirAccess.make_dir_recursive_absolute("res://test_output/small")
-	sheet.save_jpg("res://test_output/small/guns.jpg", 0.9)
+	sheet.save_jpg("res://test_output/small/%s.jpg" % title, 0.9)

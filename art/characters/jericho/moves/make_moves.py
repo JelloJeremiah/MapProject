@@ -1,15 +1,16 @@
-"""All of Jericho's own moves: how he walks, stands and runs, and his small habits (habits.py). Run in Blender:
+"""All of Jericho's own moves: how he walks, stands and runs, his jumps (jumps.py) and his small habits (habits.py). Run in Blender:
 blender -b --factory-startup -P make_moves.py -- <game folder> <moves.json>
 <godot> --headless --path . -s res://tools/save_clip.gd -- <moves.json> jericho
 Add "only Summon" to the first command to make just the summoning reach (the second command then leaves the other moves alone).
-Add "pictures <folder> <name> <name> ..." to the first command to draw some of them instead. Taste settings are at the top."""
+Add "pictures <folder> <name> <name> ..." to the first command to draw some of them instead. Taste settings are at the top.
+Recordings that are not in recordings/ yet are looked for in the folder MOCAP says."""
 import bpy, math, json, sys, os
 from math import sin, cos, pi, radians as rad
 from mathutils import Vector as V, Matrix as M, Quaternion as Q
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-GAME, OUT, *REST = sys.argv[sys.argv.index('--') + 1:]
+GAME, OUT, *REST = sys.argv[sys.argv.index('--') + 1:]; BVH = os.environ.get('MOCAP', '')
 WALK = dict(speed=1.55, length=1.0, stance=.60, lift=.065, sink=.052, bob=.014, sway=.022, turn=5, drop=4)
-RUN = dict(recording='102_10', lean=-7, chin=(3, 1), bob=.35)      # a real run; lean is degrees added to it. The runner held his head askew, so chin says how far down his neck and head look, and bob how much of the runner's head movement to keep
+RUN = dict(recording='127_07', stretch=1.105, lean=-11, twist=1.25, arms=1.25, bounce=1.25, chin=(4, 0), bob=.4)      # a real run from an action scene. stretch: longer strides, so that it fits his running speed. lean: degrees added to the back (the runner bends far forward). twist, arms, bounce: how much livelier shoulders, arms and hips are than the runner's. chin: how far down his neck and head look, bob: how much of the runner's head movement to keep
 STAND = dict(recording='77_02', start=.6, length=6.4, sway=.22, stir=.4)  # his own stance, stirred by a real person standing about: how much of their swaying and turning to keep
 SUMMON = dict(recording='144_25', start=.2, length=1.75)    # someone reaching out loosely and letting the arm drop again: how he holds out his hand for the gun (scripts/gun_pose.gd)
 LEAN_BACK, HUNCH = 5, 14                 # leaning back from the hips, rounded upper back
@@ -150,20 +151,21 @@ def power(r, share):       # part of a turn
     q = Q(M(r.tolist()).to_quaternion()); q = -q if q.w < 0 else q; return np.array(Q((1, 0, 0, 0)).slerp(q, share).to_matrix())
 class Recorded:
     """A piece of a recording, made to loop, as a pose for solve(). Runs start as the left foot lands, and feet on the ground never slide."""
-    def __init__(self, path, start, length, going=True):
-        t = Take(path); self.t = t; self.length = length; self.start = start; f = t.fps; a, b = int(start * f), int((start + length) * f); h = t.at('Hips')
-        if going: d = h[b] - h[a]
+    def __init__(self, path, start, length, going=True, stretch=1, leap=False):
+        t = Take(path); self.stretch = stretch; self.leap = leap; self.t = t; self.length = length; self.start = start; f = t.fps; a, b = int(start * f), int((start + length) * f); h = t.at('Hips')
+        if going or leap: d = h[b] - h[a]
         else: d = -np.mean([t.turned('Hips')[i] @ (0, 1, 0) for i in range(a, b, 10)], 0)
-        self.speed = float(np.hypot(*d[:2])) / length if going else 0
+        self.speed = float(np.hypot(*d[:2])) / length * stretch if going else 0
         self.face = np.array(M.Rotation(-math.atan2(d[1], d[0]) - pi / 2, 3, 'Z'))      # so that he goes straight ahead
         self.P = {n: (t.at(n) - h[a] * (1, 1, 0)) @ self.face.T for n in t.names}; self.G = {n: self.face @ t.turned(n) for n in t.names}
         self.a, self.f, self.n = a, f, len(h); self.floor = min(np.percentile(self.P[k + 'Foot'][a:b, 2], 4) for k in ('Left', 'Right'))
-        self.drift = {n: self.G[n][a] @ self.G[n][b].T for n in t.names}; self.slip = self.P['Hips'][a] - self.P['Hips'][b]; self.phase = 0; self.fix = None; self.taste = {}; self.level = {}
+        self.drift = {n: self.G[n][a] @ self.G[n][b].T for n in t.names}; self.slip = self.P['Hips'][a] - self.P['Hips'][b]; self.phase = 0; self.fix = None; self.taste = {}; self.level = {}; self.usual = {}; self.arms = self.bounce = 1
+        if leap: self.drift = {n: np.eye(3) for n in t.names}
         if going: self.hold_feet()
     def pick(self, n, p):
         x = min(self.a + p * self.length * self.f, self.n - 1.001); i = int(x); u = x - i
         g0, g1 = self.G[n][i], self.G[n][i + 1]; g = g0 @ power(g0.T @ g1, u); pos = self.P[n][i] * (1 - u) + self.P[n][i + 1] * u
-        return power(self.drift[n], p) @ g, pos
+        return (g if self.leap else power(self.drift[n], p) @ g), pos
     def hold_feet(self, N=96):
         """Works out how far to move each foot so that it stays put while it carries him."""
         poses = [self(i / N) for i in range(N)]; self.middle = np.mean([q['hips'] for q in poses], 0) * (1, 1, 0) + (0, .02, 0); step = self.speed * self.length / N; fix = {}; starts = {}
@@ -186,7 +188,7 @@ class Recorded:
             soft = np.array([.25, .5, .25]); d[:, 2] = sum(np.roll(d[:, 2], o - 1) * soft[o] for o in range(3)); fix[n] = d; starts[n] = i0 / N; print('CHECK foot%s: down for %.0f%% of the run, moved at most %.3f m' % (n, 100 * k / N, np.abs(d).max()))
         self.fix = fix; self.phase = starts['_l']
     def __call__(self, p):
-        p = (p + self.phase) % 1; s = {}; G = {}; H = self.pick('Hips', p)[1]
+        p = p if self.leap else (p + self.phase) % 1; s = {}; G = {}; H = self.pick('Hips', p)[1]
         for n in self.t.names: G[n] = M(self.pick(n, p)[0].tolist())
         def angles(m): e = m.to_euler('XYZ'); return (math.degrees(e.z), math.degrees(e.y), math.degrees(e.x))
         for n, src in (('pelvis', 'Hips'), ('spine_01', 'LowerBack'), ('spine_02', 'Spine'), ('spine_03', 'Spine1'), ('neck_01', 'Neck1'), ('Head', 'Head')): s[n] = angles(G[src])
@@ -194,19 +196,28 @@ class Recorded:
         for n, (usual, wanted, keep) in self.level.items(): s[n] = tuple(float(w + (x - u) * keep) for x, u, w in zip(s[n], usual, wanted))
         off = H + self.slip * p - (self.middle if self.fix else 0)
         thigh_z = np.mean([self.pick(k + 'UpLeg', p)[1][2] for k in ('Left', 'Right')]) - self.floor - (at['thigh_l'].z - at['foot_l'].z)
-        s['hips'] = (off[0], off[1], thigh_z); pel = at['pelvis'] + V(s['hips'])
+        s['hips'] = (off[0], off[1], thigh_z) if not self.leap else (0, 0, 0)
+        if 'hips' in self.usual: s['hips'] = (*off[:2], self.usual['hips'][2] + (thigh_z - self.usual['hips'][2]) * self.bounce)
+        pel = at['pelvis'] + V(s['hips'])
         for k, n, g in (('Left', '_l', 1), ('Right', '_r', -1)):
             hipj = pel + facing(s['pelvis']) @ (at['thigh' + n] - at['pelvis']); knee, foot_ = G[k + 'UpLeg'], G[k + 'Leg']
             down = lambda a_, b_: at[b_] - at[a_]
             straight = lambda a_, b_: V((0, 0, -down(a_, b_).length))
             ankle = hipj + knee @ straight('thigh' + n, 'calf' + n) + foot_ @ straight('calf' + n, 'foot' + n)
             aside = G[k + 'Foot'] @ X; yaw = math.atan2(aside.y, aside.x); out = math.degrees(yaw) * g; ahead = M.Rotation(-yaw, 3, 'Z') @ G[k + 'Foot'] @ AHEAD; tilt = -math.degrees(math.atan2(ahead.z, -ahead.y))
+            ankle.y = hipj.y + (ankle.y - hipj.y) * self.stretch
             if self.fix: t = p * len(self.fix[n]); i = int(t); q = self.fix[n]; ankle = ankle + V(q[i % len(q)] * (1 - t + i) + q[(i + 1) % len(q)] * (t - i))
             low = 1 - smooth(.02, .14, (ankle + turn(Z, g * out) @ pitch(tilt) @ (at['ball' + n] - at['foot' + n])).z - at['ball' + n].z)
             s['foot' + n] = (ankle, tilt, max(tilt, 0) * (.3 + .7 * low), out); s['knee' + n] = knee @ AHEAD * .35 + AHEAD * .65      # knees that swing out look clumsy on him
             u, l, h = G[k + 'Arm'], G[k + 'ForeArm'], G[k + 'Hand']; side = X * g
-            s['arm' + n] = dict(swing=(u @ side, l @ side, h @ side), bends=(u @ AHEAD, l @ AHEAD, h @ AHEAD)); s['curl' + n] = LOOSE if not self.speed else (58, 64, 70, 76, 12); s['close' + n] = 1.4
+            swing = [u @ side, l @ side, h @ side]
+            if 'arm' + n in self.usual: swing = [(m + (d - m) * self.arms).normalized() for d, m in zip(swing, self.usual['arm' + n])]
+            s['arm' + n] = dict(swing=swing, bends=(u @ AHEAD, l @ AHEAD, h @ AHEAD)); s['curl' + n] = LOOSE if not self.speed else (58, 64, 70, 76, 12); s['close' + n] = 1.4
         return s
+    def livelier(self, arms, bounce, N=48):
+        """Wider swings of the arms and more spring in the hips than the runner had."""
+        q = [self(i / N) for i in range(N)]; self.usual = {'arm' + n: [sum((x['arm' + n]['swing'][j] for x in q), V()) / N for j in range(3)] for n in ('_l', '_r')}
+        self.usual['hips'] = np.mean([x['hips'] for x in q], 0); self.arms, self.bounce = arms, bounce
 def cycle(path, shortest=.55, longest=1.0):
     """The stretch of a recorded run that joins up with itself best."""
     t = Take(path); keys = ['LeftFoot', 'RightFoot', 'LeftHand', 'RightHand', 'LeftLeg', 'RightLeg', 'Head']; h = t.at('Hips'); x = np.concatenate([t.at(k) - h for k in keys], 1); v = np.gradient(x, axis=0) * t.fps * .12; q = np.concatenate([x, v], 1); best = (9, 0, 0)
@@ -217,9 +228,9 @@ def cycle(path, shortest=.55, longest=1.0):
 
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/recordings/'
 def recorded_run():
-    r = Recorded(HERE + RUN['recording'] + '.bvh', *cycle(HERE + RUN['recording'] + '.bvh')[:2]); L = RUN['lean']
+    r = Recorded(HERE + RUN['recording'] + '.bvh', *cycle(HERE + RUN['recording'] + '.bvh')[:2], stretch=RUN['stretch']); L = RUN['lean']; r.livelier(RUN['arms'], RUN['bounce'])
     q = [r(i / 48) for i in range(48)]; r.level = {n: (np.mean([x[n] for x in q], 0), (0, 0, down), RUN['bob']) for n, down in zip(('neck_01', 'Head'), RUN['chin'])}
-    r.taste = {'spine_01': (1, L * .4), 'spine_02': (1, L * .7), 'spine_03': (1, L)}; return r
+    r.taste = {'spine_01': (1, L * .4), 'spine_02': (1, L * .7), 'spine_03': (RUN['twist'], L)}; return r
 class Stand:
     """All his weight on the right leg, the other foot parked ahead, breathing slowly. The small swaying and stirring is a real person's."""
     def __init__(self):
@@ -237,6 +248,21 @@ class Stand:
         s['arm_r'] = dict(swing=(way(-1, 1 + y, 10 - w), way(-1, 13 + y, 5 - w), way(-1, 19 + y, -1)), bends=(palm(8), palm(18), palm(30))); s['curl_r'] = LOOSE; s['close_r'] = 1.4
         return s
 stand = Stand(); run = recorded_run(); RUN.update(length=run.length, speed=run.speed)
+
+from jumps import JUMPS
+def jump(name, h):
+    """A recorded leap, from pushing off to the landing foot touching down. The game moves him through the air, so here his hips stay where they are."""
+    T = h['length']; r = Recorded(HERE + h['recording'] + '.bvh' if not BVH or os.path.exists(HERE + h['recording'] + '.bvh') else f"{BVH}/{h['recording']}.bvh", h['start'], h['taken'], False, leap=True); N = 36; MEMO.clear()
+    q = [r(i / N) for i in range(N + 1)]; low = [min(s['foot' + n][0].z - at['foot' + n].z for n in ('_l', '_r')) for s in q]; r.taste = {n: (1, h.get('lean', 0) * k) for n, k in zip(SPINE[:3], (.4, .7, 1))}
+    mean = {n: np.mean([s[n] for s in q], 0) for n in ('neck_01', 'Head')}; r.level = {n: (mean[n], (0, 0, c), .4) for n, c in zip(('neck_01', 'Head'), h.get('chin', (3, 1)))}
+    if 'arms' in h: r.livelier(h['arms'], 1); r.usual.pop('hips')
+    made = []
+    for i in range(N + 1):
+        t = i / N; s = r(t); drop = -low[0] * (1 - smooth(0, .3, t)) - low[-1] * smooth(.6, 1, t); drop = max(min(drop, .02), -.3); s['hips'] = (0, 0, drop)
+        for n in ('_l', '_r'): a, *rest_ = s['foot' + n]; s['foot' + n] = (a + V((0, 0, drop)), *rest_)
+        made.append(solve(s))
+    print('CHECK jump %s: leg reach %.3f, feet at %.2f and %.2f' % (name, worst[0], low[0], low[-1])); worst[0] = 0
+    return dict(name=name, length=T, loop=False, jump=True, speed=0, poses=made, whole=KEEP, added=[], hips_too=True, settings=dict(when=h['when']))
 
 from habits import HABITS
 def habit(name, h):
@@ -280,10 +306,10 @@ def gesture(name, k):
     r = Recorded(HERE + k['recording'] + '.bvh', k['start'], k['length'], False); n = round(k['length'] * 30); MEMO.clear(); made = [solve(r(i / n)) for i in range(n + 1)]
     return dict(name=name, length=k['length'], loop=False, move=True, speed=0, poses=made, whole=[b + '_r' for b in ('clavicle', 'upperarm', 'lowerarm', 'hand')], added=list(SPINE), base=made[0], hips_too=False, settings={})
 
-want = REST[2:] if REST[:1] == ['pictures'] else None; BVH = os.environ.get('MOCAP', '')
+want = REST[2:] if REST[:1] == ['pictures'] else None; 
 TRY = [w for w in want or [] if w.startswith('try:')]      # try:09_01 or try:40_10:5:8 (seconds in, seconds long) draws a recording as it is
 clips = [loop('Walk', walk, WALK, 30), loop('Stand', stand, STAND, 64), loop('Run', run, RUN, 40)] if not want or {'Walk', 'Stand', 'Run'} & set(want) else []
-clips = [c for c in clips if not want or c['name'] in want] + [habit(n, h) for n, h in HABITS.items() if not want or n in want]
+clips = [c for c in clips if not want or c['name'] in want] + [habit(n, h) for n, h in HABITS.items() if not want or n in want] + [jump(n, h) for n, h in JUMPS.items() if not want or n in want]
 only = REST[1:] if REST[:1] == ['only'] else None
 if only: clips = [c for c in clips if c['name'] in only]
 if 'Summon' in (only or want or ['Summon']): clips.append(gesture('Summon', SUMMON))

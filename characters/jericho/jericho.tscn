@@ -11,6 +11,8 @@
 [ext_resource type="PackedScene" path="res://characters/jericho/guns/sleek.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://characters/jericho/guns/rust.tscn" id="7"]
 
+[ext_resource type="AnimationLibrary" path="res://characters/jericho/jumps.tres" id="10"]
+
 [node name="Model" type="Node3D"]
 script = ExtResource("1")
 voice = 3
@@ -19,6 +21,7 @@ coat_pace = 1.1
 own_walk = ExtResource("2")
 own_stand = ExtResource("3")
 own_run = ExtResource("4")
+own_jumps = ExtResource("10")
 habits = ExtResource("5")
 guns = Array[PackedScene]([ExtResource("8"), ExtResource("6"), ExtResource("7")])
 summon_move = ExtResource("9")

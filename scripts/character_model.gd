@@ -48,13 +48,13 @@ const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
 ## How strongly the view widens and streaks past at full speed. 0 is not at all.
 @export_range(0.0, 2.0, 0.05) var speed_rush: float = 0.0
 @export_group("Own jump")
-## Jumps only this character has. Each says when it fits: "run" or "stand". One is chosen at random, never the same twice in a row.
+## Jumps only this character has. Each says when it fits: "run", "stand" (anything slower) or "walk" (slower, but not standing still). One is chosen at random, never the same twice in a row.
 @export var own_jumps: AnimationLibrary
 ## Jump height, in metres. 0 is the same as everyone.
 @export_range(0.0, 5.0, 0.1) var own_jump_height: float = 0.0
-## Extra speed gained when jumping while running. 0.1 is a tenth more.
+## Extra speed gained when jumping while moving. 0.1 is a tenth more. 0 is the same as everyone (jump_push in player.gd).
 @export_range(0.0, 1.0, 0.01) var jump_push: float = 0.0
-## How much speed is kept in the air, and for a moment after landing. 0 is like everyone, 1 is all of it.
+## How much speed is kept in the air, and for a moment after landing. 0 is the same as everyone (momentum in player.gd), 1 is all of it.
 @export_range(0.0, 1.0, 0.05) var momentum: float = 0.0
 @export_group("Habits")
 ## Small things this character does now and then, such as running a hand through their hair.
@@ -169,7 +169,7 @@ func animate(speed: float, on_ground: bool, delta: float, backward: bool = false
 	_tree.set(&"parameters/pace/blend_position", _pace if own_stand == null else maxf(_pace, _paces[1]))
 	_tree.set(&"parameters/rate/scale", _step_rate(_pace) * (-1.0 if backward else 1.0))
 	if _gun_pose != null:
-		_gun_pose.live(delta)
+		_gun_pose.live(delta, smoothstep(_paces[1] + 0.3, _paces[1] + 2.2, _pace), not on_ground)
 	if _habits != null:
 		var gait := &"stand" if _pace < 0.2 else (&"walk" if _pace < _paces[1] + 1.0 else &"run")
 		if gait == &"stand" and busy_with != &"":
@@ -228,13 +228,18 @@ func jumped(speed: float) -> void:
 	_sounds.leap()
 	if own_jumps == null:
 		return
-	var when := "run" if speed > _paces[1] + 1.5 else "stand"
+	var fast := speed > _paces[1] + 1.5
+	var when := PackedStringArray(["run" if fast else "stand"])
+	if speed > 0.6 and not fast:
+		when.append("walk")
 	var fitting: Array[StringName] = []
 	for jump in own_jumps.get_animation_list():
-		if own_jumps.get_animation(jump).get_meta(&"when") == when and jump != _last_jump:
+		if own_jumps.get_animation(jump).get_meta(&"when") in when:
 			fitting.append(jump)
 	if fitting.is_empty():
 		return
+	if fitting.size() > 1:
+		fitting.erase(_last_jump)
 	_last_jump = fitting.pick_random()
 	_jump_clip.animation = &"own_jumps/" + _last_jump
 	_jump_left = own_jumps.get_animation(_last_jump).length + 0.3 # Then an ordinary fall, if the ground is far below.
@@ -246,6 +251,15 @@ func run_speed(usual: float) -> float:
 
 func jump_height(usual: float) -> float:
 	return usual if own_jump_height <= 0.0 else own_jump_height
+
+
+## How much faster a jump makes this character, and how much of that speed lasts. Nobody has less than everyone's.
+func push_of(usual: float) -> float:
+	return maxf(usual, jump_push)
+
+
+func momentum_of(usual: float) -> float:
+	return maxf(usual, momentum)
 
 
 func habits_now() -> Habits:

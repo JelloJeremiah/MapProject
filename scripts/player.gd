@@ -20,13 +20,19 @@ extends CharacterBody3D
 @export_range(0.3, 5.0, 0.1) var jump_height: float = 1.3
 ## Pull of gravity. Higher feels heavier, lower feels floatier.
 @export_range(5.0, 50.0, 0.5) var gravity: float = 20.0
+## Extra speed gained by jumping while moving. 0.2 is a fifth more, so jumps go forward and not only up.
+@export_range(0.0, 1.0, 0.01) var jump_push: float = 0.2
+## The least speed a jump sets off with when a direction is held, in metres per second. Makes a jump from standing or walking go somewhere.
+@export_range(0.0, 8.0, 0.1) var hop_speed: float = 2.8
+## How much speed is kept in the air, and for a moment after landing while still moving on. 0 is none, 1 is all of it.
+@export_range(0.0, 1.0, 0.05) var momentum: float = 0.9
 
 ## Forgiveness windows, in seconds, for pressing jump slightly late or early.
 const COYOTE_TIME: float = 0.1
 const JUMP_BUFFER: float = 0.12
 ## How close something must be to use it, in metres.
 const REACH: float = 2.4
-## How long momentum lasts after touching down, in seconds, for characters who have it.
+## How long momentum lasts after touching down, in seconds.
 const CARRY_TIME: float = 0.35
 ## How far the legs turn away from the aim when walking sideways, in radians.
 const MOST_ASIDE: float = 1.1
@@ -171,11 +177,7 @@ func _physics_process(delta: float) -> void:
 
 	if _jump_requested_for > 0.0 and _time_since_ground <= COYOTE_TIME:
 		velocity.y = sqrt(2.0 * gravity * _model.jump_height(jump_height))
-		var pace := Vector2(velocity.x, velocity.z).length()
-		_model.jumped(pace)
-		if pace > _model.walk_speed(walk_speed) + 0.5:
-			velocity.x *= 1.0 + _model.jump_push
-			velocity.z *= 1.0 + _model.jump_push
+		_leap()
 		_jump_requested_for = 0.0
 		_time_since_ground = COYOTE_TIME + 1.0
 	_jump_requested_for = maxf(_jump_requested_for - delta, 0.0)
@@ -186,9 +188,10 @@ func _physics_process(delta: float) -> void:
 	var before := Vector3(velocity.x, 0.0, velocity.z)
 	var flat := before.move_toward(target, rate)
 	_carry_left = CARRY_TIME if not on_ground else maxf(_carry_left - delta, 0.0)
-	if _carry_left > 0.0 and _model.momentum > 0.0 and target.dot(before) >= 0.0 and flat.length() < before.length():
-		# Turning is allowed, but the speed stays. Pulling back still brakes.
-		flat = flat.normalized() * lerpf(flat.length(), before.length(), _model.momentum)
+	var going_on := not on_ground or not target.is_zero_approx()
+	if _carry_left > 0.0 and going_on and target.dot(before) >= 0.0 and flat.length() < before.length():
+		# Turning is allowed, but the speed stays. Pulling back still brakes, and so does letting go once on the ground.
+		flat = flat.normalized() * lerpf(flat.length(), before.length(), _model.momentum_of(momentum))
 	velocity.x = flat.x
 	velocity.z = flat.z
 	move_and_slide()
@@ -196,6 +199,24 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < FALL_LIMIT:
 		place_at(spawn_position)
 	_animate(delta)
+
+
+## Sets off forward as well as up: a bit faster than the run-up, and toward where the character wants to go.
+func _leap() -> void:
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	_model.jumped(maxf(flat.length(), 1.0 if move_direction.length_squared() > 0.01 else 0.0))
+	var push := 1.0 + _model.push_of(jump_push)
+	# One jump after another keeps the speed, but does not add up.
+	var usual := _model.run_speed(run_speed) if wants_run and not is_aiming() else _model.walk_speed(walk_speed)
+	var most := maxf(usual * push, flat.length())
+	var wish := Vector3(move_direction.x, 0.0, move_direction.z).limit_length(1.0)
+	if wish.length_squared() > 0.01:
+		var along := maxf(flat.dot(wish.normalized()), 0.0)
+		flat = wish.normalized() * maxf(minf(along * push, most), hop_speed * wish.length())
+	else:
+		flat = (flat * push).limit_length(most)
+	velocity.x = flat.x
+	velocity.z = flat.z
 
 
 func _animate(delta: float) -> void:
