@@ -6,11 +6,18 @@ extends RefCounted
 
 ## One thing somebody can do. `what` is attack, spell, item, skill, guard, hinder, study, objective or other.
 ## `against` is what the check has to reach: defense, magic_defense, a fixed `level`, somebody's check (opposed), or nothing (open).
+## `price` is the Attribute whose die is rolled and lost as HP. `follow` is the free attack it grants (see FOLLOW), and `then` a second
+## strike of the same action. A `free` one takes no action: `by` makes it, only on `at` if that is set, for the entry `id` in Battle.follows.
 ## `reach` is how many squares away, and how near is too near. x = -1 is anywhere in sight. `needs` and `many` count targets.
 const NEW: Dictionary = {"what": "", "name": "", "text": "", "rolls": false, "first": "dexterity", "second": "insight", "free_dice": false,
 		"bonus": 0, "against": "", "level": 10, "needs": 0, "many": 0, "reach": Vector2i(-1, 0), "apart": 0, "melee": false, "selfish": false, "helps": false,
 		"deals": false, "flat": false, "damage": 0, "type": "", "types": [], "ignores": false, "drains": 0, "no_high": false,
-		"statuses": [], "choose_status": [], "hp": 0, "back": 0, "cure": 0, "mp": 0, "each": false, "ip": 0, "then": {}}
+		"statuses": [], "choose_status": [], "hp": 0, "back": 0, "cure": 0, "mp": 0, "each": false, "ip": 0, "then": {},
+		"kind": "", "price": "", "follow": {}, "free": false, "by": "", "at": "", "id": 0}
+## A free attack: who makes it (self, ally or target), what the weapon must be (melee, ranged or its kinds) and what is different about it.
+## `rolled` adds the HP paid to the damage. `when` is what an ability that takes no action waits for: acted, guards, attacked, missed or falls.
+const FOLLOW: Dictionary = {"who": "self", "weapon": [], "bonus": 0, "damage": 0, "rolled": false, "no_high": false, "harmless": false,
+		"type": "", "types": [], "when": "", "even": false}
 const NORMAL_LEVEL: int = 10
 const CRITICAL_FROM: int = 6
 const GUARD_BONUS: int = 2
@@ -33,7 +40,7 @@ static func attacks_of(sheet: CharacterSheet) -> Array[Dictionary]:
 	for one in NpcRules.all_attacks(sheet) if sheet.is_npc else _weapons_of(sheet):
 		var many := RegEx.create_from_string("multi \\((\\d+)\\)").search(one["effects"])
 		found.append(_new("attack", one["name"], {"text": one["effects"], "rolls": true, "first": one["first"], "second": one["second"], "bonus": one["hit"],
-				"against": "defense", "needs": 1, "many": maxi(int(many.get_string(1)), 1) if many != null else 1, "reach": one["reach"], "melee": not one["ranged"],
+				"against": "defense", "needs": 1, "many": maxi(int(many.get_string(1)), 1) if many != null else 1, "reach": one["reach"], "melee": not one["ranged"], "kind": str(one.get("kind", "")),
 				"deals": one["deals"], "damage": one["deal"], "type": one["type"], "statuses": statuses_in(one["effects"])}))
 	var held := sheet.worn().filter(func(item: Dictionary) -> bool: return item["type"] == "weapon")
 	if held.size() == 2 and held[0].get("kind", "") == held[1].get("kind", "") and str(held[0].get("kind", "")) != "":
@@ -60,7 +67,7 @@ static func _weapons_of(sheet: CharacterSheet) -> Array[Dictionary]:
 		var kind := Rulebook.kind(str(item.get("kind", "")))
 		var words: Array[String] = [str(kind.get("text", "")), str(NpcRules.quality_of(item).get("text", "")), str(item.get("quality_text", ""))]
 		var is_ranged: bool = item.get("ranged", false)
-		found.append({"name": item["name"], "ranged": is_ranged, "first": item["accuracy_first"], "second": item["accuracy_second"], "deals": true,
+		found.append({"name": item["name"], "kind": item.get("kind", ""), "ranged": is_ranged, "first": item["accuracy_first"], "second": item["accuracy_second"], "deals": true,
 				"hit": int(item["accuracy_bonus"]) + sheet._from_skills("ranged" if is_ranged else "melee"), "deal": int(item["damage_bonus"]), "type": item.get("damage_type", ""),
 				"reach": NpcRules._reach(sheet, kind) if not kind.is_empty() else Vector2i(1, 0), "effects": " ".join(words.filter(func(part: String) -> bool: return part != ""))})
 	if found.is_empty():
@@ -99,7 +106,7 @@ static func _spell(sheet: CharacterSheet, one: Dictionary) -> Dictionary:
 			"deals": one.get("deals", false), "flat": one.get("flat", false), "damage": one.get("deal", one.get("damage", 0)), "type": one.get("type", ""),
 			"ignores": text.to_lower().begins_with("ignoring resistances"), "drains": int(drained.get_string(1)) if drained != null else 0,
 			"statuses": statuses, "hp": healing_in(text, sheet.level), "cure": 99 if text.begins_with("Recover from all status effects") else 0,
-			"mp": one["mp"], "each": one["each"]})
+			"mp": one["mp"], "each": one["each"], "follow": follow_in(text)})
 
 
 ## Skills that take an action, and abilities from lists that are no spells.
@@ -124,7 +131,12 @@ static func skills_of(sheet: CharacterSheet) -> Array[Dictionary]:
 
 
 static func _skill(title: String, text: String) -> Dictionary:
-	var made := _new("skill", title, {"text": text})
+	var made := _new("skill", title, {"text": text, "follow": follow_in(text)})
+	if made["follow"].get("who", "") == "ally":
+		made.merge({"needs": 1, "many": 1, "helps": true}, true)
+	var price := RegEx.create_from_string("roll your (\\w+) die and lose that much HP").search(text)
+	if price != null and price.get_string(1).to_lower() in CharacterSheet.ATTRIBUTES:
+		made["price"] = price.get_string(1).to_lower()
 	var cost := RegEx.create_from_string("Action[^:.]*?, (\\d+) MP").search(text)
 	if cost != null:
 		made["mp"] = int(cost.get_string(1))
@@ -140,6 +152,84 @@ static func _skill(title: String, text: String) -> Dictionary:
 			made["many"] = 1
 		made["statuses"] = statuses_in(text)
 	return made
+
+
+# --- Free attacks ---
+
+## The free attack these words grant, like FOLLOW, or nothing.
+static func follow_in(text: String) -> Dictionary:
+	var found := RegEx.create_from_string("(?i)(?:\\bmakes? |: |^)(?:a|one last) free (?:(\\w+(?: or \\w+)*) )?attack\\b(?! with one disabled)").search(text)
+	if found == null:
+		return {}
+	var made := FOLLOW.duplicate(true)
+	if found.get_string(1) != "":
+		made["weapon"] = Array(found.get_string(1).to_lower().split(" or "))
+	if RegEx.create_from_string("(?i)\\bally\\b[^.]*\\bmakes a free").search(text) != null:
+		made["who"] = "ally"
+	elif "The target makes a free" in text:
+		made["who"] = "target"
+	var after := text.substr(found.get_start())
+	var bonus := RegEx.create_from_string("^[^.]*? with \\+(\\d+)").search(after)
+	made["bonus"] = int(bonus.get_string(1)) if bonus != null else 0
+	var more := RegEx.create_from_string("extra damage equal to the roll(?: plus (\\d+))?").search(after)
+	if more != null:
+		made["rolled"] = true
+		made["damage"] = int(more.get_string(1))
+	made["no_high"] = "counting the higher die as 0" in after
+	made["harmless"] = "deals no damage" in after
+	var dealt := RegEx.create_from_string("(?:The weapon deals ([\\w, ]+?) damage|All its damage is (\\w+))").search(text)
+	if dealt != null:
+		for word in (dealt.get_string(1) + dealt.get_string(2)).replace(",", "").split(" ", false):
+			if word in Rulebook.npc_list("types"):
+				made["types"].append(word)
+		made["type"] = made["types"][0] if not made["types"].is_empty() else ""
+	if text.begins_with("After an enemy's melee attack"):
+		made["when"] = "attacked"
+		made["even"] = "even result" in text
+	elif text.begins_with("After a melee attack misses"):
+		made["when"] = "missed"
+	elif text.begins_with("At 0 HP"):
+		made["when"] = "falls"
+	elif text.begins_with("Guarding "):
+		made["when"] = "guards"
+	elif text.begins_with("After ") and not text.begins_with("After an "):
+		made["when"] = "acted"
+	return made
+
+
+## Abilities that take no action but grant a free attack once something has happened: {title, text, rule}.
+static func waiting_for(sheet: CharacterSheet, when: String) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for title: String in sheet.classes:
+		for skill: Dictionary in Rulebook.skills_of(title):
+			var level := sheet.skill_level(title, skill["name"])
+			if level > 0:
+				found.append({"title": skill["name"], "text": Rulebook.words(skill["text"], level)})
+	for one: Dictionary in sheet.npc_skills:
+		found.append({"title": one["title"] if one["title"] != "" else one["name"], "text": one["text"]})
+	for one in found:
+		one["rule"] = follow_in(one["text"])
+	return found.filter(func(one: Dictionary) -> bool: return one["rule"].get("when", "") == when)
+
+
+## The attacks somebody can choose from for a free attack. Never both weapons at once: that belongs to the Attack action.
+static func free_attacks(sheet: CharacterSheet, rule: Dictionary, title: String) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for one in attacks_of(sheet):
+		var weapon: Array = rule["weapon"]
+		if not one["then"].is_empty() or not (weapon.is_empty() or ("melee" if one["melee"] else "ranged") in weapon or str(one["kind"]).to_lower() in weapon):
+			continue
+		one["name"] = "%s (%s)" % [one["name"], title]
+		one["bonus"] += int(rule["bonus"])
+		one["damage"] += int(rule["damage"])
+		one["no_high"] = one["no_high"] or rule["no_high"]
+		one["deals"] = one["deals"] and not rule["harmless"]
+		if rule["type"] != "":
+			one["type"] = rule["type"]
+			one["types"] = rule["types"].duplicate()
+		one["free"] = true
+		found.append(one)
+	return found
 
 
 static func supplies() -> Array[Dictionary]:

@@ -74,6 +74,8 @@ func _run() -> void:
 			await _test_import()
 		if parts.is_empty() or parts.has("turns"):
 			await _test_turns()
+		if parts.is_empty() or parts.has("follows"):
+			await _test_follows()
 		var found := _errors.take()
 		_check("no errors along the way" + ("" if found.is_empty() else ": " + "; ".join(found.slice(0, 5))), found.is_empty())
 	print("RESULT: ", "all passed" if _failures == 0 else "%d failed" % _failures)
@@ -1235,6 +1237,115 @@ func _test_turns() -> void:
 	await _frames(10)
 	_check("everything can be put back", foe.sheet.hp_lost == 0 and not battle.started and player.sheet.ip_lost == 0)
 	_check("and the menu is gone", not (turns.get("_menu") as ActionMenu).visible and not (turns.get("_bar") as TurnBar).visible)
+
+
+## Free attacks: after a skill that costs HP, by an ally, as an answer to a foe, and after something else.
+func _test_follows() -> void:
+	_check("the sample is read", Rulebook.read("res://tests/rulebook_sample/rulebook.json"))
+	_check("only real free attacks are understood", ActionRules.follow_in("Action: a free attack with one disabled weapon module.").is_empty() and ActionRules.follow_in("Spend 10 MP for a free attack.").is_empty() and ActionRules.follow_in("Put it on them by a harmless free attack.").is_empty())
+	var words := ActionRules.follow_in("The weapon deals hot, cold or sour damage. If it is yours, make a free attack with it.")
+	_check("a choice of damage is found", words["types"] == ["hot", "cold", "sour"] and words["who"] == "self" and not words["no_high"])
+	_check("and what falling grants", ActionRules.follow_in("At 0 HP it makes one last free attack.")["when"] == "falls" and ActionRules.follow_in("After a melee attack misses it, it makes a free attack against the attacker.")["when"] == "missed")
+
+	var player := _main.get_node("Player") as Player
+	await _main.call("change_map", "Moor")
+	await _frames(30)
+	_dm.turns.free = false
+	var turns := _dm.turns
+	var battle := turns.battle
+	await _key(KEY_G)
+	_dm.add_encounter()
+	var foe := _dm.add("Thornmaw", player.global_position + Vector3(1.5, 0.0, -4.5))
+	foe.sheet.apply({"species": "Dough", "level": 30, "npc_skills": []})
+	_dm.open_encounter("")
+	var friend := _dm.add("Medium", player.global_position + Vector3(-4.5, 0.0, 0.0))
+	friend.side = "hero"
+	player.sheet.classes = {"Baker": {"skills": {"Hot Temper": 3, "Dinner Bell": 2, "Slap Back": 1, "Second Helping": 1}, "choice": "hp"}}
+	player.sheet.level = 20
+	_dm.begin_combat(_dm.encounters[0])
+	await _frames(200)
+	turns.roll_initiative()
+	_force(8, 8)
+	while turns.current() != player and turns.current() != null:
+		turns.hand_to(turns.key_of(player))
+		if turns.current() != player:
+			turns.end_turn()
+	_dm.combat.put_player(player, _dm.combat.place_near(foe.global_position + Vector3(0.0, 0.0, 1.5), player))
+	await _frames(5)
+	_check("the player stands before the foe", turns.current() == player and _dm.combat.distance(player, foe) == 1)
+	var skills := ActionRules.skills_of(player.sheet)
+	_check("only skills that take an action are in the list", skills.map(func(one: Dictionary) -> String: return one["name"]) == ["Hot Temper", "Dinner Bell"])
+
+	# HP for damage, then the strike.
+	var weapon: Dictionary = ActionRules.attacks_of(player.sheet)[0]
+	var hp := player.sheet.hp()
+	var before := foe.sheet.hp()
+	turns.prepare(skills[0])
+	turns.confirm()
+	_force_one(6, 5)
+	_check("the skill costs what was rolled", player.sheet.hp() == hp - 5 and battle.acted and before == foe.sheet.hp())
+	_check("and a free attack is ready", turns.act.get("free", false) and turns.doer() == player and turns.act["type"] == "hot" and int(turns.act["damage"]) == int(weapon["damage"]) + 5 + 3)
+	turns.press_on(foe)
+	turns.confirm()
+	_force(8, 8)
+	_check("it strikes with the extra damage (%d)" % (before - foe.sheet.hp()), before - foe.sheet.hp() == ActionRules.suffered(8 + int(weapon["damage"]) + 8, ActionRules.takes(foe.sheet, "hot", false)))
+	_check("only once", turns.next_follow().is_empty() and turns.act.is_empty())
+	_dm.undo()
+	_check("undo gives the free attack back", foe.sheet.hp() == before and not turns.next_follow().is_empty() and player.sheet.hp() == hp - 5)
+	turns.skip_follow()
+	_check("it can be skipped", turns.next_follow().is_empty() and battle.acted)
+	_check("another one is offered after acting", turns.offers().size() == 1)
+	turns.take_offer(turns.offers()[0])
+	_check("and taken once each turn", turns.act.get("free", false) and turns.offers().is_empty())
+	turns.skip_follow()
+	turns.act_again()
+	player.sheet.change(&"hp", 3)
+	turns.prepare(skills[0])
+	turns.confirm()
+	_force_one(6, 6)
+	_check("whoever falls for it does not strike", player.sheet.hp() == 0 and battle.follows.is_empty())
+	_dm.undo()
+	player.sheet.change(&"hp", 999)
+
+	# Somebody else strikes.
+	turns.prepare(skills[1])
+	_check("the caller cannot choose themselves", turns.why_not(player) != "" and turns.why_not(friend) == "")
+	turns.press_on(friend)
+	turns.confirm()
+	_check("the ally strikes, the higher die counts for nothing", turns.doer() == friend and turns.act["no_high"] and int(turns.act["bonus"]) == int(ActionRules.attacks_of(friend.sheet)[0]["bonus"]) + 2 and turns.current() == player)
+	turns.skip_follow()
+	turns.end_turn()
+
+	# An answer to a foe.
+	while turns.current() != foe and turns.current() != null:
+		turns.end_turn()
+	var bite: Dictionary = ActionRules.attacks_of(foe.sheet)[0]
+	bite["bonus"] = 0
+	turns.prepare(bite)
+	turns.press_on(player)
+	turns.confirm()
+	_force(8, 7)
+	_check("an odd result is not answered", battle.follows.is_empty())
+	turns.act_again()
+	turns.prepare(bite)
+	turns.press_on(player)
+	turns.confirm()
+	_force(8, 6)
+	_check("an even one is, at the attacker alone", turns.speaker() == player and turns.targets == ([foe] as Array[Node3D]) and turns.why_not(friend) != "" and turns.act["no_high"])
+	await _key(KEY_G)
+	_check("the player decides about it on their own screen", turns.may_command(turns.speaker()) and not turns.may_command(foe) and (turns.get("_menu") as ActionMenu).is_visible_in_tree())
+	before = foe.sheet.hp()
+	turns.confirm()
+	_force(8, 8)
+	_check("and it hurts", before - foe.sheet.hp() == int(weapon["damage"]) and turns.current() == foe and battle.follows.is_empty())
+	await _key(KEY_G)
+	turns.end_turn()
+	_check("the round goes on", turns.current() != foe and turns.current() != null)
+
+
+func _force_one(sides: int, result: int) -> void:
+	_dm.dice.clear()
+	_dm.call("_dice_rolled", [Vector2i(sides, result)] as Array[Vector2i])
 
 
 ## Lets the dice under way show these two numbers.

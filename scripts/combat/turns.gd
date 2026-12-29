@@ -26,6 +26,7 @@ var _bar := TurnBar.new()
 var _menu := ActionMenu.new()
 var _ring: Decal
 var _marks: Array[Decal] = []
+var _last_id: int = 0 # Of Battle.follows.
 var _under_way: bool = false # Dice are rolling for somebody.
 var _shown: String = "" # Whose turn the view went to last.
 var _time: float = 0.0
@@ -80,6 +81,24 @@ func current() -> Node3D:
 		return null
 	var one := Battle.find(battle.current, fighters())
 	return one.who if one != null else null
+
+
+## Whoever does what is prepared: usually the one whose turn it is, but free attacks can be anybody's.
+func doer() -> Node3D:
+	return _who_is(act["by"]) if str(act.get("by", "")) != "" else current()
+
+
+## Whom the menu is about.
+func speaker() -> Node3D:
+	if not act.is_empty():
+		return doer()
+	var next := next_follow()
+	return _who_is(next["who"]) if not next.is_empty() else current()
+
+
+func _who_is(key: String) -> Node3D:
+	var one := Battle.find(key, fighters())
+	return one.who if one != null and is_on() else null
 
 
 ## Whether turns are being taken.
@@ -175,6 +194,8 @@ func act_again() -> void:
 	_dm._remember()
 	battle.moved = false
 	battle.acted = false
+	battle.follows.clear()
+	battle.used.clear()
 	_dm._changed()
 
 
@@ -209,7 +230,9 @@ func prepare(what: Dictionary) -> void:
 	extra_damage = 0
 	chosen_status = act["choose_status"][0] if not (act["choose_status"] as Array).is_empty() else ""
 	if act["selfish"]:
-		targets.append(current())
+		targets.append(doer())
+	if act["at"] != "" and _who_is(act["at"]) != null:
+		targets.append(_who_is(act["at"]))
 	refresh()
 
 
@@ -234,7 +257,7 @@ func put_back() -> void:
 
 ## Whether a click on somebody means them as a target.
 func is_aiming() -> bool:
-	return is_on() and not act.is_empty() and not _under_way and int(act["many"]) > 0 and not act["selfish"] and may_command(current())
+	return is_on() and not act.is_empty() and not _under_way and int(act["many"]) > 0 and not act["selfish"] and may_command(doer())
 
 
 func press_on(who: Node3D) -> void:
@@ -252,7 +275,7 @@ func press_on(who: Node3D) -> void:
 
 ## Why somebody cannot be a target, or nothing if they can.
 func why_not(who: Node3D) -> String:
-	var from := current()
+	var from := doer()
 	var sheet := DmScreen.sheet_of(who)
 	if from == null or act.is_empty():
 		return "nobody acts"
@@ -260,8 +283,10 @@ func why_not(who: Node3D) -> String:
 		return "unseen"
 	if sheet.hp() <= 0:
 		return "fallen"
+	if act["at"] != "" and key_of(who) != act["at"]:
+		return "not the one"
 	if who == from:
-		return "" if act["helps"] and act["what"] != "guard" else "not themselves"
+		return "" if act["helps"] and act["what"] != "guard" and act["follow"].get("who", "") != "ally" else "not themselves"
 	var away := _dm.combat.distance(from, who)
 	var reach: Vector2i = act["reach"]
 	if reach.x >= 0 and away > reach.x:
@@ -285,7 +310,7 @@ func possible_targets() -> Array[Node3D]:
 	var found: Array[Node3D] = []
 	if not is_aiming():
 		return found
-	var mine := side_of(current())
+	var mine := side_of(doer())
 	var wants_friends: bool = act["helps"]
 	var others: Array[Node3D] = []
 	for one in fighters():
@@ -300,7 +325,7 @@ func mp_cost() -> int:
 
 ## What still keeps it from happening, or nothing.
 func missing() -> String:
-	var who := current()
+	var who := doer()
 	if who == null or act.is_empty():
 		return "Nothing is prepared."
 	var sheet := DmScreen.sheet_of(who)
@@ -322,20 +347,23 @@ func missing() -> String:
 
 ## Rolls whatever the action needs. What comes of it follows once the dice lie still.
 func confirm() -> void:
-	var who := current()
-	if _under_way or battle.acted or not may_command(who) or missing() != "":
+	var who := doer()
+	if _under_way or (battle.acted and not act.get("free", false)) or not may_command(who) or missing() != "":
 		return
 	var before := _dm._snapshot()
 	var doing := act.duplicate(true)
 	var at := targets.duplicate()
 	if not at.is_empty() and at[0] != who:
 		_face(who, at[0])
-	if not doing["rolls"]:
+	if not doing["rolls"] and doing["price"] == "":
 		_resolve(who, doing, at, [] as Array[Vector2i], before)
 		return
 	_under_way = true
 	var sheet := DmScreen.sheet_of(who)
-	_dm.roll_check([sheet.die(doing["first"]), sheet.die(doing["second"])] as Array[int], "%s: %s" % [name_of(who), doing["name"]], _is_secret(who), func(rolls: Array[Vector2i]) -> void:
+	var dice: Array[int] = [sheet.die(doing["first"] if doing["rolls"] else doing["price"])]
+	if doing["rolls"]:
+		dice.append(sheet.die(doing["second"]))
+	_dm.roll_check(dice, "%s: %s" % [name_of(who), doing["name"]], _is_secret(who), func(rolls: Array[Vector2i]) -> void:
 		_under_way = false
 		if is_instance_valid(who) and at.all(func(one: Variant) -> bool: return is_instance_valid(one)):
 			_resolve(who, doing, at, rolls, before))
@@ -358,6 +386,12 @@ func _resolve(who: Node3D, doing: Dictionary, at: Array[Node3D], rolls: Array[Ve
 		lines.append(_line("Critical success! An opportunity for %s." % name_of(who), GOLD))
 	elif doing["rolls"] and result["fumble"]:
 		lines.append(_line("Fumble. An opportunity for the other side%s." % (", and a Fabula Point for %s" % name_of(who) if who is Player else ""), HURT))
+	var paid := 0
+	if doing["price"] != "" and not doing["rolls"]:
+		paid = rolls[0].y
+		_pay_hp(who, paid, lines)
+	var stood := at.map(func(one: Node3D) -> bool: return DmScreen.sheet_of(one).hp() > 0)
+	var missed := at.map(func(one: Node3D) -> bool: return doing["what"] == "attack" and not ActionRules.reaches(result, DmScreen.sheet_of(one).defense()))
 	match doing["what"]:
 		"guard":
 			battle.guards[key_of(who)] = key_of(at[0]) if not at.is_empty() else ""
@@ -375,16 +409,142 @@ func _resolve(who: Node3D, doing: Dictionary, at: Array[Node3D], rolls: Array[Ve
 			if doing["text"] != "":
 				lines.append(_line(doing["text"], DIM))
 	_show_deed(who, doing)
-	battle.acted = (doing["then"] as Dictionary).is_empty()
+	battle.acted = battle.acted or not doing["free"]
+	_follow_up(who, doing, at, paid, result, stood, missed)
 	_dm._remember(before)
 	_dm.show_outcome("%s: %s" % [name_of(who), doing["name"]], rolls, bonus, lines, _is_secret(who))
 	act = {}
 	targets.clear()
-	if not battle.acted:
-		prepare(doing["then"])
-	else:
-		_menu.go_to(ActionMenu.Page.MAIN)
+	_menu.go_to(ActionMenu.Page.MAIN)
+	var choices := choices_of(next_follow())
+	if choices.size() == 1:
+		prepare(choices[0])
 	_dm._changed()
+
+
+# --- Free attacks ---
+
+## What comes after something was done: the second of two strikes, the free attack a skill or spell grants, and answers from whoever was struck.
+func _follow_up(who: Node3D, doing: Dictionary, at: Array[Node3D], paid: int, result: Dictionary, stood: Array, missed: Array) -> void:
+	battle.follows = battle.follows.filter(func(one: Dictionary) -> bool: return not doing["free"] or one["id"] != doing["id"])
+	var next: Array = []
+	if not (doing["then"] as Dictionary).is_empty():
+		next.append(_new_follow(doing["name"], who, {"only": doing["then"]}))
+	var rule: Dictionary = doing["follow"]
+	if not rule.is_empty() and rule["when"] == "" and DmScreen.sheet_of(who).hp() > 0:
+		rule = rule.duplicate(true)
+		rule["damage"] += paid if rule["rolled"] else 0
+		for one: Node3D in [who] if rule["who"] == "self" else at:
+			next.append(_new_follow(doing["name"], one, {"rule": rule}))
+	for index in at.size() if doing["what"] == "attack" else 0:
+		var one := at[index]
+		var sheet := DmScreen.sheet_of(one)
+		if sheet.hp() <= 0:
+			if stood[index]:
+				for answer in ActionRules.waiting_for(sheet, "falls"):
+					next.append(_new_follow(answer["title"], one, {"rule": answer["rule"]}))
+			continue
+		if not doing["melee"] or side_of(one) == side_of(who):
+			continue
+		for answer in ActionRules.waiting_for(sheet, "attacked") + (ActionRules.waiting_for(sheet, "missed") if missed[index] else ([] as Array[Dictionary])):
+			if answer["rule"]["even"] and int(result["total"]) % 2 != 0:
+				continue
+			var made := _new_follow(answer["title"], one, {"rule": answer["rule"], "at": key_of(who)})
+			if choices_of(made).any(func(choice: Dictionary) -> bool: return _in_reach(one, who, choice)):
+				next.append(made)
+	battle.follows = next + battle.follows
+
+
+func _new_follow(title: String, who: Node3D, more: Dictionary) -> Dictionary:
+	_last_id += 1
+	var made := {"id": _last_id, "title": title, "who": key_of(who), "at": "", "rule": {}, "only": {}}
+	made.merge(more, true)
+	return made
+
+
+func _in_reach(from: Node3D, who: Node3D, doing: Dictionary) -> bool:
+	var away := _dm.combat.distance(from, who)
+	var reach: Vector2i = doing["reach"]
+	return (reach.x < 0 or away <= reach.x) and away > reach.y and _dm.combat.sees(from, who)
+
+
+## The first free attack that whoever sits here decides about, or nothing.
+func next_follow() -> Dictionary:
+	if is_on():
+		for one: Dictionary in battle.follows:
+			if may_command(_who_is(one["who"])):
+				return one
+	return {}
+
+
+## The attacks to choose from for a free attack, ready to be prepared.
+func choices_of(follow: Dictionary) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if follow.is_empty() or _who_is(follow["who"]) == null:
+		return found
+	if follow["only"].is_empty():
+		found = ActionRules.free_attacks(DmScreen.sheet_of(_who_is(follow["who"])), follow["rule"], follow["title"])
+	else:
+		found.append(follow["only"].duplicate(true))
+	for one in found:
+		one.merge({"free": true, "by": follow["who"], "at": follow["at"], "id": follow["id"]}, true)
+	return found
+
+
+## Nobody has to make a free attack.
+func skip_follow() -> void:
+	var next := next_follow()
+	if next.is_empty() or _under_way:
+		return
+	_dm._remember()
+	battle.follows = battle.follows.filter(func(one: Dictionary) -> bool: return one["id"] != next["id"])
+	put_back()
+	_dm._changed()
+
+
+## Skills that grant a free attack after something else was done this turn. Whether that was the right thing is up to the table.
+func offers() -> Array[Dictionary]:
+	var who := current()
+	if who == null or not battle.acted:
+		return [] as Array[Dictionary]
+	var sheet := DmScreen.sheet_of(who)
+	var found := ActionRules.waiting_for(sheet, "acted")
+	if battle.guards.get(key_of(who), "nobody") == "": # Without covering anybody.
+		found += ActionRules.waiting_for(sheet, "guards")
+	return found.filter(func(one: Dictionary) -> bool: return not battle.used.has(one["title"]))
+
+
+func take_offer(offer: Dictionary) -> void:
+	if _under_way or not may_command(current()):
+		return
+	_dm._remember()
+	battle.used[offer["title"]] = true
+	battle.follows.push_front(_new_follow(offer["title"], current(), {"rule": offer["rule"]}))
+	var choices := choices_of(next_follow())
+	if choices.size() == 1:
+		prepare(choices[0])
+	_dm._changed()
+
+
+## Whoever is gone or has fallen makes no free attack, except the last one that falling grants. Nor is one made on them.
+func _drop_follows() -> void:
+	battle.follows = battle.follows.filter(func(one: Dictionary) -> bool:
+		var who := _who_is(one["who"])
+		var at := _who_is(one["at"]) if one["at"] != "" else null
+		return who != null and (DmScreen.sheet_of(who).hp() > 0 or one["rule"].get("when", "") == "falls") and (one["at"] == "" or (at != null and DmScreen.sheet_of(at).hp() > 0)))
+
+
+## HP given up for something. Nothing makes that less.
+func _pay_hp(who: Node3D, many: int, lines: Array[Dictionary]) -> void:
+	var sheet := DmScreen.sheet_of(who)
+	var was_weak := sheet.in_crisis()
+	sheet.change(&"hp", maxi(sheet.hp() - many, 0))
+	lines.append(_line("%s gives up %d HP." % [name_of(who), many], HURT))
+	_dm.tags().pop(who, str(many), HURT)
+	if sheet.hp() == 0:
+		lines.append(_line("%s is down, and cannot go on." % name_of(who), GOLD))
+	elif sheet.in_crisis() and not was_weak:
+		lines.append(_line("%s is in Crisis." % name_of(who), GOLD))
 
 
 ## Everything one action does to one target.
@@ -414,6 +574,8 @@ func _strike(who: Node3D, one: Node3D, doing: Dictionary, result: Dictionary, li
 			lines.append(_line("Misses %s." % title if doing["what"] in ["attack", "spell"] else "%s holds out." % title, DIM))
 			_dm.tags().pop(one, "Miss", DIM)
 			return
+	if doing["what"] == "attack" and not doing["deals"]:
+		lines.append(_line("Hits %s." % title, GOLD))
 	if doing["deals"]:
 		var amount: int = int(doing["damage"]) + extra_damage + (0 if doing["flat"] or doing["no_high"] or not doing["rolls"] else int(result["high"]))
 		var how := ActionRules.takes(sheet, doing["type"], is_guarding(one), doing["ignores"])
@@ -559,14 +721,16 @@ func refresh() -> void:
 			act = {}
 			targets.clear()
 			_menu.go_to(ActionMenu.Page.MAIN)
+		_drop_follows()
 	var who := current()
 	var is_unseen := who != null and _is_secret(who) and not _dm.open
 	_bar.visible = is_on()
 	if _bar.visible:
 		_bar.show_turns(self, fighters(), _dm.open, _under_way)
-	_menu.visible = who != null and may_command(who) and not _under_way and not _dm.sheet_is_open()
+	var about := speaker()
+	_menu.visible = about != null and may_command(about) and not _under_way and not _dm.sheet_is_open()
 	if _menu.visible:
-		_menu.show_for(who)
+		_menu.show_for(about)
 	if who != null and not is_unseen and _shown != "%s %d" % [battle.current, battle.round]:
 		_shown = "%s %d" % [battle.current, battle.round]
 		_dm.camera.glance(_dm.combat.goal_of(who))

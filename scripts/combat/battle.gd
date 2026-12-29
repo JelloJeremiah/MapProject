@@ -5,7 +5,7 @@ extends RefCounted
 
 enum Side { HEROES, FOES, NOBODY }
 
-const FIELDS: Array[StringName] = [&"started", &"round", &"heroes_first", &"last_side", &"current", &"moved", &"acted", &"taken", &"guards"]
+const FIELDS: Array[StringName] = [&"started", &"round", &"heroes_first", &"last_side", &"current", &"moved", &"acted", &"taken", &"guards", &"follows", &"used"]
 
 
 ## Somebody in the fight, as they are right now.
@@ -34,13 +34,17 @@ var acted: bool = false
 var taken: Dictionary = {}
 ## Who guards until their next turn, and whom they cover.
 var guards: Dictionary = {}
+## Free attacks still to be made: {id, title, who, at, rule or only}. See Turns._follow_up.
+var follows: Array = []
+## Skills whose free attack was taken this turn.
+var used: Dictionary = {}
 
 
 func state() -> Dictionary:
 	var all := {}
 	for field in FIELDS:
 		var value: Variant = get(field)
-		all[String(field)] = value.duplicate(true) if value is Dictionary else value
+		all[String(field)] = value.duplicate(true) if value is Dictionary or value is Array else value
 	return all
 
 
@@ -48,7 +52,7 @@ func apply(saved: Dictionary) -> void:
 	for field in FIELDS:
 		if saved.has(String(field)):
 			var value: Variant = saved[String(field)]
-			set(field, value.duplicate(true) if value is Dictionary else value)
+			set(field, value.duplicate(true) if value is Dictionary or value is Array else value)
 
 
 func reset() -> void:
@@ -68,6 +72,7 @@ func end_turn(fighters: Array[Fighter]) -> void:
 	if current == "":
 		return
 	taken[current] = int(taken.get(current, 0)) + 1
+	follows.clear()
 	_pick(fighters)
 
 
@@ -153,4 +158,5 @@ func _begin(one: Fighter) -> void:
 	last_side = one.side
 	moved = false
 	acted = false
+	used.clear()
 	guards.erase(one.key)

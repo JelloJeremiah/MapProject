@@ -36,8 +36,8 @@ func build(turns: Turns) -> void:
 
 func go_to(page: Page) -> void:
 	_page = page
-	if visible and _turns.current() != null:
-		show_for(_turns.current())
+	if visible and _turns.speaker() != null:
+		show_for(_turns.speaker())
 
 
 func show_for(who: Node3D) -> void:
@@ -49,6 +49,8 @@ func show_for(who: Node3D) -> void:
 	_add_words(_turns.name_of(who), 20, DicePanel.GOLD)
 	if not _turns.act.is_empty():
 		_show_act(sheet)
+	elif not _turns.next_follow().is_empty():
+		_show_follow(sheet)
 	elif battle.acted and _page != Page.GEAR:
 		_show_rest(sheet)
 	else:
@@ -95,6 +97,9 @@ func _show_main(sheet: CharacterSheet) -> void:
 
 func _show_rest(sheet: CharacterSheet) -> void:
 	_add_words("Done acting. " + _about_moving(sheet), 14, Turns.DIM)
+	for offer in _turns.offers():
+		_add_button(_rows, "%s: free attack" % offer["title"], _turns.take_offer.bind(offer))
+		_add_words(offer["text"], 13, Turns.DIM)
 	_add_end()
 
 
@@ -111,7 +116,17 @@ func _add_end() -> void:
 		_add_button(row, "Act again", _turns.act_again, "Gives the move and the action back")
 
 
-func _show_list(these: Array[Dictionary], sheet: CharacterSheet) -> void:
+## A free attack to be made: with which weapon, or not at all.
+func _show_follow(sheet: CharacterSheet) -> void:
+	var next := _turns.next_follow()
+	var choices := _turns.choices_of(next)
+	_add_words(next["title"], 17, Color.WHITE)
+	_add_words("Now a free attack." if not choices.is_empty() else "Nothing they hold can make this free attack.", 14, Turns.DIM)
+	_show_list(choices, sheet, false)
+	_add_button(_rows, "Skip it", _turns.skip_follow)
+
+
+func _show_list(these: Array[Dictionary], sheet: CharacterSheet, can_go_back: bool = true) -> void:
 	for one in these:
 		var cost := ""
 		if int(one["mp"]) > 0:
@@ -122,7 +137,8 @@ func _show_list(these: Array[Dictionary], sheet: CharacterSheet) -> void:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.disabled = int(one["mp"]) > sheet.mp() or int(one["ip"]) > sheet.ip()
 		_add_words(_summary(one, sheet), 13, Turns.DIM)
-	_add_button(_rows, "Back", func() -> void: go_to(Page.MAIN))
+	if can_go_back:
+		_add_button(_rows, "Back", func() -> void: go_to(Page.MAIN))
 
 
 func _show_gear(sheet: CharacterSheet) -> void:
@@ -195,6 +211,8 @@ func _show_act(sheet: CharacterSheet) -> void:
 	if act["rolls"]:
 		var bonus: int = int(act["bonus"]) + _turns.extra_bonus
 		words = "Roll d%d + d%d%s" % [sheet.die(act["first"]), sheet.die(act["second"]), " %+d" % bonus if bonus != 0 else ""]
+	elif act["price"] != "":
+		words = "Roll d%d, and lose that much HP" % sheet.die(act["price"])
 	if _turns.mp_cost() > 0:
 		words += "   (%d MP)" % _turns.mp_cost()
 	elif int(act["ip"]) > 0:
@@ -203,7 +221,10 @@ func _show_act(sheet: CharacterSheet) -> void:
 	go.custom_minimum_size.y = 40.0
 	go.disabled = missing != ""
 	go.add_theme_color_override("font_color", DicePanel.GOLD)
-	_add_button(_rows, "Back", _turns.put_back)
+	if act["free"]:
+		_add_button(_rows, "Skip it", _turns.skip_follow)
+	if not act["free"] or _turns.choices_of(_turns.next_follow()).size() > 1:
+		_add_button(_rows, "Back", _turns.put_back)
 
 
 func _show_targets(act: Dictionary) -> void:

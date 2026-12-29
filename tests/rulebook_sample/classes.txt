@@ -5,6 +5,10 @@ Baker | hp 5; martial melee | Loaves reach 3 squares.
 + learns=Loaves 1 1
 - Kneading | 4 | +{1} to hit in melee.
 + melee=1
+- Hot Temper | 5 | Action: roll your Might die and lose that much HP. If you still stand, make a free attack that deals extra damage equal to the roll plus {1}. All its damage is hot.
+- Dinner Bell | 3 | Action, 10 MP: an ally who hears you makes a free attack with +{1}, counting the higher die as 0.
+- Slap Back | 1 | After an enemy's melee attack with an even result, make a free melee attack on them, counting the higher die as 0.
+- Second Helping | 1 | After a loaf, make a free attack.
 Tailor | choose 5 |
 - Light Feet | 3 | +{1} Defense in light clothes.
 + dodge=1
