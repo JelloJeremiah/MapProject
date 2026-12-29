@@ -171,9 +171,9 @@ def sword():
     """Her own katana, drawn. The sheath stays on her left hip; the rest is moved into her right hand."""
     K = katana; K.GUN, K.PALE, K.AMBER, K.GLOW, K.BLACK = '24262c', '3a3e47', 'c9cdcb', RED, '15161a'; first = len(PARTS); K.build()
     S = np.linspace(-.016, .86, 26); prof = lambda s: 1. if s < .78 else max(.02, 1 - ((s - .78) / .08) ** 1.5); R, E = [], []
-    for s in S: k = prof(s); R.append([K.at(s, .0155 - .031 * (1 - k)), K.at(s, .0045 - .02 * (1 - k), .0030 * k), K.at(s, -.0150, .0034 * k), K.at(s, -.0165), K.at(s, -.0150, -.0034 * k), K.at(s, .0045 - .02 * (1 - k), -.0030 * k)])
-    for s in S[1:-3]: E.append([K.at(s, -.0030, .0040), K.at(s, -.0052, .0040), K.at(s, -.0052, -.0040), K.at(s, -.0030, -.0040)])
-    done(loft(R), 'b_blade', None, '9aa3ad', 'steel', .0003, 1, both=False); done(loft(E), 'b_blade_light', None, RED, 'glow', None, both=False)
+    for s in S: k = prof(s); R.append([K.at(s, .0250 - .047 * (1 - k)), K.at(s, .0090 - .031 * (1 - k), .0042 * k), K.at(s, -.0200, .0050 * k), K.at(s, -.0220), K.at(s, -.0200, -.0050 * k), K.at(s, .0090 - .031 * (1 - k), -.0042 * k)])
+    for s in S[1:-3]: E.append([K.at(s, -.0060, .0053), K.at(s, -.0085, .0053), K.at(s, -.0085, -.0053), K.at(s, -.0060, -.0053)])
+    done(loft(R), 'b_blade', None, '9aa3ad', 'steel', None, both=False, smooth=False); done(loft(E), 'b_blade_light', None, RED, 'glow', None, both=False)
     H = json.load(open(HERE_ + '/fingers.json')); g = lambda n: np.array(H[n]) * (-1, 1, 1); u = unit(g('middle_01') - g('hand')); side = g('index_01') - g('pinky_01'); side = unit(side - (side @ u) * u); palm = np.cross(u, side); palm = palm if palm[0] > 0 else -palm
     at = (g('index_01') + g('pinky_01')) / 2 - u * .012 + palm * .030; O = np.array(K.OUT); old = M((K.D, K.UP, O)).transposed(); D_ = unit(side + u * .22); U_ = unit(u - (u @ D_) * D_); X_ = np.cross(D_, U_) * (1 if np.cross(K.D, K.UP) @ O > 0 else -1); q = (M((D_, U_, X_)).transposed() @ old.inverted()).to_4x4(); move = M.Translation(at) @ q @ M.Translation(-V(K.at(-.095)))
     global SWORD; SWORD = (V(D_), V(U_))

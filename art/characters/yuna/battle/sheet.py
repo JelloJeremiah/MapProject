@@ -7,7 +7,7 @@ def load(n):
     return p
 def fit(p, w, h): k = max(w / p.shape[1], h / p.shape[0]); p = cv2.resize(p, None, fx=k, fy=k, interpolation=cv2.INTER_AREA); y, x = (p.shape[0] - h) // 2, (p.shape[1] - w) // 2; return p[y:y + h, x:x + w]
 G = 12; W = 2400; S = np.full((1500 + G + 1040, W, 3), .07, np.float32)
-S[:1500, :1788] = fit(load('hero'), 1788, 1500); fw = W - 1788 - G; S[:744, -fw:] = fit(load('face'), fw, 744); S[756:1500, -fw:] = fit(load('face_blue'), fw, 744)
+S[:1500, :1788] = fit(load('hero'), 1788, 1500); fw = W - 1788 - G; S[:744, -fw:] = fit(load('face'), fw, 744); S[756:1500, -fw:] = fit(load('detail'), fw, 744)
 w = (W - 2 * G) // 3
 for i, n in enumerate(('front', 'side', 'back')): S[1500 + G:, i * (w + G):i * (w + G) + w] = fit(load(n), w, 1040)
 S += np.random.default_rng(1).normal(0, .008, S.shape[:2])[..., None]; cv2.imwrite(out, np.clip(S * 255, 0, 255).astype(np.uint8), [1, 92])

@@ -6,7 +6,7 @@ SC = lambda: bpy.data.scenes['YunaBattle']
 def material(kind):
     m = bpy.data.materials.get('YB_' + kind) or bpy.data.materials.new('YB_' + kind); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; N.clear(); out = N.new('ShaderNodeOutputMaterial'); info = N.new('ShaderNodeObjectInfo')
     if kind == 'glow': e = N.new('ShaderNodeEmission'); e.inputs['Strength'].default_value = 1.7; L.new(info.outputs['Color'], e.inputs['Color']); L.new(e.outputs[0], out.inputs[0]); return m
-    b = N.new('ShaderNodeBsdfPrincipled'); L.new(b.outputs[0], out.inputs[0]); metal, rough = dict(metal=(.75, .36), dark=(.6, .45), rubber=(0, .55), leather=(0, .75), steel=(1, .16))[kind]; b.inputs['Metallic'].default_value = metal
+    b = N.new('ShaderNodeBsdfPrincipled'); L.new(b.outputs[0], out.inputs[0]); metal, rough = dict(metal=(.75, .36), paint=(.12, .52), mark=(0, .7), dark=(.6, .45), rubber=(0, .55), leather=(0, .75), steel=(1, .16))[kind]; b.inputs['Metallic'].default_value = metal
     tc = N.new('ShaderNodeTexCoord'); n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 26; n.inputs['Detail'].default_value = 9; n.inputs['Roughness'].default_value = .68; L.new(tc.outputs['Object'], n.inputs['Vector'])
     fine = N.new('ShaderNodeTexNoise'); fine.inputs['Scale'].default_value = 140; fine.inputs['Detail'].default_value = 5; L.new(tc.outputs['Object'], fine.inputs['Vector'])
     def math_(op, a, c, d=None):
@@ -21,10 +21,15 @@ def material(kind):
     edge = N.new('ShaderNodeAttribute'); edge.attribute_name = 'edge'; ao = N.new('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value = .035
     worn = math_('MULTIPLY', edge.outputs['Fac'], ramp(n.outputs[0], .42, .62)); dirt = ramp(n.outputs[0], .60, .30)
     def mixc(f, a, c, how='MIX'): q = N.new('ShaderNodeMix'); q.data_type = 'RGBA'; q.blend_type = how; (L.new(f, q.inputs[0]) if not isinstance(f, (int, float)) else setattr(q.inputs[0], 'default_value', f)); L.new(a, q.inputs[6]) if not isinstance(a, tuple) else setattr(q.inputs[6], 'default_value', a); L.new(c, q.inputs[7]) if not isinstance(c, tuple) else setattr(q.inputs[7], 'default_value', c); return q.outputs[2]
-    col = mixc(math_('MULTIPLY', dirt, .45), info.outputs['Color'], (.42, .42, .45, 1), 'MULTIPLY'); col = mixc(math_('MULTIPLY', worn, .55), col, (.50, .53, .57, 1)); shade = math_('SUBTRACT', 1, ramp(ao.outputs['AO'], .25, .85)); col = mixc(math_('MULTIPLY', shade, .8), col, (.10, .10, .13, 1), 'MULTIPLY'); L.new(col, b.inputs['Base Color'])
+    if kind == 'paint':      # rubbed through to bare metal in flecks, with grime running down and settling in patches
+        sep = N.new('ShaderNodeMapping'); sep.inputs['Scale'].default_value = (60, 60, 5); L.new(tc.outputs['Object'], sep.inputs[0]); run = N.new('ShaderNodeTexNoise'); run.inputs['Scale'].default_value = 1; run.inputs['Detail'].default_value = 4; L.new(sep.outputs[0], run.inputs['Vector']); big = N.new('ShaderNodeTexNoise'); big.inputs['Scale'].default_value = 9; big.inputs['Detail'].default_value = 6; L.new(tc.outputs['Object'], big.inputs['Vector']); ch = N.new('ShaderNodeTexNoise'); ch.inputs['Scale'].default_value = 70; ch.inputs['Detail'].default_value = 7; ch.inputs['Roughness'].default_value = .75; L.new(tc.outputs['Object'], ch.inputs['Vector'])
+        flecks = math_('MULTIPLY', ramp(ch.outputs[0], .60, .615), ramp(big.outputs[0], .46, .56)); grime = math_('ADD', math_('MULTIPLY', ramp(run.outputs[0], .52, .72), .55), math_('MULTIPLY', ramp(big.outputs[0], .50, .30), .55))
+        near = N.new('ShaderNodeAmbientOcclusion'); near.inputs['Distance'].default_value = .012; close = math_('SUBTRACT', 1, ramp(near.outputs['AO'], .45, .95)); base = mixc(math_('MINIMUM', math_('ADD', math_('MULTIPLY', grime, .62), math_('MULTIPLY', close, .55)), 1), info.outputs['Color'], (.33, .30, .27, 1), 'MULTIPLY'); base = mixc(flecks, base, (.055, .058, .065, 1))
+    else: base = info.outputs['Color']
+    col = mixc(math_('MULTIPLY', dirt, .45), base, (.42, .42, .45, 1), 'MULTIPLY'); col = mixc(math_('MULTIPLY', worn, .55), col, (.50, .53, .57, 1)); shade = math_('SUBTRACT', 1, ramp(ao.outputs['AO'], .25, .85)); col = mixc(math_('MULTIPLY', shade, .8), col, (.10, .10, .13, 1), 'MULTIPLY'); L.new(col, b.inputs['Base Color'])
     bump = N.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = .05; bump.inputs['Distance'].default_value = .002; L.new(fine.outputs[0], bump.inputs['Height']); L.new(bump.outputs[0], b.inputs['Normal']); return m
 def dress():
-    rig = bpy.data.objects['YunaRig']; mats = {k: material(k) for k in ('metal', 'dark', 'rubber', 'leather', 'steel', 'glow')}
+    rig = bpy.data.objects['YunaRig']; mats = {k: material(k) for k in ('paint', 'mark', 'metal', 'dark', 'rubber', 'leather', 'steel', 'glow')}
     for o, w in PARTS:
         p = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', p); p = p.reshape(-1, 3); W = {o['bone']: np.ones(len(p))} if o['bone'] else {k: np.broadcast_to(v, len(p)) for k, v in w(p).items()}; o.vertex_groups.clear()
         for k, v in W.items():
@@ -84,10 +89,10 @@ def ready():
     p.limb('thigh_l', 'calf_l', 'foot_l', (.17, -.16, .115), (.35, -1, 0)); p.R['foot_l'] = rot(z=22); p.limb('thigh_r', 'calf_r', 'foot_r', (-.17, .20, .125), (-.5, -1, 0)); p.R['foot_r'] = rot(z=-34)
     p.limb('upperarm_l', 'lowerarm_l', 'hand_l', (.30, -.10, .92), (.6, .8, 0)); p.fingers('l', (22, 34, 26)); p.limb('upperarm_r', 'lowerarm_r', 'hand_r', (-.40, .02, .90), (-.6, .8, 0)); p.fingers('r', (62, 74, 40), (48, 42, 36)); return p.apply()
 def lunge():
-    """About to strike: nearly on the ground, one hand's claws in it, the sword held up behind."""
-    p = Pose(); p.hips = V((0, .16, -.53)); p.R['pelvis'] = rot(x=52, z=10); p.R['spine_01'] = rot(x=62, z=8); p.R['spine_02'] = rot(x=70, z=4); p.R['spine_03'] = rot(x=74, y=-10); p.R['neck_01'] = rot(x=40, z=4); p.R['Head'] = rot(x=12, z=10)
-    p.limb('thigh_l', 'calf_l', 'foot_l', (.34, -.10, .115), (.9, -1, .8)); p.R['foot_l'] = rot(z=36); p.limb('thigh_r', 'calf_r', 'foot_r', (-.52, .62, .14), (-.8, -.7, .7)); p.R['foot_r'] = rot(x=20, z=-58); p.R['ball_r'] = rot(z=-58)
-    p.limb('upperarm_l', 'lowerarm_l', 'hand_l', (.12, -.52, .112), (.9, .4, .4)); p.fingers('l', (-30, 30, 26), (0, 10, 20)); p.limb('upperarm_r', 'lowerarm_r', 'hand_r', (-.50, .10, .86), (-.5, .3, .9)); p.fingers('r', (62, 74, 40), (48, 42, 36)); p.sword((-.72, .34, .60), (-.5, -.6, -.3)); return p.apply()
+    """Holding the line: braced wide, the left gauntlet raised as a shield, the blade drawn back beside her."""
+    p = Pose(); p.hips = V((0, .06, -.21)); p.R['pelvis'] = rot(x=10, z=-28); p.R['spine_01'] = rot(x=14, z=-24); p.R['spine_02'] = rot(x=20, z=-20); p.R['spine_03'] = rot(x=22, z=-18); p.R['neck_01'] = rot(x=14, z=0); p.R['Head'] = rot(x=8, z=14)
+    p.limb('thigh_l', 'calf_l', 'foot_l', (.26, -.40, .115), (.35, -1, .2)); p.R['foot_l'] = rot(z=16); p.limb('thigh_r', 'calf_r', 'foot_r', (-.34, .42, .12), (-.8, -.7, .1)); p.R['foot_r'] = rot(z=-62)
+    p.limb('upperarm_l', 'lowerarm_l', 'hand_l', (.17, -.46, 1.02), (.9, .2, -.4)); p.fingers('l', (62, 80, 50), (40, 40, 30)); p.limb('upperarm_r', 'lowerarm_r', 'hand_r', (-.46, .02, .86), (-.5, .9, -.1)); p.fingers('r', (62, 74, 40), (48, 42, 36)); p.sword((-.62, -.72, .22), (-.2, .3, -1)); return p.apply()
 def glow(colour):
     for o, _ in PARTS:
         if o['kind'] == 'glow': o.color = (*[x ** 2.2 for x in hexa(colour)], 1)
@@ -95,11 +100,11 @@ def turn(angle):      # the pieces and the skeleton have to turn together
     for o in [bpy.data.objects['YunaRig']] + [o for o, _ in PARTS]: o.rotation_mode = 'XYZ'; o.rotation_euler = (0, 0, math.radians(angle))
 def sheet(D):
     """Every picture of the design sheet, into the folder D. sheet.py joins them."""
-    turn(0); lunge(); picture(D + '/hero.png', (1.7, -3.4, .60), (-.10, .05, .53), 76, (2000, 1660), 96)
+    turn(0); lunge(); picture(D + '/hero.png', (1.75, -4.1, .72), (-.24, -.02, .76), 66, (2000, 1660), 96)
     ready()
-    for n, a in (('front', 8), ('side', -82), ('back', 165)): turn(a); picture(D + f'/{n}.png', (0, -5.2, 1.0), (0, 0, .87), 92, (900, 1300), 64)
-    turn(-32); picture(D + '/face.png', (.02, -2.2, 1.44), (.02, -.10, 1.475), 135, (900, 1100), 96)
-    glow('19b4ff'); picture(D + '/face_blue.png', (.02, -2.2, 1.44), (.02, -.10, 1.475), 135, (900, 1100), 96); glow('ff1c0c'); turn(0); lunge()
+    for n, a in (('front', 8), ('side', -82), ('back', 165)): turn(a); picture(D + f'/{n}.png', (0, -5.2, 1.0), (0, 0, .87), 88, (900, 1300), 64)
+    turn(-32); picture(D + '/face.png', (.02, -2.2, 1.44), (.02, -.10, 1.43), 105, (900, 1100), 96)
+    turn(150); picture(D + '/detail.png', (0, -2.6, 1.55), (0, 0, 1.22), 105, (900, 1100), 96); turn(0); lunge()
 def keep(path):
     """A Blender file of her own, without touching the file that is open."""
     bpy.data.libraries.write(path, {SC()}, fake_user=True, compress=True)
