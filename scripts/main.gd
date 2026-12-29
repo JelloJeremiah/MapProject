@@ -153,12 +153,18 @@ func _show_controls(words: String) -> void:
 	if _controls_fade != null:
 		_controls_fade.kill()
 	_controls.text = words
+	var in_fight := _dm.combat.active # Then the bar with the turns is at the top, and lists stand on both sides.
+	_controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if in_fight else TextServer.AUTOWRAP_OFF
+	_controls.offset_left = 370.0 if in_fight else 24.0
+	_controls.offset_top = 112.0 if in_fight else 18.0
+	_controls.size = Vector2(840.0, 0.0) if in_fight else Vector2(1076.0, 32.0)
 	_controls.modulate.a = 1.0
 	_controls_fade = create_tween()
 	_controls_fade.tween_property(_controls, "modulate:a", 0.0, 2.0).set_delay(12.0)
 
 
 func _process(delta: float) -> void:
+	_controls.visible = not _dm.shows_result() # They share the space at the top.
 	_atmosphere.follow(_dm.camera.focus() if _dm.watching else _player.global_position)
 	_atmosphere.streak(_camera.rush())
 	_atmosphere.press_grass(_player.global_position, _player.is_grounded(), delta)

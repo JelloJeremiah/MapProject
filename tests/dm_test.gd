@@ -1,8 +1,9 @@
 extends SceneTree
 ## Plays the DM: opens the screen, flies, puts creatures down with real clicks, moves, hides, removes and undoes.
 ## Usage: <godot> --headless --path . --fixed-fps 60 --quit-after 20000 -s res://tests/dm_test.gd   (exit code 0 = pass)
-## Add `-- table`, `-- maps`, `-- combat`, `-- grids`, `-- groups`, `-- dice`, `-- sheets`, `-- classes` or `-- npcs` to run one part, so they can run side by side.
+## Add `-- table`, `-- maps`, `-- combat`, `-- grids`, `-- groups`, `-- dice`, `-- sheets`, `-- classes`, `-- npcs` or `-- turns` to run one part, so they can run side by side.
 ## Without --headless and with `-- pictures`, it saves test_output/small/dm.jpg instead, with `-- pictures combat` combat.jpg,
+## with `-- pictures turns` turns.jpg: a turn as the player and the DM see it,
 ## and with `-- pictures moves` moves.jpg: the blue squares, somebody running, a box around several, and dice.
 
 const ErrorWatch := preload("res://tests/error_watch.gd")
@@ -40,12 +41,15 @@ func _run() -> void:
 			await _take_combat_pictures()
 		elif parts.has("moves"):
 			await _take_move_pictures()
+		elif parts.has("turns"):
+			await _take_turn_pictures()
 		elif parts.has("monster"):
 			await _take_monster_pictures(parts[-1])
 		else:
 			await _take_pictures()
 	else:
 		_start_clean("_".join(parts))
+		_dm.turns.free = true # Only the last part takes turns. The others move whom they like.
 		if parts.is_empty() or parts.has("table"):
 			await _test_table()
 		if parts.is_empty() or parts.has("maps"):
@@ -64,6 +68,8 @@ func _run() -> void:
 			await _test_classes()
 		if parts.is_empty() or parts.has("npcs"):
 			await _test_npcs()
+		if parts.is_empty() or parts.has("turns"):
+			await _test_turns()
 		var found := _errors.take()
 		_check("no errors along the way" + ("" if found.is_empty() else ": " + "; ".join(found.slice(0, 5))), found.is_empty())
 	print("RESULT: ", "all passed" if _failures == 0 else "%d failed" % _failures)
@@ -988,6 +994,225 @@ func _test_grids() -> void:
 			_check("inside the inn: %d squares, and the roof is cut away %s" % [_dm.combat.grid.cells.size(), _dm.get("_note")], good and _dm.combat.roof.z > 0.0 and absf(player.global_position.y - inn.y) < 0.6)
 			if good:
 				_dm.end_combat()
+
+
+func _test_turns() -> void:
+	# The order alone, without anybody on a map.
+	var order: Array[String] = []
+	var people: Array[Battle.Fighter] = []
+	for one: Array in [["a", 0, 1, 0], ["b", 0, 1, 5], ["boss", 1, 3, 9], ["rat", 1, 1, 12], ["cat", 2, 1, 20]]:
+		var made := Battle.Fighter.new()
+		made.key = one[0]
+		made.side = one[1]
+		made.turns = one[2]
+		made.initiative = one[3]
+		people.append(made)
+	var plain := Battle.new()
+	plain.start(true, people)
+	for index in 6:
+		order.append("%d%s" % [plain.round, plain.current])
+		plain.end_turn(people)
+	order.append("%d%s" % [plain.round, plain.current])
+	_check("sides alternate, and the larger one finishes the round %s" % [order], order == (["1b", "1rat", "1a", "1boss", "1boss", "1boss", "2b"] as Array[String]))
+	_check("nobody hands a turn to the other side", not plain.hand_to("boss", people))
+	plain.end_turn(people)
+	_check("but to their own", plain.hand_to("boss", people) and plain.current == "boss")
+	people[2].able = false
+	plain.tend(people)
+	_check("the fallen lose their turn", plain.current != "boss" and plain.current != "")
+	people[3].able = false
+	plain.tend(people)
+	_check("a side that has fallen ends it", plain.current == "" and plain.winner(people) == Battle.Side.HEROES)
+	_check("two sixes are critical, two ones a fumble", ActionRules.judge([Vector2i(8, 6), Vector2i(8, 6)] as Array[Vector2i], 0)["critical"] and not ActionRules.judge([Vector2i(8, 5), Vector2i(8, 5)] as Array[Vector2i], 0)["critical"] and not ActionRules.reaches(ActionRules.judge([Vector2i(8, 1), Vector2i(8, 1)] as Array[Vector2i], 50), 5))
+	_check("words are understood", Rulebook.read("res://tests/rulebook_sample/rulebook.json") and ActionRules.statuses_in("Ouch. The target suffers sticky.") == (["sticky"] as Array[String]) and ActionRules.statuses_in("The target suffers sticky or sleepy.").is_empty() and ActionRules.healing_in("Recover 40 HP, 50 from level 20, 60 from level 40.", 25) == 50)
+
+	# A real fight.
+	var player := _main.get_node("Player") as Player
+	await _main.call("change_map", "Moor")
+	await _frames(30)
+	_dm.turns.free = false
+	var turns := _dm.turns
+	var battle := turns.battle
+	await _key(KEY_G)
+	_dm.add_encounter()
+	var foe := _dm.add("Thornmaw", player.global_position + Vector3(1.5, 0.0, -4.5))
+	var ghost := _dm.add("Medium", player.global_position + Vector3(6.0, 0.0, -4.5))
+	_dm.set_secret(ghost, true)
+	foe.sheet.apply({"species": "Dough", "rank": "Double", "npc_skills": []})
+	_dm.open_encounter("")
+	var witness := _dm.add("Small", player.global_position + Vector3(-4.5, 0.0, 0.0))
+	_check("combat starts", _dm.begin_combat(_dm.encounters[0]))
+	await _frames(200)
+	_check("nobody has a turn before the initiative", turns.current() == null and not turns.may_move(player) and not battle.started)
+	await _key(KEY_G)
+	_check("the players can roll it", (turns.get("_bar") as TurnBar).is_visible_in_tree())
+	((turns.get("_bar") as TurnBar).get("_roll") as Button).pressed.emit()
+	_check("with their Dexterity and Insight", _dm.dice.is_rolling)
+	_force(8, 7)
+	_check("heroes who reach %d go first" % turns.highest_initiative(), battle.heroes_first and turns.current() == player and battle.round == 1)
+	_check("two turns for the higher rank, none for who stands by", Battle.find(turns.key_of(foe), turns.fighters()).turns == 2 and turns.side_of(witness) == Battle.Side.NOBODY)
+	_check("the menu is there", (turns.get("_menu") as ActionMenu).is_visible_in_tree())
+
+	# Moving once, and then no more.
+	_dm.combat.put_player(player, _dm.combat.place_near(foe.global_position + Vector3(0.0, 0.0, 4.5), player))
+	await _frames(5)
+	_check("the foe is %d squares away" % _dm.combat.distance(player, foe), _dm.combat.distance(player, foe) == 3)
+	turns.prepare(ActionRules.attacks_of(player.sheet)[0])
+	_check("too far to strike", turns.why_not(foe) == "too far" and turns.missing() != "")
+	turns.put_back()
+	_check("a move", _dm.send_player(player, _dm.combat.place_near(foe.global_position + Vector3(0.0, 0.0, 1.5), player)))
+	await _frames(240)
+	_check("only one each turn", not _dm.send_player(player, _dm.combat.place_near(foe.global_position + Vector3(0.0, 0.0, 4.5), player)) and _dm.combat.distance(player, foe) == 1)
+
+	# An attack: the higher die and the damage of the weapon.
+	turns.prepare(ActionRules.attacks_of(player.sheet)[0])
+	await _click(_seen(foe))
+	_check("a click aims at the foe", turns.targets == ([foe] as Array[Node3D]))
+	_check("the players cannot aim at who is hidden", turns.why_not(ghost) == "unseen")
+	turns.confirm()
+	_force(8, 5)
+	_check("a hit costs HP (%d)" % foe.sheet.hp_lost, foe.sheet.hp_lost == 8 + player.sheet.attack_damage() and battle.acted)
+	turns.prepare(ActionRules.guard(player.sheet))
+	turns.confirm()
+	_check("one action each turn", not turns.is_guarding(player))
+	turns.end_turn()
+	_check("then the foes", turns.current() == foe and not turns.may_command(foe))
+	_check("the hidden one goes unnamed", not _words_of(turns.get("_bar") as Control).contains(ghost.title))
+	turns.end_turn()
+	_check("players cannot end a foe's turn", turns.current() == foe)
+
+	# The DM's side, undo, status effects and affinities.
+	await _key(KEY_G)
+	var hp := player.sheet.hp()
+	var bite: Dictionary = ActionRules.attacks_of(foe.sheet)[0]
+	bite["statuses"] = ["sticky"]
+	turns.prepare(bite)
+	turns.press_on(player)
+	turns.confirm()
+	_force(8, 7)
+	_check("the foe strikes back", player.sheet.hp() == hp - 8 - int(bite["damage"]) and player.sheet.statuses == ["sticky"])
+	_check("a status effect makes a die smaller", player.sheet.die("dexterity") == maxi(player.sheet.dexterity - 2, 6) and player.sheet.defense() < player.sheet.dexterity + 1)
+	_dm.undo()
+	_check("undo takes all of it back", player.sheet.hp() == hp and player.sheet.statuses.is_empty() and not battle.acted and turns.current() == foe)
+	turns.prepare(bite)
+	turns.press_on(player)
+	turns.confirm()
+	_force(1, 1)
+	_check("a fumble misses", player.sheet.hp() == hp and battle.acted)
+	turns.act_again()
+	turns.prepare(ActionRules.guard(foe.sheet))
+	turns.confirm()
+	_check("guarding resists, but not what one is Vulnerable to", ActionRules.takes(foe.sheet, "cold", true) == "resistant" and ActionRules.takes(foe.sheet, "hot", true) == "" and ActionRules.takes(foe.sheet, "hot", false) == "vulnerable" and turns.is_guarding(foe))
+	turns.end_turn()
+	_check("both of the foes' turns come before the round ends", battle.round == 1 and turns.side_of(turns.current()) == Battle.Side.FOES)
+	while turns.current() != player:
+		turns.end_turn()
+	_check("round two", battle.round == 2 and not turns.is_guarding(foe))
+
+	# Spells, items and hindering.
+	player.sheet.learned = {"Loaves": ["Hot Bun"]}
+	var before := foe.sheet.hp()
+	var mp := player.sheet.mp()
+	var spell: Dictionary = ActionRules.spells_of(player.sheet)[0]
+	turns.prepare(spell)
+	turns.press_on(foe)
+	turns.confirm()
+	_force(8, 6)
+	_check("a spell costs MP and finds a weakness", player.sheet.mp() == mp - 10 and before - foe.sheet.hp() == (8 + 5) * 2)
+	turns.act_again()
+	player.sheet.change(&"hp", 5)
+	turns.prepare(ActionRules.supplies()[0])
+	turns.press_on(player)
+	turns.confirm()
+	_check("an item heals and costs IP", player.sheet.hp() == mini(55, player.sheet.most_hp()) and player.sheet.ip() == player.sheet.most_ip() - 3)
+	turns.act_again()
+	turns.prepare(ActionRules.hinder())
+	turns.press_on(foe)
+	turns.confirm()
+	_force(6, 5)
+	_check("hindering leaves a status effect", foe.sheet.statuses.size() == 1)
+	_check("studying tells more for a better result", ActionRules.learned_from(foe.sheet, 9).is_empty() and ActionRules.learned_from(foe.sheet, 16).size() > ActionRules.learned_from(foe.sheet, 10).size())
+	turns.act_again()
+	turns.prepare(ActionRules.objective())
+	turns.confirm()
+	_check("undo stops dice that still roll", _dm.dice.is_rolling)
+	_dm.undo()
+	_check("and nothing comes of them", not _dm.dice.is_rolling and not battle.acted)
+	await _frames(30)
+
+	# The end.
+	foe.sheet.change(&"hp", 1)
+	ghost.sheet.change(&"hp", 0)
+	turns.act_again()
+	turns.prepare(ActionRules.attacks_of(player.sheet)[0])
+	turns.press_on(foe)
+	turns.confirm()
+	_force(8, 8)
+	_check("the last foe falls, and nobody goes on", foe.sheet.hp() == 0 and turns.current() == null and battle.winner(turns.fighters()) == Battle.Side.HEROES)
+	_dm.call_off_combat()
+	await _frames(10)
+	_check("everything can be put back", foe.sheet.hp_lost == 0 and not battle.started and player.sheet.ip_lost == 0)
+	_check("and the menu is gone", not (turns.get("_menu") as ActionMenu).visible and not (turns.get("_bar") as TurnBar).visible)
+
+
+## Lets the dice under way show these two numbers.
+func _force(one: int, two: int) -> void:
+	_dm.dice.clear()
+	_dm.call("_dice_rolled", [Vector2i(8, one), Vector2i(8, two)] as Array[Vector2i])
+
+
+func _words_of(holder: Control) -> String:
+	var words := ""
+	for part: Control in holder.find_children("*", "Control", true, false):
+		if part is Label or part is Button:
+			words += str(part.get("text")) + "\n"
+	return words
+
+
+## A turn as the player sees it, choosing a target, what came of it, and the DM's view of a monster's turn.
+func _take_turn_pictures() -> void:
+	var atmosphere := _main.get_node("Atmosphere")
+	var player := _main.get_node("Player") as Player
+	atmosphere.call("set_quality", 2)
+	atmosphere.call("set_weather", 0, true)
+	await _main.call("change_map", "Moor")
+	atmosphere.call("set_mood", 0, true)
+	_main.call("change_character", "Jericho")
+	await _frames(30)
+	var start := player.global_position
+	_main.call("show_dm_screen", true)
+	_dm.add_encounter()
+	for foe: Array in [["Thornmaw", 1.0, -3.0], ["Thornmaw", -3.0, -6.0], ["Spindlejaw", 4.5, -7.5]]:
+		_dm.add(foe[0], start + Vector3(foe[1], 0.0, foe[2]), PI)
+	_dm.begin_combat(_dm.encounter)
+	_main.call("show_dm_screen", false)
+	await _frames(260)
+	var shots: Array[Image] = []
+	_dm.turns.roll_initiative()
+	_force(8, 8)
+	await _frames(100)
+	shots.append(root.get_texture().get_image())
+	_dm.combat.put_player(player, _dm.combat.place_near(_dm.creatures[0].global_position + Vector3(0.0, 0.0, 1.5), player))
+	_dm.turns.prepare(ActionRules.attacks_of(player.sheet)[0])
+	_dm.turns.press_on(_dm.creatures[0])
+	await _frames(30)
+	shots.append(root.get_texture().get_image())
+	_dm.turns.confirm()
+	_force(8, 8)
+	await _frames(28)
+	shots.append(root.get_texture().get_image())
+	_dm.turns.end_turn()
+	_main.call("show_dm_screen", true)
+	(_dm.get("_dice_panel") as DicePanel).forget()
+	await _frames(100)
+	shots.append(root.get_texture().get_image())
+	var sheet := Image.create_empty(1600, 900, false, Image.FORMAT_RGB8)
+	for index in shots.size():
+		shots[index].convert(Image.FORMAT_RGB8)
+		shots[index].resize(800, 450, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(shots[index], Rect2i(0, 0, 800, 450), Vector2i(index % 2 * 800, index / 2 * 450))
+	DirAccess.make_dir_recursive_absolute("res://test_output/small")
+	sheet.save_jpg("res://test_output/small/turns.jpg", 0.92)
 
 
 func _is_snapped(who: Node3D) -> bool:

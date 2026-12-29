@@ -23,6 +23,7 @@ var _first: VBoxContainer # The sheet itself. The other pages are lists.
 var _lists := SheetLists.new()
 var _npc := NpcPages.new() # NPCs have pages of their own instead.
 var _problems: Label
+var _statuses: HFlowContainer
 var _sheet: CharacterSheet
 var _filling: bool = false # Showing numbers must not count as typing them.
 
@@ -64,6 +65,8 @@ func build() -> void:
 	_problems = _add_words(rows, "")
 	_problems.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_problems.add_theme_color_override("font_color", SheetLists.WARNING)
+	_statuses = HFlowContainer.new()
+	rows.add_child(_statuses)
 	rows.add_child(_lists)
 	_lists.changed.connect(func(what: StringName, value: Variant) -> void: changed.emit(what, value))
 	rows.add_child(_npc)
@@ -160,7 +163,7 @@ func show_sheet(title: String, sheet: CharacterSheet, beside: bool) -> void:
 	_about.text = "Moves %d squares   |   Defense %d   |   Magic defense %d   |   Initiative %+d%s" % [
 			sheet.movement(), sheet.defense(), sheet.magic_defense(), sheet.initiative(), "\nIn Crisis" if sheet.in_crisis() else "\n"]
 	_attack.text = "Rolls d%d + d%d %+d to hit. Damage is the higher die %+d.\nReaches %d %s%s." % [
-			sheet.get(sheet.accuracy_first), sheet.get(sheet.accuracy_second), sheet.attack_bonus(), sheet.attack_damage(),
+			sheet.die(sheet.accuracy_first), sheet.die(sheet.accuracy_second), sheet.attack_bonus(), sheet.attack_damage(),
 			sheet.reach().x, "square" if sheet.reach().x == 1 else "squares", ", but not within %d" % sheet.reach().y if sheet.reach().y > 0 else ""]
 	var problems := sheet.problems()
 	if sheet.is_npc and problems.size() > SHOWN_PROBLEMS: # The page Profile has all of them.
@@ -168,10 +171,29 @@ func show_sheet(title: String, sheet: CharacterSheet, beside: bool) -> void:
 		problems.append("and %d more, listed on the page Profile" % (sheet.problems().size() - SHOWN_PROBLEMS))
 	_problems.text = "\n".join(problems)
 	_problems.visible = not problems.is_empty()
+	_show_statuses()
 	turn_to(_page)
 	_filling = false
 	show()
 	reset_size.call_deferred()
+
+
+## A button for every status effect the rulebook knows, pressed in while somebody suffers it.
+func _show_statuses() -> void:
+	for old in _statuses.get_children():
+		_statuses.remove_child(old)
+		old.queue_free()
+	for status: String in Rulebook.npc_list("statuses"):
+		var button := Button.new()
+		button.text = status.capitalize()
+		button.toggle_mode = true
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", 13)
+		button.set_pressed_no_signal(status in _sheet.statuses)
+		var dice := Rulebook.status_dice(status).map(func(one: String) -> String: return CharacterSheet.SHORT[one])
+		button.tooltip_text = "Makes the die of %s one size smaller" % " and ".join(dice)
+		button.toggled.connect(func(on: bool) -> void: _tell(&"status", [status, on]))
+		_statuses.add_child(button)
 
 
 ## 0 is the sheet itself, then as in PAGES, or for NPCs in NpcPages.PAGES.

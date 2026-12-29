@@ -84,6 +84,10 @@ const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
 
 enum Voice { NONE, FEMALE_1, FEMALE_2, MALE_1, MALE_2 }
 
+## What somebody does in their turn of a fight, and the move that shows it.
+const DEEDS: Dictionary[StringName, StringName] = {&"strike": &"Sword_Attack", &"shoot": &"OverhandThrow", &"cast": &"Spell_Simple_Shoot",
+		&"use": &"Interact", &"guard": &"Sword_Block", &"hurt": &"Hit_Chest"}
+
 static var _moves: AnimationLibrary
 static var _head: ArrayMesh
 
@@ -108,6 +112,7 @@ var _state: StringName = &"ground"
 var _landing_left: float = 0.0
 var _jump_clip: AnimationNodeAnimation
 var _jump_left: float = 0.0
+var _deed_clip: AnimationNodeAnimation
 var _last_jump: StringName = &""
 
 
@@ -262,6 +267,16 @@ func push_of(usual: float) -> float:
 
 func momentum_of(usual: float) -> float:
 	return maxf(usual, momentum)
+
+
+## Plays one of DEEDS once, on top of standing.
+func show_deed(what: StringName) -> void:
+	if not DEEDS.has(what) or _state != &"ground" or _held or gun_out():
+		return
+	if _habits != null:
+		_habits.stop()
+	_deed_clip.animation = DEEDS[what]
+	_tree.set(&"parameters/deed/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 ## Whether the last step is over.
@@ -484,7 +499,15 @@ func _set_up_animation(body: Node3D) -> void:
 		_jump_clip = _clip(&"own_jumps/" + own_jumps.get_animation_list()[0])
 		graph.add_node(&"own_jump", _jump_clip)
 		graph.connect_node(&"state", 3, &"own_jump")
-	graph.connect_node(&"output", 0, &"state")
+	var deed := AnimationNodeOneShot.new()
+	deed.fadein_time = 0.15
+	deed.fadeout_time = 0.3
+	_deed_clip = _clip(DEEDS[&"strike"])
+	graph.add_node(&"deed", deed)
+	graph.add_node(&"deed_clip", _deed_clip)
+	graph.connect_node(&"deed", 0, &"state")
+	graph.connect_node(&"deed", 1, &"deed_clip")
+	graph.connect_node(&"output", 0, &"deed")
 
 	_tree = AnimationTree.new()
 	_tree.name = "MoveBlender"

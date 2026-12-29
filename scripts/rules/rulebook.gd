@@ -77,6 +77,11 @@ static func npc_part(what: String, title: String) -> Dictionary:
 	return {}
 
 
+## The Attributes a status effect makes one die size smaller.
+static func status_dice(status: String) -> Array:
+	return (npcs().get("status_dice", {}) as Dictionary).get(status, [])
+
+
 ## What a monster of the folder creatures/ starts with, on top of its sheet.tres.
 static func start_of(monster: String) -> Dictionary:
 	return (npcs().get("starts", {}) as Dictionary).get(monster.to_lower(), {})

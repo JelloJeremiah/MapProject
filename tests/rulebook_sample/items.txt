@@ -4,7 +4,9 @@ weapon | Flour Bag | Bag | 5 | dexterity | insight | 0 | 2 | 1 | ranged |
 armor | Apron | 5 | 0 | 1 | 1 | -1 |
 armor | Oven Door | 50 | 11 | 0 | 0 | -3 | martial
 shield | Tray | 5 | 0 | 2 | 0 | 0 |
-supply | Cookie | 3 | One creature recovers 50 HP.
+supply | Cookie | 3 | One creature recovers 50 HP. | near hp=50
+supply | Pepper | 2 | Hot or cold. | far damage=10 hot cold
+supply | Napkin | 1 | One creature recovers from one status effect. | near cure=1
 kind | Knife | 1 | | 0 | Quick.
 kind | Pole | 2 | | 0 |
 kind | Bag | 8 | insight | 2 |

@@ -4,7 +4,7 @@ extends PanelContainer
 
 signal kind_wanted(kind: String)
 signal title_typed(title: String)
-## One of: "hide", "turn", "remove", "copy", "paste", "undo", "view", "join", "sheet", "own_sheet".
+## One of: "hide", "turn", "remove", "copy", "paste", "undo", "view", "join", "side", "sheet", "own_sheet".
 signal asked(what: StringName)
 
 const HEADINGS: Array[String] = ["Monsters", "People", "Stand-ins"]
@@ -16,6 +16,7 @@ var _chosen: VBoxContainer
 var _hide: Button
 var _view: Button
 var _join: Button
+var _side: Button
 var _title: Label
 var _paste: Button
 
@@ -66,6 +67,8 @@ func build(kinds: Dictionary[String, int]) -> void:
 	_add_button(acts, "Attack (F)", func() -> void: asked.emit(&"strike"))
 	_add_button(acts, "Remove", func() -> void: asked.emit(&"remove"))
 	_join = _add_button(_chosen, "", func() -> void: asked.emit(&"join"))
+	_side = _add_button(_chosen, "", func() -> void: asked.emit(&"side"))
+	_side.tooltip_text = "Click to change sides"
 	_add_button(_chosen, "Character sheet (C)", func() -> void: asked.emit(&"sheet"))
 	_add_button(_chosen, "Copy (Ctrl+C)", func() -> void: asked.emit(&"copy"))
 	rows.add_child(HSeparator.new())
@@ -85,7 +88,8 @@ func show_view(words: String) -> void:
 
 
 ## `encounter` is the one being prepared, if any.
-func show_chosen(these: Array[Creature], encounter: String = "", can_paste: bool = false, fighting: bool = false) -> void:
+func show_chosen(these: Array[Creature], encounter: String = "", can_paste: bool = false, fight: String = "") -> void:
+	var fighting := fight != ""
 	var creature: Creature = null if these.is_empty() else these[-1]
 	_paste.visible = can_paste
 	_chosen.visible = creature != null
@@ -96,6 +100,9 @@ func show_chosen(these: Array[Creature], encounter: String = "", can_paste: bool
 		if not _name.has_focus():
 			_name.text = creature.title
 		_hide.text = "Reveal (H)" if these.all(func(one: Creature) -> bool: return one.secret) else "Hide (H)"
+		var side := creature.side_in(fight if fighting else creature.encounter)
+		_side.visible = fighting or creature.encounter != ""
+		_side.text = ["Fights for the heroes", "Fights against the heroes", "Only stands by"][side]
 		_join.visible = not fighting and (encounter != "" or creature.encounter != "")
 		_join.text = "Take out of %s" % creature.encounter if creature.encounter != "" else "Add to %s" % encounter
 	reset_size.call_deferred() # Only once what was hidden no longer counts.

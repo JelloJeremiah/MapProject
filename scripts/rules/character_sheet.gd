@@ -13,7 +13,7 @@ const FIELDS: Array[StringName] = [
 	&"hp_bonus", &"mp_bonus", &"defense_bonus", &"magic_defense_bonus", &"initiative_bonus", &"move_bonus",
 	&"weapon", &"accuracy_first", &"accuracy_second", &"accuracy_bonus", &"damage_bonus", &"notes",
 	&"ip_lost", &"ip_bonus", &"zenit", &"classes", &"learned", &"gear",
-	&"species", &"species_picks", &"rank", &"replaces", &"villain", &"up_lost", &"traits", &"vulnerable", &"npc_skills", &"attacks", &"spells",
+	&"species", &"species_picks", &"rank", &"replaces", &"villain", &"up_lost", &"traits", &"vulnerable", &"npc_skills", &"attacks", &"spells", &"statuses",
 ]
 const WEAPON_FIELDS: Array[StringName] = [&"accuracy_first", &"accuracy_second", &"accuracy_bonus", &"damage_bonus"]
 ## Levels in one class before it is mastered.
@@ -77,6 +77,8 @@ var hp_lost: int = 0
 var mp_lost: int = 0
 var ip_lost: int = 0
 var up_lost: int = 0
+## The status effects somebody suffers, by their names in the rulebook.
+var statuses: Array = []
 
 
 ## A fresh sheet that starts like `like`, or with plain numbers.
@@ -90,9 +92,18 @@ static func starting(like: CharacterSheet, npc: bool) -> CharacterSheet:
 	return made
 
 
+## The size of an Attribute's die right now: status effects make it smaller, but never below a d6.
+func die(attribute: String) -> int:
+	var size := int(get(attribute))
+	for status: String in statuses:
+		if attribute in Rulebook.status_dice(status):
+			size -= 2
+	return maxi(size, DICE[0])
+
+
 ## Squares in one move: the Dexterity die minus 2. Nothing worn changes it (a rule from Cinnjamin).
 func movement() -> int:
-	return maxi(dexterity - 2 + move_bonus, 1)
+	return maxi(die("dexterity") - 2 + move_bonus, 1)
 
 
 func most_hp() -> int:
@@ -135,11 +146,11 @@ func defense() -> int:
 		fixed = maxi(fixed, int(item.get("fixed", 0)))
 		if item["type"] == "shield" or (item["type"] == "armor" and item.get("martial", false)):
 			is_light = false
-	return (fixed if fixed > 0 else dexterity) + _worn_total("defense") + defense_bonus + NpcRules.total(self, "defense") + (_from_skills("dodge") if is_light else 0)
+	return (fixed if fixed > 0 else die("dexterity")) + _worn_total("defense") + defense_bonus + NpcRules.total(self, "defense") + (_from_skills("dodge") if is_light else 0)
 
 
 func magic_defense() -> int:
-	return insight + _worn_total("magic_defense") + magic_defense_bonus + NpcRules.total(self, "magic_defense")
+	return die("insight") + _worn_total("magic_defense") + magic_defense_bonus + NpcRules.total(self, "magic_defense")
 
 
 func initiative() -> int:
@@ -161,7 +172,7 @@ func reach() -> Vector2i:
 	var kind := Rulebook.kind(str(main_weapon().get("kind", "")))
 	if kind.is_empty():
 		return Vector2i(1, 0)
-	return Vector2i(int(kind["reach"]) + (int(get(kind["die"])) if kind["die"] in ATTRIBUTES else 0), int(kind["least"]))
+	return Vector2i(int(kind["reach"]) + (die(kind["die"]) if kind["die"] in ATTRIBUTES else 0), int(kind["least"]))
 
 
 # --- Classes ---
@@ -337,6 +348,10 @@ func change(what: StringName, value: Variant) -> void:
 		&"pay_ip":
 			if ip() >= int(value):
 				ip_lost = most_ip() - ip() + int(value)
+		&"status": # Its name, and whether.
+			statuses.erase(value[0])
+			if value[1] and not value[0] in NpcRules.immunities(self):
+				statuses.append(value[0])
 		&"add_class":
 			if Rulebook.classes().has(value) and not classes.has(value):
 				classes[value] = {"skills": {}, "choice": "hp"}

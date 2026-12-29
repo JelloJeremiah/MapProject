@@ -121,6 +121,13 @@ func watch_fight(middle: Vector3 = Vector3.INF, radius: float = 11.0, heading: f
 		_turn.y = snappedf(_seen.y - 45.0, 90.0) + 45.0
 
 
+## Lets the tactics view glide over to somebody.
+func glance(place: Vector3) -> void:
+	if tactical:
+		_aim = place
+		_velocity = Vector3.ZERO
+
+
 ## Goes back to flying, near what the tactics view showed.
 func stop_watching() -> void:
 	if not tactical:

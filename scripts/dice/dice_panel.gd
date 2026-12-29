@@ -7,6 +7,7 @@ signal wanted(dice: Dictionary[int, int], secret: bool)
 const GOLD := Color("f7cd72")
 ## Seconds the result stays.
 const STAY: float = 12.0
+const WIDEST_LINE: float = 560.0
 
 ## What the sum of the dice can be multiplied by. Half is rounded down.
 const TIMES: Array[float] = [0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]
@@ -32,6 +33,7 @@ var _result: PanelContainer
 var _what: Label
 var _shown: HFlowContainer
 var _total: Label
+var _outcome: VBoxContainer # What came of it, line by line.
 var _fade: Tween
 
 
@@ -106,8 +108,8 @@ func _build_row() -> void:
 
 func _build_result() -> void:
 	_result = _new_box(Control.PRESET_CENTER_TOP, 14) # Slim and high up, so the dice themselves stay in sight.
-	_result.offset_top = 104.0
-	_result.offset_bottom = 104.0
+	_result.offset_top = 112.0 # Under the bar that says whose turn it is.
+	_result.offset_bottom = 112.0
 	var dark := StyleBoxFlat.new()
 	_look = dark
 	dark.bg_color = Color(0.05, 0.04, 0.07, 0.86)
@@ -132,7 +134,50 @@ func _build_result() -> void:
 	row.add_child(_shown)
 	_sum = _new_label(row, 30, Color(1.0, 1.0, 1.0, 0.85))
 	_total = _new_label(row, 64, GOLD)
+	_outcome = VBoxContainer.new()
+	_outcome.add_theme_constant_override("separation", 1)
+	_outcome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.add_child(_outcome)
 	_result.hide()
+
+
+## While the dice of a check roll.
+func show_check(title: String, secret: bool) -> void:
+	_is_secret = secret
+	_open()
+	_what.text = title
+	_sum.hide()
+	_total.hide()
+
+
+## What came of something. Each line is {text, color, dm}, and those with `dm` are only for the DM. Without dice it is just told.
+func show_outcome(title: String, rolls: Array[Vector2i], bonus: int, lines: Array[Dictionary], secret: bool) -> void:
+	_is_secret = secret
+	_open()
+	_what.text = title
+	var sum := bonus
+	for roll in rolls:
+		sum += roll.y
+		_shown.add_child(DieIcon.of(roll.x, str(roll.y), 58.0, 25))
+	_shown.custom_minimum_size.x = rolls.size() * 62.0
+	_sum.text = _bonus_words(bonus)
+	_sum.visible = bonus != 0 and not rolls.is_empty()
+	_total.text = "= %d" % sum
+	_total.visible = not rolls.is_empty()
+	for line in lines:
+		var label := _new_label(_outcome, 17, line["color"])
+		label.text = line["text"]
+		label.set_meta(&"dm", line["dm"])
+		label.visible = _secret.visible or not line["dm"]
+		if get_theme_default_font().get_string_size(line["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x > WIDEST_LINE:
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			label.custom_minimum_size.x = WIDEST_LINE
+	_result.reset_size.call_deferred()
+	_fade_after(STAY + lines.size())
+
+
+func has_result() -> bool:
+	return is_visible_in_tree() and _result.visible
 
 
 ## While they roll, everybody sees what is being rolled.
@@ -170,6 +215,9 @@ func set_secret(on: bool) -> void:
 func show_for(is_dm: bool) -> void:
 	_secret.visible = is_dm
 	_result.visible = _has_result and (is_dm or not _is_secret)
+	for label: Label in _outcome.get_children():
+		label.visible = is_dm or not label.get_meta(&"dm")
+	_result.reset_size.call_deferred()
 
 
 func show_result(rolls: Array[Vector2i]) -> void:
@@ -193,8 +241,12 @@ func show_result(rolls: Array[Vector2i]) -> void:
 	_total.text = "= %d" % (floori(sum * _rolled_times) + _rolled_bonus)
 	_total.show()
 	_result.reset_size.call_deferred()
+	_fade_after(STAY)
+
+
+func _fade_after(time: float) -> void:
 	_fade = create_tween()
-	_fade.tween_interval(STAY)
+	_fade.tween_interval(time)
 	_fade.tween_property(_result, "modulate:a", 0.0, 0.8)
 	_fade.tween_callback(_put_away)
 
@@ -216,6 +268,9 @@ func _open() -> void:
 		_fade.kill()
 	for old in _shown.get_children():
 		_shown.remove_child(old)
+		old.queue_free()
+	for old in _outcome.get_children():
+		_outcome.remove_child(old)
 		old.queue_free()
 	_shown.custom_minimum_size.x = 0.0
 	_result.modulate.a = 1.0

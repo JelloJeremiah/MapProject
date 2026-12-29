@@ -160,7 +160,29 @@
   {
    "name": "Cookie",
    "cost": 3,
-   "text": "One creature recovers 50 HP."
+   "text": "One creature recovers 50 HP.",
+   "reach": "near",
+   "types": [],
+   "hp": 50
+  },
+  {
+   "name": "Pepper",
+   "cost": 2,
+   "text": "Hot or cold.",
+   "reach": "far",
+   "types": [
+    "hot",
+    "cold"
+   ],
+   "damage": 10
+  },
+  {
+   "name": "Napkin",
+   "cost": 1,
+   "text": "One creature recovers from one status effect.",
+   "reach": "near",
+   "types": [],
+   "cure": 1
   }
  ],
  "kinds": {
@@ -195,6 +217,18 @@
    "sticky",
    "burnt"
   ],
+  "status_dice": {
+   "sleepy": [
+    "insight"
+   ],
+   "sticky": [
+    "dexterity"
+   ],
+   "burnt": [
+    "might",
+    "willpower"
+   ]
+  },
   "spells_from": [
    "Loaves"
   ],
