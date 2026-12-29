@@ -3,6 +3,7 @@ writes the finished one to characters/beatrice, with separate clothes (clothes.p
 and gear.py: blender -b --factory-startup --python-exit-code 1 -P solid_hair.py -- <game folder>
 Positions are read off the drawing's own views, 760 dots to a view: see at_() below. Figure space: x her left, y backward, z up."""
 import sys, os, math, shutil
+if 'yes-the-old-one' not in sys.argv: raise SystemExit('This made Beatrice\'s former outfit and would bring it back. Her clothes now come from build/: python tools/character_kit/make.py outfit beatrice')
 GAME = sys.argv[sys.argv.index('--') + 1].replace('\\', '/'); HERE_ = GAME + '/art/characters/beatrice'; sys.argv = ['x', '--', HERE_]; sys.path.append(GAME + '/tools/character_kit/blender')
 from common import *
 from mathutils.kdtree import KDTree

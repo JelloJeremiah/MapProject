@@ -18,7 +18,7 @@ The owner wants work that serves every map, not only the valley, in the order gi
 Use the `new-map` skill (`.claude/skills/new-map/SKILL.md`). It covers the whole job and touches only `maps/<name>/`. Other people use this project with their own Claude Code to make maps, so keep that guide, `README.md`, `tools/new_map.gd` and `tests/map_check.gd` correct whenever the kit changes. The notes about "the owner" below describe the project's owner, who may not be the person asking.
 
 ## Making a character
-Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any character art. `tools/character_kit/make.py` does the work, and `scripts/ink_character.gd` runs the result in the game. Others use it too, so keep the skill, `SETUP.md` and `README.md` correct when the kit changes. Keep names of private characters out of all of them.
+Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any character art. `tools/character_kit/make.py` does the work, and `scripts/ink_character.gd` runs the result in the game. Others use it too, so keep the skill, `SETUP.md` and `README.md` correct when the kit changes. The skill holds the one route that worked, and `DEAD_ENDS.md` beside it what was tried and dropped: do not go back to those, and add a line there whenever something is thrown away. Keep names of private characters out of all of them.
 
 ## The map kit
 - `scripts/map_kit/` builds any map. A map is a folder with a `GameMap` (settings, landmarks) and a `MapLand` (the shape of the land). `maps/moor` (open sky), `sunken_grove` (sheltered) and `cave` (underground) are small examples to copy.

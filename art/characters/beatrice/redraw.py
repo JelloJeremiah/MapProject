@@ -3,6 +3,7 @@ her clothes from. A plain enlargement is a blur: this lets lines pull themselves
 (a coherence-enhancing shock filter), then adds the fine grain of pigment on paper.
 Run: python redraw.py <folder of OpenCV> - it writes work/big_<view>.png, and work/big_paint.png for the parts that stay from the sculpt"""
 import sys, os
+if 'yes-the-old-one' not in sys.argv: raise SystemExit('This made Beatrice\'s former outfit and would bring it back. Her clothes now come from build/: python tools/character_kit/make.py outfit beatrice')
 sys.path.append(sys.argv[1])
 import cv2, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)).replace('\\', '/') + '/work/'; N = 4

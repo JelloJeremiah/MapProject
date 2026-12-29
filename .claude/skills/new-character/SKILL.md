@@ -11,14 +11,17 @@ From one posed picture to someone walking around in the game. The person does on
 
 ## The short version
 
-1. The person brings a four-sided drawing (step 1). Ask only what the picture cannot show: name, age, and whether they may be shared.
-2. `<kit> start`, `sculpt`, `measure`, then correct `character.json` against the rulers (steps 2 and 3).
-3. For a grown man write `"planes": {"like": "man"}` in `character.json`. Leave `planes` out for a woman or anyone young.
-4. `<kit> build <name>` does everything else but the clothes: face, paint, skeleton, skull, clean light, face shadows, Godot's settings.
-5. `<kit> clothes <name>` turns the sculpt's smudges into flat cloth with crisp seams. A number after it is how many colors to try (36 unless given): fewer for blotches, more when a small color goes missing. Belts and boots that come out brown, or sleeves that come out black, are named in `clothes.json` (see the top of `clean_clothes.py`). `undo` brings the old picture back. Building again starts from the sculpt's picture, so run it again afterwards.
-   Hair sculpted as one smooth lump: write `hair.json` beside `planes.json` with `crown` and `tips` (places in metres on the finished body, one for each spike) and run `<kit> face <name>` again, then `clothes`. It adds detail and never moves a spike. Taste settings are at the top of `hair_detail.py`. Few, long, layered locks look like hair; many thin or wavy lines look like cracks in wood.
-6. `<kit> heads <name> <reference pictures>`, then compare the plain head with the references. Show the person this sheet **before** polishing clothes or moves.
-7. The character sheet and the `characters` test (step 4), then hand over (step 5).
+This is the one route that ended in finished characters. Every step here is in the final Beatrice. `DEAD_ENDS.md` beside this file lists what was tried and dropped: read it before trying anything that is not on this list.
+
+1. **Drawing.** The person brings a four-sided drawing (step 1). Ask only what it cannot show: name, age, and whether they may be shared.
+2. **Skeleton and measuring guide.** `<kit> start`, `sculpt`, `measure`, then correct `character.json` (steps 2 and 3). The sculpt is a ruler, not the finished clothes: only its proportions, joints and face position matter. Do not spend time on its colors, smudges, or small flaws.
+3. **Face.** For a grown man write `"planes": {"like": "man"}`; leave `planes` out for a woman or anyone young. `<kit> head` until the face sits right, then `<kit> build` once. Then `<kit> heads <name> <reference pictures>`, and judge the bare head from the front, side and far away. Settle the head before the clothes.
+4. **Hair.** Few, broad, solid locks matching the drawing's outline from the front, side and back. `art/characters/yuna/build/hair.py` is the example to follow. If the sculpt's hair is already good, keep it and add lines with `hair.json` (`crown` and `tips`, places in metres on the finished body) and `<kit> face <name>`. The hair must be in `body_unfinished.glb` before the clothes begin, because they keep it from there.
+5. **Body and clothes.** `<kit> dress <name>`, then "Rebuilding a body and clothes" below: shape and poses in Blender, paint, and one trip into the game with `<kit> outfit <name>`.
+6. **Things carried** (`gear.glb`) and **moves**: recordings of real people for standing and running, then small habits (step 5).
+7. One character sheet, one `characters` test, commit, hand over (step 5).
+
+A background figure may stop after step 3 with the sculpt's own clothes. Only then use `<kit> clothes <name>`, which flattens the sculpt's smudges (`undo` brings the old picture back).
 
 ## What good looks like here
 
@@ -64,6 +67,8 @@ Leave out weapons, bags on long straps, wings and pets. They need modeling of th
 
 Read positions off the rulers and edit `art/characters/<name>/character.json`. The figure is about 1 tall: feet at -0.5, top of the head near 0.49. x is the character's own left, y points backward (the face is at negative y), z is up. In the back picture, x runs the other way.
 
+If clean garments will follow (the usual route), set only `height`, `joints`, `face`, `colours`, `neck_from`, `skirt` for a coat (it makes the bones the hem swings on) and `tails` for long hair. Leave out `recolour`, `swell`, `paint`, `skip_back`, `skip_front`, `leave` and `lining`: they only repair the sculpt's look. Use `cut` and `keep` only around the face.
+
 | Setting | How to set it |
 |---|---|
 | `height` | In metres, hair included. Adults 1.65 to 1.90 |
@@ -108,10 +113,10 @@ Read positions off the rulers and edit `art/characters/<name>/character.json`. T
 Two or three rounds are normal. The kit was first proven on two men, one with short hair, a long coat and a scarf, one in a hood, tunic and boots. It has also made a woman with a ponytail, goggles, a headset and an open jacket. Dresses and heavy armor should work but are untested: expect more rounds, and improve the kit rather than patching one character. Compare with the drawing each time, face first: that is what people look at.
 
 ## Rebuilding a body and clothes
-For a character whose face and hair are good but whose body or outfit is not. Beatrice is the example: `art/characters/beatrice/build/`. Her first rebuild took about 40 minutes, mostly from repeating the whole trip into the game for one collar. Follow this order instead:
+For every named character once face and hair are right, and for an older one whose body or outfit is not good enough. Beatrice is the example: `art/characters/beatrice/build/`. Her first rebuild took about 40 minutes, mostly from repeating the whole trip into the game for one collar. Follow this order instead:
 
 1. **List what is already approved** (figure, face, hair, moves, design) and keep it. Render the old shape and measure it before changing it. Read approved forms off the old model, as `CHEST` in `shape.py` does. Never replace them with a formula.
-2. **Copy the four files** of Beatrice's `build` folder and change the tables at the top of `shape.py`. Work in live Blender: `make.py live` opens a window of its own for the MCP add-on. Never touch a Blender the person has open.
+2. **`make.py dress <name>`** copies Beatrice's `build` folder. Change the tables at the top of `shape.py` to the new drawing, and replace the garments they do not share. For somebody new the approved shape is the drawing: measure it, and use the sculpt's body for the figure. The first pose sheet looks wrong, because the tables are still Beatrice's while arms and hands already follow the new skeleton. Fit them in this order: body tables (`TORSO`, `HIPS`, `LEG`) to the new joints, then garments from the inside out, then collars, straps and pockets last. Work in live Blender: `make.py live` opens a window of its own for the MCP add-on. Never touch a Blender the person has open.
 3. **Shape, all of it, in Blender only.** After each round run `make.py poses <name>` (8 seconds) and look at `work/check_poses.png` once: standing, hand on hip, arms forward, running. Fix everything you see in one edit, then look again. Do not go on while cloth pokes through.
 4. **Paint once the shape is settled.** Skin gets warm shade, flush and light, never one flat color. Round forms are shaded by their own direction, never by outlines around them.
 5. **Into the game once:** `make.py outfit <name>` (1 minute).
@@ -124,6 +129,7 @@ Two trips into the game is normal. At a third, stop and find the cause in Blende
 **Mistakes already paid for:**
 - Work out what follows which bone before removing hidden leather, or a collar copies the wrong spots.
 - Layers that lie on each other share one set of weights (`w_drape`).
+- `build` and `clothes` refuse to run for a character with a `build` folder, because they would bring the sculpt back.
 - A garment made for the old body does not fit the new one. Build it new instead of bending it.
 - A high collar, a boxy jacket and a flat chest make a grown woman look like a child, even with the same face. Keep the neck in sight.
 

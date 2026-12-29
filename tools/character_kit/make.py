@@ -11,6 +11,7 @@
   python make.py clothes <name> [colors]     flat, clean cloth instead of the sculpt's smudges (15 seconds). `clothes <name> undo` brings the old picture back
   python make.py heads <name> [pictures]     the plain head from four sides, beside pictures to compare with (10 seconds)
   python make.py live                        a Blender window of its own for Claude to model in, through the MCP add-on
+  python make.py dress <name>                a build folder for clean garments, copied from Beatrice's, to change into this character's
   python make.py poses <name>                a rebuilt outfit (art/characters/<name>/build/) in four hard poses, before anything is baked
   python make.py outfit <name>               the rebuilt outfit all the way into the game. Only once shape and poses are right
 
@@ -63,7 +64,7 @@ def heads(name, out, pictures):
 def outfit(name, here, out, only_poses):
     """A body and clothes rebuilt from shape.py, bake.py, paint.py and rig.py in the character's own build folder."""
     b, w = here + '/build', here + '/work'; t0 = [time.time()]
-    if not os.path.exists(b + '/shape.py'): stop(f'there is no {b}/shape.py. Copy the four files of art/characters/beatrice/build and change them')
+    if not os.path.exists(b + '/shape.py'): stop(f'there is no {b}/shape.py yet. Run: make.py dress {name}')
     os.makedirs(w, exist_ok=True); open(w + '/.gitignore', 'w').write('*\n')
     def say(what): print(f'  {time.time() - t0[0]:5.1f} s  {what}', flush=True); t0[0] = time.time()
     def together(*jobs):      # jobs that do not need each other, side by side
@@ -94,6 +95,7 @@ def main():
     if step == 'start':
         if os.path.exists(HERE + '/character.json'): stop(f'{name} already exists')
         os.makedirs(W, exist_ok=True); open(W + '/.gitignore', 'w').write('*\n'); shutil.copy(a[2], HERE + '/drawing' + os.path.splitext(a[2])[1]); python('1_cut_sheet.py', a[2], W, *a[3:4]); print('Look at', W + '/check_cut.jpg'); return
+    if step in ('build', 'clothes') and os.path.exists(HERE + '/build'): stop(f'{name} has clean garments, and this would put the old sculpt back. Use: make.py outfit {name}')
     if step == 'clothes':
         now, first = OUT + '/paint.png', HERE + '/paint_unfinished.png'
         if not os.path.exists(now): stop(f'{name} has no paint.png')
@@ -104,6 +106,10 @@ def main():
             if not os.path.exists(first): shutil.copy(now, first)
             python('clean_clothes.py', first, now, *a[2:3], *([HERE + '/clothes.json', OUT + '/body.glb'] if os.path.exists(HERE + '/clothes.json') else []))
         settle(OUT); return
+    if step == 'dress':
+        if os.path.exists(HERE + '/build'): stop(f'{name} already has a build folder')
+        if not os.path.exists(HERE + '/body_unfinished.glb'): stop(f'run "make.py build {name}" first: the garments go on its skeleton')
+        shutil.copytree(GAME + '/art/characters/beatrice/build', HERE + '/build', ignore=shutil.ignore_patterns('__pycache__')); print(f'Now change the tables in {HERE}/build/shape.py, then: make.py poses {name}'); return
     if step in ('outfit', 'poses'): outfit(name, HERE, OUT, step == 'poses'); return
     if step in ('face', 'heads'):
         if not os.path.exists(OUT + '/body.glb'): stop(f'{name} is not in the game yet')

@@ -109,12 +109,19 @@ for o in list(bpy.data.objects):
     if o.type == 'MESH' and o.name not in OLD: bpy.data.objects.remove(o)
 for o in OLD.values():
     for m in o.modifiers: m.show_viewport = m.show_render = False
-at = {b.name: np.array(b.head_local) for b in arm.data.bones}; w_jacket = copied(OLD['Jacket']); w_sleeve = copied(OLD['SleeveL']); w_fleece = copied(OLD['Collar'])
+at = {b.name: np.array(b.head_local) for b in arm.data.bones}; was = lambda name: OLD.get(name) or OLD['Body']      # somebody new has only the sculpt's body to learn from
+def off_legs(w):      # a jacket hangs from the back: whatever would follow a leg follows the lowest bone of the spine
+    def of(p):
+        out = {}
+        for k, v in w(p).items(): k = 'spine_01' if k.startswith(('thigh', 'calf', 'foot', 'ball')) else k; out[k] = out.get(k, 0) + v
+        return out
+    return of
+w_jacket = copied(OLD['Jacket']) if 'Jacket' in OLD else off_legs(copied(OLD['Body'])); w_sleeve = copied(was('SleeveL')); w_fleece = copied(was('Collar'))
 scene = bpy.context.scene; made_before = set(bpy.data.objects)
 
 # ---- body: chest, waist and belly
 # Her chest is the one the owner approved, read off her former top. Never flatten it into a shelf
-f_v = points(OLD['Front']); f_t = BVHTree.FromPolygons([tuple(q) for q in f_v], [tuple(q.vertices) for q in OLD['Front'].data.polygons]); CX, CZ = np.linspace(0, .144, 49), np.linspace(1.03, 1.29, 88); CHEST = np.zeros((len(CZ), len(CX)))
+f_v = points(was('Front')); f_t = BVHTree.FromPolygons([tuple(q) for q in f_v], [tuple(q.vertices) for q in was('Front').data.polygons]); CX, CZ = np.linspace(0, .144, 49), np.linspace(1.03, 1.29, 88); CHEST = np.zeros((len(CZ), len(CX)))
 for i_, z_ in enumerate(CZ):
     for k_, x_ in enumerate(CX): got_ = [h[0].y for h in (f_t.ray_cast(V((sg * x_, -.6, z_)), V((0, 1, 0)), .7) for sg in (1, -1)) if h[0]]; CHEST[i_, k_] = np.mean(got_) if got_ else 0
 for _ in range(3): e = np.pad(CHEST, 1, 'edge'); CHEST = CHEST * .4 + (e[:-2, 1:-1] + e[2:, 1:-1] + e[1:-1, :-2] + e[1:-1, 2:]) * .15
