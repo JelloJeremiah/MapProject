@@ -23,3 +23,4 @@ Each of these was built, looked at and thrown away or replaced. If one seems lik
 | Rebuilding a whole approved character at once | Lost what was liked (second Jericho) | List what is approved, keep it, compare old and new |
 | Bending an old garment onto a new body | The collar sank into the shoulders | Build that garment new |
 | Checking poses only in the game | About ten trips for one collar | `make.py poses`, 8 seconds |
+| Squeezing an approved chest shorter, because its cleavage line looked too tall | Flat disks that defy gravity, twice | Leave the shape alone. Lower only the painted line in `paint.py` |
