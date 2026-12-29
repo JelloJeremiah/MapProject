@@ -11,3 +11,5 @@ try:
     dress.picture(S + 'p1.png', (1.0, -1.9, 1.5), (.0, -.06, 1.36), 84, (1000, 1000), 32); dress.lunge(); dress.picture(S + 'p2.png', (2.6, -3.6, .80), (-.10, .02, .66), 70, (1400, 1100), 32)
 except Exception: e = traceback.format_exc()[-1500:]
 result = dict(err=e, t=time.time() - t)
+if not e:
+    dress.ready(); dress.turn(-52); dress.picture(S + 'h1.png', (0, -1.6, 1.50), (0, -.05, 1.46), 120, (1000, 1000), 32); dress.turn(-90); dress.picture(S + 'h2.png', (0, -1.6, 1.46), (0, -.05, 1.46), 120, (1000, 1000), 32); dress.turn(0)
