@@ -11,8 +11,8 @@ Everything since Jericho's first model.
 - **Character kit:** give Claude Code a full-body picture and it can sculpt, paint and rig a playable character. See `README.md`.
 
 ### New maps
-- **The Waking**, by Riley: a black island in a black sea, where the land looks back.
-- **Undercity**, by Riley: slums under a giant steel plate, with a garage, a workshop and an inn you can walk into.
+- **The Waking**, by Cinnjamin: a black island in a black sea, where the land looks back.
+- **Undercity**, by Cinnjamin: slums under a giant steel plate, with a garage, a workshop and an inn you can walk into.
 - **The Moor** has a traveler's camp beside its fire.
 
 ### World and looks
@@ -25,7 +25,7 @@ Everything since Jericho's first model.
 - **Fine, granular soil** on banks and bare ground.
 
 ### Speed
-- Faster on every quality level, thanks to Riley's work on shadows, distant grass and the far forest. On an RTX 5060 laptop at 2560x1600, the valley went from 224 to 253 frames per second on Low, 93 to 111 on Medium and 61 to 77 on High, even with everything added above.
+- Faster on every quality level, thanks to Cinnjamin's work on shadows, distant grass and the far forest. On an RTX 5060 laptop at 2560x1600, the valley went from 224 to 253 frames per second on Low, 93 to 111 on Medium and 61 to 77 on High, even with everything added above.
 
 ### Fixes
 - `Play safely.bat` also finds Godot in the main project folder.

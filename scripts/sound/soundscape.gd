@@ -43,6 +43,8 @@ class Lent:
 
 var _atmosphere: Atmosphere
 var _listener: Player
+## Where to listen instead of at the player, such as the DM's camera. Null listens at the player.
+var away: Node3D
 var _beds: Dictionary[String, Bed] = {}
 var _details: Array[Detail] = []
 var _lent: Array[Lent] = []
@@ -134,7 +136,7 @@ func _process(delta: float) -> void:
 	_until_look -= delta
 	if _until_look <= 0.0:
 		_until_look = 0.3
-		_roofed = _roof_over(_listener.global_position)
+		_roofed = _roof_over(_ears())
 		_lend()
 	indoors = lerpf(indoors, _roofed, 1.0 - exp(-3.0 * delta))
 	_duck = move_toward(_duck, 0.0, delta / 4.0)
@@ -161,6 +163,10 @@ func _mix() -> void:
 	var shut := smoothstep(0.35, 0.95, indoors)
 	SoundKit.muffle.cutoff_hz = 20000.0 * pow(1100.0 / 20000.0, shut)
 	SoundKit.echo.wet = maxf(_surroundings().echo * 0.4, shut * 0.07)
+
+
+func _ears() -> Vector3:
+	return away.global_position if away != null else _listener.global_position
 
 
 ## How much of the sky over somebody is covered, from 0 to 1. It works for any building, whoever made it.
@@ -311,7 +317,7 @@ func _play_details(delta: float) -> void:
 		_until_far = randf_range(14.0, 45.0)
 		var far := _surroundings().far_sounds
 		if not far.is_empty():
-			var spot := _listener.global_position + _somewhere() * randf_range(35.0, 60.0) + Vector3.UP * randf_range(0.0, 12.0)
+			var spot := _ears() + _somewhere() * randf_range(35.0, 60.0) + Vector3.UP * randf_range(0.0, 12.0)
 			SoundKit.play(far.pick_random(), spot, -5.0, randf_range(0.42, 0.75), 1.0, 14.0)
 
 
@@ -338,7 +344,7 @@ func _start_detail() -> void:
 	free.left = randf_range(1.6, 5.5)
 	free.level = [0.7, 0.6, 0.55, 0.8][pick] * randf_range(0.5, 1.0) * (1.0 - 0.6 * indoors)
 	free.player.pitch_scale = randf_range(0.9, 1.12)
-	free.player.global_position = _listener.global_position + _somewhere() * randf_range(8.0, 28.0) + Vector3.UP * randf_range(3.0, 9.0)
+	free.player.global_position = _ears() + _somewhere() * randf_range(8.0, 28.0) + Vector3.UP * randf_range(3.0, 9.0)
 
 
 ## Any direction, except close to the last one.
@@ -370,7 +376,7 @@ func _play_water(delta: float) -> void:
 	for index in _falls.size():
 		SoundKit.ease_to(_falls[index], 0.9 + 0.1 * _drift.get_noise_2d(_clock * 0.2, 90.0 + index), delta, 2.0)
 	var river := map.terrain.river
-	var here := _listener.global_position
+	var here := _ears()
 	var middle := 0.0
 	var nearest := INF
 	if river != null:
@@ -398,7 +404,7 @@ func _play_water(delta: float) -> void:
 
 ## Gives the few nearest spots a voice, so a map may hold as many as it likes.
 func _lend() -> void:
-	var here := _listener.global_position
+	var here := _ears()
 	var near: Array[Node3D] = []
 	for spot: Node3D in get_tree().get_nodes_in_group(&"sound_spots"):
 		if map.is_ancestor_of(spot) and spot.is_visible_in_tree() and spot.global_position.distance_to(here) < float(spot.get_meta(&"reach")) * 1.15:

@@ -4,6 +4,9 @@ shader_type spatial;
 // From FAR_FROM metres on it is only a glow. ROUGHNESS stays low so the outline pass leaves it alone.
 
 #include "res://shaders/window.gdshaderinc"
+#ifdef CUTAWAY
+#include "res://shaders/cutaway.gdshaderinc"
+#endif
 
 const float FAR_FROM = 20.0;
 const float FAR_TO = 32.0;
@@ -140,6 +143,11 @@ vec3 room_at(vec2 at, vec3 ray, float lit, float pixel) {
 }
 
 void fragment() {
+#ifdef CUTAWAY
+	if (!IN_SHADOW_PASS && is_cut_away(world_position, CAMERA_POSITION_WORLD, FRAGCOORD.xy, false)) {
+		discard;
+	}
+#endif
 	float pixel = max(length(fwidth(spot)) * 0.6, 0.0002);
 	float away = length(eye);
 	Glass glass = glass_at(pixel);

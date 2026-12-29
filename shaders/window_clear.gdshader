@@ -4,8 +4,16 @@ render_mode cull_disabled, depth_draw_never;
 // Drawn after the paint pass, like the river.
 
 #include "res://shaders/window.gdshaderinc"
+#ifdef CUTAWAY
+#include "res://shaders/cutaway.gdshaderinc"
+#endif
 
 void fragment() {
+#ifdef CUTAWAY
+	if (!IN_SHADOW_PASS && is_cut_away(world_position, CAMERA_POSITION_WORLD, FRAGCOORD.xy, false)) {
+		discard;
+	}
+#endif
 	float pixel = max(length(fwidth(spot)) * 0.6, 0.0002);
 	Glass glass = glass_at(pixel);
 	float slant = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 4.0);

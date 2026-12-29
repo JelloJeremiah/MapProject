@@ -2,9 +2,9 @@
 Run through build.py."""
 from rooms import *
 ONLY = globals().get("ONLY", ()); SAVE = globals().get("SAVE", True); FLOOR = 2.9
-BRICK, PLASTER, STONE, BOARDS, TIN, PLATE, BLOCK = ("brick", "c0b4a8"), ("plaster", "b8a488"), ("stone", "a89c8c"), ("planks", "86705a"), ("corrugated", "8a7c6c"), ("plate", "7a8278"), ("concrete", "a09688")
+BRICK, PLASTER, STONE, BOARDS, TIN, PLATE, BLOCK = ("brick", "c0b4a8"), ("old_plaster", "b8a488"), ("blocks", "a89c8c"), ("planks", "86705a"), ("corrugated", "8a7c6c"), ("plate", "7a8278"), ("concrete", "a09688")
 def dress(m, s, side, shape, door=None, busy=False):
-    """One storey of one wall: evenly spaced places, each with a window, boards, a sheet of tin, dials or bare brick."""
+    """One storey of one wall: evenly spaced places, each with a window, boards, a sheet of tin, dials or nothing."""
     long = s.long[s.edges[side]]; n = int((long - .2) / 1.8); holes, later = [], []
     for i in range(n):
         at = (i - (n - 1) / 2) * min(2.5, long / n); q = m.rnd.random()
@@ -16,7 +16,7 @@ def dress(m, s, side, shape, door=None, busy=False):
             elif q < .3: later.append((shade, (side, at)))
         elif q < .8: later.append((lambda m, s, *a: scrap(m, s, a[0], [a[1:]]), (side, at, .7, 1.35, 1.5)))
         elif q < .9: later.append((gauges, (side, at, .8)))
-        elif s.look == "plaster": later.append((lambda m, s, *a: bare(m, s, a[0], [a[1:]]), (side, at, .8, 5, 6)))
+        elif s.look == "old_plaster": later.append((lambda m, s: keep_dice(m), ()))
     return holes, later
 def shade(m, s, side, at): # A bit of tin over a window.
     with m.at(s.frame(side, at, 2.42)): m.box((0, 0, .3), (1.35, .035, .72), "corrugated", m.rnd.choice(SHEETS), turn(x=22)); [m.beam((e * .5, -.35, -.02), (e * .5, -.08, .45), .045) for e in (-1, 1)]

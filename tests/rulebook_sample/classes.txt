@@ -1,0 +1,10 @@
+Baker | hp 5; martial melee | Loaves reach 3 squares.
+- Crusty | 5 | {3} more maximum HP.
++ hp=3
+- Bread Magic | 10 | Learn one loaf each time.
++ learns=Loaves 1 1
+- Kneading | 4 | +{1} to hit in melee.
++ melee=1
+Tailor | choose 5 |
+- Light Feet | 3 | +{1} Defense in light clothes.
++ dodge=1

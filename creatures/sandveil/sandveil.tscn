@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/dm/ink_creature.gd" id="1"]
+[ext_resource type="PackedScene" path="res://creatures/sandveil/person.tscn" id="2"]
+[ext_resource type="Resource" path="res://creatures/sandveil/sheet.tres" id="sheet"]
+
+[node name="Model" type="Node3D"]
+script = ExtResource("1")
+person = ExtResource("2")
+sheet = ExtResource("sheet")
+squares = 1
+tall = 1.95
+walking_speed = 1.05
+running_speed = 3.9
+entrance = &"Flourish"
+attack = &"Kick"

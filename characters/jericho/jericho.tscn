@@ -12,9 +12,11 @@
 [ext_resource type="PackedScene" path="res://characters/jericho/guns/rust.tscn" id="7"]
 
 [ext_resource type="AnimationLibrary" path="res://characters/jericho/jumps.tres" id="10"]
+[ext_resource type="Resource" path="res://characters/jericho/sheet.tres" id="sheet"]
 
 [node name="Model" type="Node3D"]
 script = ExtResource("1")
+sheet = ExtResource("sheet")
 voice = 3
 step_pitch = 0.95
 coat_pace = 1.1
