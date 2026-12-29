@@ -48,6 +48,7 @@ uniform int bank_kind = 2; // What river banks and beds are made of.
 uniform int fabric_kind = 0; // The weave: PaintKit.Fabric.
 uniform float weave_scale = 2.0; // Above 1 makes threads thicker. Maps are seen from farther away than people.
 #endif
+uniform bool opens = true; // Whether it may be cut away in the tactics view (see cutaway.gdshaderinc).
 uniform bool blends_ground = false; // Ground: UV.x is bare earth, UV.y river bank, UV2.x rock, over surface_kind.
 global uniform float wind_strength;
 uniform vec3 earth_color : source_color = vec3(0.4, 0.32, 0.25);
@@ -141,6 +142,9 @@ vec2 seen_from(int side, vec3 at) {
 }
 
 #include "res://shaders/plaster.gdshaderinc"
+#ifdef CUTAWAY
+#include "res://shaders/cutaway.gdshaderinc"
+#endif
 const float FIT_NEAR = 0.5; // The same as in wall_fit.gd.
 const float FIT_HIGH = 2.5;
 
@@ -162,6 +166,12 @@ vec3 deeper_place(int kind, float relief, vec3 eye, vec3 toward_sun, vec3 place,
 }
 
 void fragment() {
+#ifdef CUTAWAY
+	if (opens && !IN_SHADOW_PASS && is_cut_away(world_position, CAMERA_POSITION_WORLD, FRAGCOORD.xy, blends_ground)) {
+		discard;
+	}
+#endif
+
 	float wet_here = wetness * (1.0 - min(sheltered, 1.0));
 	float snow_here = snow_cover * (1.0 - min(sheltered, 1.0));
 #ifdef CUT_BELOW_WATER

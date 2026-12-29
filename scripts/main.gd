@@ -128,7 +128,7 @@ func _show_view() -> void:
 	else:
 		($FollowCamera/Camera as Camera3D).make_current()
 	_sound.away = _dm.camera if _dm.watching else null
-	_show_controls(DmScreen.HINT if _dm.open else (DmScreen.COMBAT_HINT if _dm.watching else _own_controls))
+	_show_controls((DmScreen.FIGHT_HINT if _dm.combat.active else DmScreen.HINT) if _dm.open else (DmScreen.COMBAT_HINT if _dm.watching else _own_controls))
 	_camera.set_process_unhandled_input(not _dm.watching) # The mouse and wheel belong to the view from above meanwhile.
 	_show_panel(false)
 

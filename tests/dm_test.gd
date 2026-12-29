@@ -209,12 +209,26 @@ func _test_combat() -> void:
 	var old_player := player.global_position
 	_check("combat starts", _dm.begin_combat("Ambush"))
 	await _frames(240)
-	_check("the view looks straight down", _dm.camera.global_basis.z.y > 0.999 and root.get_camera_3d() == _dm.camera)
+	_check("the view looks down at an angle, from a corner", _dm.camera.tactical and absf(_dm.camera.rotation_degrees.x + 36.0) < 1.0 and absf(wrapf(_dm.camera.rotation_degrees.y, 0.0, 90.0) - 45.0) < 1.0 and root.get_camera_3d() == _dm.camera)
 	_check("the grid has squares (%d)" % _dm.combat.grid.cells.size(), _dm.combat.grid.cells.size() > 150 and _dm.combat.grid.visible)
 	for one: Node3D in [monster, small, ambusher, friend, player]:
 		_check("%s stands on a square" % (one.title if one is Creature else "the player"), _is_snapped(one))
+	_check("walls can open up", (load(CutAway.SHADERS[0]) as Shader).code.contains(CutAway.SWITCH))
 	_check("nobody shares a square", _has_own_squares())
 	_check("other encounters go on waiting", later.waiting and not monster.waiting)
+
+	var heading := _dm.camera.rotation_degrees.y
+	await _key(KEY_E)
+	await _frames(120)
+	_check("E turns the view by a quarter", absf(absf(wrapf(_dm.camera.rotation_degrees.y - heading, -180.0, 180.0)) - 90.0) < 1.0)
+	await _key(KEY_Q)
+	await _frames(120)
+	_check("Q turns it back", absf(wrapf(_dm.camera.rotation_degrees.y - heading, -180.0, 180.0)) < 1.0)
+	await _key(KEY_T)
+	await _frames(60)
+	_check("T flies freely during a fight", not _dm.camera.tactical and _dm.combat.active)
+	await _key(KEY_T)
+	await _frames(150)
 
 	# The DM's hand snaps too.
 	await _click(_seen(small))
@@ -234,7 +248,7 @@ func _test_combat() -> void:
 	# The players' view of the same fight.
 	await _key(KEY_G)
 	await _frames(20)
-	_check("the players see it from above as well", not _dm.open and root.get_camera_3d() == _dm.camera and monster.visible)
+	_check("the players see it from the same angle", not _dm.open and root.get_camera_3d() == _dm.camera and monster.visible)
 	_check("an ambusher stays hidden", not ambusher.visible)
 	goal = _dm.combat.place_near(player.global_position + Vector3(4.5, 0.0, 3.0), player)
 	await _click(_dm.camera.unproject_position(goal))
@@ -250,6 +264,7 @@ func _test_combat() -> void:
 	await _frames(30)
 	_dm.end_combat()
 	await _frames(90)
+	_check("walls are fast again after the fight", not (load(CutAway.SHADERS[0]) as Shader).code.contains(CutAway.SWITCH))
 	_check("ending it leaves everybody in sight", _dm.encounters == ["Later"] and not monster.waiting and not _dm.combat.grid.visible)
 	await _key(KEY_G)
 	await _frames(5)
@@ -287,7 +302,7 @@ func _test_grids() -> void:
 			_dm.add("Medium", player.global_position + Vector3(2.0, 0.0, 0.0))
 			good = _dm.begin_combat(_dm.encounter)
 			await _frames(150)
-			_check("inside the inn: %d squares, and the roof is cut away %s" % [_dm.combat.grid.cells.size(), _dm.get("_note")], good and _dm.camera.near > 1.0 and absf(player.global_position.y - inn.y) < 0.6)
+			_check("inside the inn: %d squares, and the roof is cut away %s" % [_dm.combat.grid.cells.size(), _dm.get("_note")], good and _dm.combat.roof.z > 0.0 and absf(player.global_position.y - inn.y) < 0.6)
 			if good:
 				_dm.end_combat()
 
@@ -316,7 +331,7 @@ func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
-## Preparing, just begun, the players' view, and a fight inside the inn.
+## Preparing, just begun, the players' view, and fights inside the inn, in a cave and under trees.
 func _take_combat_pictures() -> void:
 	var atmosphere := _main.get_node("Atmosphere")
 	var player := _main.get_node("Player") as Player
@@ -336,7 +351,14 @@ func _take_combat_pictures() -> void:
 	var shots: Array[Image] = []
 	await _frames(150)
 	shots.append(root.get_texture().get_image())
+	var began := Time.get_ticks_msec()
 	_dm.begin_combat("Ambush in the yard")
+	var longest := 0
+	for frame in 40:
+		var last := Time.get_ticks_msec()
+		await process_frame
+		longest = maxi(longest, Time.get_ticks_msec() - last)
+	print("Starting took %d ms in all for 40 pictures, the longest %d ms" % [Time.get_ticks_msec() - began, longest])
 	await _frames(260)
 	shots.append(root.get_texture().get_image())
 	_main.call("show_dm_screen", false)
@@ -354,9 +376,18 @@ func _take_combat_pictures() -> void:
 	_dm.begin_combat(_dm.encounter)
 	await _frames(260)
 	shots.append(root.get_texture().get_image())
+	for title: String in ["Cave", "Sunken Grove"]:
+		await _main.call("change_map", title)
+		await _frames(30)
+		_dm.add_encounter()
+		_dm.add("Thornmaw", player.global_position + Vector3(1.0, 0.0, -6.0), PI)
+		_dm.add("Medium", player.global_position + Vector3(-3.5, 0.0, -4.0), PI)
+		_dm.begin_combat(_dm.encounter)
+		await _frames(260)
+		shots.append(root.get_texture().get_image())
 	var size := shots[0].get_size()
-	var sheet := Image.create_empty(size.x * 2, size.y * 2, false, shots[0].get_format())
-	for index in 4:
+	var sheet := Image.create_empty(size.x * 2, size.y * 3, false, shots[0].get_format())
+	for index in 6:
 		sheet.blit_rect(shots[index], Rect2i(Vector2i.ZERO, size), Vector2i(index % 2, index / 2) * size)
 	PictureSaver.save(sheet, "combat")
 

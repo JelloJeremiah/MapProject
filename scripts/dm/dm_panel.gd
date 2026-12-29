@@ -68,12 +68,13 @@ func build(kinds: Dictionary[String, int]) -> void:
 	rows.add_child(always)
 	_view = _add_button(always, "", func() -> void: asked.emit(&"view"))
 	_add_button(always, "Undo (Ctrl+Z)", func() -> void: asked.emit(&"undo"))
-	show_view(false)
+	show_view("Look down")
 	show_chosen(null)
 
 
-func show_view(top_down: bool) -> void:
-	_view.text = "Fly freely (T)" if top_down else "Look down (T)"
+## What T would change to.
+func show_view(words: String) -> void:
+	_view.text = words + " (T)"
 
 
 ## `encounter` is the one being prepared, if any.

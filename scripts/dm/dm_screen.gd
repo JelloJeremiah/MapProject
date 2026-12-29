@@ -8,7 +8,8 @@ extends Node3D
 signal combat_changed
 
 const HINT: String = "WASD fly   |   Q E down, up   |   Hold right mouse to look   |   Wheel nearer, farther   |   Shift faster   |   T look down   |   G leave the DM screen\nLeft click choose, drag to move   |   Right click send walking   |   R turn   |   H hide   |   Delete remove   |   Ctrl+Z undo"
-const COMBAT_HINT: String = "Click a square to walk there   |   WASD move the view   |   Wheel nearer, farther   |   Hold right mouse to turn   |   G DM screen"
+const FIGHT_HINT: String = "Q E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   T fly freely   |   G the players' view\nLeft click choose, drag to move   |   Right click send walking   |   R turn   |   H hide   |   Delete remove   |   Ctrl+Z undo"
+const COMBAT_HINT: String = "Click a square to walk there   |   Q E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   G DM screen"
 ## Mouse movement below this many pixels is still a click.
 const CLICK: float = 6.0
 const MOST_UNDO: int = 100
@@ -38,6 +39,7 @@ var _party: Array[Player] = []
 var _note: String = ""
 var _before: Dictionary = {} # How everything stood before combat.
 var _makes_room: bool = false
+var _cutaway := CutAway.new()
 var _tags := NameTags.new()
 var _people: Dictionary[String, String] = {}
 var _monsters: Dictionary[String, String] = {}
@@ -105,7 +107,9 @@ func leave() -> void:
 	_stop_looking()
 	_stop_typing()
 	choose(null)
-	camera.look_down(combat.active)
+	camera.look_down(false)
+	if combat.active:
+		camera.watch_fight()
 	open = false
 	_refresh()
 
@@ -127,7 +131,8 @@ func leave_map() -> void:
 	choose(null)
 	if combat.active:
 		combat.finish(true)
-		camera.cut = INF
+		camera.stop_watching()
+		_cutaway.prepare(false)
 		combat_changed.emit()
 	_clear()
 
@@ -317,11 +322,13 @@ func begin_combat(title: String) -> bool:
 	_before = {"table": before, "party": places}
 	_undo.clear() # Undo never reaches back past the start. "Put everything back" does.
 	choose(null)
-	camera.cut = combat.cut
 	var middle := combat.grid.middle
-	var ground := combat.grid.cells[combat.grid.nearest(Vector3(middle.x, creatures[0].place_now().y, middle.y), 1, {})]
-	camera.show_area(Vector3(middle.x, ground.y, middle.y), combat.grid.reach * 0.8, true)
+	var ground := combat.grid.cells[combat.grid.nearest(Vector3(middle.x, _party[0].global_position.y, middle.y), 1, {})]
 	_changed()
+	_cutaway.prepare(true)
+	camera.watch_fight(Vector3(middle.x, ground.y + 0.5, middle.y), clampf(combat.grid.reach * 0.55, 8.0, 18.0),
+			combat.best_heading(camera.tactics_tilt, camera.rotation_degrees.y))
+	_refresh()
 	for creature in creatures:
 		if creature.encounter == title and not creature.secret:
 			creature.enter()
@@ -334,7 +341,8 @@ func end_combat() -> void:
 	drop_held()
 	var title := combat.title
 	combat.finish()
-	camera.cut = INF
+	camera.stop_watching()
+	_cutaway.prepare(false)
 	for creature in creatures:
 		if creature.encounter == title:
 			creature.encounter = ""
@@ -349,7 +357,8 @@ func end_combat() -> void:
 func call_off_combat() -> void:
 	drop_held()
 	combat.finish()
-	camera.cut = INF
+	camera.stop_watching()
+	_cutaway.prepare(false)
 	_undo.clear()
 	_restore(_before["table"])
 	for index in _party.size():
@@ -402,6 +411,15 @@ func _process(delta: float) -> void:
 		var keys := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 		wish = Vector3(keys.x, Input.get_axis(&"dm_down", &"dm_up"), keys.y)
 	camera.fly(wish, Input.is_action_pressed(&"run"), delta)
+	if not camera.tactical:
+		_cutaway.close()
+		return
+	var fighters: Array[Node3D] = []
+	fighters.assign(_party)
+	for creature in creatures:
+		if creature.visible:
+			fighters.append(creature)
+	_cutaway.open_up(combat.roof, combat.area(), -camera.global_basis.z, camera.focus(), fighters)
 
 
 func _physics_process(_delta: float) -> void:
@@ -485,6 +503,9 @@ func _right_clicked() -> void:
 
 
 func _key_pressed(event: InputEventKey) -> bool:
+	if camera.tactical and (event.is_action(&"dm_down") or event.is_action(&"dm_up")):
+		camera.turn_quarter(-1 if event.is_action(&"dm_down") else 1)
+		return true
 	if not open:
 		return false
 	if event.is_command_or_control_pressed():
@@ -513,7 +534,13 @@ func _key_pressed(event: InputEventKey) -> bool:
 func _do(what: StringName) -> void:
 	match what:
 		&"view":
-			look_down(not camera.top_down)
+			if not combat.active:
+				look_down(not camera.top_down)
+			elif camera.tactical:
+				camera.stop_watching()
+			else:
+				camera.watch_fight()
+			_refresh()
 		&"undo":
 			undo()
 		&"turn", &"hide":
@@ -616,10 +643,17 @@ func _look(spot: Vector2, besides: Array[RID] = []) -> Dictionary:
 	for fence: CollisionObject3D in get_tree().get_nodes_in_group(&"unseen"):
 		unseen.append(fence.get_rid())
 	var roof := _map.get_node_or_null("Ceiling")
-	if camera.top_down and roof != null:
+	if (camera.top_down or camera.tactical) and roof != null:
 		for part: CollisionObject3D in roof.find_children("*", "CollisionObject3D", true, false):
 			unseen.append(part.get_rid())
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + camera.project_ray_normal(spot) * 600.0, 1, unseen))
+	var way := camera.project_ray_normal(spot)
+	var hit: Dictionary = {}
+	for index in 12: # Past whatever is cut away in the tactics view.
+		hit = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way * 600.0, 1, unseen))
+		if hit.is_empty() or hit["collider"] is Creature or not _cutaway.is_gone(hit["position"], camera.global_position):
+			break
+		from = hit["position"] + way * 0.05
+	return hit
 
 
 # --- Making and remembering ---
@@ -729,11 +763,11 @@ func _refresh() -> void:
 	_panel.visible = open
 	_tags.visible = open
 	_panel.show_chosen(chosen, "" if combat.active else encounter)
-	_panel.show_view(camera.top_down)
+	_panel.show_view(("Fly freely" if camera.tactical else "Tactics view") if combat.active else ("Fly freely" if camera.top_down else "Look down"))
 	if _map != null:
 		var roof := _map.get_node_or_null("Ceiling") as Node3D
 		if roof != null:
-			roof.visible = not (watching and camera.top_down)
+			roof.visible = not (watching and (camera.top_down or camera.tactical))
 
 
 func _file() -> String:

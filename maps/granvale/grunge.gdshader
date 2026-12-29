@@ -52,6 +52,9 @@ float height_in(float sheet, vec2 at, vec2 run, vec2 fall) {
 #include "res://shaders/depth.gdshaderinc"
 #include "res://shaders/timber.gdshaderinc"
 #include "res://shaders/plaster.gdshaderinc"
+#ifdef CUTAWAY
+#include "res://shaders/cutaway.gdshaderinc"
+#endif
 
 varying flat int layer;
 varying vec3 place;
@@ -68,6 +71,11 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef CUTAWAY
+	if (!IN_SHADOW_PASS && is_cut_away(place, CAMERA_POSITION_WORLD, FRAGCOORD.xy, false)) {
+		discard;
+	}
+#endif
 	float away = length(VERTEX);
 	int kind = layer;
 	vec3 tint = COLOR.rgb;

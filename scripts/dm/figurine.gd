@@ -35,7 +35,9 @@ func _make_body() -> Node3D:
 			for corner: int in [here, here + 1, here + SIDES + 1, here + 1, here + SIDES + 2, here + SIDES + 1]:
 				turned.add_index(corner)
 	turned.generate_normals()
-	PaintKit.add_mesh(body, turned.commit(), PaintKit.paint(STONE_COLOR, PaintKit.Surface.STONE, PaintKit.Grain.Y))
+	var stone := PaintKit.paint(STONE_COLOR, PaintKit.Surface.STONE, PaintKit.Grain.Y)
+	stone.set_shader_parameter(&"opens", false) # Pieces are never cut away, only walls.
+	PaintKit.add_mesh(body, turned.commit(), stone)
 	var foot := CylinderMesh.new()
 	foot.top_radius = squares * 0.5
 	foot.bottom_radius = squares * 0.53

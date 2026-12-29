@@ -15,8 +15,8 @@ var active: bool = false
 ## The encounter being fought.
 var title: String = ""
 var grid := CombatGrid.new()
-## Height above which the view from above leaves everything out, for fights under a roof. INF if there is none.
-var cut: float = INF
+## For fights under a roof: how high things are left standing in front and at the back, and how far around. Nothing (zero) under open sky.
+var roof := Vector3.ZERO
 
 var _creatures: Array[Creature] = []
 var _party: Array[Player] = []
@@ -85,7 +85,7 @@ func begin(encounter: String, map: GameMap, creatures: Array[Creature], party: A
 		_add_ring(player)
 	active = true
 	title = encounter
-	cut = _find_roof(map, spots)
+	roof = _find_roof(map, spots)
 	grid.appear()
 	return ""
 
@@ -93,7 +93,7 @@ func begin(encounter: String, map: GameMap, creatures: Array[Creature], party: A
 func finish(at_once: bool = false) -> void:
 	active = false
 	title = ""
-	cut = INF
+	roof = Vector3.ZERO
 	_ways.clear()
 	for ring in _rings:
 		if is_instance_valid(ring):
@@ -211,21 +211,66 @@ func _people() -> Array[RID]:
 	return found
 
 
-## If anybody has a roof overhead, the view from above must cut it away, just above their heads.
-func _find_roof(map: GameMap, spots: Dictionary[Node3D, Vector3]) -> float:
+## If anybody has a roof overhead, it is cut away, and so are the walls in front.
+func _find_roof(map: GameMap, spots: Dictionary[Node3D, Vector3]) -> Vector3:
 	var space := get_world_3d().direct_space_state
 	var skipped := _people()
 	var rock := map.get_node_or_null("Ceiling")
 	if rock != null: # A cave's roof is hidden as a whole.
 		for part: CollisionObject3D in rock.find_children("*", "CollisionObject3D", true, false):
 			skipped.append(part.get_rid())
+	if map.terrain.ceiling_at(grid.middle.x, grid.middle.y) != INF: # In a cave the floor rises and falls, so nothing low is cut.
+		var top := -INF
+		for cell in grid.cells:
+			top = maxf(top, grid.cells[cell].y)
+		return Vector3(top + 1.0, top + 30.0, 1000.0) # The rock at the back stays, or sky would show behind it.
+	var lowest := INF
 	var highest := -INF
 	var roofed := false
 	for one in spots:
 		var head := spots[one] + Vector3.UP * 1.9
+		lowest = minf(lowest, spots[one].y)
 		highest = maxf(highest, spots[one].y + maxf(2.6, (one as Creature).tall + 0.2 if one is Creature else 0.0))
 		roofed = roofed or not space.intersect_ray(PhysicsRayQueryParameters3D.create(head, head + Vector3.UP * 40.0, 1, skipped)).is_empty()
-	return highest if roofed else INF
+	return Vector3(maxf(lowest + 0.9, highest - 2.4), highest, grid.reach + 3.0) if roofed else Vector3.ZERO
+
+
+## The middle of the squares (x and z), and in y how far they reach from it.
+func area() -> Vector3:
+	var box := Rect2(Vector2.INF, Vector2.ZERO)
+	for cell in grid.cells:
+		var spot := Vector2(grid.cells[cell].x, grid.cells[cell].z)
+		box = Rect2(spot, Vector2.ZERO) if box.position == Vector2.INF else box.expand(spot)
+	var middle := box.get_center()
+	return Vector3(middle.x, box.size.length() * 0.35, middle.y)
+
+
+## The corner from which the fewest fighters and squares are hidden, in degrees. `now` wins when it makes no difference.
+func best_heading(tilt: float, now: float) -> float:
+	var space := get_world_3d().direct_space_state
+	var skipped := _people()
+	var spots: Array[Vector4] = [] # And how much each matters.
+	for one: Node3D in _creatures + _party:
+		if one is Player or not (one as Creature).is_hidden():
+			var place := _place_now(one)
+			spots.append(Vector4(place.x, place.y + 1.2, place.z, 6.0))
+	for index in range(0, grid.cells.size(), 5):
+		var place: Vector3 = grid.cells.values()[index]
+		spots.append(Vector4(place.x, place.y + 0.4, place.z, 1.0))
+	var best := 0.0
+	var least := INF
+	for corner in 4:
+		var heading := corner * 90.0 - 135.0
+		var toward_eye := Basis.from_euler(Vector3(deg_to_rad(-tilt), deg_to_rad(heading), 0.0)).z
+		var hidden := absf(angle_difference(deg_to_rad(heading), deg_to_rad(now)))
+		for spot in spots:
+			var from := Vector3(spot.x, spot.y, spot.z)
+			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + toward_eye * 14.0, 1, skipped)).is_empty():
+				hidden += spot.w
+		if hidden < least:
+			least = hidden
+			best = heading
+	return best
 
 
 func _add_ring(player: Player) -> void:

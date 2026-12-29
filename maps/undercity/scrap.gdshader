@@ -31,6 +31,9 @@ float height_in(float unused, vec2 at, vec2 run, vec2 fall) {
 #include "res://shaders/depth.gdshaderinc"
 #include "res://shaders/timber.gdshaderinc"
 #include "res://shaders/fabric.gdshaderinc"
+#ifdef CUTAWAY
+#include "res://shaders/cutaway.gdshaderinc"
+#endif
 
 const float TIMBER = 6.0; // Wood among the shared materials, and how many metres it covers.
 const float TIMBER_WIDTH = 0.8;
@@ -57,6 +60,11 @@ vec3 map_around(sampler2D picture, vec3 at, vec3 weights) {
 }
 
 void fragment() {
+#ifdef CUTAWAY
+	if (!IN_SHADOW_PASS && is_cut_away(place, CAMERA_POSITION_WORLD, FRAGCOORD.xy, false)) {
+		discard;
+	}
+#endif
 	vec3 weights = pow(abs(facing), vec3(4.0));
 	weights /= weights.x + weights.y + weights.z;
 	float away = length(VERTEX);

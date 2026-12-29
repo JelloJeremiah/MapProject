@@ -107,7 +107,7 @@ func is_hidden() -> bool:
 static func new_ring(wide: int) -> Decal:
 	_draw_rings()
 	var ring := Decal.new()
-	ring.size = Vector3(wide * SQUARE, 2.4, wide * SQUARE)
+	ring.size = Vector3(wide * SQUARE, 1.3, wide * SQUARE) # Low, or it paints itself onto whoever stands in it.
 	ring.texture_albedo = _ring_picture
 	ring.texture_emission = _ring_glow
 	ring.albedo_mix = 0.7

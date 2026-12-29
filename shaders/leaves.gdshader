@@ -5,6 +5,9 @@ render_mode cull_disabled;
 
 #include "res://shaders/paint_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
+#ifdef CUTAWAY
+#include "res://shaders/cutaway.gdshaderinc"
+#endif
 
 global uniform float wind_strength;
 
@@ -27,6 +30,11 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef CUTAWAY
+	if (!IN_SHADOW_PASS && is_cut_away(world_position, CAMERA_POSITION_WORLD, FRAGCOORD.xy, false)) {
+		discard;
+	}
+#endif
 	vec2 offset = UV - 0.5;
 	// Leaves right in front of the camera thin out so they never block the view.
 	float near_fade = smoothstep(2.0, 5.5, length(VERTEX));
