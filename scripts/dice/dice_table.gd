@@ -17,9 +17,9 @@ const BLACK := Color("0b0b0e")
 const GOLD := Color("e8b04a")
 ## Seconds dice stay on the ground after they come to rest.
 const STAY: float = 12.0
-## Nobody waits longer than 2 seconds for them (a wish from Cinnjamin): after PATIENCE, dice that still roll are tipped onto their nearest side, which takes
+## Nobody waits longer than 3.5 seconds for them (a wish from Cinnjamin): after PATIENCE, dice that still roll are tipped onto their nearest side, which takes
 ## LAND seconds. So are those that stopped on an edge.
-const PATIENCE: float = 1.65
+const PATIENCE: float = 3.15
 const LAND: float = 0.35
 ## Seconds between the numbers of two dice, at most this long for all of them, and then a moment before the total.
 const NEXT: float = 0.18
@@ -27,12 +27,14 @@ const ALL_SHOWN: float = 0.9
 const HOLD: float = 0.45
 ## Dice are loaded, so nobody waits long for them: they fall this many times faster than other things, their weight sits this far
 ## toward one side (0 is the middle, 1 the side itself), and once they have touched the ground these slow their rolling and sliding.
-const FALL: float = 3.2
-const LOADED: float = 0.5
-const ROLL_STOP: float = 1.8
-const SLIDE_STOP: float = 1.0
+const FALL: float = 2.0
+const LOADED: float = 0.15
+const ROLL_STOP: float = 0.5
+const SLIDE_STOP: float = 0.25
+## A die turning slower than this, in radians a second, has lost its momentum and drops onto a side at once instead of creeping.
+const SPENT: float = 2.6
 ## From this many seconds on they are slowed more and more, or they would creep down every slope.
-const TIRED: float = 1.0
+const TIRED: float = 2.4
 ## Dice bump into the world and each other, but nothing else notices them.
 const LAYER: int = 1 << 7
 
@@ -50,11 +52,11 @@ var _rolls: Array[Vector2i] = [] # Decided as they are thrown, and told once the
 var _owners: Array[int] = [] # Which of _rolls each die belongs to.
 var _shown_for: float = -1.0 # Seconds since they came to rest, or below 0.
 var _landing: float = -1.0 # Seconds until those that were tipped lie flat, or below 0.
+var _lands_at: float = 0.0
 var _people: Array[RID] = []
 var _spot := Vector3.ZERO # Where they are thrown.
 var _size: float = 0.5
 var _time: float = 0.0
-var _still: float = 0.0
 var _last_sound: float = 0.0
 
 
@@ -106,12 +108,11 @@ func throw(wanted: Dictionary[int, int], spot: Vector3, camera: Camera3D, people
 		die.basis = Basis(Quaternion(randfn(0.0, 1.0), randfn(0.0, 1.0), randfn(0.0, 1.0), randfn(0.0, 1.0)).normalized())
 		add_child(die)
 		var haste := sqrt(FALL / 2.0) # Whatever falls faster must also fly faster to land in the same place.
-		die.linear_velocity = (ahead * (away * 1.1 + randf_range(0.0, 1.5)) + side * randf_range(-1.0, 1.0) + Vector3.UP * randf_range(-1.0, 0.8)) * haste
-		die.angular_velocity = Vector3(randfn(0.0, 1.0), randfn(0.0, 1.0), randfn(0.0, 1.0)).normalized() * randf_range(9.0, 16.0)
+		die.linear_velocity = (ahead * (away * 0.8 + randf_range(0.0, 1.5)) + side * randf_range(-1.0, 1.0) + Vector3.UP * randf_range(-1.0, 0.8)) * haste
+		die.angular_velocity = Vector3(randfn(0.0, 1.0), randfn(0.0, 1.0), randfn(0.0, 1.0)).normalized() * randf_range(14.0, 22.0)
 		die.reset_physics_interpolation()
 	is_rolling = true
 	_time = 0.0
-	_still = 0.0
 
 
 ## Takes all dice away at once.
@@ -122,6 +123,7 @@ func clear() -> void:
 	_owners.clear()
 	_shown_for = -1.0
 	_landing = -1.0
+	_lands_at = 0.0
 	for die in _dice:
 		if is_instance_valid(die):
 			die.queue_free()
@@ -165,8 +167,10 @@ func _physics_process(delta: float) -> void:
 		if _landing < 0.0:
 			_shown_for = 0.0
 		return
-	var moving := false
-	for die in _dice:
+	for index in _dice.size():
+		var die := _dice[index]
+		if die.freeze:
+			continue
 		if _time > TIRED and die.angular_damp >= ROLL_STOP: # It has touched the ground.
 			die.linear_damp = SLIDE_STOP * pow(_time / TIRED, 3.0) # Not their turning, or they would stop on an edge.
 		var off := die.global_position - _spot
@@ -174,12 +178,17 @@ func _physics_process(delta: float) -> void:
 			die.global_position = _spot + Vector3(randf_range(-1.0, 1.0), 2.5, randf_range(-1.0, 1.0))
 			die.linear_velocity = Vector3.ZERO
 			die.reset_physics_interpolation()
-			moving = true
-		elif not die.sleeping and (die.linear_velocity.length() > 0.12 or die.angular_velocity.length() > 0.25):
-			moving = true
-	_still = 0.0 if moving else _still + delta
-	if _still >= 0.2 or _time >= PATIENCE:
-		_finish()
+		elif _time >= PATIENCE or die.sleeping or (die.get_contact_count() > 0 and die.angular_velocity.length() < SPENT and die.linear_velocity.length() < SPENT * _size):
+			_settle(index)
+	if _dice.all(func(die: RigidBody3D) -> bool: return die.freeze):
+		_landing = maxf(_lands_at - _time, 0.0)
+		_leave()
+
+
+## This die has rolled enough. The others may go on.
+func _settle(index: int) -> void:
+	_dice[index].freeze = true
+	_tip(_dice[index], 10 if _kinds[index] == 100 else _kinds[index])
 
 
 ## Lays a die flat on the side that is nearest to the ground, or on the next one if it was still rolling.
@@ -211,7 +220,7 @@ func _tip(die: RigidBody3D, form: int) -> void:
 	var tipping := die.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tipping.tween_method(func(way: float) -> void:
 		die.global_transform = Transform3D(Basis(from.slerp(to, way)), place + lower * way), 0.0, 1.0, LAND).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_landing = LAND
+	_lands_at = _time + LAND
 
 
 ## The ground a die lies on, felt in three places so that a crack or a pebble does not count. Without a normal if there is none.
@@ -230,12 +239,9 @@ func _ground_under(die: RigidBody3D, beside: Vector3 = Vector3.ZERO) -> Plane:
 	return Plane(normal, found[0]) if normal.y > 0.6 else Plane()
 
 
-func _finish() -> void:
-	_landing = 0.0
-	for index in _dice.size():
-		var die := _dice[index]
-		die.freeze = true
-		_tip(die, 10 if _kinds[index] == 100 else _kinds[index])
+## All lie still. After a while they shrink away.
+func _leave() -> void:
+	for die in _dice:
 		var leaving := die.create_tween()
 		leaving.tween_interval(STAY)
 		leaving.tween_property(die.get_child(0), "scale", Vector3.ONE * 0.001, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
@@ -263,7 +269,7 @@ func _make(sides: int) -> RigidBody3D:
 	die.contact_monitor = true
 	die.max_contacts_reported = 2
 	var feel := PhysicsMaterial.new()
-	feel.bounce = 0.3
+	feel.bounce = 0.45
 	feel.friction = 1.0
 	die.physics_material_override = feel
 	var look := MeshInstance3D.new()

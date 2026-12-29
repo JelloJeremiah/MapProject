@@ -1031,7 +1031,7 @@ func _test_dice() -> void:
 		_dm.roll({2: 1, 4: 1, 6: 1, 8: 1, 10: 1, 12: 1, 20: 1, 100: 1} as Dictionary[int, int])
 		var time := await _until_read()
 		_check("%s: eight dice come to rest in %.1f s %s" % [title, time, rolls.map(func(roll: Vector2i) -> int: return roll.y)], rolls.size() == 8 and rolls.all(func(roll: Vector2i) -> bool: return roll.y >= 1 and roll.y <= roll.x))
-		_check("%s: nobody waits longer than 2 seconds for them (%.1f)" % [title, _dm.dice.get("_time")], float(_dm.dice.get("_time")) < 2.05)
+		_check("%s: nobody waits longer than 3.5 seconds for them (%.1f)" % [title, _dm.dice.get("_time")], float(_dm.dice.get("_time")) < 3.55)
 		_dm.end_combat()
 	_dm.dice.rolled.disconnect(catch)
 
