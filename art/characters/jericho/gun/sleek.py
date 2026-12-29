@@ -1,5 +1,5 @@
 """The slender look: long, thin and flush, after the owner's reference. Run after shape.py, in the same namespace.
-What keeps it serious: the barrel is some 10 cm high, level above and below, cut off flat, 3.5 wide over 50 long, parts lie flush with thin seams, few large planes,
+What keeps it serious: the barrel is some 10 cm high, cut off flat, the steel above leading and the black below slim, some 4 wide over 50 long, parts lie flush with thin seams, few large planes,
 one quiet dark metal, tiny screws, and edges only a little lighter than their surface (bright outlines look like a cartoon)."""
 SOLVER = 'MANIFOLD'
 def quiet(name, c, rough, edge, **k): return mat(name, c, 1, rough, .06, 60, grime=.25, polish=.2, **k), mat(name + 'Edge', edge, 1, max(rough - .08, .15), .1, 90, grime=.2)
@@ -20,20 +20,20 @@ def capsule(f0, f1, u, h): return [(f1 + h * math.sin(i * PI / 8), u + h * math.
 HUB, ORBIT = 6.2, 1.95; LOW = HUB - ORBIT # the drum's middle, its ring of chambers, and the barrel in line with the lowest
 
 # ---------- the slide: one long level plane over the barrel, cut off flat with it ----------
-W, END, TOP = 1.75, 63.0, 10.55 # END is the one flat face that slide, barrel and keel share
-SLIDE = [(12.9, 6.3), (11.9, 8.4), (11.9, 10.05), (12.4, TOP), (END, TOP), (END, 6.3)]
-cuts = [cutter([(51.2, 7.55), (58.6, 7.55), (59.8, 9.35), (52.4, 9.35)], -4, 4)] # open near the muzzle, to look light
-cuts += [cutter([(END - .6, u), (END + 1, u), (END + 1, u + .26), (END - .6, u + .26)], -.95, .95) for u in (7.6, 8.35, 9.1)]
+W, END, TOP = 2.15, 63.0, 10.55 # END is the one flat face that slide, barrel and keel share
+SLIDE = [(16.2, 5.15), (15.1, 6.05), (12.95, 6.45), (11.9, 8.5), (11.9, 10.05), (12.4, TOP), (END, TOP), (END, 5.15)] # reaches down to just above the light
+cuts = [cutter([(51.0, 7.1), (58.4, 7.1), (59.8, 9.2), (52.4, 9.2)], -4, 4)] # open near the muzzle, to look light
+cuts += [cutter([(END - .6, u), (END + 1, u), (END + 1, u + .26), (END - .6, u + .26)], -1.25, 1.25) for u in (6.9, 7.85, 8.8)]
 for s, _ in SIDES:
-    cuts += [seam([(13.2, 7.15), (36.0, 7.15), (37.0, 8.0), (49.0, 8.0), (50.0, 7.05), (62.0, 7.05)], s, W), seam([(34.2, 10.2), (32.4, 7.2)], s, W)]
-    cuts += [cutter([(40.6 + i * 1.5, 8.55), (40.95 + i * 1.5, 8.55), (41.85 + i * 1.5, 9.55), (41.5 + i * 1.5, 9.55)], s * (W - .22), s * 4) for i in range(5)]
-slide = [fine(SLIDE, -W, W, GUN, .4, .4, cut=cuts)] + [pin(f, u, s, W) for s, _ in SIDES for f, u in ((13.3, 9.5), (31.4, 9.5), (49.6, 9.5), (61.5, 9.5), (61.5, 7.6))]
+    cuts += [seam([(15.6, 6.45), (36.0, 6.45), (37.0, 7.3), (48.6, 7.3), (49.6, 6.45), (62.0, 6.45)], s, W), seam([(34.2, 10.2), (31.95, 6.5)], s, W)]
+    cuts += [cutter([(40.6 + i * 1.5, 8.2), (40.95 + i * 1.5, 8.2), (41.85 + i * 1.5, 9.2), (41.5 + i * 1.5, 9.2)], s * (W - .22), s * 4) for i in range(5)]
+slide = [fine(SLIDE, -W, W, GUN, .4, .4, cut=cuts)] + [pin(f, u, s, W) for s, _ in SIDES for f, u in ((13.3, 9.5), (31.4, 9.5), (49.6, 9.5), (61.5, 9.5), (61.5, 5.95))]
 piece('slide', slide, (6, 9, 0), (0, 5, 0))
 piece('spine', [fine([(13.0, 5.4), (13.0, 6.6), (END - .4, 6.6), (END - .4, 5.4)], -1.25, 1.25, INK)], (4, 5, 0))
 teeth = [cutter([(16.4 + i * .8, 10.85), (16.75 + i * .8, 10.85), (16.75 + i * .8, 12), (16.4 + i * .8, 12)], -2, 2) for i in range(22)]
 piece('rib', [fine([(13.6, 10.45), (35.0, 10.45), (34.4, 11.15), (14.2, 11.15)], -.6, .6, INK, .08, .08, cut=teeth), fine([(35.6, 10.45), (61.6, 10.45), (61.6, 10.85), (36.0, 10.85)], -.42, .42, INK, .08, .08)], (8, 15, 0), (0, 8, 0))
 piece('sight_front', [fine([(57.8, 10.5), (61.4, 10.5), (61.2, 11.8), (60.7, 11.8), (59.2, 11.1)], -.2, .2, SILVER, .05)], (15, 13, 0), (0, -20, 0))
-for s, n in SIDES: piece('inlay_' + n, [leaves([(15.4, 8.1), (19.0, 8.85), (23.0, 8.55), (28.6, 9.3)], lambda a, b, h, s=s: P(a, b, s * (W + h * .35)), .95, 13, stem=.045)], (3, 10, s * 9))
+for s, n in SIDES: piece('inlay_' + n, [leaves([(15.4, 7.7), (19.0, 8.5), (23.0, 8.2), (28.6, 9.0)], lambda a, b, h, s=s: P(a, b, s * (W + h * .35)), .95, 13, stem=.045)], (3, 10, s * 9))
 
 # ---------- the barrel: a long eight-sided bar with one thin line of light ----------
 B, SPAN = 1.62, 12.6; slits = [cutter(capsule(f, f + SPAN, LOW, .21), -4, 4) for f in (17.6, 31.6, 45.6)]
@@ -49,14 +49,14 @@ def thread():
 piece('lance', [thread()], (3, 0, 0))
 piece('muzzle', [lathe([(END - .8, .97), (END - .8, 1.27), (END + .08, 1.27), (END + .14, 1.2), (END + .14, 1.03), (END + .05, .97)], SILVER, 56, .03, u=LOW), tube(60.0, 62.4, .80, .96, PHASE, 0, 32, u=LOW)], (14, -1, 0))
 
-# ---------- the keel: as wide and level as the slide above, with fine slanted ribs ----------
-K = 1.6; KEEL = [(13.0, 3.0), (END, 3.0), (END, .3), (13.0, .3)]
-ribs = [cutter([(22.6 + i * .85, 1.0), (23.0 + i * .85, 1.0), (23.85 + i * .85, 2.2), (23.45 + i * .85, 2.2)], s * (K - .18), s * 3) for i in range(42) for s, _ in SIDES]
-piece('keel', [fine(KEEL, -K, K, INK, .35, .35, cut=ribs)] + [pin(f, u, s, K, .17) for s, _ in SIDES for f, u in ((14.4, 1.6), (20.9, 1.6), (61.6, 1.6))], (5, -8, 0), (0, -5, 0))
+# ---------- the keel: slimmer than the slide above, so that one leads, with fine slanted ribs ----------
+K = 1.3; KEEL = [(13.0, 3.0), (END, 3.0), (END, 1.25), (13.0, 1.25)]
+ribs = [cutter([(22.6 + i * .85, 1.75), (23.0 + i * .85, 1.75), (23.6 + i * .85, 2.5), (23.2 + i * .85, 2.5)], s * (K - .18), s * 3) for i in range(42) for s, _ in SIDES]
+piece('keel', [fine(KEEL, -K, K, INK, .25, .25, cut=ribs)] + [pin(f, u, s, K, .17) for s, _ in SIDES for f, u in ((20.9, 2.1), (61.6, 2.1))], (5, -8, 0), (0, -5, 0))
 
 # ---------- the frame: slim, flush, running down into the grip ----------
 F = 1.7
-root = [(10.75, 10.45), (11.8, 10.45), (11.8, 8.4), (12.8, 6.3), (14.9, 5.9), (15.9, 5.0), (15.9, 3.4), (14.6, 2.6), (13.6, .3), (11.4, .3), (10.75, .9)]
+root = [(10.75, 10.45), (11.8, 10.45), (11.8, 8.4), (12.8, 6.3), (14.9, 5.9), (15.9, 5.0), (15.9, 3.4), (14.6, 2.6), (14.0, 1.15), (13.6, .85), (11.2, .85), (10.75, 1.0)]
 piece('yoke', [fine(root, -1.95, 1.95, GUN, .35, .4, cut=[rod(9, 18, 1.0, INK, 0, 32, u=LOW)]), tube(10.35, 11.2, .75, 1.0, GOLD, .03, 32, u=LOW)] + [pin(f, u, s, 1.95) for s, _ in SIDES for f, u in ((11.5, 7.6), (12.5, 1.8))], (1, 0, 0))
 piece('top_strap', [fine([(1.0, 9.6), (10.8, 9.6), (10.8, 10.5), (1.0, 10.5)], -1.35, 1.35, GUN, .2, .2), fine([(1.4, 10.3), (3.0, 10.4), (2.7, 11.35), (1.9, 11.35)], -.75, .75, INK, .1, cut=[cutter([(0, 10.95), (5, 10.95), (5, 12), (0, 12)], -.2, .2)])], (0, 10, 0), (0, 6, 0))
 piece('lower_strap', [fine([(.6, 1.0), (10.8, 1.0), (10.8, 2.65), (.6, 2.65)], -1.5, 1.5, GUN, .22, .25), *[words('PROBABLY LOADED', 2.1, 1.55, s, 1.48, .56) for s, _ in SIDES]], (1, -6, 0))
