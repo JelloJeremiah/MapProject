@@ -25,7 +25,7 @@ const GLASS: Shader = preload("res://shaders/gun_glass.gdshader")
 @export_range(0.0, 3.0, 0.05) var crystals: float = 0.75
 @export_group("Summoning")
 ## Seconds the gun takes to gather from dust and come together.
-@export_range(0.3, 6.0, 0.1) var summon_time: float = 3.4
+@export_range(0.3, 6.0, 0.1) var summon_time: float = 2.8
 ## Seconds it takes to fall apart into dust again.
 @export_range(0.1, 3.0, 0.1) var leave_time: float = 0.9
 ## Brightness of the warm light around it meanwhile.
@@ -39,8 +39,6 @@ const GLASS: Shader = preload("res://shaders/gun_glass.gdshader")
 @export var wrist: Vector3 = Vector3(0.033, -0.003, 0.076)
 ## How far the right hand points down along the grip, in degrees.
 @export_range(0.0, 45.0, 1.0) var hand_tilt: float = 25.0
-
-const FORM: float = 0.11 ## How long a part takes to form, as in shaders/gun_build.gdshaderinc.
 
 ## How much of it is there: 0 is nothing, 1 is the whole gun. See shaders/gun_build.gdshaderinc.
 var built: float = 0.0
@@ -111,15 +109,16 @@ func _read_parts(extras: Dictionary, body: Node3D) -> void:
 	var numbers: Array = extras["parts"]
 	var middles := PackedVector4Array()
 	var drifts := PackedVector4Array()
-	for index in range(0, numbers.size(), 8):
+	for index in range(0, numbers.size(), 10):
 		middles.append(Vector4(numbers[index] * 0.0001, numbers[index + 1] * 0.0001, numbers[index + 2] * 0.0001, numbers[index + 3] * 0.001))
 		drifts.append(Vector4(numbers[index + 4] * 0.0001, numbers[index + 5] * 0.0001, numbers[index + 6] * 0.0001, numbers[index + 7] * 0.001))
+	var forms := PackedFloat32Array()
 	for index in middles.size():
+		forms.append(numbers[index * 10 + 8] * 0.001)
 		var way := Vector3(drifts[index].x, drifts[index].y, drifts[index].z)
 		_ways.append(way.normalized())
-		# Not quite one after another, or it sounds and looks like a machine.
-		_locks.append(middles[index].w + FORM + float_time * (0.85 + 0.3 * fposmod(index * 0.618, 1.0)))
-	_lists = {&"parts": middles, &"drifts": drifts, &"locks": _locks}
+		_locks.append(middles[index].w + forms[index] + float_time * numbers[index * 10 + 9] * 0.001)
+	_lists = {&"parts": middles, &"drifts": drifts, &"locks": _locks, &"forms": forms}
 	var spots: Array = extras["grains"]
 	var count := spots.size() / 4
 	var buffer := PackedFloat32Array()

@@ -31,8 +31,8 @@ vec3 path(vec3 target, int id, float u) {
 }
 
 void vertex() {
-	int part = clamp(int(round(INSTANCE_CUSTOM.w)), 0, 63);
-	float lands = parts[part].w + FORM * mix(0.05, 0.95, dice(INSTANCE_ID, 5.0));
+	int part = clamp(int(round(INSTANCE_CUSTOM.w)), 0, 95);
+	float lands = parts[part].w + forms[part] * mix(0.05, 0.95, dice(INSTANCE_ID, 5.0));
 	float trip = min(mix(0.16, 0.34, dice(INSTANCE_ID, 6.0)), lands);
 	float u = (built - lands) / trip + 1.0;
 	float size = smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(1.0, 1.10, u));

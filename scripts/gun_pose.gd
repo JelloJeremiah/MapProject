@@ -5,7 +5,7 @@ extends RiderPose
 
 ## Seconds to raise or lower it, and to bring the arm to it.
 const RAISE: float = 0.22
-const REACH_OUT: float = 0.3
+const REACH_OUT: float = 0.15
 ## How far the chest turns to the left, which brings the right shoulder forward behind the gun.
 const BLADE: float = 0.6
 ## How far the chest can turn in all.
@@ -22,6 +22,9 @@ const CARRIED_OUT: float = 0.14
 ## and where it has relaxed and waits for the gun.
 const STRETCHED: float = 0.68
 const RELAXED: float = 0.94
+## How much faster than the recording he draws, and lowers his arm again.
+const DRAW: float = 2.5
+const LOWER: float = 1.1
 ## How much of the recording's turning of back and head he does along with it.
 const JOIN_IN: float = 0.6
 ## Where the barrel points in the outstretched hand, above level.
@@ -77,7 +80,7 @@ func raised() -> float:
 
 func live(delta: float) -> void:
 	var there := is_instance_valid(gun)
-	_out = move_toward(_out, 1.0 if shown or there and gun.built > 0.2 else 0.0, delta / REACH_OUT)
+	_out = move_toward(_out, 1.0 if shown or there and gun.built > 0.13 else 0.0, delta / REACH_OUT)
 	_reach_out(delta, there)
 	_aim = move_toward(_aim, 1.0 if shown and wants_aim else 0.0, delta / RAISE)
 
@@ -89,14 +92,15 @@ func _reach_out(delta: float, there: bool) -> void:
 		_time = -1.0
 	if _time >= 0.0:
 		if _time < STRETCHED:
-			_time += delta * 0.9
+			_time += delta * DRAW
 		elif gun.built < 0.985:
 			_time = lerpf(_time, RELAXED + 0.02 * sin(_clock * 1.6), 1.0 - exp(-2.6 * delta))
 		else:
-			_time += delta * 0.85
+			_time += delta * LOWER
 		if _time > _move.length:
 			_time = -1.0
-	_show = move_toward(_show, 1.0 if _time >= 0.0 and _time < _move.length - 0.42 else 0.0, delta / 0.4)
+	var showing := _time >= 0.0 and _time < _move.length - 0.42
+	_show = move_toward(_show, 1.0 if showing else 0.0, delta / (0.14 if showing else 0.35))
 	if _time >= 0.0:
 		_shown_at = _time
 
@@ -180,7 +184,7 @@ func _hold(place: Transform3D, share: float) -> void:
 	var tilt := deg_to_rad(gun.hand_tilt)
 	var fingers := place.basis * Vector3(0.0, -sin(tilt), -cos(tilt))
 	var palm := place.basis * Vector3.LEFT
-	_arm(place * gun.wrist, fingers, palm, Vector3(0.55, -0.85, 0.25), [[0.55, 0.75, 0.5], [0.85, 1.25, 0.8], [0.9, 1.3, 0.8], [0.95, 1.3, 0.8]], lerpf(0.22, 1.0, smoothstep(0.12, 0.21, gun.built)), share)
+	_arm(place * gun.wrist, fingers, palm, Vector3(0.55, -0.85, 0.25), [[0.55, 0.75, 0.5], [0.85, 1.25, 0.8], [0.9, 1.3, 0.8], [0.95, 1.3, 0.8]], lerpf(0.22, 1.0, smoothstep(0.09, 0.135, gun.built)), share)
 	var hand := _bones.find_bone("hand_r")
 	var held := Transform3D(_facing(hand, _swing(Vector3.RIGHT, Vector3.DOWN, fingers, palm)), _place * (place * gun.wrist))
 	gun.transform = (held.affine_inverse() * (_place * place)).orthonormalized()

@@ -63,11 +63,11 @@ func _run() -> void:
 	_check("nothing in the hand at first", not model.gun_out())
 	await _tap(&"summon_gun")
 	_check("it starts as dust", model.gun_out() and _gun().built < 0.1)
-	for part: float in [0.08, 0.20, 0.32, 0.44, 0.56, 0.68, 0.80, 0.95]:
+	for part: float in [0.05, 0.11, 0.17, 0.30, 0.45, 0.60, 0.72, 0.84]:
 		while _gun().built < part:
 			await _frames(1)
 		await _shoot(Vector3(-0.1, 0.12, -1.0), 1.9, "spine_03")
-		if part == 0.56 or part == 0.95:
+		if part == 0.60:
 			await _shoot(Vector3(-1.0, 0.1, -0.15), 1.9, "spine_03")
 	await _frames(110)
 	var barrel := _player.model().global_basis.orthonormalized().inverse() * -_gun().global_basis.z.normalized()

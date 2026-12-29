@@ -4,11 +4,11 @@
 // The lists come from art/characters/jericho/gun/export_game.py, by way of scripts/gun.gd.
 
 instance uniform float built = 1.0;
-uniform vec4 parts[64]; // Each part's middle, and when it begins to form.
-uniform vec4 drifts[64]; // Where it floats, and how far it is turned.
-uniform float locks[64]; // When it snaps home.
+uniform vec4 parts[96]; // Each part's middle, and when it begins to form.
+uniform vec4 drifts[96]; // Where it floats, and how far it is turned.
+uniform float locks[96]; // When it snaps home.
+uniform float forms[96]; // How long it takes to form.
 
-const float FORM = 0.11; // How long a part takes to form. The same as in gun.gd.
 const float TREMBLE = 0.085; // How long it trembles.
 const float SNAP = 0.02; // How long the last leap takes.
 const vec3 GOLD_DUST = vec3(1.0, 0.62, 0.17);
@@ -16,7 +16,7 @@ const vec3 RUST_DUST = vec3(0.72, 0.17, 0.045);
 
 // How much of a part is there.
 float grown_at(int part) {
-	return clamp((built - parts[part].w) / FORM, 0.0, 1.0);
+	return clamp((built - parts[part].w) / forms[part], 0.0, 1.0);
 }
 
 // 0 while it floats freely, 1 when the pull is strongest.
