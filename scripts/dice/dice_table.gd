@@ -10,9 +10,9 @@ signal rolled(rolls: Array[Vector2i])
 const KINDS: Array[int] = [2, 4, 6, 8, 10, 12, 20, 100]
 const MOST: int = 20
 ## How big dice are, as a share of how far away the camera is, and the smallest and largest in metres from the middle to a corner.
-const SIZE: float = 0.022
-const SMALLEST: float = 0.22
-const LARGEST: float = 0.85
+const SIZE: float = 0.0275
+const SMALLEST: float = 0.275
+const LARGEST: float = 1.06
 const BLACK := Color("0b0b0e")
 const GOLD := Color("e8b04a")
 ## Seconds dice stay on the ground after they come to rest.
