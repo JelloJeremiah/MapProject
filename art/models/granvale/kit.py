@@ -6,7 +6,7 @@ from mathutils import Vector as V, Matrix as M, noise as N
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import tessellate_polygon
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, "..", "..", "..", "maps", "granvale", "models"); os.makedirs(OUT, exist_ok=True)
-LOOKS = ["plate", "corrugated", "rust", "iron", "planks", "wood", "brick", "plaster", "stone", "concrete", "canvas", "glass", "brass"]
+LOOKS = ["plate", "corrugated", "rust", "iron", "planks", "wood", "brick", "plaster", "stone", "concrete", "canvas", "glass", "brass", "blocks", "old_plaster"]
 PLAIN = "bcbcbc"; TAU = math.tau
 WOODS = ["d8b68a", "c09c72", "b27a58", "b6b0a4", "96765c", "cc9a60"] # Pine, oak, chestnut, silvered, walnut, larch: as tints.
 WARM, AMBER, TEAL, RED = "ffb45e", "ff8a2e", "4fe8c0", "ff3a24"
