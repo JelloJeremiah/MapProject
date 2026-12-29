@@ -30,7 +30,11 @@ const HOLD: float = 0.45
 const FALL: float = 2.0
 const LOADED: float = 0.15
 const ROLL_STOP: float = 0.5
-const SLIDE_STOP: float = 0.25
+const SLIDE_STOP: float = 0.35
+## They stay together: this many die sizes from the middle (more for many dice) they roll freely, and beyond that whatever rolls
+## outward is braked, more for each metre. Never pull them back in, or they circle like marbles in a bowl.
+const FREE: float = 0.9
+const BRAKE: float = 9.0
 ## A die turning slower than this, in radians a second, has lost its momentum and drops onto a side at once instead of creeping.
 const SPENT: float = 2.6
 ## From this many seconds on they are slowed more and more, or they would creep down every slope.
@@ -108,8 +112,8 @@ func throw(wanted: Dictionary[int, int], spot: Vector3, camera: Camera3D, people
 		die.basis = Basis(Quaternion(randfn(0.0, 1.0), randfn(0.0, 1.0), randfn(0.0, 1.0), randfn(0.0, 1.0)).normalized())
 		add_child(die)
 		var haste := sqrt(FALL / 2.0) # Whatever falls faster must also fly faster to land in the same place.
-		die.linear_velocity = (ahead * (away * 0.8 + randf_range(0.0, 1.5)) + side * randf_range(-1.0, 1.0) + Vector3.UP * randf_range(-1.0, 0.8)) * haste
-		die.angular_velocity = Vector3(randfn(0.0, 1.0), randfn(0.0, 1.0), randfn(0.0, 1.0)).normalized() * randf_range(14.0, 22.0)
+		die.linear_velocity = (ahead * (away * 0.7 + randf_range(-0.3, 0.3)) - side * column * 0.4 + side * randf_range(-0.3, 0.3) + Vector3.UP * randf_range(2.0, 3.0)) * haste
+		die.angular_velocity = -side * randf_range(4.0, 8.0) + Vector3(randfn(0.0, 1.0), randfn(0.0, 1.0), randfn(0.0, 1.0)).normalized() * randf_range(10.0, 15.0) # Mostly forward, so they roll the same way.
 		die.reset_physics_interpolation()
 	is_rolling = true
 	_time = 0.0
@@ -178,7 +182,13 @@ func _physics_process(delta: float) -> void:
 			die.global_position = _spot + Vector3(randf_range(-1.0, 1.0), 2.5, randf_range(-1.0, 1.0))
 			die.linear_velocity = Vector3.ZERO
 			die.reset_physics_interpolation()
-		elif _time >= PATIENCE or die.sleeping or (die.get_contact_count() > 0 and die.angular_velocity.length() < SPENT and die.linear_velocity.length() < SPENT * _size):
+			continue
+		var out := Vector3(off.x, 0.0, off.z)
+		var free := _size * FREE * sqrt(_dice.size())
+		var outward := die.linear_velocity.dot(out.normalized())
+		if out.length() > free and outward > 0.0:
+			die.apply_central_force(-out.normalized() * minf((out.length() - free) * BRAKE * FALL, outward / delta) * die.mass)
+		if _time >= PATIENCE or die.sleeping or (die.get_contact_count() > 0 and die.angular_velocity.length() < SPENT and die.linear_velocity.length() < SPENT * _size):
 			_settle(index)
 	if _dice.all(func(die: RigidBody3D) -> bool: return die.freeze):
 		_landing = maxf(_lands_at - _time, 0.0)
@@ -269,7 +279,7 @@ func _make(sides: int) -> RigidBody3D:
 	die.contact_monitor = true
 	die.max_contacts_reported = 2
 	var feel := PhysicsMaterial.new()
-	feel.bounce = 0.45
+	feel.bounce = 0.52
 	feel.friction = 1.0
 	die.physics_material_override = feel
 	var look := MeshInstance3D.new()
