@@ -1,9 +1,9 @@
 class_name DiceTable
 extends Node3D
 ## Throws dice onto the map. They have no numbers and are only there to look at: a random number generator decides each
-## result as they are thrown, and it is told once they lie still. Models come from dice/, made by art/models/dice/build.py.
+## result as they are thrown. Once they lie still it rises out of each die (DiceNumbers), and then it is told. Models come from dice/, made by art/models/dice/build.py.
 
-## Everybody has come to rest. Each roll is how many sides the die has (x) and its result (y).
+## Everybody has come to rest and shown its number. Each roll is how many sides the die has (x) and its result (y).
 ## A D100 is thrown as two dice, but has one result.
 signal rolled(rolls: Array[Vector2i])
 
@@ -18,15 +18,19 @@ const GOLD := Color("e8b04a")
 ## Seconds dice stay on the ground after they come to rest.
 const STAY: float = 12.0
 ## The result is told after this many seconds, even if some still roll.
-const PATIENCE: float = 4.0
+const PATIENCE: float = 5.0
+## Seconds between the numbers of two dice, at most this long for all of them, and then a moment before the total.
+const NEXT: float = 0.18
+const ALL_SHOWN: float = 0.9
+const HOLD: float = 0.45
 ## Dice are loaded, so nobody waits long for them: they fall this many times faster than other things, their weight sits this far
 ## toward one side (0 is the middle, 1 the side itself), and once they have touched the ground these slow their rolling and sliding.
-const FALL: float = 4.5
+const FALL: float = 3.2
 const LOADED: float = 0.6
-const ROLL_STOP: float = 4.0
-const SLIDE_STOP: float = 2.5
+const ROLL_STOP: float = 2.2
+const SLIDE_STOP: float = 1.4
 ## From this many seconds on they are slowed more and more, or they would creep down every slope.
-const TIRED: float = 1.3
+const TIRED: float = 1.9
 ## Dice bump into the world and each other, but nothing else notices them.
 const LAYER: int = 1 << 7
 
@@ -40,6 +44,8 @@ var _dice: Array[RigidBody3D] = []
 var _sides: Dictionary[int, PackedVector3Array] = {} # The middle of each side of each kind, for a die of size 1.
 var _chance := RandomNumberGenerator.new() # Its own, so nothing that seeds random numbers for scenery can touch it.
 var _rolls: Array[Vector2i] = [] # Decided as they are thrown, and told once they lie still.
+var _owners: Array[int] = [] # Which of _rolls each die belongs to.
+var _shown_for: float = -1.0 # Seconds since they came to rest, or below 0.
 var _spot := Vector3.ZERO # Where they are thrown.
 var _size: float = 0.5
 var _time: float = 0.0
@@ -66,9 +72,11 @@ func throw(wanted: Dictionary[int, int], spot: Vector3, camera: Camera3D, people
 		for index in wanted.get(sides, 0):
 			if kinds.size() < MOST:
 				kinds.append(sides)
+				_owners.append(_rolls.size())
 				_rolls.append(Vector2i(sides, pick(sides)))
 				if sides == 100:
 					kinds.append(10)
+					_owners.append(_rolls.size() - 1)
 	if kinds.is_empty():
 		return
 	_size = clampf(camera.global_position.distance_to(spot) * SIZE, SMALLEST, LARGEST)
@@ -105,13 +113,42 @@ func clear() -> void:
 	is_rolling = false
 	is_secret = false
 	_rolls.clear()
+	_owners.clear()
+	_shown_for = -1.0
 	for die in _dice:
 		if is_instance_valid(die):
 			die.queue_free()
 	_dice.clear()
 
 
+## How big the dice are, in metres from the middle to a corner.
+func size() -> float:
+	return _size
+
+
+## The numbers to be seen: {result, places (of its dice), time (seconds since it began to rise, below 0 before that)}.
+func shown() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if _shown_for < 0.0:
+		return found
+	for index in _rolls.size():
+		found.append({"result": _rolls[index].y, "places": [], "time": _shown_for - index * _pause()})
+	for index in _dice.size():
+		found[_owners[index]]["places"].append(_dice[index].global_position)
+	return found
+
+
+func _pause() -> float:
+	return minf(NEXT, ALL_SHOWN / maxi(_rolls.size(), 1))
+
+
 func _physics_process(delta: float) -> void:
+	if _shown_for >= 0.0:
+		_shown_for += delta
+		if is_rolling and _shown_for >= (_rolls.size() - 1) * _pause() + HOLD:
+			is_rolling = false
+			rolled.emit(_rolls.duplicate())
+		return
 	if not is_rolling:
 		return
 	_time += delta
@@ -133,14 +170,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _finish() -> void:
-	is_rolling = false
+	_shown_for = 0.0
 	for die in _dice:
 		die.freeze = true
 		var leaving := die.create_tween()
 		leaving.tween_interval(STAY)
 		leaving.tween_property(die.get_child(0), "scale", Vector3.ONE * 0.001, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		leaving.tween_callback(die.hide)
-	rolled.emit(_rolls.duplicate())
 
 
 ## As far from one place toward another as nothing is in the way.
@@ -164,7 +200,7 @@ func _make(sides: int) -> RigidBody3D:
 	die.contact_monitor = true
 	die.max_contacts_reported = 2
 	var feel := PhysicsMaterial.new()
-	feel.bounce = 0.18
+	feel.bounce = 0.26
 	feel.friction = 1.0
 	die.physics_material_override = feel
 	var look := MeshInstance3D.new()

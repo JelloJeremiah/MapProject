@@ -53,6 +53,7 @@ var _makes_room: bool = false
 var _cutaway := CutAway.new()
 var _tags := NameTags.new()
 var _dice_panel := DicePanel.new()
+var _dice_numbers := DiceNumbers.new()
 var _sheet := SheetPanel.new()
 var _sheet_who: Node3D # Whose sheet is open.
 var _import := SheetImport.new()
@@ -127,8 +128,11 @@ func build(hud: CanvasLayer, people: Dictionary[String, String], monsters: Dicti
 	_sheet.said_away.connect(func() -> void: _import_said = [])
 	_import.said.connect(_say_import)
 	_import.finished.connect(import_sheet)
+	_dice_numbers.dice = dice
+	hud.add_child(_dice_numbers)
 	hud.add_child(_dice_panel)
 	_dice_panel.build()
+	_dice_numbers.panel = _dice_panel.total_box()
 	_dice_panel.hide()
 	_dice_panel.wanted.connect(roll)
 	dice.rolled.connect(_dice_rolled)
@@ -566,8 +570,8 @@ func roll(wanted: Dictionary[int, int], secret: bool = false) -> void:
 	if _when_rolled.is_valid(): # The dice of a check are still on their way.
 		return
 	var people: Array[RID] = _people_here()
-	dice.throw(wanted, camera.focus(), camera, people, secret and open)
-	_dice_panel.show_rolling(wanted, dice.is_secret)
+	dice.throw(wanted, _dice_spot(), camera, people, secret and open)
+	_dice_panel.show_rolling(dice.is_secret)
 	_refresh()
 
 
@@ -577,9 +581,41 @@ func roll_check(sides: Array[int], title: String, secret: bool, then: Callable) 
 	for one in sides:
 		wanted[one] = wanted.get(one, 0) + 1
 	_when_rolled = then
-	dice.throw(wanted, camera.focus(), camera, _people_here(), secret)
+	dice.throw(wanted, _dice_spot(), camera, _people_here(), secret)
 	_dice_panel.show_check(title, secret)
 	_refresh()
+
+
+## Level ground that can be seen close to the middle of the screen, because the numbers are read from the dice.
+## In a fight it is also beside everybody, if there is room.
+func _dice_spot() -> Vector3:
+	var screen := get_viewport().get_visible_rect().size
+	var people := _people_here()
+	var middle := camera.focus()
+	var in_the_way: Array[Vector2] = []
+	if camera.tactical:
+		for one: Node3D in _tags.creatures + _tags.party:
+			if one.visible:
+				in_the_way.append(camera.unproject_position(one.global_position + Vector3.UP * 0.8))
+	var best := middle
+	var most := -INF
+	for down: float in [0.5, 0.56, 0.44, 0.62, 0.38]:
+		for across: float in [0.5, 0.42, 0.58, 0.34, 0.66]:
+			var spot := screen * Vector2(across, down)
+			var room := 1.0
+			for one in in_the_way:
+				room = minf(room, one.distance_to(spot) / (screen.y * 0.22))
+			var worth := room * 3.0 - Vector2(across - 0.5, down - 0.5).length()
+			if worth <= most:
+				continue
+			var hit := _look(spot, people)
+			if hit.is_empty() or (hit["normal"] as Vector3).y < 0.85 or camera.global_position.distance_to(hit["position"]) > (300.0 if camera.tactical else 70.0):
+				continue
+			if camera.tactical and absf((hit["position"] as Vector3).y - middle.y) > 1.5: # A roof, or the foot of a cliff.
+				continue
+			best = hit["position"]
+			most = worth
+	return best
 
 
 func _dice_rolled(rolls: Array[Vector2i]) -> void:
@@ -1385,6 +1421,8 @@ func _refresh() -> void:
 		_sheet.show_sheet((_sheet_who as Creature).title if _sheet_who is Creature else character_of(_sheet_who as Player), sheet_of(_sheet_who), open)
 	turns.refresh()
 	_dice_panel.visible = watching
+	_dice_numbers.visible = watching
+	_dice_panel.put_under(turns.is_on())
 	_dice_panel.show_for(open)
 	dice.visible = open or not dice.is_secret
 	_panel.show_view(("Fly freely" if camera.tactical else "Tactics view") if combat.active else ("Fly freely" if camera.top_down else "Look down"))
