@@ -8,8 +8,8 @@ L['shoot']('side', (3, .185, -.01), (0, .185, -.01), 70, .98); L['shoot']('far',
 L['shoot']('back', *L['VIEWS']['rear']); L['shoot']('gems', (.42, .13, .17), (0, .062, .078), 75); L['shoot']('apart', (1.75, .95, .45), (0, .27, .03), 42, apart=1.)
 for _ in range(4): bpy.ops.outliner.orphans_purge(do_recursive=True)
 S = bpy.context.scene; g = ns['ROOT']
-for f, v in ((1, 0.), (20, 0.), (65, 1.), (95, 1.), (130, 0.), (150, 0.)): g['apart'] = v; g.keyframe_insert('["apart"]', frame=f)
-S.frame_start, S.frame_end = 1, 150; S.frame_set(80); moved = (bpy.data.objects['muzzle'].matrix_world.translation - bpy.data.objects['muzzle'].location).length; S.frame_set(1)
+for f, v in ((1, 0.), (170, 0.), (215, 1.), (245, 1.), (280, 0.), (300, 0.)): g['apart'] = v; g.keyframe_insert('["apart"]', frame=f) # first the energy alone, then it comes apart
+S.frame_start, S.frame_end = 1, 300; S.frame_set(230); moved = (bpy.data.objects['muzzle'].matrix_world.translation - bpy.data.objects['muzzle'].location).length; S.frame_set(1)
 for sc in bpy.data.screens:
     for a in sc.areas:
         if a.type == 'VIEW_3D':
