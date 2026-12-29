@@ -81,7 +81,7 @@ func begin(encounter: String, map: GameMap, creatures: Array[Creature], party: A
 	var spots: Dictionary[Node3D, Vector3] = {}
 	for one: Node3D in joining + party:
 		var wide := width_of(one)
-		var base := grid.nearest(_place_now(one), wide, taken)
+		var base := grid.nearest(goal_of(one), wide, taken)
 		if base == CombatGrid.NOWHERE:
 			grid.vanish()
 			return "There is not enough level ground here for %s." % (one.title if one is Creature else "the players")
@@ -141,13 +141,15 @@ func squares_at(place: Vector3, who: Node3D, besides: Array[Creature] = []) -> V
 ## Where somebody can go in one move. See CombatGrid.within.
 func moves_of(who: Node3D) -> Dictionary[Vector2i, Vector3i]:
 	var wide := width_of(who)
-	return grid.within(CombatGrid.base_at(_place_now(who), wide), wide, taken_by_others(who), MOVE)
+	return grid.within(CombatGrid.base_at(goal_of(who), wide), wide, taken_by_others(who), MOVE)
 
 
 ## Sends somebody walking, square by square. False if there is no way there, or it is more than one move away.
 ## `far` lets the DM break that rule. Those in `besides` are on the move as well, so they are not in the way.
 func send(who: Node3D, place: Vector3, far: bool = false, besides: Array[Creature] = []) -> bool:
 	if not far:
+		if is_moving(who):
+			return false
 		var goal := squares_at(place, who)
 		var found := moves_of(who)
 		if goal == CombatGrid.NOWHERE or not found.has(goal) or found[goal].z == 0:
@@ -255,7 +257,7 @@ func taken_by_others(who: Node3D, besides: Array[Creature] = []) -> Dictionary[V
 		if one == who or one is Creature and ((one as Creature).waiting or (one as Creature).secret and who is Player or one in besides):
 			continue
 		var wide := width_of(one)
-		for place: Vector3 in [_place_now(one), one.global_position]:
+		for place: Vector3 in [goal_of(one), one.global_position]:
 			for cell in CombatGrid.squares_of(CombatGrid.base_at(place, wide), wide):
 				taken[cell] = true
 	return taken
@@ -292,7 +294,7 @@ func places_of_others(besides: Array[Creature]) -> Dictionary[Node3D, Vector3]:
 	var found: Dictionary[Node3D, Vector3] = {}
 	for one: Node3D in _creatures + _party:
 		if not (one is Creature and one in besides):
-			found[one] = _place_now(one)
+			found[one] = goal_of(one)
 	return found
 
 
@@ -325,8 +327,25 @@ func push_for(player: Player, delta: float) -> Vector3:
 	return ahead / away * (clampf(away * 2.0, 0.3, 1.0) if last else 1.0)
 
 
+func is_moving(who: Node3D) -> bool:
+	return (who as Creature).is_walking() if who is Creature else is_walking(who as Player)
+
+
 func is_walking(player: Player) -> bool:
 	return not (_ways.get(player, []) as Array).is_empty()
+
+
+## Puts a player somewhere at once, and forgets where they were going.
+func put_player(player: Player, place: Vector3) -> void:
+	_ways.erase(player)
+	set_down(player, place)
+
+
+## Lights up the ring of a player who is chosen.
+func mark_player(player: Player, chosen: bool) -> void:
+	var index := _party.find(player)
+	if active and index < _rings.size():
+		_rings[index].emission_energy = 1.8 if chosen else 0.5
 
 
 ## Moves a player at once, without changing where they return to after a fall.
@@ -343,7 +362,8 @@ func _walk(player: Player, way: Array[Vector3]) -> void:
 	_waited[player] = 0.0
 
 
-func _place_now(who: Node3D) -> Vector3:
+## Where somebody stands, or is on the way to.
+func goal_of(who: Node3D) -> Vector3:
 	if who is Creature:
 		return (who as Creature).place_now()
 	var way: Array = _ways.get(who, [])
@@ -438,7 +458,7 @@ func best_heading(tilt: float, now: float) -> float:
 	var spots: Array[Vector4] = [] # And how much each matters.
 	for one: Node3D in _creatures + _party:
 		if one is Player or not (one as Creature).is_hidden():
-			var place := _place_now(one)
+			var place := goal_of(one)
 			spots.append(Vector4(place.x, place.y + 1.2, place.z, 6.0))
 	var squares := grid.cells.values()
 	for index in range(0, mini(squares.size(), 1800), 5): # Those found first are the ones around the fight.

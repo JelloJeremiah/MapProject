@@ -43,6 +43,8 @@ var spawn_position: Vector3 = Vector3.ZERO
 var _jump_requested_for: float = 0.0
 var _time_since_ground: float = 0.0
 var _carry_left: float = 0.0
+var _turning: Tween
+var _facing_goal: float = 0.0
 
 @onready var _model: CharacterModel = $Model
 
@@ -132,6 +134,15 @@ func running_speed() -> float:
 
 func request_jump() -> void:
 	_jump_requested_for = JUMP_BUFFER
+
+
+## Turns on the spot, for looks.
+func turn_by(angle: float) -> void:
+	_facing_goal = (_facing_goal if _turning != null and _turning.is_running() else _model.rotation.y) + angle
+	if _turning != null:
+		_turning.kill()
+	_turning = create_tween().set_trans(Tween.TRANS_SINE)
+	_turning.tween_property(_model, ^"rotation:y", _facing_goal, 0.3)
 
 
 func place_at(point: Vector3) -> void:

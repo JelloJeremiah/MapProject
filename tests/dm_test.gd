@@ -296,8 +296,32 @@ func _test_combat() -> void:
 	await _frames(360)
 	_check("a click walks the player to a square (%.2f m off)" % _flat(player.global_position, goal), _flat(player.global_position, goal) < 0.12)
 	_check("nobody shares a square", _has_own_squares())
+	await _drag_player(player, Vector3(-3.0, 0.0, -1.5), "a player drags their character like a piece")
+	var stood := player.global_position
+	await _drag(_seen_player(player), _dm.camera.unproject_position(stood + Vector3(-13.5, 0.0, 0.0)))
+	await _frames(20)
+	_check("but no farther than the blue squares", not _dm.combat.is_walking(player))
+	await _drag(_seen(monster), _dm.camera.unproject_position(monster.global_position + Vector3(3.0, 0.0, 0.0)))
+	await _frames(20)
+	_check("and nobody else's piece", not monster.is_walking())
+	_dm.combat.put_player(player, stood) # That drag ended on a blue square, perhaps.
+	await _frames(5)
+	var faced := player.model().rotation.y
+	await _key(KEY_R)
+	await _frames(40)
+	_check("R turns it", absf(absf(angle_difference(player.model().rotation.y, faced)) - PI / 4.0) < 0.05)
 
 	await _key(KEY_G)
+	await _frames(5)
+	await _click(_seen_player(player))
+	_check("the DM can choose a player's character", _dm.piece == player and _dm.chosen == null)
+	await _frames(12)
+	_check("and sees its blue squares", (_dm.combat.grid.get("_reach_shown") as Dictionary).size() > 10)
+	stood = player.global_position
+	await _drag_player(player, Vector3(3.0, 0.0, 0.0), "the DM drags it too")
+	await _key(KEY_Z, true)
+	await _frames(5)
+	_check("undo puts it back", _flat(player.global_position, stood) < 0.1)
 	_dm.call_off_combat()
 	await _frames(10)
 	_check("everything can be put back", not _dm.combat.active and monster.waiting and monster.global_position.distance_to(old_place) < 0.05 and player.global_position.distance_to(old_player) < 0.3)
@@ -415,6 +439,18 @@ func _test_groups() -> void:
 	_dm.send(walker, outside)
 	await _frames(1500)
 	_check("somebody finds the way out of the inn (%.1f m off)" % _flat(walker.global_position, outside), _flat(walker.global_position, outside) < 0.2)
+
+
+## Drags a player's character to the free square nearest to somewhere beside it.
+func _drag_player(player: Player, shift: Vector3, what: String) -> void:
+	var goal := _dm.combat.place_near(player.global_position + shift, player)
+	await _drag(_seen_player(player), _dm.camera.unproject_position(goal))
+	await _frames(300)
+	_check("%s (%.2f m off)" % [what, _flat(player.global_position, goal)], _flat(player.global_position, goal) < 0.12 and shift.length() > 1.0)
+
+
+func _seen_player(player: Player) -> Vector2:
+	return _dm.camera.unproject_position(player.global_position + Vector3.UP * 1.0)
 
 
 func _nobody_shares() -> bool:
@@ -668,9 +704,16 @@ func _take_move_pictures() -> void:
 	_dm.choose_all(_dm.creatures.slice(0, 3))
 	(_dm.get("_tags") as NameTags).box = Rect2(420.0, 200.0, 700.0, 420.0)
 	await _frames(20)
-	shots.append(root.get_texture().get_image())
 	(_dm.get("_tags") as NameTags).box = Rect2()
 	_main.call("show_dm_screen", false)
+	await _frames(20)
+	var goal := _dm.combat.place_near(player.global_position + Vector3(3.0, 0.0, -3.0), player)
+	await _button(_seen_player(player), true)
+	await _move(_dm.camera.unproject_position(goal), Vector2(60.0, 40.0))
+	await _frames(20)
+	shots.append(root.get_texture().get_image()) # A player holding their own piece.
+	await _button(_dm.camera.unproject_position(goal), false)
+	await _frames(120)
 	var panel := _dm.get("_dice_panel") as DicePanel
 	for sides in DiceTable.KINDS:
 		panel.add(sides, 1)
