@@ -21,7 +21,7 @@ ROOT['apart'] = 0.0; ROOT.id_properties_ui('apart').update(min=0, max=1.5, soft_
 PIECES = []
 
 # ---------- materials ----------
-def mat(name, color, metal=0., rough=.5, vary=.25, scale=60, worn=None, worn_at=.5, bump=0., grime=.55, streak=(1, 1, 1)):
+def mat(name, color, metal=0., rough=.5, vary=.25, scale=60, worn=None, worn_at=.5, bump=0., grime=.55, streak=(1, 1, 1), heat=None):
     """A painted or metal surface: uneven tone and polish, dirt in the corners, and where asked, chips that show another color."""
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); L = t.links.new
     def N(kind, **k):
@@ -39,7 +39,12 @@ def mat(name, color, metal=0., rough=.5, vary=.25, scale=60, worn=None, worn_at=
             elif i: s[i].default_value = (*v, 1)
             else: s[i].default_value = v
         return x.outputs[2]
-    col = mix('MULTIPLY', color, tone.outputs[0])
+    if heat: # colors along the barrel, as heat stains bare steel; the wavering comes from the noise
+        w = N('Attribute', attribute_name='along'); add = N('Math', operation='MULTIPLY_ADD'); add.inputs[1].default_value = 9; L(n1.outputs[0], add.inputs[0]); L(w.outputs['Fac'], add.inputs[2]); q = N('MapRange'); q.inputs['From Min'].default_value = 19; q.inputs['From Max'].default_value = 65; L(add.outputs[0], q.inputs[0])
+        r0 = N('ValToRGB'); e = r0.color_ramp.elements; e[0].position, e[1].position = heat[0][0], heat[-1][0]; e[0].color, e[1].color = (*heat[0][1], 1), (*heat[-1][1], 1)
+        for p, c in heat[1:-1]: e.new(p).color = (*c, 1)
+        L(q.outputs[0], r0.inputs[0]); color_in = r0.outputs[0]
+    col = mix('MULTIPLY', color_in if heat else color, tone.outputs[0])
     if worn:
         n2 = N('TexNoise'); n2.inputs['Scale'].default_value = 130; n2.inputs['Detail'].default_value = 5; L(at.outputs['Object'], n2.inputs['Vector'])
         chip = N('MapRange'); chip.inputs['From Min'].default_value = worn_at; chip.inputs['From Max'].default_value = worn_at + .05; L(n2.outputs[0], chip.inputs[0]); col = mix('MIX', col, worn, chip.outputs[0])
@@ -70,7 +75,8 @@ GOLD = mat('Gold', (.40, .235, .085), 1, .36, .2, 60, grime=.6)
 GOLD_EDGE = mat('GoldEdge', (.72, .47, .22), 1, .28, .1, 60, grime=.2)
 ROSE = mat('Rose', (.17, .012, .022), .8, .32, .2, 60)
 ROSE_EDGE = mat('RoseEdge', (.45, .10, .12), .9, .28, .1, 60, grime=.2)
-LEATHER = mat('Leather', (.105, .042, .022), 0, .55, .18, 260, bump=.9, grime=.7)
+WOOD = mat('Walnut', (.085, .032, .016), 0, .36, .75, 170, bump=.5, grime=.6, streak=(1, .5, .07))
+LEATHER = mat('Leather', (.032, .017, .013), 0, .55, .18, 260, bump=.9, grime=.7)
 CLOTH = mat('Scarf', (.62, .085, .19), 0, .85, .15, 300, bump=.5)
 PHASE = glow('Phase', (.0, .16, .17), (.0, .55, .5), 1.4)
 SEAM = glow('PhaseSeam', (.0, .16, .16), (.0, .34, .31), 1.2)
@@ -168,6 +174,7 @@ def piece(name, things, apart=(0, 0, 0), turn=(0, 0, 0)):
     things = [t for t in things if t]; ob = things[0]
     if len(things) > 1:
         with bpy.context.temp_override(active_object=ob, object=ob, selected_objects=things, selected_editable_objects=things): bpy.ops.object.join()
+    ob.data.attributes.new('along', 'FLOAT', 'POINT').data.foreach_set('value', [v.co.y / CM for v in ob.data.vertices])
     lo = [min(v.co[i] for v in ob.data.vertices) for i in range(3)]; hi = [max(v.co[i] for v in ob.data.vertices) for i in range(3)]; mid = Vector([(a + b) / 2 for a, b in zip(lo, hi)])
     ob.data.transform(Matrix.Translation(-mid)); ob.location = mid; ob.parent = ROOT; ob.name = ob.data.name = name
     ob['apart'] = list(P(*apart)); ob['turn'] = [math.radians(a) for a in (turn[2], turn[0], turn[1])]
