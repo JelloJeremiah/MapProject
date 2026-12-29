@@ -63,13 +63,15 @@ func _run() -> void:
 	_check("nothing in the hand at first", not model.gun_out())
 	await _tap(&"summon_gun")
 	_check("it starts as dust", model.gun_out() and _gun().built < 0.1)
-	for part: float in [0.10, 0.22, 0.36, 0.50, 0.64, 0.78, 0.92]:
+	for part: float in [0.08, 0.20, 0.32, 0.44, 0.56, 0.68, 0.80, 0.95]:
 		while _gun().built < part:
 			await _frames(1)
 		await _shoot(Vector3(-0.1, 0.12, -1.0), 1.9, "spine_03")
-		if part == 0.50:
-			await _shoot(Vector3.ZERO, 0.0, "")
-	await _frames(80)
+		if part == 0.56 or part == 0.95:
+			await _shoot(Vector3(-1.0, 0.1, -0.15), 1.9, "spine_03")
+	await _frames(110)
+	var barrel := _player.model().global_basis.orthonormalized().inverse() * -_gun().global_basis.z.normalized()
+	_check("it points ahead (%.2f)" % barrel.z, barrel.z < -0.3)
 	_check("it comes together", _gun().built == 1.0)
 	_check("F summons the gun", model.gun_out() and _gun() != null and _gun().is_visible_in_tree())
 	var first := _gun().model.resource_path
@@ -78,7 +80,7 @@ func _run() -> void:
 	await _shoot(Vector3(0.7, 0.05, -1.0), 2.6, "spine_02")
 	await _shoot(Vector3(1.0, 0.2, -0.35), 0.85, "hand_r")
 	await _tap(&"switch_gun")
-	await _frames(160)
+	await _frames(225)
 	_check("Q switches guns", model.gun_out() and _gun().model.resource_path != first)
 	await _shoot(Vector3(1.0, 0.05, -0.5), 2.6, "spine_02")
 	await _walk(&"move_forward", 70)
@@ -96,7 +98,7 @@ func _run() -> void:
 			await _shoot(Vector3(-1.0, 0.15, -0.5), 0.9, "hand_l")
 			await _shoot(Vector3(1.0, 0.25, 0.1), 0.8, "hand_r")
 			await _tap(&"switch_gun")
-			await _frames(160)
+			await _frames(225)
 			_check_aim("aiming the other gun")
 			await _shoot(Vector3(1.0, 0.05, 0.0), 2.3, "spine_03")
 			await _shoot(Vector3(-1.0, -0.1, -0.5), 1.2, "hand_l")

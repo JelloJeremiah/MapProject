@@ -1,6 +1,7 @@
 """All of Jericho's own moves: how he walks, stands and runs, and his small habits (habits.py). Run in Blender:
 blender -b --factory-startup -P make_moves.py -- <game folder> <moves.json>
 <godot> --headless --path . -s res://tools/save_clip.gd -- <moves.json> jericho
+Add "only Summon" to the first command to make just the summoning reach (the second command then leaves the other moves alone).
 Add "pictures <folder> <name> <name> ..." to the first command to draw some of them instead. Taste settings are at the top."""
 import bpy, math, json, sys, os
 from math import sin, cos, pi, radians as rad
@@ -10,6 +11,7 @@ GAME, OUT, *REST = sys.argv[sys.argv.index('--') + 1:]
 WALK = dict(speed=1.55, length=1.0, stance=.60, lift=.065, sink=.052, bob=.014, sway=.022, turn=5, drop=4)
 RUN = dict(recording='102_10', lean=-7, chin=(3, 1), bob=.35)      # a real run; lean is degrees added to it. The runner held his head askew, so chin says how far down his neck and head look, and bob how much of the runner's head movement to keep
 STAND = dict(recording='77_02', start=.6, length=6.4, sway=.22, stir=.4)  # his own stance, stirred by a real person standing about: how much of their swaying and turning to keep
+SUMMON = dict(recording='144_25', start=.2, length=1.75)    # someone reaching out loosely and letting the arm drop again: how he holds out his hand for the gun (scripts/gun_pose.gd)
 LEAN_BACK, HUNCH = 5, 14                 # leaning back from the hips, rounded upper back
 CHIN_UP, HEAD_TILT, HEAD_TURN = 5, 5, 7  # looking past everyone
 POCKET = V((.205, -.030, .985))          # his left wrist at the mouth of the pocket, when standing straight
@@ -273,10 +275,18 @@ def habit(name, h):
     print('CHECK %s: reach %.3f, fastest turn %.0f degrees a second, %s at %.2f s' % (name, far, math.degrees(fast[0]) * n_frames / T, *fast[1:]))
     return dict(name=name, length=T, loop=False, speed=0, poses=made, whole=whole, added=added, base=base, hips_too=legs, settings={k: h[k] for k in ('when', 'after', 'chance', 'looks') if k in h})
 
+def gesture(name, k):
+    """A recorded reach of the right arm, on top of whatever he does. His back and head turn along with it."""
+    r = Recorded(HERE + k['recording'] + '.bvh', k['start'], k['length'], False); n = round(k['length'] * 30); MEMO.clear(); made = [solve(r(i / n)) for i in range(n + 1)]
+    return dict(name=name, length=k['length'], loop=False, move=True, speed=0, poses=made, whole=[b + '_r' for b in ('clavicle', 'upperarm', 'lowerarm', 'hand')], added=list(SPINE), base=made[0], hips_too=False, settings={})
+
 want = REST[2:] if REST[:1] == ['pictures'] else None; BVH = os.environ.get('MOCAP', '')
 TRY = [w for w in want or [] if w.startswith('try:')]      # try:09_01 or try:40_10:5:8 (seconds in, seconds long) draws a recording as it is
 clips = [loop('Walk', walk, WALK, 30), loop('Stand', stand, STAND, 64), loop('Run', run, RUN, 40)] if not want or {'Walk', 'Stand', 'Run'} & set(want) else []
 clips = [c for c in clips if not want or c['name'] in want] + [habit(n, h) for n, h in HABITS.items() if not want or n in want]
+only = REST[1:] if REST[:1] == ['only'] else None
+if only: clips = [c for c in clips if c['name'] in only]
+if 'Summon' in (only or want or ['Summon']): clips.append(gesture('Summon', SUMMON))
 for w in TRY:
     _, n, *span = w.split(':'); f = f'{BVH}/{n}.bvh'
     if span: R_ = Recorded(f, float(span[0]), float(span[1]), False)

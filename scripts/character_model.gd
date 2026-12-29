@@ -67,6 +67,8 @@ const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
 @export_group("Guns")
 ## Guns this character can summon, the first one first. See scripts/gun.gd.
 @export var guns: Array[PackedScene] = []
+## How the right arm reaches out for a gun. See SUMMON in art/characters/jericho/moves/make_moves.py.
+@export var summon_move: Animation
 
 @export_group("Sound")
 ## Whose recordings to use for breath, effort, greetings and the rare sigh.
@@ -130,7 +132,7 @@ func _ready() -> void:
 		var bones := body.find_children("*", "Skeleton3D")[0] as Skeleton3D
 		bones.add_child(_gun_pose)
 		bones.move_child(_gun_pose, 0) # Before cloth, so coats and scarves follow the arms.
-		_gun_pose.set_up(self)
+		_gun_pose.set_up(self, summon_move)
 	_sounds = BodySounds.new()
 	_sounds.name = "Sounds"
 	_sounds.model = self

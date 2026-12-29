@@ -30,7 +30,7 @@ CC0 means free for any use, with no credit required.
 ## Jericho (`characters/jericho/`)
 - Body, hair and clothes: sculpted with TRELLIS.2 from the owner's own drawing, then repainted.
 - Face, ears and neck: exported from VRoid Studio (pixiv). Check VRoid Studio's current terms before sharing or selling anything that includes him.
-- Animations: the Quaternius packs listed above, plus his own. His run and the swaying in his stance come from recordings 102_10 and 77_02 of the Carnegie Mellon motion capture library, in the BVH version by Bruce Hahne (https://github.com/una-dinosauria/cmu-mocap). Free for all uses, including in products that are sold, but the recordings themselves may not be resold. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+- Animations: the Quaternius packs listed above, plus his own. His run, the swaying in his stance and his reach for the gun come from recordings 102_10, 77_02 and 144_25 of the Carnegie Mellon motion capture library, in the BVH version by Bruce Hahne (https://github.com/una-dinosauria/cmu-mocap). Free for all uses, including in products that are sold, but the recordings themselves may not be resold. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
 ## Beatrice (`characters/beatrice/`)
 - Body, hair, goggles, clothes and tools: made for this project in Blender, with proportions taken from the owner's own drawing. Her clothes are painted by script. The shape of her hands comes from the VRoid export below.

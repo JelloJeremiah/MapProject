@@ -6,6 +6,7 @@
 [ext_resource type="Animation" path="res://characters/jericho/run.tres" id="4"]
 [ext_resource type="AnimationLibrary" path="res://characters/jericho/habits.tres" id="5"]
 
+[ext_resource type="Animation" path="res://characters/jericho/summon.tres" id="9"]
 [ext_resource type="PackedScene" path="res://characters/jericho/guns/copper.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://characters/jericho/guns/sleek.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://characters/jericho/guns/rust.tscn" id="7"]
@@ -20,6 +21,7 @@ own_stand = ExtResource("3")
 own_run = ExtResource("4")
 habits = ExtResource("5")
 guns = Array[PackedScene]([ExtResource("8"), ExtResource("6"), ExtResource("7")])
+summon_move = ExtResource("9")
 hair_rim = 0.35
 red_fabric = 3
 green_fabric = 2

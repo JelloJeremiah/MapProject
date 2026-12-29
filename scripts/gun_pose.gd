@@ -18,12 +18,14 @@ const RAISED := Vector3(0.15, 0.04, -0.58)
 const CARRIED := Vector3(0.25, 0.92, -0.08)
 const CARRIED_DOWN: float = 0.95
 const CARRIED_OUT: float = 0.14
-## Where it is held while it comes together, and how it points there: up, and out to the side, so it is seen from behind too.
-const SHOWN := Vector3(0.31, 1.18, -0.24)
-const SHOWN_UP: float = 0.42
-const SHOWN_OUT: float = 1.15
-## Seconds to move there and back.
-const SHOW: float = 0.5
+## The summoning reach is a recording of a real person (summon_move of the character). Seconds into it where the arm is stretched furthest,
+## and where it has relaxed and waits for the gun.
+const STRETCHED: float = 0.68
+const RELAXED: float = 0.94
+## How much of the recording's turning of back and head he does along with it.
+const JOIN_IN: float = 0.6
+## Where the barrel points in the outstretched hand, above level.
+const SHOWN_UP: float = 0.14
 
 var gun: Gun
 var shown: bool = false
@@ -33,12 +35,17 @@ var aim_point: Vector3 = Vector3.ZERO ## In the world.
 var _out: float = 0.0
 var _aim: float = 0.0
 var _show: float = 0.0
+var _move: Animation
+var _time: float = -1.0 # Into the summoning reach, or below 0 when he is not doing it.
+var _clock: float = 0.0
+var _shown_at: float = 0.0
 var _spot: BoneAttachment3D
 
 
 ## Call once the pose is inside a skeleton.
-func set_up(model: Node3D) -> void:
+func set_up(model: Node3D, summon_move: Animation) -> void:
 	frame = model
+	_move = summon_move
 	_spot = BoneAttachment3D.new()
 	_spot.name = "Gun"
 	get_skeleton().add_child(_spot)
@@ -51,11 +58,14 @@ func take(scene: PackedScene) -> void:
 	gun = scene.instantiate() as Gun
 	_spot.add_child(gun)
 	shown = true
+	if _move != null and not wants_aim:
+		_time = 0.0
 
 
 ## The gun falls apart into dust.
 func drop() -> void:
 	shown = false
+	_time = -1.0
 	if is_instance_valid(gun):
 		gun.leave()
 
@@ -67,9 +77,28 @@ func raised() -> float:
 
 func live(delta: float) -> void:
 	var there := is_instance_valid(gun)
-	_out = move_toward(_out, 1.0 if shown or there and gun.built > 0.25 else 0.0, delta / REACH_OUT)
-	_show = move_toward(_show, 1.0 if shown and there and gun.built < 0.93 and not wants_aim else 0.0, delta / SHOW)
+	_out = move_toward(_out, 1.0 if shown or there and gun.built > 0.2 else 0.0, delta / REACH_OUT)
+	_reach_out(delta, there)
 	_aim = move_toward(_aim, 1.0 if shown and wants_aim else 0.0, delta / RAISE)
+
+
+## Moves through the recorded reach: out at its own pace, waiting with a loose arm while the gun comes together, then down again.
+func _reach_out(delta: float, there: bool) -> void:
+	_clock += delta
+	if wants_aim or not there:
+		_time = -1.0
+	if _time >= 0.0:
+		if _time < STRETCHED:
+			_time += delta * 0.9
+		elif gun.built < 0.985:
+			_time = lerpf(_time, RELAXED + 0.02 * sin(_clock * 1.6), 1.0 - exp(-2.6 * delta))
+		else:
+			_time += delta * 0.85
+		if _time > _move.length:
+			_time = -1.0
+	_show = move_toward(_show, 1.0 if _time >= 0.0 and _time < _move.length - 0.42 else 0.0, delta / 0.4)
+	if _time >= 0.0:
+		_shown_at = _time
 
 
 func _process_modification_with_delta(_delta: float) -> void:
@@ -91,9 +120,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var low := Transform3D(Basis(Vector3.UP, -CARRIED_OUT) * Basis(Vector3.RIGHT, -CARRIED_DOWN), CARRIED + bob)
 	var place := low
 	var showing := smoothstep(0.0, 1.0, _show)
+	showing *= 1.0 - up
 	if showing > 0.0:
-		place = low.interpolate_with(Transform3D(Basis(Vector3.UP, -SHOWN_OUT) * Basis(Vector3.RIGHT, SHOWN_UP), SHOWN + bob * 0.4), showing)
-		_watch(showing * (1.0 - up))
+		_join_in(showing)
 	if up > 0.0:
 		var ahead := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 		var high := Transform3D(ahead, middle + ahead * RAISED)
@@ -101,6 +130,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 			high.basis = Basis.looking_at(goal + middle - high.origin, Vector3.UP)
 		place = place.interpolate_with(high, up)
 	_hold(place, _out)
+	if showing > 0.0:
+		_offer(showing)
 
 
 ## Turns the upper body toward the target, more with every bone, and lets the head look along the gun.
@@ -117,16 +148,31 @@ func _twist(yaw: float, pitch: float, share: float) -> void:
 		_turn(_bones.find_bone(ways[index][0]), turned * turn * turned.inverse() * was[index])
 
 
-## Looks down at the gun taking shape.
-func _watch(share: float) -> void:
-	var turned := _place.basis.orthonormalized()
-	var neck := _bones.find_bone("neck_01")
-	var head := _bones.find_bone("Head")
-	var was: Array[Basis] = [_bones.get_bone_global_pose(neck).basis, _bones.get_bone_global_pose(head).basis]
-	for index in 2:
-		var much := share * (0.4 if index == 0 else 1.0)
-		var turn := Basis(Vector3.UP, -0.55 * much) * Basis(Vector3.RIGHT, -0.32 * much)
-		_turn(neck if index == 0 else head, turned * turn * turned.inverse() * was[index])
+## His back and head turn along with the reaching arm, on top of what they were doing.
+func _join_in(share: float) -> void:
+	var added: PackedStringArray = _move.get_meta(&"added")
+	for track in _move.get_track_count():
+		var bone := String(_move.track_get_path(track).get_concatenated_subnames())
+		if bone in added:
+			var index := _bones.find_bone(bone)
+			var turn := Quaternion.IDENTITY.slerp(_move.rotation_track_interpolate(track, _shown_at), share * JOIN_IN)
+			_bones.set_bone_pose_rotation(index, _bones.get_bone_pose_rotation(index) * turn)
+
+
+## Holds the gun out with the recorded arm: upright, and straight ahead of the forearm, so the wrist never twists.
+func _offer(share: float) -> void:
+	var hand := _bones.find_bone("hand_r")
+	var was := _bones.get_bone_global_pose(hand).basis.get_rotation_quaternion()
+	for track in _move.get_track_count():
+		var bone := String(_move.track_get_path(track).get_concatenated_subnames())
+		if bone in ["clavicle_r", "upperarm_r", "lowerarm_r"]:
+			var index := _bones.find_bone(bone)
+			_bones.set_bone_pose_rotation(index, _bones.get_bone_pose_rotation(index).slerp(_move.rotation_track_interpolate(track, _shown_at), share))
+	var ahead := _at(hand) - _at(_bones.find_bone("lowerarm_r"))
+	var level := Basis(Vector3.UP, atan2(-ahead.x, -ahead.z)) * Basis(Vector3.RIGHT, SHOWN_UP + 0.5 * atan2(ahead.y, Vector2(ahead.x, ahead.z).length()))
+	var tilt := deg_to_rad(gun.hand_tilt)
+	var wanted := _facing(hand, _swing(Vector3.RIGHT, Vector3.DOWN, level * Vector3(0.0, -sin(tilt), -cos(tilt)), level * Vector3.LEFT))
+	_turn(hand, Basis(was.slerp(wanted.get_rotation_quaternion(), share)))
 
 
 ## The right hand closes around the grip. Fingers lie on the trigger and around the front. The hand is open until there is a grip to hold.
@@ -134,7 +180,7 @@ func _hold(place: Transform3D, share: float) -> void:
 	var tilt := deg_to_rad(gun.hand_tilt)
 	var fingers := place.basis * Vector3(0.0, -sin(tilt), -cos(tilt))
 	var palm := place.basis * Vector3.LEFT
-	_arm(place * gun.wrist, fingers, palm, Vector3(0.55, -0.85, 0.25), [[0.55, 0.75, 0.5], [0.85, 1.25, 0.8], [0.9, 1.3, 0.8], [0.95, 1.3, 0.8]], lerpf(0.22, 1.0, smoothstep(0.12, 0.25, gun.built)), share)
+	_arm(place * gun.wrist, fingers, palm, Vector3(0.55, -0.85, 0.25), [[0.55, 0.75, 0.5], [0.85, 1.25, 0.8], [0.9, 1.3, 0.8], [0.95, 1.3, 0.8]], lerpf(0.22, 1.0, smoothstep(0.12, 0.21, gun.built)), share)
 	var hand := _bones.find_bone("hand_r")
 	var held := Transform3D(_facing(hand, _swing(Vector3.RIGHT, Vector3.DOWN, fingers, palm)), _place * (place * gun.wrist))
 	gun.transform = (held.affine_inverse() * (_place * place)).orthonormalized()

@@ -10,7 +10,7 @@ from mathutils.bvhtree import BVHTree
 LOOK = sys.argv[sys.argv.index('--') + 1]; HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '..', '..', '..', '..', 'characters', 'jericho', 'guns'); os.makedirs(OUT, exist_ok=True)
 ORDER = [('grip',), ('scarf_strip', 'pommel', 'grip_scale'), ('frame', 'receiver', 'lower_strap'), ('trigger', 'guard', 'hammer'), ('drum',), ('ampoule',), ('yoke', 'pivot', 'top_strap', 'side_plate'), ('barrel', 'lance', 'shoulder'),
     ('spine', 'keel', 'barrel_lower', 'bridge'), ('slide', 'barrel_upper', 'armor', 'shard'), ('shroud', 'muzzle'), ('rib', 'rail', 'band', 'inlay', 'dial', 'sight')] # which parts form after which. The hand holds the grip, so that is first
-FIRST, LAST, GRAINS = .13, .66, 2800 # when the first and last parts begin to form, as shares of the whole
+FIRST, LAST, GRAINS = .10, .56, 2800 # when the first and last parts begin to form, as shares of the whole
 SMALL = .0004 # square metres: only faces below this get dirt and shade in their corners, or it would smear over whole plates
 ns = {'DETAIL': .5}; t0 = time.time()
 for f in ('shape.py', *{'rust': ['finish.py'], 'copper': ['sleek.py', 'copper.py']}.get(LOOK, [LOOK + '.py']), 'energy.py'): exec(open(os.path.join(HERE, f), encoding='utf-8').read(), ns)
@@ -52,7 +52,7 @@ for o in ns['PIECES']: groups.setdefault(rank(o.name), []).append(o.name)
 for i, o in enumerate(ns['PIECES']):
     g = rank(o.name); mates = groups[g]; when = FIRST + step * (g + .9 * mates.index(o.name) / len(mates)); still = o.name.startswith(('grip', 'scarf_strip', 'pommel')) # these stay in the hand
     if still: when = FIRST + step * g
-    away = Vector(o['apart']); away = Vector((0, 0, 0)) if still else away.normalized() * min(max(away.length, .05), .11)
+    away = Vector(o['apart']); away = Vector((0, 0, 0)) if still else away.normalized() * min(max(away.length * 1.2, .08), .16)
     parts += [*game(o.matrix_world.translation), round(when * 1000), *game(away), 0 if still else round(rnd.choice((-1, 1)) * rnd.uniform(.35, .9) * 1000)]
     while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
     o.data.uv_layers.new(name='Part').data.foreach_set('uv', [i, 0.] * len(o.data.loops))

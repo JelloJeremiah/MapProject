@@ -3,6 +3,7 @@ extends SceneTree
 ## Usage: <godot> --headless --path . -s res://tools/save_clip.gd -- <moves.json> <character folder name>
 ## The file holds, for every clip, bone and frame, how far the bone is turned from rest, and where the hips are.
 ## Jumps go together into jumps.tres.
+## A single move of its own ("move") becomes <name>.tres.
 ## Loops become walk.tres, stand.tres and run.tres. Habits go together into habits.tres (see scripts/habits.gd).
 
 var _shaped: Array[Quaternion] = []
@@ -20,13 +21,14 @@ func _initialize() -> void:
 	var failed := 0
 	for made: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(args[0])):
 		var clip := _make(made, skeleton, path)
-		if made["loop"]:
+		if made["loop"] or made.get("move", false):
 			failed += ResourceSaver.save(clip, folder + str(made["name"]).to_snake_case() + ".tres")
 		elif made.get("jump", false):
 			jumps.add_animation(made["name"], clip)
 		else:
 			habits.add_animation(made["name"], clip)
-	failed += ResourceSaver.save(habits, folder + "habits.tres")
+	if not habits.get_animation_list().is_empty():
+		failed += ResourceSaver.save(habits, folder + "habits.tres")
 	if not jumps.get_animation_list().is_empty():
 		failed += ResourceSaver.save(jumps, folder + "jumps.tres")
 	print("Saved with %d errors: %d habits" % [failed, habits.get_animation_list().size()])
