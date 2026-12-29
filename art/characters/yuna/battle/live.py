@@ -1,7 +1,7 @@
 """Builds the battle form in the open Blender, into the collection YunaBattle. Through MCP: exec(open(<this file>).read()). Never saves over the open file."""
 import bpy, sys, os, json
 D = 'C:/MapProject/art/characters/yuna/battle'
-for n in ('shapes', 'metal', 'katana', 'form', 'hard', 'armor', 'knight', 'head', 'dress'): sys.modules.pop(n, None)
+for n in ('shapes', 'metal', 'katana', 'form', 'hard', 'armor', 'knight', 'head', 'chest', 'dress'): sys.modules.pop(n, None)
 [sys.path.remove(p) for p in list(sys.path) if p == D]; sys.path.insert(0, D)
 s = bpy.data.scenes['YunaBattle']; bpy.context.window_manager.windows[0].scene = s
 rig = bpy.data.objects['YunaRig']; json.dump({b.name[:-2]: list(b.head_local) for b in rig.data.bones if b.name.endswith('_l')}, open(D + '/fingers.json', 'w'))
