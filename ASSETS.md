@@ -52,4 +52,4 @@ Model, moves and picture were made for this project by the scripts in `art/model
 Model, moves and picture were made for this project by the scripts in `art/models/spindlejaw/`, in Blender. Its head (a wrinkled cowl, a black mask without eyes, a needle grin, claws at the cheeks) and the two ringed spikes on its back closely follow a published fantasy card painting signed Kev Walker, which Cinnjamin gave as the reference. The colors, legs and everything else are our own, and the painting is not in the project. Replace the head before publishing or selling anything with it.
 
 ## Dice (`dice/`)
-Made for this project by `art/models/dice/build.py`, in Blender. The numbers are shaped from the Inter typeface (SIL Open Font License 1.1), which comes with Blender.
+Made for this project by `art/models/dice/build.py`, in Blender.

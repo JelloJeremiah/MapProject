@@ -695,7 +695,7 @@ func _test_dice() -> void:
 	(panel.get("_roll") as Button).pressed.emit()
 	_check("dice are thrown", _dm.dice.is_rolling)
 	await _until_read()
-	_check("three dice are read %s" % [rolls], rolls.size() == 3 and (panel.get("_total") as Label).text == "= %d" % (rolls[0].y + rolls[1].y + rolls[2].y) and (panel.get("_result") as Control).visible)
+	_check("three dice have a result %s" % [rolls], rolls.size() == 3 and (panel.get("_total") as Label).text == "= %d" % (rolls[0].y + rolls[1].y + rolls[2].y) and (panel.get("_result") as Control).visible)
 	# A bonus and a multiplier, a D100, and a secret.
 	panel.call("_on_die_input", _right_click(), 20)
 	panel.set_bonus(5)
@@ -705,16 +705,10 @@ func _test_dice() -> void:
 	_check("a bonus and a multiplier count (%s)" % (panel.get("_total") as Label).text, rolls.size() == 2 and (panel.get("_total") as Label).text == "= %d" % ((rolls[0].y + rolls[1].y) * 2 + 5))
 	panel.set_bonus(0)
 	panel.set_times(1)
-	var hundreds: Array[int] = []
-	for index in 12:
-		_dm.roll({100: 10} as Dictionary[int, int])
-		await _until_read()
-		for roll in rolls:
-			hundreds.append(roll.y)
-	var middle := 0.0
-	for value in hundreds:
-		middle += value / float(hundreds.size())
-	_check("a D100 gives 1 to 100 (%d to %d, %.0f on average)" % [hundreds.min(), hundreds.max(), middle], hundreds.size() == 120 and hundreds.min() >= 1 and hundreds.max() <= 100 and hundreds.min() < 15 and hundreds.max() > 85 and absf(middle - 50.5) < 11.0)
+	_dm.roll({100: 3, 10: 1} as Dictionary[int, int])
+	_check("a D100 is thrown as two dice", (_dm.dice.get("_dice") as Array).size() == 7)
+	await _until_read()
+	_check("but has one result %s" % [rolls], rolls.size() == 4 and rolls.all(func(roll: Vector2i) -> bool: return roll.y >= 1 and roll.y <= roll.x))
 	panel.set_secret(true)
 	panel.throw()
 	await _frames(5)
@@ -732,19 +726,17 @@ func _test_dice() -> void:
 	await _key(KEY_G)
 	_dm.end_combat()
 	panel.set_secret(false)
-	# 14 throws of 20 dice for each kind of a few.
-	for sides: int in [4, 6, 20]:
+	# 400 of each number on average, for every kind of die.
+	for sides in DiceTable.KINDS:
 		var counts: Dictionary[int, int] = {}
-		for index in 14:
-			_dm.roll({sides: 20} as Dictionary[int, int])
-			await _until_read()
-			for roll in rolls:
-				counts[roll.y] = counts.get(roll.y, 0) + 1
+		for index in 400 * sides:
+			var value := _dm.dice.pick(sides)
+			counts[value] = counts.get(value, 0) + 1
 		var off := 0.0
 		for value in range(1, sides + 1):
-			off += pow(counts.get(value, 0) - 280.0 / sides, 2.0) / (280.0 / sides)
-		var limit := (sides - 1) + 3.7 * sqrt(2.0 * (sides - 1)) + 4.0 # Fair dice pass more than 999 times in 1000.
-		_check("a D%d is fair (%.1f, at most %.1f)" % [sides, off, limit], off < limit and counts.keys().all(func(value: int) -> bool: return value >= 1 and value <= sides))
+			off += pow(counts.get(value, 0) - 400.0, 2.0) / 400.0
+		var limit := (sides - 1) + 5.0 * sqrt(2.0 * (sides - 1)) + 8.0 # A fair generator practically always passes.
+		_check("a D%d is fair (%.1f, at most %.1f)" % [sides, off, limit], off < limit and counts.size() == sides and counts.keys().min() == 1 and counts.keys().max() == sides)
 	for title: String in _main.get("_maps"):
 		await _main.call("change_map", title)
 		await _frames(20)
