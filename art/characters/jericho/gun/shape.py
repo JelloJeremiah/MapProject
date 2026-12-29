@@ -92,12 +92,13 @@ EDGE = {STEEL: STEEL_EDGE, IRON: IRON_EDGE, BONE: BONE_EDGE, GOLD: GOLD_EDGE, RO
 
 # ---------- shapes ----------
 def P(f, u, x=0.): return Vector((x, f, u)) * CM
+SOLVER = 'EXACT' # 'MANIFOLD' for thin, shallow cuts in sloped plates, where EXACT can throw away the wrong half
 def thing(bm, m, bevel=.07, seg=2, angle=32, cut=(), smooth=True):
     """Turns a shape into a finished solid: cuts first, then edges that catch the light."""
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); me = bpy.data.meshes.new('t'); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new('t', me); COL.objects.link(o); me.materials.append(m)
     for c in cut:
-        q = o.modifiers.new('cut', 'BOOLEAN'); q.object = c; q.operation = 'DIFFERENCE'; q.solver = 'EXACT'
+        q = o.modifiers.new('cut', 'BOOLEAN'); q.object = c; q.operation = 'DIFFERENCE'; q.solver = SOLVER
     if smooth: me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
     if bevel:
         q = o.modifiers.new('edge', 'BEVEL'); q.width = bevel * CM; q.segments = seg; q.limit_method = 'ANGLE'; q.angle_limit = math.radians(angle); q.harden_normals = True; q.use_clamp_overlap = True

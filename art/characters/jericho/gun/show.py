@@ -1,10 +1,10 @@
-"""Builds the gun, takes the pictures and saves it. Run in Blender like shape.py. LOOK picks which: 'rust' (gun.blend, the owner's choice so far) or 'steel' (gun_steel.blend)."""
+"""Builds the gun, takes the pictures and saves it. Run in Blender like shape.py. LOOK picks which: 'rust' (gun.blend, the owner's choice so far) 'steel' (gun_steel.blend, which the owner found too bulky) or 'sleek' (gun_sleek.blend)."""
 import bpy
 from mathutils import Vector
 G = 'C:/MapProject/art/characters/jericho/gun/'; ns = {}; LOOK = globals().get('LOOK', 'rust'); MARK = '' if LOOK == 'rust' else LOOK + '_'
 for f in ('shape.py', 'finish.py' if LOOK == 'rust' else LOOK + '.py', 'energy.py'): exec(open(G + f, encoding='utf-8').read(), ns)
 L = {'OUT': G + 'preview_' + MARK, 'LOOKS': []}; exec(open(G + 'look.py', encoding='utf-8').read(), L)
-L['shoot']('front', (.74, 1.12, .33), (0, .245, .035), 52)
+L['shoot']('front', (.74, 1.12, .33), (0, .245, 0 if LOOK == 'sleek' else .035), 50 if LOOK == 'sleek' else 52)
 L['shoot']('side', (3, .185, -.01), (0, .185, -.01), 70, .98); L['shoot']('far', (1.4, 1.7, .5), (0, .2, 0), 55, 0, (1000, 560)) # judge it from far away too
 L['shoot']('back', *L['VIEWS']['rear']); L['shoot']('gems', (.42, .13, .17), (0, .062, .078), 75); L['shoot']('apart', (1.75, .95, .45), (0, .27, .03), 42, apart=1.)
 for _ in range(4): bpy.ops.outliner.orphans_purge(do_recursive=True)
