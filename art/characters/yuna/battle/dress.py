@@ -73,7 +73,7 @@ def light(ground=True, dark=True):
     c = bpy.data.collections.get('YunaLight') or bpy.data.collections.new('YunaLight')
     if c.name not in s.collection.children: s.collection.children.link(c)
     [bpy.data.objects.remove(o) for o in list(c.objects)]
-    for n, at, size, power, col in (('key', (-2.2, -2.6, 3.2), 1.6, 190, (1, .97, .92)), ('rim', (2.4, 2.6, 2.6), 1.2, 330, (.92, .95, 1)), ('rim2', (-2.8, 2.2, 1.6), 1., 170, (.85, .92, 1)), ('fill', (2.6, -2.4, 1.2), 2.5, 80, (.8, .88, 1))):
+    for n, at, size, power, col in (('key', (-2.2, -2.6, 3.2), 1.6, 135, (1, .97, .92)), ('rim', (2.4, 2.6, 2.6), 1.2, 330, (.92, .95, 1)), ('rim2', (-2.8, 2.2, 1.6), 1., 170, (.85, .92, 1)), ('fill', (2.6, -2.4, 1.2), 2.5, 80, (.8, .88, 1))):
         l = bpy.data.lights.new('YB_' + n, 'AREA'); l.size = size; l.energy = power; l.color = col; o = bpy.data.objects.new('YB_' + n, l); o.location = at; o.rotation_euler = (V(at) - V((0, 0, .9))).to_track_quat('Z', 'Y').to_euler(); c.objects.link(o)
     # a floor that runs up into the wall behind, in fog grey
     me = bpy.data.meshes.new('YB_floor'); P = [(y, z) for y, z in ((-9, 0), (3, 0), (4.5, .25), (5.6, 1.1), (6, 2.6), (6, 9))]; me.from_pydata([(x, y, z) for y, z in P for x in (-14, 14)], [], [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(len(P) - 1)]); me.shade_smooth(); f = bpy.data.objects.new('YB_floor', me); c.objects.link(f); m = bpy.data.materials.get('YB_floor') or bpy.data.materials.new('YB_floor'); m.use_nodes = True; b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value = (.17, .18, .195, 1); b.inputs['Roughness'].default_value = .8; me.materials.append(m)
@@ -89,10 +89,10 @@ def ready():
     p.limb('thigh_l', 'calf_l', 'foot_l', (.17, -.16, .115), (.35, -1, 0)); p.R['foot_l'] = rot(z=22); p.limb('thigh_r', 'calf_r', 'foot_r', (-.17, .20, .125), (-.5, -1, 0)); p.R['foot_r'] = rot(z=-34)
     p.limb('upperarm_l', 'lowerarm_l', 'hand_l', (.30, -.10, .92), (.6, .8, 0)); p.fingers('l', (22, 34, 26)); p.limb('upperarm_r', 'lowerarm_r', 'hand_r', (-.40, .02, .90), (-.6, .8, 0)); p.fingers('r', (62, 74, 40), (48, 42, 36)); return p.apply()
 def lunge():
-    """Holding the line: braced wide, the left gauntlet raised as a shield, the blade drawn back beside her."""
-    p = Pose(); p.hips = V((0, .06, -.21)); p.R['pelvis'] = rot(x=10, z=-28); p.R['spine_01'] = rot(x=14, z=-24); p.R['spine_02'] = rot(x=20, z=-20); p.R['spine_03'] = rot(x=22, z=-18); p.R['neck_01'] = rot(x=14, z=0); p.R['Head'] = rot(x=8, z=14)
-    p.limb('thigh_l', 'calf_l', 'foot_l', (.26, -.40, .115), (.35, -1, .2)); p.R['foot_l'] = rot(z=16); p.limb('thigh_r', 'calf_r', 'foot_r', (-.34, .42, .12), (-.8, -.7, .1)); p.R['foot_r'] = rot(z=-62)
-    p.limb('upperarm_l', 'lowerarm_l', 'hand_l', (.17, -.46, 1.02), (.9, .2, -.4)); p.fingers('l', (62, 80, 50), (40, 40, 30)); p.limb('upperarm_r', 'lowerarm_r', 'hand_r', (-.46, .02, .86), (-.5, .9, -.1)); p.fingers('r', (62, 74, 40), (48, 42, 36)); p.sword((-.62, -.72, .22), (-.2, .3, -1)); return p.apply()
+    """In the middle of a dash: low over the front knee, the back leg still driving, the sword trailing her."""
+    p = Pose(); p.hips = V((0, .02, -.25)); p.R['pelvis'] = rot(x=26, z=22); p.R['spine_01'] = rot(x=32, z=14); p.R['spine_02'] = rot(x=38, z=2); p.R['spine_03'] = rot(x=42, z=-8); p.R['neck_01'] = rot(x=26, z=2); p.R['Head'] = rot(x=8, z=10)
+    p.limb('thigh_l', 'calf_l', 'foot_l', (.13, -.40, .115), (.22, -1, .3)); p.R['foot_l'] = rot(z=8); p.limb('thigh_r', 'calf_r', 'foot_r', (-.20, .66, .19), (-.3, -1, -.3)); p.R['foot_r'] = rot(x=46, z=-16); p.R['ball_r'] = rot(x=4, z=-16)
+    p.limb('upperarm_l', 'lowerarm_l', 'hand_l', (.52, .12, .92), (.3, .6, .5)); p.fingers('l', (14, 24, 18), (24, 20, 14)); p.limb('upperarm_r', 'lowerarm_r', 'hand_r', (-.50, -.10, .80), (-.4, .8, .3)); p.fingers('r', (62, 74, 40), (48, 42, 36)); p.sword((-.92, .22, -.20), (-.1, -.1, -1)); return p.apply()
 def glow(colour):
     for o, _ in PARTS:
         if o['kind'] == 'glow': o.color = (*[x ** 2.2 for x in hexa(colour)], 1)

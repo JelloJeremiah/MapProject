@@ -49,10 +49,10 @@ COUNT = [0]
 def line(on, pts, wide=.0014, colour=UNDER, kind='dark', lift=.0003, ends=1., both=None):
     """A thin strip lying on a plate: a seam, a vent, an inlay or a light. pts: (along the plate, across it), both 0 to 1. ends: how wide its ends are."""
     spot, bone, two, weights = SURF[on]; P = []
-    for (g0, u0), (g1, u1) in zip(pts, pts[1:]): P += [(lerp(g0, g1, t), lerp(u0, u1, t)) for t in np.linspace(0, 1, 7)[:-1]]
+    for (g0, u0), (g1, u1) in zip(pts, pts[1:]): P += [(lerp(g0, g1, t), lerp(u0, u1, t)) for t in np.linspace(0, 1, 15)[:-1]]
     P.append(pts[-1]); Q = np.array([spot(*p) for p in P]); t = unit(np.gradient(Q, axis=0)); R = []; n = len(P)
     for i, (g, u) in enumerate(P):
-        e = 2e-3; N_ = unit(np.cross(spot(g + e, u) - spot(g - e, u), spot(g, min(u + e, 1)) - spot(g, max(u - e, 0)))); N_ = N_ if N_ @ (spot(g, u, .01) - spot(g, u)) > 0 else -N_
+        e = 2e-3; N_ = unit(np.cross(spot(g + e, u) - spot(g - e, u), spot(g, u + e) - spot(g, u - e))); N_ = N_ if N_ @ (spot(g, u, .01) - spot(g, u)) > 0 else -N_
         x = np.cross(t[i], N_) * wide / 2 * lerp(ends, 1, min(1, 4 * min(i, n - 1 - i) / (n - 1))); R.append([Q[i] - x - N_ * .001, Q[i] - x + N_ * lift, Q[i] + x + N_ * lift, Q[i] + x - N_ * .001])
     COUNT[0] += 1; return done(loft(R), f'b_line{COUNT[0]}' + ('_l' if (two if both is None else both) else ''), bone, colour, kind, None, both=two if both is None else both, weights=weights, smooth=False)
 def vents(on, g0, g1, u0, u1, count, slant=.0, wide=.0035, **k):
@@ -171,8 +171,8 @@ def sword():
     """Her own katana, drawn. The sheath stays on her left hip; the rest is moved into her right hand."""
     K = katana; K.GUN, K.PALE, K.AMBER, K.GLOW, K.BLACK = '24262c', '3a3e47', 'c9cdcb', RED, '15161a'; first = len(PARTS); K.build()
     S = np.linspace(-.016, .86, 26); prof = lambda s: 1. if s < .78 else max(.02, 1 - ((s - .78) / .08) ** 1.5); R, E = [], []
-    for s in S: k = prof(s); R.append([K.at(s, .0250 - .047 * (1 - k)), K.at(s, .0090 - .031 * (1 - k), .0042 * k), K.at(s, -.0200, .0050 * k), K.at(s, -.0220), K.at(s, -.0200, -.0050 * k), K.at(s, .0090 - .031 * (1 - k), -.0042 * k)])
-    for s in S[1:-3]: E.append([K.at(s, -.0060, .0053), K.at(s, -.0085, .0053), K.at(s, -.0085, -.0053), K.at(s, -.0060, -.0053)])
+    for s in S: k = prof(s); R.append([K.at(s, .0200 - .039 * (1 - k)), K.at(s, .0070 - .026 * (1 - k), .0036 * k), K.at(s, -.0165, .0042 * k), K.at(s, -.0190), K.at(s, -.0165, -.0042 * k), K.at(s, .0070 - .026 * (1 - k), -.0036 * k)])
+    for s in S[1:-3]: E.append([K.at(s, -.0060, .0045), K.at(s, -.0085, .0045), K.at(s, -.0085, -.0045), K.at(s, -.0060, -.0045)])
     done(loft(R), 'b_blade', None, '9aa3ad', 'steel', None, both=False, smooth=False); done(loft(E), 'b_blade_light', None, RED, 'glow', None, both=False)
     H = json.load(open(HERE_ + '/fingers.json')); g = lambda n: np.array(H[n]) * (-1, 1, 1); u = unit(g('middle_01') - g('hand')); side = g('index_01') - g('pinky_01'); side = unit(side - (side @ u) * u); palm = np.cross(u, side); palm = palm if palm[0] > 0 else -palm
     at = (g('index_01') + g('pinky_01')) / 2 - u * .012 + palm * .030; O = np.array(K.OUT); old = M((K.D, K.UP, O)).transposed(); D_ = unit(side + u * .22); U_ = unit(u - (u @ D_) * D_); X_ = np.cross(D_, U_) * (1 if np.cross(K.D, K.UP) @ O > 0 else -1); q = (M((D_, U_, X_)).transposed() @ old.inverted()).to_4x4(); move = M.Translation(at) @ q @ M.Translation(-V(K.at(-.095)))
