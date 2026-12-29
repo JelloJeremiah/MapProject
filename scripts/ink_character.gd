@@ -46,6 +46,10 @@ const SHARED_HIPS: float = 0.917
 ## Small lamps on characters that have them.
 @export var glow_color: Color = Color("5fd8f5")
 @export_range(0.0, 6.0, 0.1) var glow_energy: float = 1.6
+## How deep cut lines, screws and woven parts look on metal, for characters with a bumps.png.
+@export_range(0.0, 2.0, 0.05) var bump_depth: float = 1.0
+## The tint of visors.
+@export var glass_color: Color = Color("1f090d")
 @export_group("Fabric")
 ## How clearly the threads of clothes show, and how much light runs along them. 0 is plain color.
 @export_range(0.0, 1.5, 0.05) var weave: float = 1.0
@@ -202,7 +206,8 @@ func _process(delta: float) -> void:
 		_next_smirk = randf_range(0.6, 1.4) * smirk_every
 		if _pace < 0.3 and (_habits == null or not _habits.busy()):
 			_show_look(idle_look, 1.0, 0.5, 2.6, 0.7)
-	_show_effort(delta)
+	if _face != null:
+		_show_effort(delta)
 
 
 ## Eases one expression in, holds it, and lets it go.
@@ -300,7 +305,13 @@ func _surface_look(made: BaseMaterial3D) -> Material:
 	elif part == "Metal": # Polished plates: metal.png holds the color, and in its alpha how shiny each spot is.
 		settings[&"picture"] = _picture("metal")
 		settings[&"metal_shine"] = metal_shine
+		if _has_picture("bumps"):
+			settings.merge({&"bumps": _picture("bumps"), &"bump_amount": bump_depth})
 		return PaintKit.material(PaintKit.INK_METAL, settings)
+	elif part == "Glass": # A dark visor.
+		settings[&"base_color"] = glass_color
+		settings[&"picture_lift"] = 1.0
+		return PaintKit.material(PaintKit.INK_GLASS, settings)
 	elif part == "Glow":
 		return PaintKit.glowing(glow_color, glow_energy)
 	elif part == "BodySkin": # Bare skin below the neck, painted in body.png.

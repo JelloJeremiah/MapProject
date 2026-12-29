@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ink_character.gd" id="1"]
+[ext_resource type="Animation" path="res://characters/yuna/walk.tres" id="2"]
+[ext_resource type="Animation" path="res://characters/yuna/run.tres" id="4"]
+[ext_resource type="Animation" path="res://characters/yuna/sprint.tres" id="6"]
+[ext_resource type="AnimationLibrary" path="res://characters/yuna/jumps.tres" id="7"]
+
+[node name="Model" type="Node3D"]
+script = ExtResource("1")
+drawn_sword = true
+step_pitch = 0.88
+step_loudness = 2.0
+brightness = 0.82
+line_width = 1.2
+vividness = 1.1
+open_hands = 0.25
+metal_shine = 1.0
+glow_color = Color(1, 0.13, 0.06, 1)
+glow_energy = 2.2
+own_walk = ExtResource("2")
+own_walk_speed = 1.45
+own_run = ExtResource("4")
+own_sprint = ExtResource("6")
+own_run_speed = 7.2
+speed_rush = 1.0
+own_jumps = ExtResource("7")
+own_jump_height = 1.9
+jump_push = 0.12
+momentum = 0.9

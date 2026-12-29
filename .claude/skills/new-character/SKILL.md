@@ -152,7 +152,7 @@ For moves that suit only this character (walking, standing, running and small ha
 
 **Stiff things** (tools, buckles, a pin in the hair): model them around the resting figure in `work/rigged.blend`, name each mesh after its bone, such as `thigh_r__spanner`, and save them as `characters/<name>/gear.glb`. They are drawn in the same ink. Those on `hand_l` or `hand_r` stay hidden until `InkCharacter.hold(["spanner"])`.
 
-**Shiny metal**: a mesh with the material `Metal` uses `characters/<name>/metal.png`, whose alpha says how shiny each spot is, and a mesh with the material `Glow` becomes a small lamp. Characters made mostly of armor or machinery come out cleaner when built from separate pieces than from one sculpt.
+**Shiny metal**: a mesh with the material `Metal` uses `characters/<name>/metal.png`, whose alpha says how shiny each spot is, and a mesh with the material `Glow` becomes a small lamp. The material `Glass` is a dark visor (`glass_color`), and a `bumps.png` (a normal map) beside `metal.png` adds cut lines, screws and weave. Characters made mostly of armor or machinery come out cleaner when built from separate pieces than from one sculpt.
 
 **Somebody who lives on a map**: `scripts/helper.gd` gives them stations to work at, a way between them, and a greeting on E. The work is habits whose `when` is the station's name, and `greet` for meeting people. Check with `tests/helper_test.gd` and look with `tests/helper_pictures.gd`.
 

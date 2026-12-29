@@ -70,6 +70,10 @@ const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
 ## How the right arm reaches out for a gun. See SUMMON in art/characters/jericho/moves/make_moves.py.
 @export var summon_move: Animation
 
+@export_group("Sword")
+## Carries a drawn sword in the right hand: the mesh called Sword in body.glb. See scripts/blade_pose.gd.
+@export var drawn_sword: bool = false
+
 @export_group("Sound")
 ## Whose recordings to use for breath, effort, greetings and the rare sigh.
 @export var voice: Voice = Voice.NONE
@@ -99,6 +103,7 @@ var _habits: Habits
 var _sounds: BodySounds
 var _held: bool = false
 var _gun_pose: GunPose
+var _blade_pose: BladePose
 var _gun: int = 0 # Which of the guns comes next.
 var _tree: AnimationTree
 var _pace: float = 0.0
@@ -133,6 +138,11 @@ func _ready() -> void:
 		bones.add_child(_gun_pose)
 		bones.move_child(_gun_pose, 0) # Before cloth, so coats and scarves follow the arms.
 		_gun_pose.set_up(self, summon_move)
+	if drawn_sword:
+		_blade_pose = BladePose.new()
+		_blade_pose.name = "BladePose"
+		_blade_pose.frame = self
+		(body.find_children("*", "Skeleton3D")[0] as Skeleton3D).add_child(_blade_pose)
 	_sounds = BodySounds.new()
 	_sounds.name = "Sounds"
 	_sounds.model = self
@@ -170,6 +180,8 @@ func animate(speed: float, on_ground: bool, delta: float, backward: bool = false
 	_tree.set(&"parameters/rate/scale", _step_rate(_pace) * (-1.0 if backward else 1.0))
 	if _gun_pose != null:
 		_gun_pose.live(delta, smoothstep(_paces[1] + 0.3, _paces[1] + 2.2, _pace), not on_ground)
+	if _blade_pose != null:
+		_blade_pose.live(delta, smoothstep(0.1, _paces[1], _pace), smoothstep(_paces[1] + 0.3, _paces[1] + 2.5, _pace), not on_ground)
 	if _habits != null:
 		var gait := &"stand" if _pace < 0.2 else (&"walk" if _pace < _paces[1] + 1.0 else &"run")
 		if gait == &"stand" and busy_with != &"":
@@ -303,12 +315,21 @@ func hold_pose(pose: SkeletonModifier3D) -> void:
 	skeleton.move_child(pose, 0) # Before cloth, so coats and scarves follow the new pose.
 	_rest_hands(skeleton, false)
 	_held = true
+	_put_sword_away(true)
 	if _habits != null:
 		_habits.stop()
 
 
+## Both hands are needed for riding, so the sword goes out of sight.
+func _put_sword_away(away: bool) -> void:
+	if _blade_pose != null:
+		_blade_pose.firm = 0.0 if away else 1.0
+		(_blade_pose.get_skeleton().get_node("Sword") as Node3D).visible = not away
+
+
 func release_pose(pose: SkeletonModifier3D) -> void:
 	_held = false
+	_put_sword_away(false)
 	if is_instance_valid(pose):
 		_rest_hands(pose.get_parent() as Skeleton3D, true)
 		pose.get_parent().remove_child(pose)

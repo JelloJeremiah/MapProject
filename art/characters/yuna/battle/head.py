@@ -12,7 +12,7 @@ def ring(s):
 def G(s, deg, off=0.):      # a place on the glass: which ring, and how far round (0 front, 90 side, 180 back)
     r = ring(s); t = math.radians(deg); c, n = math.cos(t), math.sin(t); e = (r[0], r[1]) if c >= 0 else (r[4], r[5]); p = D(MID + (e[0] - MID) * abs(c), e[1] * c * c + r[2] * n * n, r[3] * n); return p + unit((p - D(MID, 300)) * (1, 1, .6)) * off
 def glass():
-    S_ = np.concatenate([np.linspace(0, 5, 41), np.linspace(5, 6, 6)[1:], np.linspace(6, 9, 16)[1:]]); m = 72; o = loft([[G(s, k * 360 / m) if k <= m // 2 else G(s, 360 - k * 360 / m) * (-1, 1, 1) for k in range(m)] for s in S_])
+    S_ = np.concatenate([np.linspace(0, 5, 27), np.linspace(5, 6, 4)[1:], np.linspace(6, 9, 11)[1:]]); m = 56; o = loft([[G(s, k * 360 / m) if k <= m // 2 else G(s, 360 - k * 360 / m) * (-1, 1, 1) for k in range(m)] for s in S_])
     tree = BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices], [tuple(p.vertices) for p in o.data.polygons]); o = done(o, 'x_glass', H, TINT, 'glass', None, both=False) or PARTS[-1][0]
     creases = [i for i, s in enumerate(S_) if abs(s - 5) < 1e-6 or abs(s - 6) < 1e-6]      # the two lines that run together on the nose
     for e in o.data.edges:

@@ -51,6 +51,10 @@ varying vec4 build_state;
 #ifdef METAL
 uniform float metal_shine = 1.0;
 varying float polish; // How shiny this spot is, from the picture.
+uniform sampler2D bumps : hint_default_white, filter_linear_mipmap_anisotropic; // Cut lines, screws and woven parts, if the character has them.
+uniform float bump_amount = 0.0;
+varying vec3 bump_seen; // Which way the metal faces, bumps and all. NORMAL stays plain, or every small line would get an outline.
+#include "res://shaders/picture_ways.gdshaderinc"
 #endif
 #ifdef HAIR
 uniform vec3 depth_color : source_color = vec3(0.48, 0.32, 0.29); // What the hair tends toward where locks overlap.
@@ -175,10 +179,21 @@ void fragment() {
 #endif
 	float upward = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 #ifdef METAL
+	bump_seen = NORMAL;
+	if (bump_amount > 0.0) {
+		vec3 across;
+		vec3 up_picture;
+		if (picture_ways(dFdx(VERTEX), dFdy(VERTEX), NORMAL, dFdx(UV), dFdy(UV), across, up_picture)) {
+			vec3 lean = texture(bumps, UV).rgb * 2.0 - 1.0;
+			float calm = bump_amount * (1.0 - smoothstep(6.0, 16.0, length(VERTEX))); // Far away, small bumps would only sparkle.
+			bump_seen = normalize(NORMAL + (normalize(across) * lean.x + normalize(up_picture) * -lean.y) * calm);
+			shape_seen = bump_seen;
+		}
+	}
 	// Metal mirrors a simple painted world: pale sky, a bright horizon, a dark band of land below it.
 	// It is mixed into the paint, so it dims at night and in the shade like everything else.
 	polish = paint.a * metal_shine;
-	vec3 mirrored = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+	vec3 mirrored = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, bump_seen), 0.0)).xyz;
 	float height = mirrored.y + (texture(brush, UV * 2.3).r - 0.5) * 0.10 + mirrored.x * 0.12;
 	float sky = smoothstep(-0.04, 0.07, height);
 	float horizon = sky * (1.0 - smoothstep(0.10, 0.34, height));
@@ -186,7 +201,13 @@ void fragment() {
 	float glint = smoothstep(0.52, 0.58, height) * (1.0 - smoothstep(0.70, 0.78, height));
 	vec3 world = vec3(0.74, 0.83, 0.95) * mix(0.72, 0.96, sky) + vec3(0.72, 0.69, 0.62) * horizon + vec3(0.34, 0.35, 0.36) * glint - vec3(0.36, 0.34, 0.30) * land;
 	float grazing = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+#ifdef GLASS
+	// Dark tinted glass: its own color deep inside, and the world lying on top, strongest at the edges.
+	float panes = smoothstep(0.30, 0.33, mirrored.y) * (1.0 - smoothstep(0.62, 0.65, mirrored.y)) * smoothstep(0.16, 0.19, abs(fract(atan(mirrored.x, mirrored.z) * 0.9549 + 0.2) - 0.5));
+	color = color * (0.6 + 0.5 * clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0)) + max(world, vec3(0.0)) * (0.015 + 0.26 * grazing) + vec3(0.62, 0.70, 0.78) * panes * 0.10;
+#else
 	color = mix(color, color * world, clamp(polish, 0.0, 1.0)) + color * polish * grazing * 0.45 * sky;
+#endif
 #endif
 	vec3 shine = vec3(0.0);
 	if (wetness > 0.0) {
@@ -224,7 +245,11 @@ void fragment() {
 }
 
 void light() {
+#ifdef METAL
+	vec3 shape = normalize(mix(bump_seen, shape_seen, cel_normals));
+#else
 	vec3 shape = normalize(mix(NORMAL, shape_seen, cel_normals));
+#endif
 	float facing = dot(shape, LIGHT);
 #ifdef WOVEN
 	// Threads that lean toward the light stay lit a little longer, so the edge of a shadow frays along the weave.
@@ -267,7 +292,7 @@ void light() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * smoothstep(-0.35, 0.35, facing) * (0.35 + behind);
 #ifdef METAL
 	// A crisp highlight with a soft halo around it.
-	float catches = max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0);
+	float catches = max(dot(bump_seen, normalize(LIGHT + VIEW)), 0.0);
 	SPECULAR_LIGHT += (smoothstep(0.970, 0.982, catches) * 0.55 + pow(catches, 26.0) * 0.30) * polish * smoothstep(0.0, 0.15, facing) * shade * LIGHT_COLOR / PI;
 #endif
 	// In cel shading the edge light is a clean band in a pale tone of the thing's own color.
