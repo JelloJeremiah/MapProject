@@ -11,10 +11,10 @@ W = H_ + '/work'; GAME = os.path.dirname(os.path.dirname(os.path.dirname(H_)))
 LEATHER, RIB, FLEECE, LINING, OLIVE, DENIM, BOOT, SOLE, BLACK, PAD, STRAP, STEEL, SKIN = '94582f', '7a4426', 'e6d8bf', 'c9b79b', '66793f', '4b433e', '40352f', '26211f', '25242a', '8a7a60', '2e2725', 'a4a8ae', 'f6d6c0'
 
 # ---- her figure. height, half width, front, back
-TORSO = [(.905, .126, -.121, .058), (.95, .114, -.116, .050), (.99, .105, -.110, .044), (1.03, .106, -.106, .046), (1.08, .115, -.104, .056), (1.13, .128, -.106, .068), (1.18, .137, -.104, .076), (1.23, .135, -.088, .080), (1.27, .118, -.066, .078), (1.30, .090, -.052, .068), (1.325, .064, -.050, .052), (1.345, .054, -.048, .044)]
+TORSO = [(.905, .128, -.121, .058), (.95, .113, -.116, .050), (.99, .101, -.108, .044), (1.03, .102, -.106, .046), (1.08, .114, -.104, .056), (1.13, .128, -.106, .068), (1.18, .137, -.104, .076), (1.23, .135, -.088, .080), (1.27, .118, -.066, .078), (1.30, .090, -.052, .068), (1.325, .064, -.050, .052), (1.345, .046, -.038, .034), (1.365, .036, -.028, .022), (1.42, .034, -.026, .020)]      # it goes on inside the neck, or a slit shows under the jaw
 HIPS = [(.70, .168, -.104, .080), (.74, .171, -.107, .090), (.78, .170, -.112, .098), (.82, .163, -.118, .098), (.86, .150, -.125, .088), (.90, .134, -.127, .070), (.93, .126, -.125, .060)]
 LEG = [(.205, .070, .160, -.040, .072), (.225, .062, .170, -.052, .080), (.250, .053, .180, -.060, .088), (.29, .049, .183, -.066, .090), (.34, .049, .177, -.073, .085), (.40, .049, .165, -.083, .068), (.46, .046, .160, -.092, .056), (.52, .040, .161, -.096, .055), (.60, .030, .165, -.099, .062), (.68, .018, .168, -.103, .074), (.76, .008, .170, -.110, .092), (.94, .008, .150, -.12, .08)]      # inner, outer, front, back
-JACKET = [(.758, .182, -.152, .104), (.772, .185, -.155, .108), (.812, .187, -.158, .111), (.822, .198, -.168, .122), (.842, .212, -.177, .138), (.89, .210, -.179, .139), (.95, .198, -.176, .122), (.985, .190, -.174, .114), (1.03, .184, -.176, .110), (1.08, .182, -.188, .112), (1.13, .185, -.200, .117), (1.17, .188, -.190, .120), (1.21, .188, -.158, .121), (1.25, .178, -.114, .118), (1.28, .158, -.078, .113), (1.31, .124, -.048, .104), (1.335, .090, -.026, .090), (1.35, .074, -.014, .078)]
+JACKET = [(.758, .182, -.152, .104), (.772, .185, -.155, .108), (.812, .187, -.158, .111), (.822, .198, -.168, .122), (.842, .212, -.177, .138), (.89, .206, -.172, .135), (.95, .188, -.164, .114), (.985, .178, -.162, .105), (1.03, .173, -.168, .101), (1.08, .177, -.196, .106), (1.13, .185, -.219, .114), (1.17, .188, -.210, .119), (1.21, .188, -.168, .121), (1.25, .178, -.114, .118), (1.28, .158, -.078, .113), (1.31, .124, -.048, .104), (1.335, .090, -.026, .090), (1.35, .074, -.014, .078)]
 SLEEVE = [(-.075, .040), (-.055, .066), (-.03, .078), (0, .081), (.05, .076), (.11, .068), (.17, .066), (.22, .066), (.28, .067), (.34, .068), (.375, .064), (.395, .054), (.402, .047), (.43, .046), (.448, .045), (.4485, .041), (.430, .039)]      # along the arm, thickness
 table = lambda T, z, k: np.interp(z, [r[0] for r in T], [r[k] for r in T])
 def even(T, n):      # the same table without corners between its rows
@@ -113,23 +113,29 @@ at = {b.name: np.array(b.head_local) for b in arm.data.bones}; w_jacket = copied
 scene = bpy.context.scene; made_before = set(bpy.data.objects)
 
 # ---- body: chest, waist and belly
-def bust(x, z, valley):      # how far forward
-    x = np.abs(x); d = np.clip((x - .058) / .062, -1.2, 1.2); low, high = .044, .085; dz = np.where(z < 1.142, (1.142 - z) / low, (z - 1.142) / high); h = np.maximum(0, 1 - d * d - dz * dz) ** .72; mid = np.maximum(0, 1 - dz * dz) ** .72 * valley; return .080 * np.maximum(h, np.where(x < .058, mid, 0))
-def torso_at(a, z, more=0., valley=.35):
-    T = even(TORSO, 90); hw, yf, yb = (np.interp(z, T[:, 0], T[:, k]) for k in (1, 2, 3)); x, y = oval(a, hw + more, yf - more, yb + more, .88); front = np.cos(a) > 0; b = bust(x, z, valley)
+# Her chest is the one the owner approved, read off her former top. Never flatten it into a shelf
+f_v = points(OLD['Front']); f_t = BVHTree.FromPolygons([tuple(q) for q in f_v], [tuple(q.vertices) for q in OLD['Front'].data.polygons]); CX, CZ = np.linspace(0, .144, 49), np.linspace(1.03, 1.29, 88); CHEST = np.zeros((len(CZ), len(CX)))
+for i_, z_ in enumerate(CZ):
+    for k_, x_ in enumerate(CX): got_ = [h[0].y for h in (f_t.ray_cast(V((sg * x_, -.6, z_)), V((0, 1, 0)), .7) for sg in (1, -1)) if h[0]]; CHEST[i_, k_] = np.mean(got_) if got_ else 0
+for _ in range(3): e = np.pad(CHEST, 1, 'edge'); CHEST = CHEST * .4 + (e[:-2, 1:-1] + e[2:, 1:-1] + e[1:-1, :-2] + e[1:-1, 2:]) * .15
+def bust(x, z, yf, valley):      # how far forward of a flat chest
+    x = np.abs(x); z = np.broadcast_to(z, x.shape); u, w = np.clip(x / CX[1], 0, 47.999), np.clip((z - CZ[0]) / (CZ[1] - CZ[0]), 0, 86.999); i, k = w.astype(int), u.astype(int); fu, fw = u - k, w - i; y = (CHEST[i, k] * (1 - fu) + CHEST[i, k + 1] * fu) * (1 - fw) + (CHEST[i + 1, k] * (1 - fu) + CHEST[i + 1, k + 1] * fu) * fw
+    b = np.maximum(0, yf - y) * step(.136, .112, x) * step(1.052, 1.092, z) * step(1.275, 1.235, z); return b - valley * np.exp(-(x / .017) ** 2) * np.clip(b / .06, 0, 1)
+def torso_at(a, z, more=0., valley=.026):
+    T = even(TORSO, 90); hw, yf, yb = (np.interp(z, T[:, 0], T[:, k]) for k in (1, 2, 3)); x, y = oval(a, hw + more, yf - more, yb + more, .88); front = np.cos(a) > 0; b = bust(x, z, y + more, valley)
     if np.ndim(b): b = (b + np.roll(b, 1, -1) + np.roll(b, -1, -1)) / 3
     y = y - np.where(front, b, 0); y = y + np.where(front, .0045 * np.exp(-(x / .012) ** 2) * step(1.06, 1.0, z) * (z > .90) + .009 * np.exp(-(x / .0042) ** 2 - ((z - .968) / .0065) ** 2), 0); return x, y      # a soft line down her belly, and the navel
 def grid_of(fn, As, Zs): return np.array([np.stack([*fn(As, np.full(len(As), z)), np.full(len(As), z)], -1) for z in Zs])
-A = np.radians(np.unique(np.r_[np.arange(0, 360, 5.), np.arange(-20, 21, 1.5) % 360])); sheet(grid_of(torso_at, A, np.r_[np.linspace(.905, .955, 10), np.linspace(.958, .980, 9), np.linspace(.985, 1.345, 58)]), 'skin', SKIN, spine, closed=True, kind='skin', hide=lambda c, k: 1.035 < c[2] < 1.165 or c[2] > 1.0 and c[1] > .012 and c[2] < 1.29)
+A = np.radians(np.unique(np.r_[np.arange(0, 360, 5.), np.arange(-20, 21, 1.5) % 360])); sheet(grid_of(torso_at, A, np.r_[np.linspace(.905, .955, 10), np.linspace(.958, .980, 9), np.linspace(.985, 1.415, 68)]), 'skin', SKIN, spine, closed=True, kind='skin', hide=lambda c, k: 1.035 < c[2] < 1.165 or c[2] > 1.0 and c[1] > .012 and c[2] < 1.29)
 def top():
     n, m = 52, 96; As = np.arange(m) * 2 * math.pi / m; G = np.zeros((n, m, 3))
     for j, a in enumerate(As):
         x0, _ = torso_at(np.array([a, a]), np.array([1.18, 1.18])); x0 = abs(x0[0]); hi = 1.188 + .10 * min(1, x0 / .115) ** 2.6 if math.cos(a) > 0 else 1.262; lo = 1.012 + .004 * math.sin(a * 3 + 1)
         for i, z in enumerate(np.linspace(lo, hi, n)): G[i, j, 2] = z
     for i in range(n):
-        x, y = torso_at(As, G[i, :, 2], .0045, .80); low = 1 - step(1.03, 1.105, G[i, :, 2]); fr = np.cos(As) > .1; G[i, :, 0] = x; G[i, :, 1] = y - fr * (low * .0035 + .0022 * np.sin(x * 60 + G[i, :, 2] * 130) * step(1.09, 1.05, G[i, :, 2]))
+        x, y = torso_at(As, G[i, :, 2], .0045, .013); low = 1 - step(1.03, 1.105, G[i, :, 2]); fr = np.cos(As) > .1; G[i, :, 0] = x; G[i, :, 1] = y - fr * (low * .0035 + .0022 * np.sin(x * 60 + G[i, :, 2] * 130) * step(1.09, 1.05, G[i, :, 2]))
     for _ in range(2): G[:, :, 1] = (G[:, :, 1] * 2 + np.roll(G[:, :, 1], 1, 1) + np.roll(G[:, :, 1], -1, 1)) / 4
-    f = folds(np.broadcast_to(As, (n, m)), G[..., 2], [(-45, 1.098, 5, 1.076, .010, .006), (48, 1.090, 10, 1.062, .009, .005), (-40, 1.060, -5, 1.046, .008, .004), (42, 1.050, 12, 1.034, .008, .004), (-60, 1.14, -22, 1.115, .008, .004), (60, 1.14, 24, 1.112, .008, .004)], .12); out = unit((G - G.mean(1, keepdims=True)) * (1, 1, 0)); sheet(G + out * f[..., None], 'top', OLIVE, spine, closed=True, thick=.0035, inside='465429', hide=lambda c, k: c[1] > .035 and c[2] > 1.03 or k == 2 and c[2] > 1.03)
+    f = folds(np.broadcast_to(As, (n, m)), G[..., 2], [(-52, 1.074, -8, 1.050, .008, .0045), (54, 1.070, 14, 1.046, .008, .004), (-34, 1.044, 4, 1.032, .007, .003)], .12); out = unit((G - G.mean(1, keepdims=True)) * (1, 1, 0)); sheet(G + out * f[..., None], 'top', OLIVE, spine, closed=True, thick=.0035, inside='465429', hide=lambda c, k: c[1] > .035 and c[2] > 1.03 or k == 2 and c[2] > 1.03)
 top()
 
 # ---- trousers
@@ -209,7 +215,7 @@ def jacket():
     for i, z in enumerate(zs):
         hw, yf, yb = (np.interp(z, T[:, 0], T[:, k]) for k in (1, 2, 3)) if z > .84 else (table(JACKET, z, k) for k in (1, 2, 3)); a = np.linspace(0, math.pi, 400); x, y = oval(a, hw, yf, yb, .84); y = y - np.where(a < 1.2, .0, 0); xe = min(edge_x(z), hw * .8); k = int(np.argmax(x > xe)); x, y, a = np.r_[xe, x[k:]], np.r_[np.interp(xe, x[k - 1:k + 1], y[k - 1:k + 1]), y[k:]], a[max(k - 1, 0):]; s_ = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))]; t = np.linspace(0, s_[-1], m // 2 + 1); h = np.stack([np.interp(t, s_, x), np.interp(t, s_, y), np.full(len(t), z)], 1); h[-1, 0] = 0; G[i] = np.vstack([h[:-1], h[::-1] * (-1, 1, 1)])
     c = np.array((0, -.03, 0)); q = (G - c) * (1, 1, 0); ang = np.arctan2(q[..., 0], -q[..., 1]); f = folds(ang, G[..., 2], J_FOLDS, .19); f = f * step(.818, .845, G[..., 2]) * step(0, .03, np.abs(G[..., 0]) - edge_x(G[..., 2])[..., None][..., 0]); G = G + unit(q) * f[..., None]
-    G[..., 2] += -.008 * step(.3, 1, -G[..., 1] / .16) * step(.90, .82, G[..., 2]); sheet(G, 'jacket', LEATHER, w_jacket, thick=.0065, inside=LINING, hide=lambda c, k: k == 2 and c[2] > 1.10 and abs(c[0]) > .11); return G
+    G[..., 2] += -.008 * step(.3, 1, -G[..., 1] / .16) * step(.90, .82, G[..., 2]); sheet(G, 'jacket', LEATHER, w_jacket, thick=.0065, inside=LINING, hide=lambda c, k: c[2] > 1.296 or k == 2 and c[2] > 1.10 and abs(c[0]) > .11); return G
 JG = jacket(); JT = tree_of('jacket')
 # (the fleece follows after the sleeves, since it lies over both)
 # back belt with loops, slanted pockets, shoulder straps
@@ -241,7 +247,7 @@ def w_drape(p):      # collar and lapels share one way of moving, so they never 
 def w_lapel(p):
     high = step(1.09, 1.17, p[:, 2]); a, b = w_jacket(p), w_drape(p); return {k: a.get(k, 0) * (1 - high) + b.get(k, 0) * high for k in set(a) | set(b)}
 def lapel():
-    zs = np.linspace(z_of(37), z_of(628) + .002, 92); tt = np.linspace(0, 1, 17); xi, xo = np.interp(zs, z_of(PY)[::-1], x_of(XI)[::-1]) - .001, np.interp(zs, z_of(OUT_Y)[::-1], x_of(OUT_X)[::-1]); xo = np.maximum(xo, xi + .011); xo = np.convolve(np.pad(xo, 1, 'edge'), [.2, .6, .2], 'valid'); X = xi[:, None] + (xo - xi)[:, None] * tt; Z = np.tile(zs[:, None], (1, 17)); Y_ = np.zeros_like(X); T = even(JACKET, 120)
+    zs = np.linspace(1.306, z_of(628) + .002, 88); tt = np.linspace(0, 1, 17); xi, xo = np.interp(zs, z_of(PY)[::-1], x_of(XI)[::-1]) - .001, np.interp(zs, z_of(OUT_Y)[::-1], x_of(OUT_X)[::-1]); xo = np.maximum(xo, xi + .011); xo = np.convolve(np.pad(xo, 1, 'edge'), [.2, .6, .2], 'valid'); X = xi[:, None] + (xo - xi)[:, None] * tt; Z = np.tile(zs[:, None], (1, 17)); Y_ = np.zeros_like(X); T = even(JACKET, 120)
     for i in range(len(zs)):
         hw, yf, yb = (np.interp(zs[i], T[:, 0], T[:, k]) for k in (1, 2, 3))
         for j in range(17):
@@ -275,6 +281,7 @@ def bare_under_collar(rim=.018, reach=.05):      # leather well inside the colla
         b = bmesh.new(); b.from_mesh(o.data); b.normal_update(); dead = []
         for f in b.faces:
             c = f.calc_center_median()
+            if c.z > 1.280 and abs(c.x) < .128 and o['of'] != 'lapel_l': dead.append(f); continue      # inside the collar's opening
             if c.z < 1.12 or o['of'] == 'lapel_l': continue
             out = V((c.x * .9, c.y - .0, max(.05, c.z - 1.20))).normalized(); a = out.orthogonal().normalized(); e = out.cross(a)
             if all(t.ray_cast(c + (a * math.cos(u) + e * math.sin(u)) * r, out, reach)[0] is not None for r, us in ((0, (0,)), (rim, [k * math.pi / 4 for k in range(8)])) for u in us): dead.append(f)
@@ -286,7 +293,7 @@ def bare_under_collar(rim=.018, reach=.05):      # leather well inside the colla
         b.to_mesh(o.data); b.free()
     print('LOOK leather faces removed under the collar', gone)
 # The collar: stands round the neck, rolls over and lies on the shoulders. Round her from one lapel (50 degrees) past the back (180) to the other: how far out and how high its foot, its crest and its edge are
-COLLAR = [(50, .090, 1.305, .098, 1.335, .185, 1.235), (68, .090, 1.305, .101, 1.347, .214, 1.262), (90, .088, 1.306, .106, 1.366, .222, 1.272), (120, .080, 1.310, .104, 1.380, .204, 1.272), (150, .086, 1.314, .112, 1.386, .192, 1.266), (180, .092, 1.318, .117, 1.389, .186, 1.262)]
+COLLAR = [(50, .092, 1.285, .102, 1.305, .185, 1.222), (68, .093, 1.285, .107, 1.312, .206, 1.244), (90, .092, 1.288, .112, 1.326, .212, 1.254), (120, .086, 1.294, .110, 1.345, .197, 1.256), (150, .090, 1.300, .115, 1.355, .186, 1.252), (180, .094, 1.304, .119, 1.359, .181, 1.248)]
 def collar():
     A_ = np.linspace(50, 310, 121); a = np.where(A_ > 180, 360 - A_, A_); T = even(COLLAR, 120); q = [np.interp(a, T[:, 0], T[:, k]) for k in range(1, 7)]; dirs = np.stack([np.sin(np.radians(A_)), -np.cos(np.radians(A_)), A_ * 0], -1); base = np.array((0, -.010, 0)); up = np.array((0, 0, 1)); tuck = np.ones(len(a)); LT = tree_of('lapel_l')
     at_ = lambda r, z: base + dirs * r[:, None] + up * np.asarray(z)[:, None]; foot, crest, rim = at_(q[0], q[1]), at_(q[2], q[3]), at_(q[4] + .0035 * np.sin(np.radians(A_) * 9 + 1) + .002 * np.sin(np.radians(A_) * 23), q[5]); fall = []

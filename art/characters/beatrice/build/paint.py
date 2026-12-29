@@ -1,5 +1,5 @@
-"""Paints Beatrice's clothes: characters/beatrice/paint.png and metal.png (its see-through channel says how shiny). Everything is drawn here, from where
-each dot sits on her (bake.py). Clean colour, one crisp tone of shade, thin seams.   python -I paint.py [cloth] [metal]"""
+"""Paints Beatrice's clothes: characters/beatrice/paint.png, body.png (her skin) and metal.png (its see-through channel says how shiny). Everything is drawn here, from where
+each dot sits on her (bake.py). Clean colour, one crisp tone of shade, thin seams.   python -I paint.py [cloth] [skin] [metal]"""
 import sys, json, os; sys.path.append(os.environ.get('OPENCV_FOLDER', 'D:/ComfyUI-3D/opencv'))
 import cv2, numpy as np
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace('\\', '/'); W = H + '/work/'; OUT = os.path.dirname(os.path.dirname(os.path.dirname(H))) + '/characters/beatrice'; NAMES = json.load(open(W + 'outfit_parts.json'))
@@ -48,7 +48,9 @@ def cloth():
     # ---- fleece: soft curls, not noise
     fl = s.of('lapel_l', 'collar'); lit = lit + .075 * s.of('collar'); curl = noise(p, .0085, 8) * .7 + fine * .3; s.put('cdb797', fl * (1 - step(-.16, -.09, lit + .16 * (curl - .5))) * .75); s.put('a68d74', fl * (1 - step(-.42, -.32, lit)) * .75); s.put('dccbad', fl * (1 - step(.30, .36, curl)) * .55); s.put('f1e7d6', fl * step(.62, .68, curl) * step(-.10, .04, lit) * .6); s.put('b9a184', s.of('lapel_l') * line(np.minimum(np.abs(U - .985), np.abs(U - .13)) * .1, .0016) * .35)
     # ---- top
-    tp = s.of('top') & ~inside; s.put('4c6033', tp * (1 - step(-.105, -.075, lit)) * .9); s.put('33452a', tp * (1 - step(-.38, -.30, lit)) * .85); s.put('8a9a58', tp * step(.085, .110, lit) * .7); s.put('53663a', tp * (z < 1.088) * .45); seam(np.where(z < 1.05, z - 1.0225 - .004 * np.sin(np.arctan2(p[:, 0], -y) * 3 + 1), 1), tp * 1., .0012); rim = np.where(front, 1.188 + .10 * np.minimum(1, x / .115) ** 2.6, 9); seam(rim - z - .0085, tp * front, .0011)
+    tp = s.of('top') & ~inside; form = up * .80 - ny * .60; soft = lit * 0 + np.where(z > 1.075, 0, lit); lit_was = lit      # her chest is shaded by its own round form, never by outlines round it
+    chest = tp & front & (z > 1.072); s.put('4c6033', chest * (1 - step(.10, .17, form)) * .9); s.put('33452a', chest * (1 - step(-.22, -.14, form)) * .8); s.put('56693a', chest * (1 - step(.004, .013, x)) * step(1.10, 1.125, z) * (1 - step(1.165, 1.185, z)) * .75); s.put('8a9a58', chest * step(.90, .925, form) * step(.022, .032, x) * .7); lit = np.where(chest, 0., lit)
+    s.put('4c6033', tp * (1 - step(-.105, -.075, lit)) * .9); s.put('33452a', tp * (1 - step(-.38, -.30, lit)) * .85); s.put('8a9a58', tp * step(.085, .110, lit) * .7); s.put('53663a', tp * (z < 1.072) * .35); lit = lit_was; seam(np.where(z < 1.05, z - 1.0225 - .004 * np.sin(np.arctan2(p[:, 0], -y) * 3 + 1), 1), tp * 1., .0012); rim = np.where(front, 1.188 + .10 * np.minimum(1, x / .115) ** 2.6, 9); seam(rim - z - .0085, tp * front, .0011)
     # ---- trousers
     tr = s.of('trousers_l'); den = tr | s.of('cargo*', 'loop*'); dust = step(.52, .22, z); s.put('5a4a3f', tr * dust * .55); s.put('342e2d', den * (1 - step(-.105, -.075, lit)) * .92); s.put('231f21', den * (1 - step(-.34, -.28, lit)) * .9); s.put('63584e', den * step(.070, .095, lit) * .8); s.put('7d7061', den * step(.155, .180, lit) * .65)
     cx = np.interp(z, [.22, .46, .75, .93], [.116, .103, .09, .08]); outer = nx * side > .6; yc = np.interp(z, [.22, .30, .46, .6, .75, .93], [.014, .012, -.018, -.018, -.010, -.030]); seam(y - yc, tr & outer, .0013, z); seam(y - yc - .010, tr & outer, .0010); seam(y - yc, tr & (nx * side < -.6) & (z < .72), .0011)
@@ -66,9 +68,20 @@ def cloth():
     hand, knuckle = np.array((.423, -.0033, .9036)), np.array((.4637, -.0053, .8527)); d = (knuckle - hand) / np.linalg.norm(knuckle - hand); q = p * np.stack([side, side * 0 + 1, side * 0 + 1], 1) - hand; t = q @ d; back = (nx * side * .75 + up * .66) > .55; s.put('f0cdb5', gl * back * (1 - step(.0085, .0098, np.maximum(np.abs(t - .036) * 1.0, np.abs(q[:, 1] + .004) * .85))) * 1.); seam(np.maximum(np.abs(t - .036), np.abs(q[:, 1] + .004) * .85) - .0105, gl & back, .0011)
     # ---- seams last. Each is a deep tone of its own cloth, never black
     s.c = s.c * (1 - ink[:, None] * .68) + s.c * hx('6a4038') * ink[:, None] * .10; s.save(OUT + '/paint.png')
+def skin():      # warm shade in tones of its own, a flush where blood is close, and the lines an artist would draw
+    s = Sheet('Skin'); p, x, y, z = s.p, s.x, s.y, s.z; nx, ny, up = s.nor.T; body = s.of('skin'); hand = ~body; front = ny < 0; base, shade, deep, flush, light = 'f6d6c0', 'e6ae95', 'c98270', 'eeae9a', 'fff0e2'; s.c[:] = hx(base)
+    waist = np.interp(z, [.905, .95, .99, 1.03, 1.08], [.128, .113, .101, .102, .114]); belly = body & (z < 1.06); side = x / waist
+    s.put(flush, belly * step(.45, .95, side) * .40); s.put(shade, belly * step(.70, .735, side + .10 * np.cos((z - .985) * 38)) * .9); s.put(deep, belly * step(.93, .96, side) * .55)
+    s.put(shade, belly * front * step(.996, .9985, z + .010 * np.cos(x * 34) - .004) * .95); s.put(deep, belly * front * step(1.007, 1.009, z) * .5)      # what her top casts
+    line_x = .0365 + .010 * np.cos((z - .985) * 26); s.put(shade, belly * front * (1 - step(.0010, .0042, np.abs(x - line_x))) * step(.925, .95, z) * (1 - step(.985, 1.0, z)) * .55)      # the sides of her belly
+    s.put(shade, belly * front * (1 - step(.0008, .0026, x)) * step(.975, .985, z) * .75); s.put(flush, belly * front * (1 - step(.006, .024, np.hypot(x, (z - .966) * .8))) * .6); s.put(light, belly * front * (1 - step(.45, .60, np.hypot((x - .0195) / .024, (z - .972) / .034))) * .5)
+    s.put(shade, belly * front * (1 - step(.0010, .0030, np.abs(z - .915 - .55 * (x - .05)))) * step(.045, .060, x) * .6); s.put('8f4c42', belly * front * (1 - step(.0022, .0040, np.hypot(x * 1.25, (z - .968) * .62))) * .95); s.put(shade, belly * front * (1 - step(.0045, .0062, np.hypot(x * 1.1, (z - .970) * .62))) * step(.968, .970, z) * .55)
+    up_ = body & (z >= 1.06); form = up * .80 - ny * .60; s.put(flush, up_ * front * (1 - step(.30, .62, form)) * .5); s.put(shade, up_ * front * (1 - step(.0, .016, x + .25 * np.maximum(0, z - 1.215))) * (1 - step(1.222, 1.240, z)) * .9); s.put(deep, up_ * front * (1 - step(.0012, .0045, x)) * (1 - step(1.205, 1.225, z)) * .75); s.put(light, up_ * front * (1 - step(.010, .017, np.hypot(x - .052, (z - 1.205) * 1.7))) * .7)
+    collar_ = 1.278 + .16 * (x - .02); s.put(shade, up_ * front * (1 - step(.0010, .0034, np.abs(z - collar_ + .004))) * step(.014, .024, x) * .7); s.put(light, up_ * front * (1 - step(.0010, .0030, np.abs(z - collar_ - .003))) * step(.018, .030, x) * .6); s.put(shade, up_ * step(1.300, 1.325, z) * .4); s.put(shade, up_ * step(.115, .125, x) * .6)
+    s.put(shade, hand * (1 - step(-.35, -.22, up + .25 * nx * np.sign(p[:, 0]))) * .85); s.put(flush, hand * (z < np.quantile(z[hand], .30)) * .45); s.put(deep, hand * (1 - step(.42, .62, s.ao)) * .6); s.save(OUT + '/body.png')
 def metal():
     s = Sheet('Metal'); nx, ny, up = s.nor.T; big = noise(s.p, .03, 5); mask = s.of('mask*', 'rib*', 'filter_l', 'filter_r'); core = s.of('filter_core*'); tone = .22 * up - .10 * ny + .16 * (big - .5); s.put('575c66', s.of('mask', 'filter_l', 'filter_r') * step(.06, .13, tone) * .6); s.put('1f2126', mask * (1 - step(-.12, -.05, tone)) * .55); s.put('c9ced4', (s.edge == 1) * ~core * .45); s.times('808088', (1 - step(.40, .78, s.ao)) * mask * .7); s.put('e8566a', core * step(.05, .15, tone) * .6); s.put('6e1628', core * (1 - step(-.14, -.04, tone)) * .7)
     s.save(OUT + '/metal.png', np.where(core, .25, np.where(s.of('mask', 'filter_l', 'filter_r'), .45, .85)).astype(np.float32))
 if __name__ == '__main__':
-    for n, f in (('cloth', cloth), ('metal', metal)):
+    for n, f in (('cloth', cloth), ('skin', skin), ('metal', metal)):
         if len(sys.argv) < 2 or n in sys.argv[1:]: f()

@@ -198,7 +198,7 @@ others = [];
 for m, p, n in parts:
     if n.startswith('Face_') or n == 'Glow': continue
     P = get(p['attributes']['POSITION']).astype(float); T = tris(p); T = T[(P[T][:, :, 1].max(1) > CHIN - .15 * D) & (np.abs(P[T][:, :, 0]).max(1) < 2.2 * D)]
-    if len(T) and n != 'NeckSkin': others.append(P[T])
+    if len(T) and n not in ('NeckSkin', 'BodySkin'): others.append(P[T])
 others = np.concatenate(others)
 def strike(o, d, A):
     """How far each ray goes before the first of the triangles."""

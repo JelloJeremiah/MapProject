@@ -1,6 +1,6 @@
 """Lays Beatrice's pieces out flat and saves the maps paint.py paints from. All steps, from the game folder (<b> is blender -b --factory-startup --python-exit-code 1):
   <b> -P bake.py -- layout            builds shape.py and lays it out: work/outfit.blend
-  <b> work/outfit.blend -P bake.py -- maps Body at facing tint     (any of: at facing tint tag along ao; for Body and Metal; these can run side by side)
+  <b> work/outfit.blend -P bake.py -- maps Body at facing tint     (any of: at facing tint tag along ao; for Body, Metal and Skin; these can run side by side)
   python -I paint.py                  paints characters/beatrice/paint.png and metal.png
   <b> work/outfit.blend -P rig.py     saves body.glb; then finish_head.py and Godot's import, as in make.py"""
 import sys, os
@@ -23,24 +23,23 @@ if ARG[0] == 'layout':
         groups['Skin' if o['kind'] == 'skin' else 'Metal' if o['kind'] == 'metal' else 'Body'].append(o)
     json.dump(names, open(W + '/outfit_parts.json', 'w'))
     def pick(*obs): bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]
-    SIZE = dict(jacket=(.86, .62), sleeve_l=(.42, .52), trousers_l=(.50, .76), top=(.74, .24), lapel_l=(.16, .62), collar=(.55, .20), shaft_l=(.33, .18))
-    for n in ('Body', 'Metal'):
+    SIZE = dict(skin=(.70, .40), jacket=(.86, .62), sleeve_l=(.42, .52), trousers_l=(.50, .76), top=(.74, .24), lapel_l=(.16, .62), collar=(.55, .20), shaft_l=(.33, .18))
+    for n in ('Body', 'Metal', 'Skin'):
         flat = []
         for o in groups[n]:
             o.data.uv_layers.active = o.data.uv_layers['UVMap']
-            if o['of'] in SIZE:
+            if o['of'] in SIZE or o['of'] == 'skin':
                 a = np.empty(len(o.data.loops) * 2, np.float32); o.data.uv_layers['along'].data.foreach_get('uv', a); a = a.reshape(-1, 2); lo, hi = a.min(0), a.max(0); q = (a - lo) / (hi - lo) * SIZE[o['of']]; e = np.zeros(len(o.data.polygons), np.int32); o.data.attributes['edge'].data.foreach_get('value', e); e = np.repeat(e, [len(k.loop_indices) for k in o.data.polygons]); q[e == 2] = q[e == 2] * .3 + (3, 0); q[e == 1] = q[e == 1] * .3 + (6, 0); o.data.uv_layers['UVMap'].data.foreach_set('uv', q.ravel()); flat.append(o)
         other = [o for o in groups[n] if o not in flat]; pick(*other); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(55), island_margin=0, scale_to_bounds=False, correct_aspect=False); bpy.ops.object.mode_set(mode='OBJECT')
         for o in other:
             me = o.data; me.calc_loop_triangles(); u = np.empty(len(me.loops) * 2, np.float32); me.uv_layers['UVMap'].data.foreach_get('uv', u); u = u.reshape(-1, 2); T = np.array([t.loops for t in me.loop_triangles]); d1, d2 = u[T[:, 1]] - u[T[:, 0]], u[T[:, 2]] - u[T[:, 0]]; au = np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]).sum() / 2; small = .5 if o['of'].startswith(('lace', 'bow', 'heel', 'tread')) else 1.15; me.uv_layers['UVMap'].data.foreach_set('uv', (u * math.sqrt(sum(p.area for p in me.polygons) / max(au, 1e-12)) * small + (9, 0)).ravel())
         pick(*groups[n]); bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = n + '_new'; o.data.uv_layers.active = o.data.uv_layers['UVMap']; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=False, scale=True, margin_method='FRACTION', margin=.0012, shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT'); groups[n] = o
-    pick(*groups['Skin']); bpy.ops.object.join(); groups['Skin'] = bpy.context.view_layer.objects.active; groups['Skin'].name = 'Skin_new'
-    for n, m in (('Body', 'Paint'), ('Metal', 'Metal'), ('Skin', None)):
-        o = groups[n]; mat = OLD['Neck'].data.materials[0] if m is None else bpy.data.materials.get(m) or bpy.data.materials.new(m); o.data.materials.clear(); o.data.materials.append(mat); o.data.polygons.foreach_set('material_index', np.zeros(len(o.data.polygons), np.int32)); print('LOOK', n, len(o.data.vertices), 'points', sum(len(p.vertices) - 2 for p in o.data.polygons), 'triangles')
+    for n, m in (('Body', 'Paint'), ('Metal', 'Metal'), ('Skin', 'BodySkin')):
+        o = groups[n]; mat = bpy.data.materials.get(m) or bpy.data.materials.new(m); o.data.materials.clear(); o.data.materials.append(mat); o.data.polygons.foreach_set('material_index', np.zeros(len(o.data.polygons), np.int32)); print('LOOK', n, len(o.data.vertices), 'points', sum(len(p.vertices) - 2 for p in o.data.polygons), 'triangles')
     bpy.ops.wm.save_as_mainfile(filepath=W + '/outfit.blend')
 else:
     import bpy, numpy as np
-    W = os.path.dirname(os.path.dirname(f_)) + '/work'; s = bpy.context.scene; o = bpy.data.objects[ARG[1] + '_new']; N = 4096 if ARG[1] == 'Body' else 1024; s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.render.bake.margin = 0; s.render.bake.use_clear = True
+    W = os.path.dirname(os.path.dirname(f_)) + '/work'; s = bpy.context.scene; o = bpy.data.objects[ARG[1] + '_new']; N = dict(Body=4096, Metal=1024, Skin=2048)[ARG[1]]; s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.render.bake.margin = 0; s.render.bake.use_clear = True
     for q in s.objects: q.hide_render = q.name not in ('Body_new', 'Metal_new', 'Skin_new'); q.hide_set(q.hide_render)
     for q in o.data.uv_layers: q.active_render = q.name == 'UVMap'
     o.data.uv_layers.active = o.data.uv_layers['UVMap']; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o

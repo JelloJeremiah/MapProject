@@ -253,7 +253,7 @@ func _ink(made: BaseMaterial3D) -> Material:
 
 ## Crisp shadows in rich colors, and a colored line around it. [param clean] is how much light follows its own normals.
 func _shade_cel(ink: ShaderMaterial, part: String, clean: float) -> ShaderMaterial:
-	var is_skin := part in ["Face_skin", "NeckSkin", "Face_mouth"]
+	var is_skin := part in ["Face_skin", "NeckSkin", "BodySkin", "Face_mouth"]
 	var settings: Dictionary[StringName, Variant] = {
 		&"cel": cel, &"cel_normals": clean, &"vividness": vividness, &"shadow_light": shadow_light * (1.25 if is_skin else 1.0),
 		&"shadow_richness": shadow_richness, &"shadow_hue": skin_shadow_hue if is_skin else shadow_hue,
@@ -286,6 +286,9 @@ func _surface_look(made: BaseMaterial3D) -> Material:
 		return PaintKit.material(PaintKit.INK_METAL, settings)
 	elif part == "Glow":
 		return PaintKit.glowing(glow_color, glow_energy)
+	elif part == "BodySkin": # Bare skin below the neck, painted in body.png.
+		settings[&"picture"] = _picture("body")
+		settings[&"picture_lift"] = 1.0
 	elif part.begins_with("Extra_"): # Things with a picture of their own.
 		settings[&"picture"] = _picture(part.trim_prefix("Extra_"))
 	elif PARTS.has(part):
