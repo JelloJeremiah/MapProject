@@ -55,6 +55,8 @@ var _tags := NameTags.new()
 var _dice_panel := DicePanel.new()
 var _sheet := SheetPanel.new()
 var _sheet_who: Node3D # Whose sheet is open.
+var _import := SheetImport.new()
+var _import_said: Array = [] # Whom the last import was for, and what it had to say.
 var _sheets: Dictionary[String, Dictionary] = {} # What is kept of every character a player has played.
 var _when_rolled: Callable # What waits for the dice of a check.
 var _last_change: Array = [] # Whose number was changed last, which one, and when.
@@ -120,6 +122,11 @@ func build(hud: CanvasLayer, people: Dictionary[String, String], monsters: Dicti
 	_sheet.hide()
 	_sheet.closed.connect(close_sheet)
 	_sheet.changed.connect(func(field: StringName, value: Variant) -> void: change_sheet(_sheet_who, field, value))
+	add_child(_import)
+	_sheet.import_wanted.connect(func() -> void: _import.choose(_sheet_who))
+	_sheet.said_away.connect(func() -> void: _import_said = [])
+	_import.said.connect(_say_import)
+	_import.finished.connect(import_sheet)
 	hud.add_child(_dice_panel)
 	_dice_panel.build()
 	_dice_panel.hide()
@@ -445,6 +452,7 @@ func open_sheet(who: Node3D) -> void:
 		return
 	_sheet.stop_typing()
 	_sheet_who = who
+	_show_import_said()
 	_refresh()
 	sheet_changed.emit()
 
@@ -504,6 +512,31 @@ func change_sheet(who: Node3D, field: StringName, value: Variant) -> void:
 	sheet.apply(next.state())
 	_until_reach = 0
 	_changed()
+
+
+## Fills somebody's sheet from a picture made in Fultimator. One undo takes it back.
+func import_sheet(who: Node3D, picture: FultimatorPicture) -> void:
+	if picture.is_npc != sheet_of(who).is_npc:
+		_say_import(who, "This picture shows a player's character, so it fits only on the sheet of a player." if sheet_of(who).is_npc else
+				"This picture shows an NPC. Press G, choose somebody you put down, and import it on their sheet.")
+		return
+	change_sheet(who, &"import", picture.sheet.state())
+	if who is Creature and picture.title != "":
+		(who as Creature).title = picture.title
+		_changed()
+	var words := "%s is imported. Ctrl+Z on the DM screen takes it back." % picture.title
+	if not picture.doubts.is_empty():
+		words += "\nPlease check:\n- " + "\n- ".join(picture.doubts)
+	_say_import(who, words)
+
+
+func _say_import(who: Node3D, words: String) -> void:
+	_import_said = [who, words]
+	_show_import_said()
+
+
+func _show_import_said() -> void:
+	_sheet.say(_import_said[1] if _import_said.size() == 2 and is_same(_import_said[0], _sheet_who) else "", _import.is_reading())
 
 
 ## Gives a player the sheet of the character they play: the one kept from before, or a new one.

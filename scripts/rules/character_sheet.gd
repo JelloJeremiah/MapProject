@@ -333,6 +333,12 @@ static func _hands_for(item: Dictionary) -> int:
 
 ## Changes one thing: a field by its name, or one of the actions below. Anything that makes no sense does nothing.
 func change(what: StringName, value: Variant) -> void:
+	if what == &"import": # The state of another sheet, which replaces everything on this one.
+		var plain := CharacterSheet.new()
+		plain.is_npc = is_npc
+		apply(plain.state())
+		apply(value)
+		return
 	if is_npc and NpcRules.change(self, what, value):
 		return
 	match what:

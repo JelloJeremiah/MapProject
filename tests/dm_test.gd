@@ -35,6 +35,8 @@ func _run() -> void:
 	if pictures:
 		if parts.has("npc"):
 			await _take_npc_pictures()
+		elif parts.has("import"):
+			await _take_import_picture()
 		elif parts.has("sheet"):
 			await _take_sheet_picture()
 		elif parts.has("combat"):
@@ -68,6 +70,8 @@ func _run() -> void:
 			await _test_classes()
 		if parts.is_empty() or parts.has("npcs"):
 			await _test_npcs()
+		if parts.is_empty() or parts.has("import"):
+			await _test_import()
 		if parts.is_empty() or parts.has("turns"):
 			await _test_turns()
 		var found := _errors.take()
@@ -713,6 +717,64 @@ func _test_npcs() -> void:
 	_check("without a rulebook it still works", plain.sheet.problems().is_empty() and NpcRules.all_attacks(plain.sheet).size() == 2 and plain.sheet.most_hp() == 60)
 
 
+## Sheets from pictures made in Fultimator. Real pictures are full of names from the books, so they are in `rules/samples`,
+## which Git ignores, with what each must give in `expected.json`. Without them only the parts are tested.
+func _test_import() -> void:
+	_check("numbers are read through lookalike letters", PictureWords.number("dlO") == 10 and PictureWords.number("I2") == 12 and PictureWords.number("-") == -1)
+	_check("names are recognized although misread", PictureWords.likeness("MIRA V0SS", "Mira Voss") == 1.0 and PictureWords.likeness("Thom of Dusk", "Thorn of Dusk") > 0.8 and PictureWords.likeness("Staff", "Sword") < 0.6)
+	_check("dice of an attack are read", FultimatorPicture._check_in("Bite [DEX + lNS) +2") == ["dexterity", "insight", 2] and FultimatorPicture._check_in("Bite MIG+MIG") == ["might", "might", 0] and FultimatorPicture._check_in("a claw") == [])
+	_check("a stroke read as a 1 is found", FultimatorPicture._now_and_most("MP 40157", 42) == Vector2i(40, 57) and FultimatorPicture._now_and_most("IP 5/8", 6) == Vector2i(5, 8) and FultimatorPicture._now_and_most("HP", 6).y == -1)
+	await _key(KEY_G)
+	await _frames(3)
+	var beast := _dm.add("Thornmaw", (_main.get_node("Player") as Player).global_position + Vector3(6.0, 0.0, 0.0))
+	var made := FultimatorPicture.new()
+	made.title = "Grumbler"
+	made.is_npc = true
+	made.doubts.append("One small thing.")
+	made.sheet = CharacterSheet.new()
+	made.sheet.is_npc = true
+	made.sheet.level = 20
+	made.sheet.might = 12
+	var before := beast.state()
+	_dm.open_sheet(beast)
+	_dm.import_sheet(beast, made)
+	_check("an NPC takes over the numbers and the name", beast.title == "Grumbler" and beast.sheet.might == 12 and beast.sheet.level == 20 and beast.sheet.most_hp() == 100)
+	_check("doubts are shown on the sheet", _dm._sheet._said.visible and _dm._sheet._said_words.text.contains("One small thing."))
+	_dm.undo()
+	await _frames(2)
+	beast = _dm.creatures[0]
+	_check("one undo takes it back", beast.title == before["title"] and beast.sheet.state() == before["sheet"])
+	var player := _main.get_node("Player") as Player
+	var kept := player.sheet.state()
+	_dm.import_sheet(player, made)
+	_check("an NPC does not fit on a player's sheet", player.sheet.state() == kept)
+	made.is_npc = false
+	made.sheet.is_npc = false
+	_dm.import_sheet(player, made)
+	_check("a player's picture does", player.sheet.might == 12 and not player.sheet.is_npc)
+	_dm.undo()
+	var why: Array[String] = []
+	_check("other pictures are refused with a reason", FultimatorPicture.read(ProjectSettings.globalize_path("res://art/brush.png"), why) == null and why.size() == 1)
+	var folder := ProjectSettings.globalize_path("res://rules/samples/")
+	if not FileAccess.file_exists(folder + "expected.json") or OS.get_name() != "Windows":
+		print("  (no sample pictures here, so none were read)")
+		return
+	var expected: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "expected.json"))
+	for place: String in expected:
+		why = []
+		var picture := FultimatorPicture.read(folder + place, why)
+		var wrong: Array[String] = []
+		for what: String in expected[place]:
+			var got: Variant = null
+			if picture != null:
+				got = picture.title if what == "title" else picture.sheet.call(what) if picture.sheet.has_method(what) else picture.sheet.get(what)
+				if got is Array:
+					got = got.map(func(one: Dictionary) -> String: return one["name"])
+			if JSON.parse_string(JSON.stringify(got)) != expected[place][what]:
+				wrong.append("%s is %s" % [what, got])
+		_check("%s is read right %s" % [place, wrong], picture != null and wrong.is_empty())
+
+
 func _box(pages: Node, key: String) -> LineEdit:
 	for box: LineEdit in pages.find_children("*", "LineEdit", true, false):
 		if box.get_meta(&"key", "") == key:
@@ -734,6 +796,26 @@ func _take_npc_pictures() -> void:
 		picture.convert(Image.FORMAT_RGB8)
 		sheet.blit_rect(picture, Rect2i(340, 90, 620, 790), Vector2i(page % 3 * 620, page / 3 * 790))
 	sheet.save_jpg("res://test_output/small/npc_pages.jpg", 0.85)
+
+
+## An NPC and a player filled from the sample pictures, through the same steps as a click on the button.
+func _take_import_picture() -> void:
+	var player := _main.get_node("Player") as Player
+	await _key(KEY_G)
+	var importer := _dm.get("_import") as SheetImport
+	var both := Image.create_empty(1240, 860, false, Image.FORMAT_RGB8)
+	var index := 0
+	for one: Array in [[_dm.add("Thornmaw", player.global_position + Vector3(5.0, 0.0, 0.0)), "npc_light.png"], [player, "player_dark.png"]]:
+		_dm.open_sheet(one[0])
+		importer.read(one[0], ProjectSettings.globalize_path("res://rules/samples/" + one[1]))
+		while importer.is_reading():
+			await process_frame
+		await _frames(20)
+		var picture := root.get_texture().get_image()
+		picture.convert(Image.FORMAT_RGB8)
+		both.blit_rect(picture, Rect2i(340, 40, 610, 860), Vector2i(index * 620, 0))
+		index += 1
+	both.save_jpg("res://test_output/small/import.jpg", 0.85)
 
 
 func _take_sheet_picture() -> void:

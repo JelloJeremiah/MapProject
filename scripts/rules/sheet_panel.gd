@@ -4,10 +4,13 @@ extends PanelContainer
 
 signal changed(field: StringName, value: Variant)
 signal closed
+signal import_wanted
+signal said_away
 
 const WIDTH: float = 540.0
 const PAGES: Array[String] = ["Sheet", "Classes", "Abilities", "Gear"]
 const SHOWN_PROBLEMS: int = 2
+const SAID_HEIGHT: float = 190.0 # More than that scrolls.
 
 var _title: Label
 var _about: Label
@@ -23,6 +26,9 @@ var _first: VBoxContainer # The sheet itself. The other pages are lists.
 var _lists := SheetLists.new()
 var _npc := NpcPages.new() # NPCs have pages of their own instead.
 var _problems: Label
+var _import: Button
+var _said: PanelContainer
+var _said_words: Label
 var _statuses: HFlowContainer
 var _sheet: CharacterSheet
 var _filling: bool = false # Showing numbers must not count as typing them.
@@ -46,6 +52,12 @@ func build() -> void:
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_add_words(top, "Level")
 	_add_number(top, &"level", 1, 60)
+	_import = Button.new()
+	_import.text = "Import picture"
+	_import.tooltip_text = "Fills this sheet from a picture saved in Fultimator"
+	_import.focus_mode = Control.FOCUS_NONE
+	_import.pressed.connect(func() -> void: import_wanted.emit())
+	top.add_child(_import)
 	var close := Button.new()
 	close.text = "Close (C)"
 	close.focus_mode = Control.FOCUS_NONE
@@ -65,6 +77,7 @@ func build() -> void:
 	_problems = _add_words(rows, "")
 	_problems.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_problems.add_theme_color_override("font_color", SheetLists.WARNING)
+	_build_said(rows)
 	_statuses = HFlowContainer.new()
 	rows.add_child(_statuses)
 	rows.add_child(_lists)
@@ -131,6 +144,40 @@ func build() -> void:
 	_notes.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_notes.focus_exited.connect(func() -> void: _tell(&"notes", _notes.text))
 	rows.add_child(_notes)
+
+
+## What the import has to say, until somebody clicks it away.
+func _build_said(rows: Control) -> void:
+	_said = PanelContainer.new()
+	rows.add_child(_said)
+	var row := HBoxContainer.new()
+	_said.add_child(row)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(scroll)
+	_said_words = _add_words(scroll, "")
+	_said_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_said_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_said_words.add_theme_color_override("font_color", DicePanel.GOLD)
+	_said_words.minimum_size_changed.connect(func() -> void: scroll.custom_minimum_size.y = minf(_said_words.get_minimum_size().y, SAID_HEIGHT))
+	var away := Button.new()
+	away.text = "OK"
+	away.focus_mode = Control.FOCUS_NONE
+	away.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	away.pressed.connect(func() -> void:
+		say("", _import.disabled)
+		said_away.emit())
+	row.add_child(away)
+	_said.hide()
+
+
+## Nothing hides it again. While `busy`, no other picture can be chosen.
+func say(words: String, busy: bool = false) -> void:
+	_said_words.text = words
+	_said.visible = words != ""
+	_import.disabled = busy
+	reset_size.call_deferred()
 
 
 ## `beside` keeps it clear of the list of encounters on the DM screen.
