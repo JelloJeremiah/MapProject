@@ -18,7 +18,15 @@ const GOLD := Color("e8b04a")
 ## Seconds dice stay on the ground after they come to rest.
 const STAY: float = 12.0
 ## The result is told after this many seconds, even if some still roll.
-const PATIENCE: float = 7.0
+const PATIENCE: float = 4.0
+## Dice are loaded, so nobody waits long for them: they fall this many times faster than other things, their weight sits this far
+## toward one side (0 is the middle, 1 the side itself), and once they have touched the ground these slow their rolling and sliding.
+const FALL: float = 4.5
+const LOADED: float = 0.6
+const ROLL_STOP: float = 4.0
+const SLIDE_STOP: float = 2.5
+## From this many seconds on they are slowed more and more, or they would creep down every slope.
+const TIRED: float = 1.3
 ## Dice bump into the world and each other, but nothing else notices them.
 const LAYER: int = 1 << 7
 
@@ -29,6 +37,7 @@ var is_secret: bool = false
 var _about: Dictionary = {}
 var _meshes: Dictionary[int, Mesh] = {}
 var _dice: Array[RigidBody3D] = []
+var _sides: Dictionary[int, PackedVector3Array] = {} # The middle of each side of each kind, for a die of size 1.
 var _chance := RandomNumberGenerator.new() # Its own, so nothing that seeds random numbers for scenery can touch it.
 var _rolls: Array[Vector2i] = [] # Decided as they are thrown, and told once they lie still.
 var _spot := Vector3.ZERO # Where they are thrown.
@@ -82,7 +91,8 @@ func throw(wanted: Dictionary[int, int], spot: Vector3, camera: Camera3D, people
 		die.position = from + (side * column + Vector3.UP * layer * 0.9 - ahead * layer * 0.3) * _size * 2.1
 		die.basis = Basis(Quaternion(randfn(0.0, 1.0), randfn(0.0, 1.0), randfn(0.0, 1.0), randfn(0.0, 1.0)).normalized())
 		add_child(die)
-		die.linear_velocity = ahead * (away * 1.1 + randf_range(0.0, 1.5)) + side * randf_range(-1.0, 1.0) + Vector3.UP * randf_range(-1.0, 0.8)
+		var haste := sqrt(FALL / 2.0) # Whatever falls faster must also fly faster to land in the same place.
+		die.linear_velocity = (ahead * (away * 1.1 + randf_range(0.0, 1.5)) + side * randf_range(-1.0, 1.0) + Vector3.UP * randf_range(-1.0, 0.8)) * haste
 		die.angular_velocity = Vector3(randfn(0.0, 1.0), randfn(0.0, 1.0), randfn(0.0, 1.0)).normalized() * randf_range(9.0, 16.0)
 		die.reset_physics_interpolation()
 	is_rolling = true
@@ -107,6 +117,8 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	var moving := false
 	for die in _dice:
+		if _time > TIRED and die.angular_damp >= ROLL_STOP: # It has touched the ground.
+			die.linear_damp = SLIDE_STOP * pow(_time / TIRED, 3.0) # Not their turning, or they would stop on an edge.
 		var off := die.global_position - _spot
 		if off.y < -6.0 or Vector2(off.x, off.z).length() > 14.0: # Rolled off a cliff or down a hill, so it is thrown again.
 			die.global_position = _spot + Vector3(randf_range(-1.0, 1.0), 2.5, randf_range(-1.0, 1.0))
@@ -145,15 +157,15 @@ func _make(sides: int) -> RigidBody3D:
 	die.collision_layer = LAYER
 	die.collision_mask = 1 | LAYER
 	die.mass = 1.0
-	die.gravity_scale = 2.0 # Big dice would seem to float.
+	die.gravity_scale = FALL
 	die.angular_damp = 1.2
 	die.linear_damp = 0.25
 	die.continuous_cd = true
 	die.contact_monitor = true
 	die.max_contacts_reported = 2
 	var feel := PhysicsMaterial.new()
-	feel.bounce = 0.32
-	feel.friction = 0.8
+	feel.bounce = 0.18
+	feel.friction = 1.0
 	die.physics_material_override = feel
 	var look := MeshInstance3D.new()
 	look.mesh = _meshes[form]
@@ -167,9 +179,47 @@ func _make(sides: int) -> RigidBody3D:
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	die.add_child(collision)
-	die.body_entered.connect(func(_other: Node) -> void: _knock_sound(die))
+	die.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	var sides_of := _sides_of(form)
+	die.center_of_mass = sides_of[randi() % sides_of.size()] * _size * LOADED
+	die.body_entered.connect(func(other: Node) -> void:
+		_knock_sound(die)
+		if not other is RigidBody3D: # The ground, and not another die in the air.
+			die.angular_damp = ROLL_STOP
+			die.linear_damp = SLIDE_STOP)
 	_dice.append(die)
 	return die
+
+
+## The middle of every side: three corners make one if no other corner lies beyond them.
+func _sides_of(form: int) -> PackedVector3Array:
+	if _sides.has(form):
+		return _sides[form]
+	var corners: Array[Vector3] = []
+	for corner: Array in _about["d%d" % form]:
+		corners.append(Vector3(corner[0], corner[1], corner[2]))
+	var found := PackedVector3Array()
+	if corners.size() > 20: # A coin, whose rim is no side.
+		var box := AABB(corners[0], Vector3.ZERO)
+		for corner in corners:
+			box = box.expand(corner)
+		var thin := Vector3.ZERO
+		thin[box.size.min_axis_index()] = box.size[box.size.min_axis_index()] * 0.5
+		found = PackedVector3Array([thin, -thin])
+	for a in corners.size() if found.is_empty() else 0:
+		for b in range(a + 1, corners.size()):
+			for c in range(b + 1, corners.size()):
+				var out := (corners[b] - corners[a]).cross(corners[c] - corners[a]).normalized()
+				if out.is_zero_approx():
+					continue
+				var far := out.dot(corners[a])
+				if far < 0.0:
+					out = -out
+					far = -far
+				if corners.all(func(one: Vector3) -> bool: return out.dot(one) < far + 0.001) and not Array(found).any(func(one: Vector3) -> bool: return one.is_equal_approx(out * far)):
+					found.append(out * far)
+	_sides[form] = found
+	return found
 
 
 func _knock_sound(die: RigidBody3D) -> void:
