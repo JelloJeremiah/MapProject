@@ -60,23 +60,33 @@ def glow(name, a, b=None, power=4., scale=45):
 def glass(name):
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (.75, .9, .95, 1); b.inputs['Roughness'].default_value = .06; b.inputs['Alpha'].default_value = .16; m.surface_render_method = 'BLENDED'; return m
 STEEL = mat('Gunmetal', (.040, .046, .060), .85, .40, .14, 160, bump=.15)
-STEEL_EDGE = mat('GunmetalEdge', (.42, .43, .46), 1, .30, .35, 90, worn=(.07, .075, .09), worn_at=.53, grime=.3)
-IRON = mat('Iron', (.17, .175, .19), .95, .36, .10, 40, bump=.1, streak=(1, .08, 1))
-IRON_EDGE = mat('IronEdge', (.62, .62, .64), 1, .22, .2, 90, grime=.3)
-BONE = mat('Bone', (.66, .60, .48), 0, .42, .10, 35, worn=(.24, .19, .13), worn_at=.70, bump=.12, grime=.7)
-BONE_EDGE = mat('BoneEdge', (.80, .74, .62), 0, .4, .1, 60, worn=(.10, .085, .08), worn_at=.56, grime=.3)
-GOLD = mat('Gold', (.80, .43, .11), 1, .28, .2, 60, grime=.6)
-GOLD_EDGE = mat('GoldEdge', (1, .70, .32), 1, .2, .1, 60, grime=.2)
-ROSE = mat('Rose', (.55, .035, .12), .8, .28, .2, 60)
-ROSE_EDGE = mat('RoseEdge', (.95, .35, .45), .9, .22, .1, 60, grime=.2)
+STEEL_EDGE = mat('GunmetalEdge', (.24, .25, .27), 1, .34, .35, 90, worn=(.06, .065, .075), worn_at=.50, grime=.3)
+IRON = mat('Iron', (.115, .118, .125), .95, .38, .10, 40, bump=.1, streak=(1, .08, 1))
+IRON_EDGE = mat('IronEdge', (.40, .40, .41), 1, .28, .2, 90, grime=.3)
+BONE = mat('Bone', (.43, .385, .30), 0, .5, .16, 40, worn=(.15, .12, .085), worn_at=.67, bump=.2, grime=.8)
+BONE_EDGE = mat('BoneEdge', (.55, .50, .40), 0, .45, .1, 60, worn=(.07, .06, .055), worn_at=.53, grime=.3)
+GILT = mat('Gilt', (.80, .43, .11), 1, .28, .2, 60, grime=.6) # the bright gold on the scarf
+GOLD = mat('Gold', (.40, .235, .085), 1, .36, .2, 60, grime=.6)
+GOLD_EDGE = mat('GoldEdge', (.72, .47, .22), 1, .28, .1, 60, grime=.2)
+ROSE = mat('Rose', (.17, .012, .022), .8, .32, .2, 60)
+ROSE_EDGE = mat('RoseEdge', (.45, .10, .12), .9, .28, .1, 60, grime=.2)
 LEATHER = mat('Leather', (.105, .042, .022), 0, .55, .18, 260, bump=.9, grime=.7)
 CLOTH = mat('Scarf', (.62, .085, .19), 0, .85, .15, 300, bump=.5)
-PHASE = glow('Phase', (.0, .55, .52), (.9, .02, .28), 1.5)
-SEAM = glow('PhaseSeam', (.0, .5, .46), (.0, .72, .62), 1.35)
+PHASE = glow('Phase', (.0, .16, .17), (.0, .55, .5), 1.4)
+SEAM = glow('PhaseSeam', (.0, .16, .16), (.0, .34, .31), 1.2)
 GLASS = glass('Glass')
 ELEMENTS = [glow('Element' + n, a, b, 1.25, 110) for n, a, b in (
     ('Fire', (1, .06, .0), (1, .35, .02)), ('Ice', (.01, .22, 1), (.12, .65, 1)), ('Storm', (.2, .02, 1), (.55, .2, 1)),
     ('Wind', (.0, .5, .08), (.2, 1, .15)), ('Earth', (.8, .3, .0), (1, .7, .05)), ('Void', (.7, .0, .2), (1, .08, .5)))]
+def crystal(name, a, b):
+    """A clear cut gem: light bends through it, and it holds a little of its own."""
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); L = t.links.new
+    o, p, w, r = [t.nodes.new('ShaderNode' + k) for k in ('OutputMaterial', 'BsdfPrincipled', 'LayerWeight', 'ValToRGB')]; s = p.inputs
+    s['Base Color'].default_value = (*[min(1, .25 * x + .75 * y + .06) for x, y in zip(a, b)], 1); s['Roughness'].default_value = .03; s['IOR'].default_value = 1.45; s['Transmission Weight'].default_value = 1; s['Emission Strength'].default_value = .55
+    w.inputs[0].default_value = .45; r.color_ramp.elements[0].color = (*[x * .10 for x in a], 1); r.color_ramp.elements[0].position = .15; r.color_ramp.elements[1].color = (*b, 1)
+    L(w.outputs['Facing'], r.inputs[0]); L(r.outputs[0], s['Emission Color']); L(p.outputs[0], o.inputs[0]); m.use_raytrace_refraction = True; m.thickness_mode = 'SLAB'; m.diffuse_color = (*a, 1); return m
+def shades(m): return [tuple(e.color[:3]) for n in m.node_tree.nodes if n.type == 'VALTORGB' for e in n.color_ramp.elements]
+GEMS = [crystal('Gem' + m.name[7:], *shades(m)) for m in ELEMENTS]
 EDGE = {STEEL: STEEL_EDGE, IRON: IRON_EDGE, BONE: BONE_EDGE, GOLD: GOLD_EDGE, ROSE: ROSE_EDGE}
 
 # ---------- shapes ----------
