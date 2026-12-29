@@ -125,6 +125,8 @@ For every named character once face and hair are right, and for an older one who
 
 Two trips into the game is normal. At a third, stop and find the cause in Blender.
 
+**When approved hair is part of a one-piece sculpt**, as Jericho's was: `art/characters/jericho/build/prepare.py` tells hair from headband and eyepatch, `old_head` in his `shape.py` keeps both exactly, and `"hair_from": ["Hair", "Locks"]` in `planes.json` tells `finish_head.py` which meshes are all hair. His build is also the example for a long coat (`coat_at`, with bones and a split back), a wound scarf, shoulder plates and hands without gloves.
+
 **Skip these**, which cost time on Beatrice and found nothing: comparing skeletons after every export (the build never touches the skeleton), the hair sway test (unless the hair changed), pictures in many moods and distances, pictures of her at work, tests before the last version, and reading whole files again. The owner looks at the result and reports small things: name any flaw you know of instead of chasing it.
 
 **Mistakes already paid for:**

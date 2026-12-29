@@ -10,6 +10,7 @@
 script = ExtResource("1")
 voice = 3
 step_pitch = 0.95
+coat_pace = 1.1
 own_walk = ExtResource("2")
 own_stand = ExtResource("3")
 own_run = ExtResource("4")

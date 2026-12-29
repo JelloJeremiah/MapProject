@@ -65,7 +65,9 @@ if 'hair_hue' in taste:
             spots = [np.array(k) for k in ((.34, .33, .33), (.7, .15, .15), (.15, .7, .15), (.15, .15, .7))]; share = np.mean([is_hair[tuple(np.clip(np.einsum('k,ikj->ij', k, uv[tri])[:, ::-1].astype(int), 0, (H - 1, Wd - 1)).T)] for k in spots], 0); on = own[tri].min(1) > .3
             key = np.unique((pos / 2e-5).round().astype(np.int64), axis=0, return_inverse=True)[1].ravel()[tri]; n = key.max() + 1
             for _ in range(6): v = np.zeros(n); c = np.zeros(n); [(np.add.at(v, key[:, k], share), np.add.at(c, key[:, k], 1)) for k in range(3)]; share = .4 * share + .6 * (v / np.maximum(c, 1))[key].mean(1)      # neighbors agree, so the edge is clean
-            pick = on & (share > .5); print('LOOK hair found:', int(pick.sum()), 'of', len(tri), 'triangles')
+            if 'hair_from' in taste: pick = np.full(len(tri), m.get('name') in taste['hair_from'])      # meshes that are all hair, once the clothes are pieces of their own
+            else: pick = on & (share > .5)
+            print('LOOK hair found:', int(pick.sum()), 'of', len(tri), 'triangles')
             for which, material in ((pick, k_hair), (~pick, p['material'])):
                 if not which.any(): continue
                 t = tri[which]; used, new = np.unique(t, return_inverse=True); q = dict(attributes={}, indices=put(new.reshape(-1, 1), 5125, 'SCALAR', 34963), material=material)
