@@ -1,9 +1,10 @@
-"""Builds the gun in its chosen look, takes the pictures and saves gun.blend. Run in Blender like shape.py."""
+"""Builds the gun, takes the pictures and saves it. Run in Blender like shape.py. LOOK picks which: 'rust' (gun.blend, the owner's choice so far) or 'steel' (gun_steel.blend)."""
 import bpy
 from mathutils import Vector
-G = 'C:/MapProject/art/characters/jericho/gun/'; ns = {}
-for f in ('shape.py', 'finish.py'): exec(open(G + f, encoding='utf-8').read(), ns)
-L = {'OUT': G + 'preview_', 'LOOKS': ['front']}; exec(open(G + 'look.py', encoding='utf-8').read(), L)
+G = 'C:/MapProject/art/characters/jericho/gun/'; ns = {}; LOOK = globals().get('LOOK', 'rust'); MARK = '' if LOOK == 'rust' else LOOK + '_'
+for f in ('shape.py', 'finish.py' if LOOK == 'rust' else LOOK + '.py', 'energy.py'): exec(open(G + f, encoding='utf-8').read(), ns)
+L = {'OUT': G + 'preview_' + MARK, 'LOOKS': []}; exec(open(G + 'look.py', encoding='utf-8').read(), L)
+L['shoot']('front', (.74, 1.12, .33), (0, .245, .035), 52)
 L['shoot']('side', (3, .185, -.01), (0, .185, -.01), 70, .98); L['shoot']('far', (1.4, 1.7, .5), (0, .2, 0), 55, 0, (1000, 560)) # judge it from far away too
 L['shoot']('back', *L['VIEWS']['rear']); L['shoot']('gems', (.42, .13, .17), (0, .062, .078), 75); L['shoot']('apart', (1.75, .95, .45), (0, .27, .03), 42, apart=1.)
 for _ in range(4): bpy.ops.outliner.orphans_purge(do_recursive=True)
@@ -14,6 +15,6 @@ for sc in bpy.data.screens:
     for a in sc.areas:
         if a.type == 'VIEW_3D':
             sp = a.spaces[0]; sp.shading.type = 'RENDERED'; sp.clip_start = .005; sp.overlay.show_overlays = False; r = sp.region_3d; r.view_perspective = 'PERSP'; r.view_location = (0, .24, .03); r.view_distance = 1.25; r.view_rotation = Vector((.62, .75, .3)).to_track_quat('Z', 'Y')
-bpy.ops.wm.save_as_mainfile(filepath=G + 'gun.blend', compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=G + ('gun.blend' if LOOK == 'rust' else f'gun_{LOOK}.blend'), compress=True)
 xs = [(o.matrix_world @ Vector(c)).y for o in ns['PIECES'] if o.name != 'scarf_strip' for c in o.bound_box]
 result = {**ns['result'], 'long': (max(xs) - min(xs)) * 100, 'moved': moved}

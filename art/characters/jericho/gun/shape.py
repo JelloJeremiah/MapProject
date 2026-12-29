@@ -178,5 +178,10 @@ def piece(name, things, apart=(0, 0, 0), turn=(0, 0, 0)):
             if abs(val[i]) < 1e-6: continue
             d = ob.driver_add(prop, i).driver; d.type = 'SCRIPTED'; v = d.variables.new(); v.name = 'a'; v.targets[0].id = ROOT; v.targets[0].data_path = '["apart"]'; d.expression = f'a*{val[i]:.6f}'
     PIECES.append(ob); return ob
+def dye(start, change):
+    """Swaps materials on every piece whose name starts with start."""
+    for o in PIECES:
+        if o.name.startswith(start):
+            for slot in o.material_slots: slot.material = change.get(slot.material, slot.material)
 def shift(pts, f=0., u=0.): return [(a + f, b + u) for a, b in pts]
 exec(open('C:/MapProject/art/characters/jericho/gun/pieces.py', encoding='utf-8').read())
