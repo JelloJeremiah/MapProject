@@ -26,4 +26,5 @@ mat3 hang(vec3 at, mat3 model, float time) {
 	return mat3(1.0) + across * s + across * across * (1.0 - c);
 }
 
+#include "res://shaders/gun_build.gdshaderinc"
 #include "res://shaders/ink_surface.gdshaderinc"

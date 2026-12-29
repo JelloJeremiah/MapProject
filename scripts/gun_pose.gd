@@ -5,7 +5,7 @@ extends RiderPose
 
 ## Seconds to raise or lower it, and to bring the arm to it.
 const RAISE: float = 0.22
-const REACH_OUT: float = 0.12
+const REACH_OUT: float = 0.3
 ## How far the chest turns to the left, which brings the right shoulder forward behind the gun.
 const BLADE: float = 0.6
 ## How far the chest can turn in all.
@@ -18,6 +18,12 @@ const RAISED := Vector3(0.15, 0.04, -0.58)
 const CARRIED := Vector3(0.25, 0.92, -0.08)
 const CARRIED_DOWN: float = 0.95
 const CARRIED_OUT: float = 0.14
+## Where it is held while it comes together, and how it points there: up, and out to the side, so it is seen from behind too.
+const SHOWN := Vector3(0.31, 1.18, -0.24)
+const SHOWN_UP: float = 0.42
+const SHOWN_OUT: float = 1.15
+## Seconds to move there and back.
+const SHOW: float = 0.5
 
 var gun: Gun
 var shown: bool = false
@@ -26,6 +32,7 @@ var aim_point: Vector3 = Vector3.ZERO ## In the world.
 
 var _out: float = 0.0
 var _aim: float = 0.0
+var _show: float = 0.0
 var _spot: BoneAttachment3D
 
 
@@ -39,17 +46,18 @@ func set_up(model: Node3D) -> void:
 
 
 func take(scene: PackedScene) -> void:
-	if gun != null:
-		_spot.remove_child(gun)
-		gun.queue_free()
+	if is_instance_valid(gun):
+		gun.leave()
 	gun = scene.instantiate() as Gun
 	_spot.add_child(gun)
-	show_gun(true)
+	shown = true
 
 
-func show_gun(out: bool) -> void:
-	shown = out
-	_spot.visible = out
+## The gun falls apart into dust.
+func drop() -> void:
+	shown = false
+	if is_instance_valid(gun):
+		gun.leave()
 
 
 ## 0 is lowered, 1 is fully raised.
@@ -58,13 +66,15 @@ func raised() -> float:
 
 
 func live(delta: float) -> void:
-	_out = move_toward(_out, 1.0 if shown else 0.0, delta / REACH_OUT)
+	var there := is_instance_valid(gun)
+	_out = move_toward(_out, 1.0 if shown or there and gun.built > 0.25 else 0.0, delta / REACH_OUT)
+	_show = move_toward(_show, 1.0 if shown and there and gun.built < 0.93 and not wants_aim else 0.0, delta / SHOW)
 	_aim = move_toward(_aim, 1.0 if shown and wants_aim else 0.0, delta / RAISE)
 
 
 func _process_modification_with_delta(_delta: float) -> void:
 	_bones = get_skeleton()
-	if _bones == null or gun == null or _out <= 0.0 or not is_instance_valid(frame):
+	if _bones == null or not is_instance_valid(gun) or _out <= 0.0 or not is_instance_valid(frame):
 		return
 	_place = _bones.global_transform.affine_inverse() * frame.global_transform
 	var up := smoothstep(0.0, 1.0, _aim)
@@ -80,12 +90,16 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var bob := ((swinging - Vector3(0.27, 0.85, 0.0)) * 0.3).limit_length(0.09)
 	var low := Transform3D(Basis(Vector3.UP, -CARRIED_OUT) * Basis(Vector3.RIGHT, -CARRIED_DOWN), CARRIED + bob)
 	var place := low
+	var showing := smoothstep(0.0, 1.0, _show)
+	if showing > 0.0:
+		place = low.interpolate_with(Transform3D(Basis(Vector3.UP, -SHOWN_OUT) * Basis(Vector3.RIGHT, SHOWN_UP), SHOWN + bob * 0.4), showing)
+		_watch(showing * (1.0 - up))
 	if up > 0.0:
 		var ahead := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 		var high := Transform3D(ahead, middle + ahead * RAISED)
 		if goal.length() > 1.2 and absf(atan2(-goal.x, -goal.z)) < MOST_TURN:
 			high.basis = Basis.looking_at(goal + middle - high.origin, Vector3.UP)
-		place = low.interpolate_with(high, up)
+		place = place.interpolate_with(high, up)
 	_hold(place, _out)
 
 
@@ -103,18 +117,30 @@ func _twist(yaw: float, pitch: float, share: float) -> void:
 		_turn(_bones.find_bone(ways[index][0]), turned * turn * turned.inverse() * was[index])
 
 
-## The right hand closes around the grip. Fingers lie on the trigger and around the front.
+## Looks down at the gun taking shape.
+func _watch(share: float) -> void:
+	var turned := _place.basis.orthonormalized()
+	var neck := _bones.find_bone("neck_01")
+	var head := _bones.find_bone("Head")
+	var was: Array[Basis] = [_bones.get_bone_global_pose(neck).basis, _bones.get_bone_global_pose(head).basis]
+	for index in 2:
+		var much := share * (0.4 if index == 0 else 1.0)
+		var turn := Basis(Vector3.UP, -0.55 * much) * Basis(Vector3.RIGHT, -0.32 * much)
+		_turn(neck if index == 0 else head, turned * turn * turned.inverse() * was[index])
+
+
+## The right hand closes around the grip. Fingers lie on the trigger and around the front. The hand is open until there is a grip to hold.
 func _hold(place: Transform3D, share: float) -> void:
 	var tilt := deg_to_rad(gun.hand_tilt)
 	var fingers := place.basis * Vector3(0.0, -sin(tilt), -cos(tilt))
 	var palm := place.basis * Vector3.LEFT
-	_arm(place * gun.wrist, fingers, palm, Vector3(0.55, -0.85, 0.25), [[0.55, 0.75, 0.5], [0.85, 1.25, 0.8], [0.9, 1.3, 0.8], [0.95, 1.3, 0.8]], share)
+	_arm(place * gun.wrist, fingers, palm, Vector3(0.55, -0.85, 0.25), [[0.55, 0.75, 0.5], [0.85, 1.25, 0.8], [0.9, 1.3, 0.8], [0.95, 1.3, 0.8]], lerpf(0.22, 1.0, smoothstep(0.12, 0.25, gun.built)), share)
 	var hand := _bones.find_bone("hand_r")
 	var held := Transform3D(_facing(hand, _swing(Vector3.RIGHT, Vector3.DOWN, fingers, palm)), _place * (place * gun.wrist))
 	gun.transform = (held.affine_inverse() * (_place * place)).orthonormalized()
 
 
-func _arm(wrist: Vector3, fingers: Vector3, palm: Vector3, elbow: Vector3, curls: Array, share: float) -> void:
+func _arm(wrist: Vector3, fingers: Vector3, palm: Vector3, elbow: Vector3, curls: Array, closed: float, share: float) -> void:
 	var hand := _bones.find_bone("hand_r")
 	var upper := _bones.find_bone("upperarm_r")
 	var lower := _bones.find_bone("lowerarm_r")
@@ -132,7 +158,7 @@ func _arm(wrist: Vector3, fingers: Vector3, palm: Vector3, elbow: Vector3, curls
 	for finger in 4:
 		var curl := 0.0
 		for joint in 3:
-			curl += float(curls[finger][joint])
+			curl += float(curls[finger][joint]) * closed
 			var bone := moved[3 + finger * 3 + joint]
 			_turn(bone, _facing(bone, Basis(across, curl) * _swing(Vector3.RIGHT, Vector3.DOWN, fingers, palm)))
 	if share < 1.0:

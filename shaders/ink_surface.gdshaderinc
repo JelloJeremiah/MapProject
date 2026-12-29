@@ -45,6 +45,8 @@ varying vec3 shape_seen; // The same, turned toward the viewer on the inside of 
 varying vec3 shade_tint;
 #ifdef VERTEX_PAINT
 varying vec4 painted; // Things without pictures keep their color, and how shiny they are, in their corners.
+varying vec3 build_place; // They can also come together from dust (gun_build.gdshaderinc).
+varying vec2 build_state;
 #endif
 #ifdef METAL
 uniform float metal_shine = 1.0;
@@ -70,10 +72,14 @@ varying vec2 stays_lit; // How far a light can go around before this spot is in 
 void vertex() {
 #ifdef VERTEX_PAINT
 	painted = COLOR;
+	int part = int(round(UV.x));
+	build_place = VERTEX;
+	build_state = vec2(grown_at(part), loose_at(part));
 	UV = vec2(VERTEX.z, VERTEX.x + VERTEX.y) * 2.5;
 	mat3 swing = hang(VERTEX, mat3(MODEL_MATRIX), TIME);
 	VERTEX = KNOT + swing * (VERTEX - KNOT);
 	NORMAL = swing * NORMAL;
+	VERTEX = assemble(VERTEX, part, NORMAL);
 #endif
 #ifdef HAIR
 	up_seen = normalize(mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
@@ -104,6 +110,10 @@ float pencil(vec2 at, float angle, float width) {
 void fragment() {
 #ifdef VERTEX_PAINT
 	vec4 paint = vec4(painted.rgb * painted.rgb, painted.a);
+	float since = settled(build_place, build_state.x);
+	if (since < 0.0) {
+		discard;
+	}
 #else
 	vec4 paint = texture(picture, UV);
 #endif
@@ -200,6 +210,9 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.0;
 	ALBEDO = max(color, vec3(0.0));
 	EMISSION = max(shine, vec3(0.0));
+#ifdef VERTEX_PAINT
+	EMISSION += fresh_glow(build_place, since, build_state.x, build_state.y);
+#endif
 	ROUGHNESS = 0.75; // Tells finish.gdshader to keep the fine lines.
 	SPECULAR = 0.0;
 	edge_wobble = (texture(noise, UV * 4.0).r - 0.5) * 0.16 * (1.0 - cel);

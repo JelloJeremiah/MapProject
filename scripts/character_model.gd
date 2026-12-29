@@ -185,14 +185,14 @@ func gun_out() -> bool:
 	return _gun_pose != null and _gun_pose.shown
 
 
-## The gun appears in the hand, or goes away.
+## The gun gathers from dust in the hand, or falls apart again.
 func show_gun(out: bool) -> void:
 	if _gun_pose == null or out == _gun_pose.shown:
 		return
 	if out:
 		_gun_pose.take(guns[_gun])
 	else:
-		_gun_pose.show_gun(false)
+		_gun_pose.drop()
 	_rest_hands(_gun_pose.get_skeleton(), not out)
 	if _habits != null:
 		_habits.stop()
