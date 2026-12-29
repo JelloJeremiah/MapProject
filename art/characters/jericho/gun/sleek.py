@@ -20,14 +20,16 @@ def capsule(f0, f1, u, h): return [(f1 + h * math.sin(i * PI / 8), u + h * math.
 HUB, ORBIT = 6.2, 1.95; LOW = HUB - ORBIT # the drum's middle, its ring of chambers, and the barrel in line with the lowest
 
 # ---------- the slide: one long level plane over the barrel, cut off flat with it ----------
-W, END, TOP = 2.15, 63.0, 10.55 # END is the one flat face that slide, barrel and keel share
-SLIDE = [(16.2, 5.15), (15.1, 6.05), (12.95, 6.45), (11.9, 8.5), (11.9, 10.05), (12.4, TOP), (END, TOP), (END, 5.15)] # reaches down to just above the light
+W, END, TOP, SUNK = 2.15, 63.0, 10.55, 1.6 # END is the one flat face that slide, barrel and keel share
+SLIDE = [(16.2, 5.15), (15.1, 6.05), (12.95, 6.45), (11.9, 8.5), (11.9, 10.05), (12.4, TOP), (END, TOP), (END, 6.15), (60.15, 6.15), (59.15, 5.15)] # reaches down to just above the light
 cuts = [cutter([(51.0, 7.1), (58.4, 7.1), (59.8, 9.2), (52.4, 9.2)], -4, 4)] # open near the muzzle, to look light
-cuts += [cutter([(END - .6, u), (END + 1, u), (END + 1, u + .26), (END - .6, u + .26)], -1.25, 1.25) for u in (6.9, 7.85, 8.8)]
+cuts += [cutter([(END - .9, 6.85), (END + 1, 6.85), (END + 1, 9.85), (END - .9, 9.85)], -1.45, 1.45)] # the vent in its face, filled with louvres below
 for s, _ in SIDES:
-    cuts += [seam([(15.6, 6.45), (36.0, 6.45), (37.0, 7.3), (48.6, 7.3), (49.6, 6.45), (62.0, 6.45)], s, W), seam([(34.2, 10.2), (31.95, 6.5)], s, W)]
-    cuts += [cutter([(40.6 + i * 1.5, 8.2), (40.95 + i * 1.5, 8.2), (41.85 + i * 1.5, 9.2), (41.5 + i * 1.5, 9.2)], s * (W - .22), s * 4) for i in range(5)]
-slide = [fine(SLIDE, -W, W, GUN, .4, .4, cut=cuts)] + [pin(f, u, s, W) for s, _ in SIDES for f, u in ((13.3, 9.5), (31.4, 9.5), (49.6, 9.5), (61.5, 9.5), (61.5, 5.95))]
+    cuts += [seam([(15.6, 6.45), (36.0, 6.45), (37.0, 7.3), (48.6, 7.3), (49.6, 6.45), (58.6, 6.45), (59.4, 7.2), (62.45, 7.2)], s, W), seam([(62.45, 6.4), (62.45, 10.3)], s, W), seam([(34.2, 10.2), (31.95, 6.5)], s, W)]
+    cuts += [cutter([(40.6 + i * 1.5, 8.2), (40.95 + i * 1.5, 8.2), (41.85 + i * 1.5, 9.2), (41.5 + i * 1.5, 9.2)], s * (W - .5), s * 4) for i in range(5)]
+slide = [fine(SLIDE, -W, W, GUN, .4, .4, cut=cuts)] + [pin(f, u, s, W) for s, _ in SIDES for f, u in ((13.3, 9.5), (31.4, 9.5), (49.6, 9.5), (61.5, 9.5), (61.5, 6.7))]
+slide += [fine([(END - .85, u), (END - .1, u + .3), (END - .1, u + .52), (END - .85, u + .22)], -1.5, 1.5, INK) for u in (6.95, 7.62, 8.29, 8.96)]
+slide += [rod(50.4, 60.6, .42, SILVER, .03, 28, u=8.1), *[tube(f, f + .3, .4, .56, INK, .03, 28, u=8.1) for f in (53.0, 53.7, 54.4, 55.1, 55.8, 56.5, 57.2)]] # a guide rod, seen through the window
 piece('slide', slide, (6, 9, 0), (0, 5, 0))
 piece('spine', [fine([(13.0, 5.4), (13.0, 6.6), (END - .4, 6.6), (END - .4, 5.4)], -1.25, 1.25, INK)], (4, 5, 0))
 teeth = [cutter([(16.4 + i * .8, 10.85), (16.75 + i * .8, 10.85), (16.75 + i * .8, 12), (16.4 + i * .8, 12)], -2, 2) for i in range(22)]
@@ -37,22 +39,29 @@ for s, n in SIDES: piece('inlay_' + n, [leaves([(15.4, 7.7), (19.0, 8.5), (23.0,
 
 # ---------- the barrel: a long eight-sided bar with one thin line of light ----------
 B, SPAN = 1.62, 12.6; slits = [cutter(capsule(f, f + SPAN, LOW, .21), -4, 4) for f in (17.6, 31.6, 45.6)]
-bar = fine([(13.0, LOW - 1.4), (13.0, LOW + 1.4), (END, LOW + 1.4), (END, LOW - 1.4)], -B, B, INK, .6, .6, cut=[rod(10, 70, .95, INK, 0, 32, u=LOW), *slits])
+bar = fine([(13.0, LOW - 1.4), (13.0, LOW + 1.4), (61.0, LOW + 1.4), (61.0, LOW - 1.4)], -B, B, INK, .6, .6, cut=[rod(10, 70, .95, INK, 0, 32, u=LOW), *slits])
 piece('barrel', [bar, *[fine([(f, LOW - .38), (f + SPAN + .3, LOW - .38), (f + SPAN + .6, LOW), (f + SPAN + .3, LOW + .38), (f, LOW + .38), (f - .3, LOW)], s * (B - .1), s * (B + .05), SILVER, 0, both=False, cut=[cutter(capsule(f + .15, f + SPAN + .15, LOW, .21), -4, 4)]) for f in (17.45, 31.45, 45.45) for s, _ in SIDES]], (11, -2, 0))
 def thread():
     bm = bmesh.new(); R = []
     for i in range(141):
-        f = 10.4 + 49.6 * i / 140; r = .78 + .07 * math.sin(f * 1.3) + .04 * math.sin(f * 3.1 + 1); R.append([bm.verts.new(P(f, LOW + math.sin(a) * r, math.cos(a) * r)) for a in [j * PI / 7 for j in range(14)]])
+        f = 10.4 + 49.6 * i / 140; r = .78 + .07 * math.sin(f * 1.3) + .04 * math.sin(f * 3.1 + 1); r *= min(1, .22 + (60 - f) / 5); R.append([bm.verts.new(P(f, LOW + math.sin(a) * r, math.cos(a) * r)) for a in [j * PI / 7 for j in range(14)]])
     for a, b in zip(R, R[1:]):
         for j in range(14): bm.faces.new((a[j], a[(j + 1) % 14], b[(j + 1) % 14], b[j]))
     bm.faces.new(R[0]); bm.faces.new(R[-1]); return thing(bm, PHASE, 0)
 piece('lance', [thread()], (3, 0, 0))
-piece('muzzle', [lathe([(END - .8, .97), (END - .8, 1.27), (END + .08, 1.27), (END + .14, 1.2), (END + .14, 1.03), (END + .05, .97)], SILVER, 56, .03, u=LOW), tube(60.0, 62.4, .80, .96, PHASE, 0, 32, u=LOW)], (14, -1, 0))
+# ---------- the end: steel wraps down round the barrel, whose mouth lies deep inside ----------
+MOUTH = 1.5 # how wide the opening is; the barrel itself ends SUNK behind the flat face
+hood = [cutter(capsule(60.9, 61.9, LOW, .17), -5, 5), rod(50, 70, .96, INK, 0, 40, u=LOW), rod(END - SUNK, 70, MOUTH, INK, 0, 64, u=LOW)] # a port on each side, the bore, the opening
+for s, _ in SIDES: hood += [seam([(62.45, 1.4), (62.45, 5.9)], s, W), seam([(60.55, 2.9), (61.05, 1.95), (62.45, 1.95)], s, W)]
+piece('shroud', [fine([(59.25, 5.08), (60.2, 6.07), (END, 6.07), (END, 1.0), (60.5, 1.0)], -W, W, GUN, .4, .4, cut=hood), tube(END - .12, END + .04, MOUTH, MOUTH + .13, SILVER, .02, 64, u=LOW),
+    *[rod(END - .1, END + .03, .15, SILVER, .03, 16, u=u, x=s * 1.45) for u in (1.5,) for s, _ in SIDES]] + [pin(f, u, s, W) for s, _ in SIDES for f, u in ((60.45, 5.4), (61.75, 1.5))], (20, -4, 0))
+notches = [rod(END - SUNK + .25, 70, .15, INK, 0, 12, u=LOW + math.sin(a) * 1.28, x=math.cos(a) * 1.28) for a in [i * PI / 5 for i in range(10)]]
+piece('muzzle', [tube(END - SUNK - .3, END - SUNK + .55, .95, MOUTH - .01, INK, .05, 64, u=LOW, cut=notches), tube(END - SUNK, END - SUNK + .75, .90, 1.06, SILVER, .04, 48, u=LOW), tube(60.7, END - SUNK + .1, .84, .93, PHASE, 0, 32, u=LOW)], (14, -1, 0))
 
 # ---------- the keel: slimmer than the slide above, so that one leads, with fine slanted ribs ----------
-K = 1.3; KEEL = [(13.0, 3.0), (END, 3.0), (END, 1.25), (13.0, 1.25)]
+K = 1.3; KEEL = [(13.0, 3.0), (61.0, 3.0), (61.0, 1.25), (13.0, 1.25)]
 ribs = [cutter([(22.6 + i * .85, 1.75), (23.0 + i * .85, 1.75), (23.6 + i * .85, 2.5), (23.2 + i * .85, 2.5)], s * (K - .18), s * 3) for i in range(42) for s, _ in SIDES]
-piece('keel', [fine(KEEL, -K, K, INK, .25, .25, cut=ribs)] + [pin(f, u, s, K, .17) for s, _ in SIDES for f, u in ((20.9, 2.1), (61.6, 2.1))], (5, -8, 0), (0, -5, 0))
+piece('keel', [fine(KEEL, -K, K, INK, .25, .25, cut=ribs)] + [pin(f, u, s, K, .17) for s, _ in SIDES for f, u in ((20.9, 2.1), (59.4, 2.1))], (5, -8, 0), (0, -5, 0))
 
 # ---------- the frame: slim, flush, running down into the grip ----------
 F = 1.7

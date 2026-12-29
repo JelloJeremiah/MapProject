@@ -7,6 +7,7 @@ L = {'OUT': G + 'preview_' + MARK, 'LOOKS': []}; exec(open(G + 'look.py', encodi
 L['shoot']('front', (.74, 1.12, .33), (0, .245, 0 if LOOK == 'sleek' else .035), 50 if LOOK == 'sleek' else 52)
 L['shoot']('side', (3, .185, -.01), (0, .185, -.01), 70, .98); L['shoot']('far', (1.4, 1.7, .5), (0, .2, 0), 55, 0, (1000, 560)) # judge it from far away too
 L['shoot']('back', *L['VIEWS']['rear']); L['shoot']('gems', (.42, .13, .17), (0, .062, .078), 75); L['shoot']('apart', (1.75, .95, .45), (0, .27, .03), 42, apart=1.)
+if LOOK == 'sleek': L['shoot']('end', (.30, .88, .14), (0, .575, .052), 62)
 for _ in range(4): bpy.ops.outliner.orphans_purge(do_recursive=True)
 S = bpy.context.scene; g = ns['ROOT']
 for f, v in ((1, 0.), (170, 0.), (215, 1.), (245, 1.), (280, 0.), (300, 0.)): g['apart'] = v; g.keyframe_insert('["apart"]', frame=f) # first the energy alone, then it comes apart
