@@ -54,7 +54,7 @@ func _run() -> void:
 	_main.call("change_character", "Jericho")
 	var model := _player.model()
 	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
-	for bone: String in ["hand_l", "hand_r", "middle_01_l", "spine_03"]:
+	for bone: String in ["hand_l", "hand_r", "upperarm_r", "spine_03"]:
 		var spot := BoneAttachment3D.new()
 		spot.name = "Test_" + bone
 		_skeleton.add_child(spot)
@@ -145,9 +145,8 @@ func _check_aim(what: String) -> void:
 	var gun := _gun().global_transform
 	var toward := (_player.aim_point - gun.origin).normalized()
 	var off := rad_to_deg((-gun.basis.z.normalized()).angle_to(toward))
-	var palm := _place_of("middle_01_l")
-	var gap := palm.distance_to(gun * _gun().support)
-	_check("%s: points %.1f degrees off, left hand %.0f cm from its place" % [what, off, gap * 100.0], off < 4.0 and gap < 0.09)
+	var reach := _place_of("hand_r").distance_to(_place_of("upperarm_r"))
+	_check("%s: points %.1f degrees off, arm stretched %.0f cm" % [what, off, reach * 100.0], off < 4.0 and reach > 0.36)
 
 
 ## Where a bone is with every pose applied: the skeleton itself only shows that while it is being posed.

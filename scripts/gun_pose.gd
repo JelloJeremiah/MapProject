@@ -1,17 +1,19 @@
 class_name GunPose
 extends RiderPose
-## Holds a [Gun] in the right hand on top of any animation: low at the side, or raised in both hands and pointed exactly at
+## Holds a [Gun] in the right hand on top of any animation: low at the side, or raised with an outstretched arm and pointed exactly at
 ## [member aim_point]. The legs keep doing what they were doing. All places are measured in front of the character, who faces -Z.
 
 ## Seconds to raise or lower it, and to bring the arm to it.
 const RAISE: float = 0.22
 const REACH_OUT: float = 0.12
-## How far the chest turns to the right behind the gun, so the left hand reaches it.
-const BLADE: float = -0.5
+## How far the chest turns to the left, which brings the right shoulder forward behind the gun.
+const BLADE: float = 0.6
+## How far the chest can turn in all.
+const MOST_TWIST: float = 1.3
 ## How far the upper body can turn away from the legs.
 const MOST_TURN: float = 1.75
 ## Where the gun is raised, from between the shoulders.
-const RAISED := Vector3(0.15, 0.03, -0.33)
+const RAISED := Vector3(0.15, 0.04, -0.58)
 ## Where it is carried, and how it points there: down, and a little outward.
 const CARRIED := Vector3(0.25, 0.92, -0.08)
 const CARRIED_DOWN: float = 0.95
@@ -85,14 +87,13 @@ func _process_modification_with_delta(_delta: float) -> void:
 			high.basis = Basis.looking_at(goal + middle - high.origin, Vector3.UP)
 		place = low.interpolate_with(high, up)
 	_hold(place, _out)
-	if up > 0.0:
-		_carry(place, up)
 
 
 ## Turns the upper body toward the target, more with every bone, and lets the head look along the gun.
 func _twist(yaw: float, pitch: float, share: float) -> void:
-	var ways: Array = [["spine_01", (yaw + BLADE) * 0.35, pitch * 0.1], ["spine_02", (yaw + BLADE) * 0.7, pitch * 0.2],
-			["spine_03", yaw + BLADE, pitch * 0.3], ["neck_01", yaw + BLADE * 0.4, pitch * 0.55], ["Head", yaw, pitch * 0.85]]
+	var chest := clampf(yaw + BLADE, -MOST_TWIST, MOST_TWIST)
+	var ways: Array = [["spine_01", chest * 0.35, pitch * 0.1], ["spine_02", chest * 0.7, pitch * 0.2],
+			["spine_03", chest, pitch * 0.3], ["neck_01", lerpf(yaw, chest, 0.4), pitch * 0.55], ["Head", yaw, pitch * 0.85]]
 	var was: Array[Basis] = []
 	for way: Array in ways:
 		was.append(_bones.get_bone_global_pose(_bones.find_bone(way[0])).basis)
@@ -107,41 +108,33 @@ func _hold(place: Transform3D, share: float) -> void:
 	var tilt := deg_to_rad(gun.hand_tilt)
 	var fingers := place.basis * Vector3(0.0, -sin(tilt), -cos(tilt))
 	var palm := place.basis * Vector3.LEFT
-	_arm(1, place * gun.wrist, fingers, palm, Vector3(0.55, -0.85, 0.25), [[0.55, 0.75, 0.5], [0.85, 1.25, 0.8], [0.9, 1.3, 0.8], [0.95, 1.3, 0.8]], share)
+	_arm(place * gun.wrist, fingers, palm, Vector3(0.55, -0.85, 0.25), [[0.55, 0.75, 0.5], [0.85, 1.25, 0.8], [0.9, 1.3, 0.8], [0.95, 1.3, 0.8]], share)
 	var hand := _bones.find_bone("hand_r")
 	var held := Transform3D(_facing(hand, _swing(Vector3.RIGHT, Vector3.DOWN, fingers, palm)), _place * (place * gun.wrist))
 	gun.transform = (held.affine_inverse() * (_place * place)).orthonormalized()
 
 
-## The left hand carries the barrel from below.
-func _carry(place: Transform3D, share: float) -> void:
-	var fingers := (place.basis * Vector3(0.80, 0.22, -0.56)).normalized()
-	var palm := place.basis * Vector3.UP
-	_arm(0, place * gun.support - fingers * 0.075 - palm * 0.03, fingers, palm, Vector3(-0.45, -0.9, 0.0), [[0.35, 0.7, 0.4], [0.4, 0.75, 0.4], [0.4, 0.75, 0.4], [0.4, 0.7, 0.4]], share)
-
-
-func _arm(side: int, wrist: Vector3, fingers: Vector3, palm: Vector3, elbow: Vector3, curls: Array, share: float) -> void:
-	var hand := _bones.find_bone("hand_" + SIDES[side])
-	var upper := _bones.find_bone("upperarm_" + SIDES[side])
-	var lower := _bones.find_bone("lowerarm_" + SIDES[side])
-	var rest := Vector3.LEFT if side == 0 else Vector3.RIGHT
+func _arm(wrist: Vector3, fingers: Vector3, palm: Vector3, elbow: Vector3, curls: Array, share: float) -> void:
+	var hand := _bones.find_bone("hand_r")
+	var upper := _bones.find_bone("upperarm_r")
+	var lower := _bones.find_bone("lowerarm_r")
 	var moved: Array[int] = [upper, lower, hand]
 	var names: Array[String] = ["index", "middle", "ring", "pinky"]
 	for finger in names:
 		for joint in 3:
-			moved.append(_bones.find_bone("%s_%02d_%s" % [finger, joint + 1, SIDES[side]]))
+			moved.append(_bones.find_bone("%s_%02d_r" % [finger, joint + 1]))
 	var was: Array[Quaternion] = []
 	for bone in moved:
 		was.append(_bones.get_bone_pose_rotation(bone))
 	_limb(upper, lower, hand, wrist, elbow, Vector3(0.0, 0.0, -1.0))
-	_turn(hand, _facing(hand, _swing(rest, Vector3.DOWN, fingers, palm)))
+	_turn(hand, _facing(hand, _swing(Vector3.RIGHT, Vector3.DOWN, fingers, palm)))
 	var across := fingers.cross(palm).normalized()
 	for finger in 4:
 		var curl := 0.0
 		for joint in 3:
 			curl += float(curls[finger][joint])
 			var bone := moved[3 + finger * 3 + joint]
-			_turn(bone, _facing(bone, Basis(across, curl) * _swing(rest, Vector3.DOWN, fingers, palm)))
+			_turn(bone, _facing(bone, Basis(across, curl) * _swing(Vector3.RIGHT, Vector3.DOWN, fingers, palm)))
 	if share < 1.0:
 		for index in moved.size():
 			_bones.set_bone_pose_rotation(moved[index], was[index].slerp(_bones.get_bone_pose_rotation(moved[index]), share))

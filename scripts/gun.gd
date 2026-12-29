@@ -9,6 +9,8 @@ const GEM: Shader = preload("res://shaders/gun_gem.gdshader")
 const GLASS: Shader = preload("res://vehicles/motorcycle/lamp_glass.gdshader")
 
 @export var model: PackedScene
+## 1 is the size it was modeled at.
+@export_range(0.5, 1.5, 0.01) var size: float = 0.85
 @export_group("Look")
 ## Brightens the metal so it reads clearly in the painted world.
 @export_range(0.5, 4.0, 0.05) var brightness: float = 1.35
@@ -22,15 +24,14 @@ const GLASS: Shader = preload("res://vehicles/motorcycle/lamp_glass.gdshader")
 @export_range(0.0, 3.0, 0.05) var crystals: float = 0.75
 @export_group("Hands")
 ## Where the right wrist is.
-@export var wrist: Vector3 = Vector3(0.038, -0.003, 0.095)
+@export var wrist: Vector3 = Vector3(0.035, -0.003, 0.083)
 ## How far the right hand points down along the grip, in degrees.
 @export_range(0.0, 45.0, 1.0) var hand_tilt: float = 25.0
-## The underside of the gun where the left palm carries it.
-@export var support: Vector3 = Vector3(0.0, 0.012, -0.185)
 
 
 func _ready() -> void:
-	var body := model.instantiate()
+	var body := model.instantiate() as Node3D
+	body.scale = Vector3.ONE * size
 	add_child(body)
 	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		for surface in part.mesh.get_surface_count():
