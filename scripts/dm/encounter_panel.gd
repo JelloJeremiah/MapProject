@@ -22,7 +22,7 @@ var _note: Label
 
 func build() -> void:
 	offset_left = 24.0
-	offset_top = 84.0
+	offset_top = 108.0
 	var margin := MarginContainer.new()
 	for side: String in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 16)

@@ -18,6 +18,8 @@ static func of_size(width: int, height: float) -> Figurine:
 	var made := Figurine.new()
 	made.squares = width
 	made.tall = height
+	made.walking_speed = 2.0
+	made.running_speed = 3.4
 	return made
 
 
@@ -48,5 +50,5 @@ func _make_body() -> Node3D:
 
 ## It has no legs, so it is hopped across the table by an unseen hand.
 func animate(speed: float, _on_ground: bool, delta: float) -> void:
-	_hop = fmod(_hop + delta * 1.7, 1.0) if speed > 0.1 else move_toward(_hop, roundf(_hop), delta * 3.0)
+	_hop = fmod(_hop + delta * (1.1 + speed * 0.45), 1.0) if speed > 0.1 else move_toward(_hop, roundf(_hop), delta * 3.0)
 	position.y = sin(_hop * PI) * 0.16

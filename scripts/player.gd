@@ -126,6 +126,10 @@ func rush() -> float:
 	return smoothstep(run_speed * 0.9, fast * 0.98, Vector2(velocity.x, velocity.z).length()) * _model.speed_rush
 
 
+func running_speed() -> float:
+	return _model.run_speed(run_speed)
+
+
 func request_jump() -> void:
 	_jump_requested_for = JUMP_BUFFER
 

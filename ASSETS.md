@@ -47,3 +47,6 @@ Every model and texture was made for this project by the scripts in `art/models/
 
 ## Thornmaw (`creatures/thornmaw/`)
 Model, moves and picture were made for this project by the scripts in `art/models/thornmaw/`, in Blender. A fantasy painting served as a loose reference for the idea; nothing was copied from it, and it is not in the project.
+
+## Dice (`dice/`)
+Made for this project by `art/models/dice/build.py`, in Blender. The numbers are shaped from the Inter typeface (SIL Open Font License 1.1), which comes with Blender.

@@ -165,7 +165,7 @@ for name in ("tone", "shine", "fiber"):
     mesh.attributes.remove(mesh.attributes[name])
 bpy.ops.export_scene.gltf(
     filepath=os.path.join(FOLDER, "body.glb"), export_format="GLB", use_selection=True, use_active_scene=True,
-    export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_frame_step=2, export_optimize_animation_size=True,
+    export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_frame_step=1, export_optimize_animation_size=True,
     export_yup=True, export_apply=False, export_skins=True, export_all_influences=False)
 body.data = spare
 L.new(canvas.outputs["Color"], shader.inputs["Base Color"])

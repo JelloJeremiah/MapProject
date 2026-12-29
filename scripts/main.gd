@@ -154,7 +154,7 @@ func _physics_process(delta: float) -> void:
 	if _dm.watching: # The character waits, or walks from square to square.
 		_player.move_direction = _dm.combat.push_for(_player, delta)
 		_player.drive_input = Vector2.ZERO
-		_player.wants_run = false
+		_player.wants_run = _dm.combat.is_hurrying(_player)
 		_player.wants_brake = _player.vehicle != null
 		return
 	var keys := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")

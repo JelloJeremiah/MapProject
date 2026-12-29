@@ -1,8 +1,9 @@
 extends SceneTree
 ## Plays the DM: opens the screen, flies, puts creatures down with real clicks, moves, hides, removes and undoes.
 ## Usage: <godot> --headless --path . --fixed-fps 60 --quit-after 20000 -s res://tests/dm_test.gd   (exit code 0 = pass)
-## Add `-- table`, `-- maps`, `-- combat` or `-- grids` to run one part, so they can run side by side.
-## Without --headless and with `-- pictures`, it saves test_output/small/dm.jpg instead, and with `-- pictures combat` combat.jpg.
+## Add `-- table`, `-- maps`, `-- combat`, `-- grids`, `-- groups` or `-- dice` to run one part, so they can run side by side.
+## Without --headless and with `-- pictures`, it saves test_output/small/dm.jpg instead, with `-- pictures combat` combat.jpg,
+## and with `-- pictures moves` moves.jpg: the blue squares, somebody running, a box around several, and dice.
 
 const ErrorWatch := preload("res://tests/error_watch.gd")
 const PictureSaver := preload("res://tests/picture_saver.gd")
@@ -33,6 +34,8 @@ func _run() -> void:
 	if pictures:
 		if parts.has("combat"):
 			await _take_combat_pictures()
+		elif parts.has("moves"):
+			await _take_move_pictures()
 		else:
 			await _take_pictures()
 	else:
@@ -45,6 +48,10 @@ func _run() -> void:
 			await _test_combat()
 		if parts.is_empty() or parts.has("grids"):
 			await _test_grids()
+		if parts.is_empty() or parts.has("groups"):
+			await _test_groups()
+		if parts.is_empty() or parts.has("dice"):
+			await _test_dice()
 		var found := _errors.take()
 		_check("no errors along the way" + ("" if found.is_empty() else ": " + "; ".join(found.slice(0, 5))), found.is_empty())
 	print("RESULT: ", "all passed" if _failures == 0 else "%d failed" % _failures)
@@ -93,14 +100,16 @@ func _test_table() -> void:
 		_check("%s is put down on the ground" % kind, _dm.creatures.size() == spots.size() and absf(there.y - land.height_at(there.x, there.z)) < 2.5)
 	await _frames(150)
 	var monster := _dm.creatures[0]
-	_check("the Thornmaw is a large monster", monster.kind == "Thornmaw" and monster.squares == 2)
+	_check("the Thornmaw takes up one square", monster.kind == "Thornmaw" and monster.squares == 1)
 
 	await _click(_seen(monster))
 	_check("a click chooses it", _dm.chosen == monster)
 	var from := monster.global_position
 	var target := _seen(monster) + Vector2(-150.0, 0.0)
 	await _drag(_seen(monster), target)
-	await _frames(20)
+	await _frames(12)
+	_check("it goes there on its own feet", monster.is_walking() and from.distance_to(monster.global_position) < 1.0)
+	await _frames(400)
 	_check("dragging moves it (%.1f m)" % from.distance_to(monster.global_position), from.distance_to(monster.global_position) > 1.5)
 	await _key(KEY_Z, true)
 	await _frames(5)
@@ -235,15 +244,25 @@ func _test_combat() -> void:
 	_check("a click chooses it", _dm.chosen == small)
 	var from := small.global_position
 	await _drag(_seen(small), _seen(small) + Vector2(-90.0, 40.0))
-	await _frames(20)
+	await _frames(300)
 	_check("dragging moves it to another square (%.1f m)" % from.distance_to(small.global_position), from.distance_to(small.global_position) > 1.4 and _is_snapped(small))
 	await _key(KEY_Z, true)
 	await _frames(5)
 	_check("undo puts it back", small.global_position.distance_to(from) < 0.05)
 	var goal := _dm.combat.place_near(monster.global_position + Vector3(-1.5, 0.0, -6.0), monster)
+	_check("it can move %d squares and no farther" % Combat.MOVE, _reaches_six(monster))
+	var too_far := _dm.combat.place_near(monster.global_position + Vector3(-10.5, 0.0, 0.0), monster)
+	_dm.send(monster, too_far)
+	_check("sending it too far does nothing", not monster.is_walking())
+	_dm.choose(monster)
+	await _frames(20)
+	_check("its moves are shown in blue", (_dm.combat.grid.get("_reach_shown") as Dictionary).size() > 20)
 	_dm.send(monster, goal)
-	await _frames(700)
-	_check("a large monster walks over the squares (%.2f m off)" % monster.global_position.distance_to(goal), monster.global_position.distance_to(goal) < 0.1)
+	await _frames(60)
+	_check("it runs (%.1f m a second)" % float(monster.get("_speed")), float(monster.get("_speed")) > 2.0)
+	_check("and the blue is gone meanwhile", (_dm.combat.grid.get("_reach_shown") as Dictionary).is_empty())
+	await _frames(500)
+	_check("the monster walks over the squares (%.2f m off)" % monster.global_position.distance_to(goal), monster.global_position.distance_to(goal) < 0.1)
 
 	# The players' view of the same fight.
 	await _key(KEY_G)
@@ -252,7 +271,9 @@ func _test_combat() -> void:
 	_check("an ambusher stays hidden", not ambusher.visible)
 	goal = _dm.combat.place_near(player.global_position + Vector3(4.5, 0.0, 3.0), player)
 	await _click(_dm.camera.unproject_position(goal))
-	await _frames(400)
+	await _frames(40)
+	_check("the player runs (%.1f m a second)" % player.velocity.length(), player.velocity.length() > 3.5)
+	await _frames(360)
 	_check("a click walks the player to a square (%.2f m off)" % _flat(player.global_position, goal), _flat(player.global_position, goal) < 0.12)
 	_check("nobody shares a square", _has_own_squares())
 
@@ -274,6 +295,165 @@ func _test_combat() -> void:
 	_check("deleting an encounter takes its creatures along", _dm.encounters.is_empty() and _dm.creatures.size() == 4)
 	_dm.undo()
 	_check("undo brings them back", _dm.encounters == ["Later"] and _dm.creatures.size() == 5)
+
+
+## Nobody gets farther than six steps from side to side, and most places that near can be reached.
+func _reaches_six(who: Creature) -> bool:
+	var found := _dm.combat.moves_of(who)
+	var here := CombatGrid.base_at(who.global_position, who.squares)
+	for base in found:
+		if found[base].z > Combat.MOVE or absi(base.x - here.x) + absi(base.y - here.y) > found[base].z:
+			return false
+	return found.size() > 20
+
+
+## Several at once: chosen with a box, moved, hidden, copied, pasted and removed, on the map and in a fight.
+func _test_groups() -> void:
+	var player := _main.get_node("Player") as Player
+	await _main.call("change_map", "Moor")
+	await _frames(30)
+	var start := player.global_position
+	await _key(KEY_G)
+	await _frames(60)
+	_dm.look_down(true)
+	await _frames(120)
+	var land: MapLand = _main.get_node("Map").terrain
+	var places: Array[Vector2] = [Vector2(-3.0, -4.0), Vector2(0.0, -4.0), Vector2(3.0, -4.0), Vector2(0.0, 5.0)]
+	for index in places.size():
+		var spot := Vector3(start.x + places[index].x, 0.0, start.z + places[index].y)
+		spot.y = land.height_at(spot.x, spot.z)
+		_dm.add(["Thornmaw", "Beatrice", "Small", "Medium"][index], spot)
+	await _frames(20)
+	var three: Array[Creature] = _dm.creatures.slice(0, 3)
+	await _drag(_seen(three[0]) + Vector2(-60.0, -70.0), _seen(three[2]) + Vector2(60.0, 60.0))
+	_check("a box chooses those inside it (%d)" % _dm.picked.size(), _dm.picked.size() == 3 and not _dm.creatures[3] in _dm.picked)
+	var before: Array[Vector3] = []
+	for one in three:
+		before.append(one.global_position)
+	await _drag(_seen(three[1]), _seen(three[1]) + Vector2(80.0, -60.0))
+	_check("they set off together", three.all(func(one: Creature) -> bool: return one.is_walking()))
+	await _frames(500)
+	var shift: Vector3 = three[1].global_position - before[1]
+	_check("and keep their distance (%.1f m along)" % shift.length(), shift.length() > 1.0 and _flat(three[0].global_position - before[0], shift) < 0.3 and _flat(three[2].global_position - before[2], shift) < 0.3)
+	await _key(KEY_Z, true)
+	await _frames(5)
+	_check("undo puts all of them back", _flat(three[0].global_position, before[0]) < 0.05 and _flat(three[2].global_position, before[2]) < 0.05)
+	_dm.choose_all(three)
+	await _key(KEY_H)
+	_check("H hides them all", three.all(func(one: Creature) -> bool: return one.secret))
+	await _key(KEY_H)
+	_check("and shows them again", not three.any(func(one: Creature) -> bool: return one.secret))
+	await _key(KEY_C, true)
+	await _move(_dm.camera.unproject_position(start + Vector3(0.0, 0.0, 1.0)), Vector2.ONE)
+	await _key(KEY_V, true)
+	await _frames(5)
+	_check("copies are pasted and chosen", _dm.creatures.size() == 7 and _dm.picked.size() == 3 and not three[0] in _dm.picked)
+	_check("with names of their own (%s)" % _dm.creatures[4].title, _dm.creatures[4].title == "Thornmaw 2")
+	_check("standing as the first ones do", _flat(_dm.creatures[6].global_position - _dm.creatures[4].global_position, before[2] - before[0]) < 0.1)
+	await _key(KEY_DELETE)
+	_check("Delete removes them all", _dm.creatures.size() == 4)
+	await _key(KEY_Z, true)
+	_check("undo brings them back", _dm.creatures.size() == 7)
+	await _key(KEY_A, true)
+	_check("Ctrl+A chooses everybody", _dm.picked.size() == 7)
+	var one := _dm.creatures[0]
+	_dm.choose_all([_dm.creatures[1]])
+	await _button(_seen(one), true, true)
+	await _button(_seen(one), false, true)
+	_check("Shift+click adds one", _dm.picked.size() == 2 and one in _dm.picked)
+
+	# The same in a fight, where everybody ends on a square of their own.
+	_dm.add_encounter()
+	_dm.add("Large", start + Vector3(4.0, 0.0, -7.0))
+	_check("a fight begins", _dm.begin_combat(_dm.encounter))
+	await _frames(200)
+	_dm.choose_all(_dm.creatures.slice(0, 3))
+	await _key(KEY_C, true)
+	_dm.paste(start + Vector3(0.0, 0.0, -6.0))
+	await _frames(10)
+	_check("copies join the fight, each on a square", _dm.creatures.size() == 11 and _dm.picked.all(func(copy: Creature) -> bool: return _is_snapped(copy)) and _nobody_shares())
+	_dm.send_all(_dm.picked, _dm.chosen, _dm.chosen.global_position + Vector3(-4.5, 0.0, 3.0))
+	await _frames(500)
+	_check("a group moves over the squares", _dm.picked.all(func(copy: Creature) -> bool: return _is_snapped(copy)) and _nobody_shares())
+	_dm.end_combat()
+
+	# Around a wall instead of through it.
+	await _main.call("change_map", "Crossroads")
+	await _frames(20)
+	var inn := (_main.get_node("Map/Buildings/Inn") as Node3D).global_position
+	var walker := _dm.add("Medium", inn + Vector3(0.0, 0.2, 0.0))
+	await _frames(5)
+	var outside := inn + Vector3(0.0, 0.0, 12.0)
+	outside.y = (_main.get_node("Map").terrain as MapLand).height_at(outside.x, outside.z)
+	var way := _dm.combat.way_outside(_main.get_node("Map"), walker, outside)
+	print("      out of the inn past %d corners" % way.size())
+	_dm.send(walker, outside)
+	await _frames(1500)
+	_check("somebody finds the way out of the inn (%.1f m off)" % _flat(walker.global_position, outside), _flat(walker.global_position, outside) < 0.2)
+
+
+func _nobody_shares() -> bool:
+	var seen: Dictionary[Vector2i, bool] = {}
+	for one in _dm.creatures:
+		if one.is_hidden():
+			continue
+		for cell in CombatGrid.squares_of(CombatGrid.base_at(one.global_position, one.squares), one.squares):
+			if seen.has(cell):
+				return false
+			seen[cell] = true
+	return true
+
+
+## Dice land, are read, and are fair. They also come to rest on every map.
+func _test_dice() -> void:
+	var player := _main.get_node("Player") as Player
+	var rolls: Array[Vector2i] = []
+	var catch := func(found: Array[Vector2i]) -> void: rolls.assign(found)
+	_dm.dice.rolled.connect(catch)
+	await _main.call("change_map", "Moor")
+	await _key(KEY_G)
+	await _frames(60)
+	var panel := _dm.get("_dice_panel") as DicePanel
+	panel.add(20, 1)
+	panel.add(6, 2)
+	(panel.get("_roll") as Button).pressed.emit()
+	_check("dice are thrown", _dm.dice.is_rolling)
+	await _until_read()
+	_check("three dice are read %s" % [rolls], rolls.size() == 3 and (panel.get("_total") as Label).text == "= %d" % (rolls[0].y + rolls[1].y + rolls[2].y) and (panel.get("_result") as Control).visible)
+	# 14 throws of 20 dice for each kind of a few.
+	for sides: int in [4, 6, 20]:
+		var counts: Dictionary[int, int] = {}
+		for index in 14:
+			_dm.roll({sides: 20} as Dictionary[int, int])
+			await _until_read()
+			for roll in rolls:
+				counts[roll.y] = counts.get(roll.y, 0) + 1
+		var off := 0.0
+		for value in range(1, sides + 1):
+			off += pow(counts.get(value, 0) - 280.0 / sides, 2.0) / (280.0 / sides)
+		var limit := (sides - 1) + 3.7 * sqrt(2.0 * (sides - 1)) + 4.0 # Fair dice pass more than 999 times in 1000.
+		_check("a D%d is fair (%.1f, at most %.1f)" % [sides, off, limit], off < limit and counts.keys().all(func(value: int) -> bool: return value >= 1 and value <= sides))
+	for title: String in _main.get("_maps"):
+		await _main.call("change_map", title)
+		await _frames(20)
+		_dm.add_encounter()
+		_dm.add("Medium", player.global_position + Vector3(-3.0, 0.0, 0.0))
+		_dm.begin_combat(_dm.encounter)
+		await _frames(60)
+		rolls.clear()
+		_dm.roll({2: 1, 4: 1, 6: 1, 8: 1, 10: 1, 12: 1, 20: 1} as Dictionary[int, int])
+		var time := await _until_read()
+		_check("%s: seven dice come to rest in %.1f s %s" % [title, time, rolls.map(func(roll: Vector2i) -> int: return roll.y)], rolls.size() == 7 and rolls.all(func(roll: Vector2i) -> bool: return roll.y >= 1 and roll.y <= roll.x))
+		_dm.end_combat()
+	_dm.dice.rolled.disconnect(catch)
+
+
+func _until_read() -> float:
+	var waited := 0
+	while _dm.dice.is_rolling and waited < 900:
+		await physics_frame
+		waited += 1
+	return waited / 60.0
 
 
 ## Every map can hold a fight at its start, and so can the inside of a building.
@@ -392,6 +572,52 @@ func _take_combat_pictures() -> void:
 	PictureSaver.save(sheet, "combat")
 
 
+func _take_move_pictures() -> void:
+	var atmosphere := _main.get_node("Atmosphere")
+	var player := _main.get_node("Player") as Player
+	atmosphere.call("set_quality", 2)
+	atmosphere.call("set_weather", 0, true)
+	await _main.call("change_map", "Moor")
+	atmosphere.call("set_mood", 0, true)
+	await _frames(30)
+	var start := player.global_position
+	_main.call("show_dm_screen", true)
+	_dm.add_encounter()
+	for foe: Array in [["Thornmaw", 1.0, -6.0], ["Thornmaw", -3.0, -7.0], ["Jericho", 3.5, -4.0], ["Large", -5.0, -3.0]]:
+		_dm.add(foe[0], start + Vector3(foe[1], 0.0, foe[2]), PI)
+	_dm.begin_combat(_dm.encounter)
+	await _frames(240)
+	for step in 3:
+		_dm.camera.zoom(1.0)
+	var monster := _dm.creatures[0]
+	_dm.choose(monster)
+	await _frames(90)
+	var shots: Array[Image] = [root.get_texture().get_image()]
+	_dm.send(monster, _dm.combat.place_near(monster.global_position + Vector3(0.0, 0.0, -6.0), monster))
+	await _frames(70)
+	shots.append(root.get_texture().get_image())
+	await _frames(200)
+	_dm.choose_all(_dm.creatures.slice(0, 3))
+	(_dm.get("_tags") as NameTags).box = Rect2(420.0, 200.0, 700.0, 420.0)
+	await _frames(20)
+	shots.append(root.get_texture().get_image())
+	(_dm.get("_tags") as NameTags).box = Rect2()
+	_main.call("show_dm_screen", false)
+	var panel := _dm.get("_dice_panel") as DicePanel
+	for sides in DiceTable.KINDS:
+		panel.add(sides, 1)
+	(panel.get("_roll") as Button).pressed.emit()
+	while _dm.dice.is_rolling:
+		await physics_frame
+	await _frames(20)
+	shots.append(root.get_texture().get_image())
+	var size := shots[0].get_size()
+	var sheet := Image.create_empty(size.x * 2, size.y * 2, false, shots[0].get_format())
+	for index in 4:
+		sheet.blit_rect(shots[index], Rect2i(Vector2i.ZERO, size), Vector2i(index % 2, index / 2) * size)
+	PictureSaver.save(sheet, "moves")
+
+
 ## How much the tips on the ground slide while it walks, as a share of its speed.
 func _slide(monster: Creature) -> float:
 	var skeleton := monster.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
@@ -402,6 +628,7 @@ func _slide(monster: Creature) -> float:
 	_dm.send(monster, monster.global_position + Vector3(0.0, 0.0, -6.0 if monster.global_position.z > 0.0 else 6.0))
 	await _frames(60)
 	var slowest := 0.0
+	var monster_speed: float = monster.get("_speed")
 	var last: Array[Vector3] = []
 	var samples := 0
 	for frame in 80:
@@ -417,7 +644,7 @@ func _slide(monster: Creature) -> float:
 			samples += 1
 		last = now
 		await physics_frame
-	return slowest / samples / 1.2
+	return slowest / samples / monster_speed
 
 
 func _take_pictures() -> void:
@@ -477,8 +704,9 @@ func _key(key: Key, ctrl: bool = false) -> void:
 		await _frames(2)
 
 
-func _button(spot: Vector2, down: bool) -> void:
+func _button(spot: Vector2, down: bool, shift: bool = false) -> void:
 	var event := InputEventMouseButton.new()
+	event.shift_pressed = shift
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.position = spot
 	event.global_position = spot

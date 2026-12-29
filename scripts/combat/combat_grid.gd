@@ -24,6 +24,8 @@ var _land: MapLand
 var _unasked: Array[RID] = [] # People: they stand on squares, but do not block them for good.
 var _look := ShaderMaterial.new()
 var _fade: Tween
+var _spread: Tween
+var _reach_shown: Dictionary[Vector2i, Vector3i] = {}
 
 
 func _ready() -> void:
@@ -38,8 +40,9 @@ func _ready() -> void:
 
 # --- Finding the squares ---
 
+## With `drawn` off it only finds the way, and shows nothing.
 ## Finds every square within `far` metres of `around` that can be reached from one of the `starts`.
-func survey(land: MapLand, around: Vector2, far: float, starts: Array[Vector3], people: Array[RID]) -> void:
+func survey(land: MapLand, around: Vector2, far: float, starts: Array[Vector3], people: Array[RID], drawn: bool = true) -> void:
 	_land = land
 	_space = get_world_3d().direct_space_state
 	_unasked = people
@@ -63,7 +66,8 @@ func survey(land: MapLand, around: Vector2, far: float, starts: Array[Vector3], 
 				edge.append(beside)
 			if cells.has(beside) and absf(cells[beside].y - cells[cell].y) <= STEP and _is_free_between(cells[cell], cells[beside]):
 				_open[cell] = _open.get(cell, 0) | (1 << way)
-	_draw_lines()
+	if drawn:
+		_draw_lines()
 
 
 static func cell_at(place: Vector3) -> Vector2i:
@@ -183,6 +187,55 @@ func way_between(from: Vector2i, to: Vector2i, wide: int, taken: Dictionary[Vect
 	return way
 
 
+## Every place somebody can get to in this many steps from side to side, as in old tactics games: corners cost two.
+## For each, the place before it (x, y) and how many steps it takes (z).
+func within(from: Vector2i, wide: int, taken: Dictionary[Vector2i, bool], steps: int) -> Dictionary[Vector2i, Vector3i]:
+	var found: Dictionary[Vector2i, Vector3i] = {from: Vector3i(from.x, from.y, 0)}
+	var edge: Array[Vector2i] = [from]
+	var next := 0
+	while next < edge.size():
+		var base := edge[next]
+		next += 1
+		var taken_steps := found[base].z + 1
+		if taken_steps > steps:
+			break
+		for way in WAYS.size():
+			var beside := base + WAYS[way]
+			if found.has(beside) or not fits(beside, wide, taken):
+				continue
+			var free := true
+			for cell in squares_of(base, wide):
+				free = free and bool(_open.get(cell, 0) & (1 << way))
+			if free:
+				found[beside] = Vector3i(base.x, base.y, taken_steps)
+				edge.append(beside)
+	return found
+
+
+## The places to pass to one of those that `within` found, with as few turns as it allows.
+func steps_to(to: Vector2i, found: Dictionary[Vector2i, Vector3i], wide: int) -> Array[Vector3]:
+	var way: Array[Vector3] = []
+	var here := to
+	var last := Vector2i.ZERO
+	while found[here].z > 0:
+		way.append(place_of(here, wide))
+		var before := Vector2i(found[here].x, found[here].y)
+		if last != Vector2i.ZERO and found.get(here + last, Vector3i.MAX).z == found[here].z - 1 and _is_step(here + last, here, wide):
+			before = here + last # Straight on, if that is just as short.
+		last = before - here
+		here = before
+	way.reverse()
+	return way
+
+
+func _is_step(from: Vector2i, to: Vector2i, wide: int) -> bool:
+	var way := WAYS.find(to - from)
+	for cell in squares_of(from, wide):
+		if not _open.get(cell, 0) & (1 << way):
+			return false
+	return true
+
+
 func _leads(base: Vector2i, way: int, wide: int, numbers: Dictionary[Vector2i, int]) -> bool:
 	if not numbers.has(base) or not numbers.has(base + WAYS[way]):
 		return false
@@ -200,6 +253,7 @@ func appear() -> void:
 
 func fade_out() -> void:
 	point_at(NOWHERE, 1)
+	show_reach({}, 1)
 	_run_fade(0.0, 0.9)
 
 
@@ -207,7 +261,36 @@ func vanish() -> void:
 	if _fade != null:
 		_fade.kill()
 	cells.clear()
+	show_reach({}, 1)
 	hide()
+
+
+## Paints the squares somebody can move to blue, spreading outward from them. Nothing takes the color away again.
+func show_reach(found: Dictionary[Vector2i, Vector3i], wide: int) -> void:
+	if found == _reach_shown:
+		return
+	var is_new: bool = _reach_shown.is_empty() or found.is_empty() or found.keys()[0] != _reach_shown.keys()[0]
+	_reach_shown = found
+	if found.size() < 2:
+		_look.set_shader_parameter(&"reach_size", Vector2i.ZERO)
+		return
+	var box := Rect2i(found.keys()[0], Vector2i.ZERO)
+	for base in found:
+		box = box.expand(base).expand(base + Vector2i(wide, wide))
+	var picture := Image.create_empty(box.size.x, box.size.y, false, Image.FORMAT_R8)
+	for base in found: # The nearest come first, so each square keeps its fewest steps.
+		for cell in squares_of(base, wide):
+			var spot := cell - box.position
+			if picture.get_pixelv(spot).r == 0.0:
+				picture.set_pixelv(spot, Color8(found[base].z + 1, 0, 0))
+	_look.set_shader_parameter(&"reach_map", ImageTexture.create_from_image(picture))
+	_look.set_shader_parameter(&"reach_corner", box.position)
+	_look.set_shader_parameter(&"reach_size", box.size)
+	if is_new:
+		if _spread != null:
+			_spread.kill()
+		_spread = create_tween()
+		_spread.tween_method(func(steps: float) -> void: _look.set_shader_parameter(&"reach_shown", steps), 0.0, 12.0, 0.7)
 
 
 ## Lights up the squares under the mouse.

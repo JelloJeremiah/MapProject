@@ -5,7 +5,9 @@ extends Control
 const SIZE: int = 17
 
 var creatures: Array[Creature] = []
-var chosen: Creature
+var picked: Array[Creature] = []
+## The box being drawn around several, on the screen.
+var box := Rect2()
 
 
 func _ready() -> void:
@@ -22,13 +24,16 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	if eye == null:
 		return
+	if box.has_area():
+		draw_rect(box, Color(0.45, 0.70, 1.0, 0.16))
+		draw_rect(box, Color(0.75, 0.88, 1.0, 0.9), false, 2.0)
 	for creature in creatures:
 		var top := creature.global_position + Vector3.UP * (creature.tall + 0.25)
 		var away := eye.global_position.distance_to(top)
 		if eye.is_position_behind(top) or away > 90.0:
 			continue
 		var words := creature.title + ("  (hidden)" if creature.secret else ("  (waiting)" if creature.waiting else ""))
-		var size := SIZE + (4 if creature == chosen else 0)
+		var size := SIZE + (4 if creature in picked else 0)
 		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var spot := eye.unproject_position(top) - Vector2(width * 0.5, 0.0)
 		var color := creature.ring_color().lerp(Color.WHITE, 0.6)

@@ -7,9 +7,9 @@ extends Node3D
 ## Combat started or ended.
 signal combat_changed
 
-const HINT: String = "WASD fly   |   Q E down, up   |   Hold right mouse to look   |   Wheel nearer, farther   |   Shift faster   |   T look down   |   G leave the DM screen\nLeft click choose, drag to move   |   Right click send walking   |   R turn   |   H hide   |   Delete remove   |   Ctrl+Z undo"
-const FIGHT_HINT: String = "Q E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   T fly freely   |   G the players' view\nLeft click choose, drag to move   |   Right click send walking   |   R turn   |   H hide   |   Delete remove   |   Ctrl+Z undo"
-const COMBAT_HINT: String = "Click a square to walk there   |   Q E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   G DM screen"
+const HINT: String = "WASD fly   |   Q E down, up   |   Hold right mouse to look   |   Wheel nearer, farther   |   Shift faster   |   T look down   |   G leave the DM screen\nClick or drag a box to choose   |   Shift+click adds   |   Drag, or right click, to move   |   R turn   |   H hide   |   Delete remove\nCtrl+C copy   |   Ctrl+V paste   |   Ctrl+A all   |   Ctrl+Z undo"
+const FIGHT_HINT: String = "Q E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   T fly freely   |   G the players' view\nClick or drag a box to choose   |   Shift+click adds   |   Drag, or right click, to move   |   R turn   |   H hide   |   Delete remove\nCtrl+C copy   |   Ctrl+V paste   |   Ctrl+A all   |   Ctrl+Z undo   |   Hold Shift to move past the blue squares"
+const COMBAT_HINT: String = "Click a blue square to go there   |   Q E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   G DM screen"
 ## Mouse movement below this many pixels is still a click.
 const CLICK: float = 6.0
 const MOST_UNDO: int = 100
@@ -21,9 +21,12 @@ var folder: String = "user://creatures"
 var remembers: bool = true
 var open: bool = false
 var creatures: Array[Creature] = []
+## The one chosen last, and everybody chosen, which includes it.
 var chosen: Creature
+var picked: Array[Creature] = []
 var camera := DmCamera.new()
 var combat := Combat.new()
+var dice := DiceTable.new()
 ## The encounters prepared on this map, and the one whose creatures are being put down.
 var encounters: Array[String] = []
 var encounter: String = ""
@@ -41,6 +44,7 @@ var _before: Dictionary = {} # How everything stood before combat.
 var _makes_room: bool = false
 var _cutaway := CutAway.new()
 var _tags := NameTags.new()
+var _dice_panel := DicePanel.new()
 var _people: Dictionary[String, String] = {}
 var _monsters: Dictionary[String, String] = {}
 var _stand_ins: Dictionary[String, Vector2] = {"Small": Vector2(1, 1.1), "Medium": Vector2(1, 1.7), "Large": Vector2(2, 2.8), "Huge": Vector2(3, 4.4)}
@@ -48,9 +52,14 @@ var _kinds: Dictionary[String, int] = {}
 var _next: int = 1
 var _undo: Array[Dictionary] = []
 var _lost: Array = [] # Saved creatures whose kind is missing here. They are kept, not thrown away.
-var _held: Creature # Following the mouse.
-var _is_new: bool = false # Whether the held one has not been put down yet.
+var _held: Creature # A new one, following the mouse until it is put down.
 var _pressed_on: Creature
+var _dragging: bool = false # The chosen ones are being moved. They stay where they are until the mouse lets go.
+var _box_from := Vector2.INF # Where a box around several was begun.
+var _marks: Array[Decal] = [] # Rings where the dragged ones would go.
+var _copied: Array[Dictionary] = []
+var _until_reach: int = 0
+var _reach: Dictionary[Vector2i, Vector3i] = {} # Where the one whose squares are blue can go.
 var _mouse := Vector2.ZERO
 var _dragged: float = 0.0
 var _right_down: bool = false
@@ -72,6 +81,9 @@ func build(hud: CanvasLayer, people: Dictionary[String, String], monsters: Dicti
 	add_child(camera)
 	combat.name = "Combat"
 	add_child(combat)
+	dice.name = "Dice"
+	add_child(dice)
+	combat.know(creatures, party)
 	_tags.creatures = creatures
 	hud.add_child(_tags)
 	hud.move_child(_tags, 0)
@@ -88,6 +100,11 @@ func build(hud: CanvasLayer, people: Dictionary[String, String], monsters: Dicti
 	_fights.asked.connect(_do_encounter)
 	_fights.hide()
 	_tags.hide()
+	hud.add_child(_dice_panel)
+	_dice_panel.build()
+	_dice_panel.hide()
+	_dice_panel.wanted.connect(roll)
+	dice.rolled.connect(_dice_panel.show_result)
 
 
 # --- Opening and closing ---
@@ -129,6 +146,8 @@ func leave_map() -> void:
 	drop_held()
 	_stop_typing()
 	choose(null)
+	dice.clear()
+	_dice_panel.forget()
 	if combat.active:
 		combat.finish(true)
 		camera.stop_watching()
@@ -146,7 +165,6 @@ func pick_up_new(kind: String) -> void:
 	_held = _make(kind)
 	_held.title = _free_title(kind)
 	_held.encounter = combat.title if combat.active else encounter
-	_is_new = true
 	_held.lift(true)
 	_held.facing = deg_to_rad(camera.rotation_degrees.y) + PI # Toward the DM.
 	_held.rotation.y = _held.facing
@@ -168,31 +186,36 @@ func add(kind: String, place: Vector3, facing: float = 0.0) -> Creature:
 	return made
 
 
-## Lets go of whatever is in hand: a new one is put away, another goes back to where it was.
+## Lets go of whatever is in hand: a new one is put away, and those being dragged stay where they were.
 func drop_held() -> void:
+	_stop_dragging()
 	if _held == null:
 		return
 	var held := _held
 	_held = null
-	held.lift(false)
-	if _is_new:
-		choose(null)
-		held.queue_free()
-	else:
-		undo()
+	choose(null)
+	held.queue_free()
 
 
 func choose(creature: Creature) -> void:
-	chosen = creature
-	_tags.chosen = creature
-	if creature != null and creature.encounter != "" and not combat.active:
-		encounter = creature.encounter
+	var one: Array[Creature] = []
+	if creature != null:
+		one.append(creature)
+	choose_all(one)
+
+
+func choose_all(these: Array[Creature]) -> void:
+	picked = these.duplicate()
+	chosen = null if picked.is_empty() else picked[-1]
+	_tags.picked = picked
+	if chosen != null and chosen.encounter != "" and not combat.active:
+		encounter = chosen.encounter
 	_refresh()
 
 
 func rename(title: String) -> void:
 	if chosen == null or title == "" or title == chosen.title:
-		_panel.show_chosen(chosen, encounter)
+		_panel.show_chosen(picked, encounter)
 		return
 	_remember()
 	chosen.title = title
@@ -200,44 +223,173 @@ func rename(title: String) -> void:
 
 
 func set_secret(creature: Creature, secret: bool) -> void:
+	set_all_secret([creature], secret)
+
+
+func set_all_secret(these: Array[Creature], secret: bool) -> void:
 	_remember()
-	creature.secret = secret
-	if combat.active and not secret:
-		creature.put_at(combat.place_near(creature.place_now(), creature)) # Somebody may have stepped there meanwhile.
+	for creature in these:
+		creature.secret = secret
+		if combat.active and not secret:
+			creature.put_at(combat.place_near(creature.place_now(), creature)) # Somebody may have stepped there meanwhile.
 	_changed()
 
 
 func turn(creature: Creature, angle: float) -> void:
+	turn_all([creature], angle)
+
+
+func turn_all(these: Array[Creature], angle: float) -> void:
 	_remember()
-	creature.facing = wrapf(creature.facing + angle, -PI, PI)
+	for creature in these:
+		creature.facing = wrapf(creature.facing + angle, -PI, PI)
 	_changed()
 
 
-func send(creature: Creature, place: Vector3) -> void:
-	if combat.active:
-		var before := _snapshot()
-		if combat.send(creature, place):
-			_remember(before)
-			_changed()
+## In a fight somebody goes as far as the blue squares, unless the DM wants it `far`.
+func send(creature: Creature, place: Vector3, far: bool = false) -> void:
+	send_all([creature], creature, place, far)
+
+
+## Moves everybody along with `leader`, who goes to `place`. They keep their distance from each other.
+## Several at once is the DM rearranging the table, so the blue squares do not hold them back.
+func send_all(these: Array[Creature], leader: Creature, place: Vector3, far: bool = false) -> void:
+	var goals := _goals_for(these, leader, place, far)
+	if goals.is_empty():
 		return
-	_remember()
-	creature.walk_to(place)
-	_changed()
+	var before := _snapshot()
+	var moved := false
+	var ways: Dictionary[Creature, Array] = {}
+	for creature in goals: # All ways are found before anybody sets off.
+		if creature.global_position.distance_to(goals[creature]) < 0.05:
+			continue
+		if creature.is_hidden() and not creature.visible:
+			continue
+		if not combat.active:
+			ways[creature] = combat.way_outside(_map, creature, goals[creature])
+	for creature in goals:
+		if combat.active:
+			moved = combat.send(creature, goals[creature], far or these.size() > 1) or moved
+		elif ways.has(creature):
+			creature.walk_along(ways[creature] as Array[Vector3])
+			moved = true
+	if moved:
+		_remember(before)
+		_changed()
+
+
+## Where everybody would end up. Empty if the leader cannot go there.
+func _goals_for(these: Array[Creature], leader: Creature, place: Vector3, far: bool) -> Dictionary[Creature, Vector3]:
+	var goals: Dictionary[Creature, Vector3] = {}
+	if place == Vector3.INF or leader == null:
+		return goals
+	if these.size() == 1:
+		if not combat.active:
+			goals[leader] = place
+			return goals
+		var base := combat.squares_at(place, leader)
+		if base != CombatGrid.NOWHERE and (far or combat.moves_of(leader).has(base)):
+			goals[leader] = combat.grid.place_of(base, leader.squares)
+		return goals
+	var shift := place - leader.place_now()
+	var sorted := these.duplicate()
+	sorted.sort_custom(func(a: Creature, b: Creature) -> bool: return a.squares > b.squares)
+	if not combat.active:
+		for creature: Creature in sorted:
+			goals[creature] = _ground_near(creature.place_now() + shift)
+		return goals
+	var taken := combat.taken_by_others(null)
+	for creature: Creature in sorted:
+		for cell in CombatGrid.squares_of(CombatGrid.base_at(creature.place_now(), creature.squares), creature.squares):
+			taken.erase(cell)
+	for creature: Creature in sorted:
+		var base := combat.grid.nearest(creature.place_now() + shift, creature.squares, taken)
+		if base == CombatGrid.NOWHERE:
+			continue
+		for cell in CombatGrid.squares_of(base, creature.squares):
+			taken[cell] = true
+		goals[creature] = combat.grid.place_of(base, creature.squares)
+	return goals
+
+
+## The ground or floor at about this height, or the land itself where there is none.
+func _ground_near(place: Vector3) -> Vector3:
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(place + Vector3.UP * 2.2, place + Vector3.DOWN * 12.0, 1, _people_here()))
+	return Vector3(place.x, _map.terrain.height_at(place.x, place.z), place.z) if hit.is_empty() else hit["position"]
 
 
 func remove(creature: Creature) -> void:
-	if creature == _held:
+	remove_all([creature])
+
+
+func remove_all(these: Array[Creature]) -> void:
+	if _held != null and _held in these:
 		drop_held()
 		return
+	if these.is_empty():
+		return
+	_stop_dragging()
 	_remember()
-	creatures.erase(creature)
-	creature.queue_free()
+	for creature in these.duplicate() as Array[Creature]:
+		creatures.erase(creature)
+		creature.queue_free()
 	choose(null)
 	_changed()
 
 
+# --- Copying ---
+
+## Remembers the chosen ones and how they stand together, also for other maps.
+func copy() -> void:
+	if picked.is_empty() or _held != null:
+		return
+	_copied.clear()
+	var middle := Vector3.ZERO
+	for creature in picked:
+		middle += creature.place_now() / picked.size()
+	for creature in picked:
+		var saved := creature.state()
+		saved["shift"] = creature.place_now() - middle
+		_copied.append(saved)
+	_refresh()
+
+
+## Puts copies down around a place, or around the mouse. They are chosen then, ready to be dragged along.
+func paste(place: Vector3 = Vector3.INF) -> void:
+	if _copied.is_empty() or _held != null:
+		return
+	if place == Vector3.INF:
+		place = point_under(_mouse)
+	if place == Vector3.INF:
+		place = camera.focus()
+	_remember()
+	var made: Array[Creature] = []
+	for saved in _copied:
+		var one := _make(saved["kind"])
+		one.title = _free_title(saved["title"])
+		one.secret = saved["secret"]
+		one.encounter = combat.title if combat.active else encounter
+		one.facing = saved["facing"]
+		one.rotation.y = one.facing
+		var spot := place + (saved["shift"] as Vector3)
+		one.put_at(combat.place_near(spot, one) if combat.active else _ground_near(spot))
+		creatures.append(one) # At once, so the next copy leaves its square alone.
+		made.append(one)
+	choose_all(made)
+	_changed()
+
+
+# --- Dice ---
+
+## Throws dice, such as {20: 1, 6: 2}, onto the ground in the middle of the view.
+func roll(wanted: Dictionary[int, int]) -> void:
+	var people: Array[RID] = _people_here()
+	dice.throw(wanted, camera.focus(), camera, people)
+	_dice_panel.show_rolling(wanted)
+
+
 func undo() -> void:
-	if _held != null:
+	if _held != null or _dragging:
 		drop_held()
 		return
 	if _undo.is_empty():
@@ -423,14 +575,67 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if combat.active and _map != null:
-		var who: Node3D = _held if _held != null else (chosen if open else _party[0])
-		var there := CombatGrid.NOWHERE if who == null else combat.squares_at(point_under(_mouse), who)
-		combat.grid.point_at(there, 1 if who == null else Combat.width_of(who))
+	if not watching or _map == null:
+		return
+	if combat.active:
+		_show_squares()
 	if _held != null:
 		var place := _spot_for_held()
 		if place != Vector3.INF:
 			_held.global_position = _held.global_position.lerp(place, 0.4)
+	if _dragging:
+		_show_marks()
+
+
+## The squares somebody can move to are blue, and those under the mouse light up.
+func _show_squares() -> void:
+	var who: Node3D = _held
+	if who == null:
+		who = (chosen if picked.size() == 1 else null) if open else _party[0]
+	var is_walking := false
+	if who is Creature:
+		is_walking = (who as Creature).is_walking()
+	elif who is Player:
+		is_walking = combat.is_walking(who as Player)
+	_until_reach -= 1
+	if _until_reach <= 0 or who == null or is_walking:
+		_until_reach = 8
+		_reach = combat.moves_of(who) if who != null and who != _held and not is_walking else ({} as Dictionary[Vector2i, Vector3i])
+		combat.grid.show_reach(_reach, 1 if who == null else Combat.width_of(who))
+	var there := CombatGrid.NOWHERE if who == null else combat.squares_at(point_under(_mouse), who)
+	if who != null and who != _held and not (open and Input.is_key_pressed(KEY_SHIFT)) and not _reach.has(there):
+		there = CombatGrid.NOWHERE
+	combat.grid.point_at(there, 1 if who == null else Combat.width_of(who))
+
+
+## Rings on the ground where the dragged ones would go.
+func _show_marks() -> void:
+	var goals := _goals_for(picked, chosen, point_under(_mouse), Input.is_key_pressed(KEY_SHIFT))
+	var index := 0
+	for creature in goals:
+		if index >= _marks.size():
+			_marks.append(Creature.new_ring(1))
+			add_child(_marks[-1])
+		var mark := _marks[index]
+		mark.size = Vector3(creature.squares * Creature.SQUARE, 1.3, creature.squares * Creature.SQUARE)
+		mark.modulate = creature.ring_color()
+		mark.emission_energy = 1.6
+		mark.global_position = goals[creature]
+		index += 1
+	for spare in range(index, _marks.size()):
+		_marks[spare].hide()
+	for used in index:
+		_marks[used].show()
+
+
+func _stop_dragging() -> void:
+	_dragging = false
+	_pressed_on = null
+	_box_from = Vector2.INF
+	_tags.box = Rect2()
+	for mark in _marks:
+		mark.queue_free()
+	_marks.clear()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -454,11 +659,12 @@ func _mouse_moved(event: InputEventMouseMotion) -> void:
 			camera.look_around(event.screen_relative)
 		return
 	_mouse = event.position
-	if _pressed_on != null and _held == null and _dragged > CLICK:
-		_remember()
-		_held = _pressed_on
-		_is_new = false
-		_held.lift(true)
+	if _dragged <= CLICK or _held != null:
+		return
+	if _pressed_on != null:
+		_dragging = true
+	elif _box_from != Vector2.INF:
+		_tags.box = Rect2(_box_from, _mouse - _box_from).abs()
 
 
 func _mouse_pressed(event: InputEventMouseButton) -> void:
@@ -476,12 +682,11 @@ func _mouse_pressed(event: InputEventMouseButton) -> void:
 			if event.pressed:
 				_dragged = 0.0
 				if _held == null:
-					_pressed_on = creature_under(_mouse)
-					choose(_pressed_on)
+					_press(creature_under(_mouse), event.shift_pressed)
 			elif _held != null:
 				_put_down(event.shift_pressed)
-			if not event.pressed:
-				_pressed_on = null
+			else:
+				_let_go(event.shift_pressed)
 		MOUSE_BUTTON_RIGHT:
 			if event.pressed:
 				_dragged = 0.0
@@ -493,13 +698,55 @@ func _mouse_pressed(event: InputEventMouseButton) -> void:
 					_right_clicked()
 
 
+## The mouse goes down on somebody, or on the ground, where a box around several may begin.
+func _press(on: Creature, adding: bool) -> void:
+	if on == null:
+		_box_from = _mouse
+	elif adding: # Shift adds them, or lets them go.
+		var these := picked.duplicate()
+		if on in these:
+			these.erase(on)
+		else:
+			these.append(on)
+		choose_all(these)
+	else:
+		if on in picked: # The whole group comes along, led by this one.
+			var these := picked.duplicate()
+			these.erase(on)
+			these.append(on)
+			choose_all(these)
+		else:
+			choose(on)
+		_pressed_on = on
+
+
+func _let_go(shift: bool) -> void:
+	var pressed_on := _pressed_on
+	var was_dragging := _dragging
+	var box := _tags.box
+	var was_boxing := _box_from != Vector2.INF
+	_stop_dragging()
+	if was_dragging:
+		send_all(picked, chosen, point_under(_mouse), shift)
+	elif was_boxing:
+		var these: Array[Creature] = []
+		if shift:
+			these.assign(picked)
+		if box.has_area():
+			for creature in creatures:
+				var middle := creature.global_position + Vector3.UP * creature.tall * 0.4
+				if creature.visible and not creature in these and not camera.is_position_behind(middle) and box.has_point(camera.unproject_position(middle)):
+					these.append(creature)
+		choose_all(these)
+	elif pressed_on != null and picked.size() > 1:
+		choose(pressed_on) # A plain click in a group leaves only that one.
+
+
 func _right_clicked() -> void:
-	if _held != null:
+	if _held != null or _dragging:
 		drop_held()
 	elif chosen != null:
-		var place := point_under(_mouse)
-		if place != Vector3.INF:
-			send(chosen, place)
+		send_all(picked, chosen, point_under(_mouse), Input.is_key_pressed(KEY_SHIFT))
 
 
 func _key_pressed(event: InputEventKey) -> bool:
@@ -509,10 +756,19 @@ func _key_pressed(event: InputEventKey) -> bool:
 	if not open:
 		return false
 	if event.is_command_or_control_pressed():
-		if event.keycode == KEY_Z:
-			undo()
-			return true
-		return false
+		match event.keycode:
+			KEY_Z:
+				undo()
+			KEY_C:
+				copy()
+			KEY_V:
+				paste()
+			KEY_A:
+				drop_held()
+				choose_all(creatures)
+			_:
+				return false
+		return true
 	if event.is_action(&"dm_view"):
 		_do(&"view")
 	elif event.is_action(&"dm_turn"):
@@ -521,8 +777,8 @@ func _key_pressed(event: InputEventKey) -> bool:
 		_do(&"hide")
 	elif event.is_action(&"dm_remove"):
 		_do(&"remove")
-	elif event.is_action(&"release_mouse") and (_held != null or chosen != null):
-		if _held != null:
+	elif event.is_action(&"release_mouse") and (_held != null or _dragging or chosen != null):
+		if _held != null or _dragging:
 			drop_held()
 		else:
 			choose(null)
@@ -553,19 +809,23 @@ func _do(what: StringName) -> void:
 					_held.secret = not _held.secret
 				_refresh()
 			elif what == &"turn":
-				turn(chosen, TURN_STEP)
+				turn_all(picked, TURN_STEP)
 			else:
-				set_secret(chosen, not chosen.secret)
+				set_all_secret(picked, not picked.all(func(one: Creature) -> bool: return one.secret))
 		&"join":
 			if chosen != null and not combat.active:
 				var joined := "" if chosen.encounter != "" else encounter
 				if chosen != _held:
 					_remember()
-				chosen.encounter = joined
+				for creature in picked:
+					creature.encounter = joined
 				_changed()
 		&"remove":
-			if chosen != null:
-				remove(chosen)
+			remove_all(picked)
+		&"copy":
+			copy()
+		&"paste":
+			paste()
 
 
 ## Where the one in hand would stand: under the mouse, or on the squares under it.
@@ -580,21 +840,18 @@ func _spot_for_held() -> Vector3:
 func _put_down(again: bool) -> void:
 	var place := _spot_for_held()
 	if place == Vector3.INF:
-		if not _is_new:
-			drop_held() # Nowhere to stand, so back it goes.
 		return
 	var held := _held
-	if _is_new:
-		_remember()
-		creatures.append(held)
+	_remember()
+	creatures.append(held)
 	_held = null
 	held.lift(false)
 	held.put_at(place)
 	SoundKit.play("steps/rock_land", place, -8.0, 0.8 if held.squares > 1 else 1.1, 1.0, 4.0)
-	if _is_new and not held.is_hidden():
+	if not held.is_hidden():
 		held.enter()
 	_changed()
-	if _is_new and again: # Shift keeps handing out more of the same.
+	if again: # Shift keeps handing out more of the same.
 		var secret := held.secret
 		var facing := held.facing
 		pick_up_new(held.kind)
@@ -615,8 +872,7 @@ func creature_under(spot: Vector2) -> Creature:
 	return _look(spot).get("collider") as Creature
 
 
-## Ground or floor to stand on, or INF. Pointing at a wall gives the ground at its foot.
-func point_under(spot: Vector2) -> Vector3:
+func _people_here() -> Array[RID]:
 	var people: Array[RID] = []
 	for creature in creatures:
 		people.append(creature.get_rid())
@@ -624,6 +880,12 @@ func point_under(spot: Vector2) -> Vector3:
 		people.append(_held.get_rid())
 	for player in _party:
 		people.append(player.get_rid())
+	return people
+
+
+## Ground or floor to stand on, or INF. Pointing at a wall gives the ground at its foot.
+func point_under(spot: Vector2) -> Vector3:
+	var people := _people_here()
 	var hit := _look(spot, people)
 	if hit.is_empty():
 		return Vector3.INF
@@ -673,16 +935,18 @@ func _make(kind: String) -> Creature:
 	return made
 
 
-## "Thornmaw", then "Thornmaw 2" and so on.
-func _free_title(kind: String) -> String:
+## "Thornmaw", then "Thornmaw 2" and so on. A copy of "Guard 2" becomes "Guard 3".
+func _free_title(like: String) -> String:
 	var taken: Array[String] = []
 	for creature in creatures:
 		taken.append(creature.title)
-	var title := kind
+	var parts := like.rsplit(" ", true, 1)
+	var plain := parts[0] if parts.size() == 2 and parts[1].is_valid_int() else like
+	var title := plain
 	var count := 1
 	while title in taken:
 		count += 1
-		title = "%s %d" % [kind, count]
+		title = "%s %d" % [plain, count]
 	return title
 
 
@@ -727,7 +991,7 @@ func _restore(all: Dictionary) -> void:
 			creature.put_at(place)
 		creatures.append(creature)
 	for number in here:
-		if chosen == here[number]:
+		if here[number] in picked:
 			choose(null)
 		here[number].queue_free()
 
@@ -755,14 +1019,15 @@ func _refresh() -> void:
 	for creature in creatures + ([_held] if _held != null and not _held in creatures else []):
 		creature.waiting = creature.encounter != "" and creature.encounter != combat.title
 		creature.fighting = combat.active
-		creature.mark(open, creature == chosen)
+		creature.mark(open, creature in picked)
 		if counts.has(creature.encounter) and creature != _held:
 			counts[creature.encounter] += 1
 	_fights.show_all(counts, encounter, combat.title, _note)
 	_fights.visible = open and not _makes_room
 	_panel.visible = open
 	_tags.visible = open
-	_panel.show_chosen(chosen, "" if combat.active else encounter)
+	_panel.show_chosen(picked, "" if combat.active else encounter, not _copied.is_empty(), combat.active)
+	_dice_panel.visible = watching
 	_panel.show_view(("Fly freely" if camera.tactical else "Tactics view") if combat.active else ("Fly freely" if camera.top_down else "Look down"))
 	if _map != null:
 		var roof := _map.get_node_or_null("Ceiling") as Node3D

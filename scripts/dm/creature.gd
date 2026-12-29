@@ -10,6 +10,8 @@ const SQUARE: float = 1.5
 const TURN: float = 6.0
 ## How high a step it walks up or down without stopping.
 const STEP: float = 0.9
+## Metres it still walks. Anything farther it runs.
+const WALKS: float = SQUARE * 1.6
 const RING_COLORS: Array[Color] = [Color(1.0, 0.24, 0.16), Color(1.0, 0.76, 0.30), Color(0.55, 0.80, 1.0)]
 const SECRET_COLOR := Color(0.62, 0.46, 0.95)
 const WAITING_COLOR := Color(0.30, 0.82, 0.76)
@@ -50,6 +52,8 @@ var tall: float = 1.8
 var _model: Node3D
 var _speed: float = 0.0
 var _walking_speed: float = 1.6
+var _running_speed: float = 3.0
+var _hurries: bool = false # It has more than a step or two to go, so it runs.
 var _goal: Vector3 = Vector3.INF
 var _way: Array[Vector3] = [] # Places to pass after that one.
 var _is_sure: bool = false # The way was found on the grid, so nothing needs to be felt for.
@@ -68,8 +72,10 @@ func dress(look: Node3D) -> void:
 		squares = (look as CreatureModel).squares
 		tall = (look as CreatureModel).tall
 		_walking_speed = (look as CreatureModel).walking_speed
+		_running_speed = (look as CreatureModel).running_speed
 	elif look is CharacterModel:
 		_walking_speed = (look as CharacterModel).walk_speed(1.7)
+		_running_speed = minf((look as CharacterModel).run_speed(4.8), 5.5)
 
 
 func _ready() -> void:
@@ -142,6 +148,7 @@ func place_now() -> Vector3:
 func walk_to(place: Vector3) -> void:
 	_stop()
 	_goal = place
+	_hurries = _left_to_go() > WALKS
 
 
 ## Walks past each of these places in turn, along a way already known to be free.
@@ -150,6 +157,21 @@ func walk_along(places: Array[Vector3]) -> void:
 	_way = places.duplicate()
 	_goal = _way.pop_front()
 	_is_sure = true
+	_hurries = _left_to_go() > WALKS
+
+
+func is_walking() -> bool:
+	return _goal != Vector3.INF
+
+
+## Metres still to go.
+func _left_to_go() -> float:
+	var left := Vector2(_goal.x - global_position.x, _goal.z - global_position.z).length()
+	var from := _goal
+	for place in _way:
+		left += Vector2(place.x - from.x, place.z - from.z).length()
+		from = place
+	return left
 
 
 func _stop() -> void:
@@ -171,10 +193,12 @@ func state() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	var wanted := 0.0
+	var pace := _running_speed if _hurries else _walking_speed
+	var push := pace * 2.2 # How quickly it gets up to speed.
 	if _goal != Vector3.INF:
 		var ahead := _goal - global_position
 		ahead.y = 0.0
-		if ahead.length() < 0.05:
+		if ahead.length() < (0.05 if _way.is_empty() else 0.15):
 			if not _way.is_empty():
 				_goal = _way.pop_front()
 				wanted = _speed
@@ -184,15 +208,15 @@ func _physics_process(delta: float) -> void:
 				_stop()
 		else:
 			facing = atan2(-ahead.x, -ahead.z)
-			wanted = _walking_speed * (clampf(ahead.length() * 1.5, 0.3, 1.0) if _way.is_empty() else 1.0)
-			var step := ahead.normalized() * minf(move_toward(_speed, wanted, delta * 3.0) * delta, ahead.length())
+			wanted = clampf(sqrt(2.0 * push * 0.7 * _left_to_go()), pace * 0.25, pace) # Slows down in time to stop there.
+			var step := ahead.normalized() * minf(move_toward(_speed, wanted, delta * push) * delta, ahead.length())
 			var ground := _ground_after(step)
 			if ground == Vector3.INF:
 				_stop()
 				wanted = 0.0
 			else:
 				global_position = Vector3(ground.x, lerpf(global_position.y, ground.y, 1.0 - exp(-14.0 * delta)), ground.z)
-	_speed = move_toward(_speed, wanted, delta * 3.0) if wanted > 0.0 else 0.0
+	_speed = move_toward(_speed, wanted, delta * push) if wanted > 0.0 else 0.0
 	rotation.y = lerp_angle(rotation.y, facing, 1.0 - exp(-TURN * delta))
 	_model.call(&"animate", _speed, true, delta)
 	_lift = lerpf(_lift, 0.35 if _lifted else 0.0, 1.0 - exp(-12.0 * delta))
@@ -208,7 +232,13 @@ func _ground_after(step: Vector3) -> Vector3:
 	if not _is_sure and not space.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest + reach, 1, [get_rid()])).is_empty():
 		return Vector3.INF
 	var top := chest + step
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * (STEP * 2.0 + 0.15), 1, [get_rid()]))
+	var passed: Array[RID] = [get_rid()]
+	var hit: Dictionary = {}
+	for index in 5: # Nobody climbs over anybody's head.
+		hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * (STEP * 2.0 + 0.15), 1, passed))
+		if hit.is_empty() or not (hit["collider"] is Creature or hit["collider"] is CharacterBody3D):
+			break
+		passed.append((hit["collider"] as CollisionObject3D).get_rid())
 	if hit.is_empty():
 		return Vector3(top.x, _goal.y, top.z) if _is_sure else Vector3.INF
 	return hit["position"]
