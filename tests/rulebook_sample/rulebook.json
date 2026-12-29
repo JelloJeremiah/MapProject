@@ -168,21 +168,18 @@
    "reach": 1,
    "die": "",
    "least": 0,
-   "moves": 1,
    "text": "Quick."
   },
   "Pole": {
    "reach": 2,
    "die": "",
    "least": 0,
-   "moves": 0,
    "text": ""
   },
   "Bag": {
    "reach": 8,
    "die": "insight",
    "least": 2,
-   "moves": 0,
    "text": ""
   }
  }

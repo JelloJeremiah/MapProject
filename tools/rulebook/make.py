@@ -77,8 +77,8 @@ for where, line in lines("items"):
         _, name, cost, text = parts(where, line, 4)
         book["supplies"].append({"name": name, "cost": int(cost), "text": text})
     elif what == "kind":
-        _, name, reach, die, least, moves, text = parts(where, line, 7)
-        book["kinds"][name] = {"reach": int(reach), "die": die, "least": int(least), "moves": int(moves), "text": text}
+        _, name, reach, die, least, text = parts(where, line, 6)
+        book["kinds"][name] = {"reach": int(reach), "die": die, "least": int(least), "text": text}
 
 for name, one in book["classes"].items():
     for skill in one["skills"]:

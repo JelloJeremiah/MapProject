@@ -372,7 +372,7 @@ func _test_sheets() -> void:
 		_main.call("change_character", title)
 		await _frames(3)
 		moves.append(player.sheet.movement())
-	_check("everybody has a movement of their own %s" % [moves], moves == ([8, 6, 4, 7] as Array[int]))
+	_check("everybody has a movement of their own %s" % [moves], moves == ([8, 6, 4, 6] as Array[int]))
 
 	var monster := _dm.add("Thornmaw", player.global_position + Vector3(6.0, 0.0, 0.0))
 	await _key(KEY_C)
@@ -415,7 +415,7 @@ func _test_sheets() -> void:
 	_check("and closes when they are removed", not _dm.sheet_is_open())
 	_dm.open_sheet(player)
 	_dm.change_sheet(player, &"dexterity", 10)
-	_check("the DM can change a player's", player.sheet.movement() == 9)
+	_check("the DM can change a player's", player.sheet.movement() == 8)
 	_dm.open_sheet(monster)
 	await _key(KEY_G)
 	_check("the players never see the DM's sheets", not _dm.sheet_is_open())
@@ -451,9 +451,10 @@ func _test_classes() -> void:
 		_check("the rulebook here is whole (%d classes) %s" % [Rulebook.classes().size(), lost], lost.is_empty())
 	_check("the sample is read", Rulebook.read("res://tests/rulebook_sample/rulebook.json"))
 	_check("words count along", Rulebook.words("{5} and {2+3}", 2) == "10 and 7")
-	var old := CharacterSheet.starting(player.model().sheet, false)
-	old.apply({"level": 5, "move_bonus": 1})
-	_check("a dagger from before is not counted twice", old.movement() == 7)
+	var climber := CharacterSheet.starting(player.model().sheet, false)
+	for level in [6, 7, 13]:
+		climber.change(&"level", level)
+	_check("a new level never changes movement", climber.level == 13 and climber.movement() == 6)
 
 	await _key(KEY_C)
 	var sheet := player.sheet
@@ -488,7 +489,7 @@ func _test_classes() -> void:
 	for item: Dictionary in items:
 		_dm.change_sheet(player, &"add_item", Rulebook.item(item)) # 1 knife, 2 peel, 3 bag, 4 apron, 5 door, 6 tray, after the dagger.
 	_dm.change_sheet(player, &"wear", [1, true])
-	_check("two daggers, two squares more", sheet.movement() == 8 and sheet.weapon == "Bread Knife")
+	_check("weapons do not change movement", sheet.movement() == 6 and sheet.weapon == "Bread Knife")
 	_dm.change_sheet(player, &"wear", [2, true])
 	_check("a big weapon takes both hands", sheet.worn().size() == 1 and sheet.movement() == 6 and sheet.damage_bonus == 12 and sheet.reach() == Vector2i(2, 0))
 	_check("the class does allow it", sheet.problems().is_empty())

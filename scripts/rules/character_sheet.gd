@@ -69,9 +69,9 @@ static func starting(like: CharacterSheet, npc: bool) -> CharacterSheet:
 	return made
 
 
-## Squares in one move. Some weapons, such as daggers, add to it while equipped.
+## Squares in one move: the Dexterity die minus 2. Nothing worn changes it (a rule from Cinnjamin).
 func movement() -> int:
-	return maxi(dexterity - 2 + move_bonus + _worn_total("moves"), 1)
+	return maxi(dexterity - 2 + move_bonus, 1)
 
 
 func most_hp() -> int:
@@ -388,5 +388,3 @@ func apply(saved: Dictionary) -> void:
 			if field == &"learned" and not (value as Dictionary).values().all(func(one: Variant) -> bool: return one is Array):
 				continue
 			set(field, value.duplicate(true) if value is Dictionary or value is Array else value)
-	if saved.has("level") and not saved.has("gear"): # From before there was gear, when weapons were part of the bonus.
-		move_bonus -= _worn_total("moves")

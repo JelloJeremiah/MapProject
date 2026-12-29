@@ -19,7 +19,6 @@ gear = [{
 "hands": 1,
 "ranged": false,
 "martial": false,
-"moves": 1,
 "worn": true,
 "main": true
 }]

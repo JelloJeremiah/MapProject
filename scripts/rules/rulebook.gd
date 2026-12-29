@@ -59,7 +59,6 @@ static func kind(title: String) -> Dictionary:
 ## A weapon, armor or shield as somebody carries it.
 static func item(from: Dictionary) -> Dictionary:
 	var made := from.duplicate(true)
-	made["moves"] = int(kind(str(from.get("kind", ""))).get("moves", 0))
 	made["worn"] = false
 	return made
 
