@@ -27,7 +27,8 @@ uniform float crag = 0.0; // Cracked, layered, mossy rock. UV must be metres alo
 uniform vec3 moss_color : source_color = vec3(0.4, 0.5, 0.25);
 uniform float moss_amount = 0.5;
 // Real materials, made by tools/material_kit. -1 is plain paint. Otherwise a layer of the two pictures below:
-// 0 rock, 1 worn stone, 2 earth, 3 turf, 4 pebbles, 5 bark, 6 wood, 7 planks, 8 metal, 9 cloth, 10 bone (PaintKit.Surface).
+// 0 rock, 1 worn stone, 2 earth, 3 turf, 4 pebbles, 5 bark, 6 wood, 7 planks, 8 metal, 9 cloth, 10 bone,
+// 11 plaster, 12 clay, 13 cut blocks, 14 fieldstone, 15 brick, 16 flagstones (PaintKit.Surface). From 13 on, low places are mortar.
 uniform int surface_kind = -1;
 uniform float surface_scale = 1.0; // Above 1 makes the pattern bigger.
 uniform float surface_depth = 1.0; // How strongly bumps show.
@@ -35,6 +36,12 @@ uniform float relief_scale = 1.0; // How deep hollows look. Above 1, they also g
 // -1 lays the material over the world. 0, 1 or 2 makes it turn with the thing, grain along its own x, y or z.
 uniform int grain_axis = -1;
 uniform float rust = 0.0; // Metal only: how much of it has rusted.
+uniform vec3 mortar_color : source_color = vec3(0.60, 0.56, 0.49);
+uniform sampler2D fit_map : hint_default_white, filter_linear, repeat_disable; // Where plaster meets other things (see wall_fit.gd).
+uniform float plaster_wear = 0.5; // Chips, cracks and dirt on plaster.
+uniform float crumble = 0.0; // Plaster only: how much has fallen off, baring the wall behind it.
+uniform int under_kind = 15; // What that wall is built of.
+uniform vec3 under_color : source_color = vec3(0.50, 0.29, 0.22);
 uniform vec3 rust_color : source_color = vec3(0.42, 0.2, 0.1);
 uniform int bank_kind = 2; // What river banks and beds are made of.
 #ifdef FABRIC
@@ -87,7 +94,7 @@ float strokes(vec3 position, vec3 weights) {
 }
 
 // Metres before each material repeats, in the order of surface_kind.
-const float SURFACE_WIDTH[11] = {4.5, 2.4, 1.6, 1.7, 1.5, 1.3, 0.8, 1.5, 1.1, 1.3, 1.0};
+const float SURFACE_WIDTH[17] = {4.5, 2.4, 1.6, 1.7, 1.5, 1.3, 0.8, 1.5, 1.1, 1.3, 1.0, 3.0, 2.4, 2.4, 2.0, 2.0, 3.0};
 
 struct Skin {
 	vec4 look; // Height, roughness, tint, openness.
@@ -121,7 +128,7 @@ Skin skin_at(int kind, vec3 at, vec3 along, vec3 down, vec3 sides) {
 }
 
 // How deep each material's hollows are, in metres. Turf has none, because grass hides it.
-const float SURFACE_RELIEF[11] = {0.09, 0.03, 0.01, 0.0, 0.06, 0.035, 0.005, 0.014, 0.0, 0.0, 0.0};
+const float SURFACE_RELIEF[17] = {0.09, 0.03, 0.01, 0.0, 0.06, 0.035, 0.005, 0.014, 0.0, 0.0, 0.0, 0.006, 0.012, 0.016, 0.035, 0.012, 0.012};
 float height_in(float layer, vec2 at, vec2 run, vec2 fall) {
 	return textureGrad(surfaces, vec3(at, layer), run, fall).r;
 }
@@ -131,6 +138,32 @@ float height_in(float layer, vec2 at, vec2 run, vec2 fall) {
 
 vec2 seen_from(int side, vec3 at) {
 	return side == 1 ? at.xz : (side == 0 ? at.zy : at.xy);
+}
+
+const float PLASTER_THICK = 0.013; // Metres of plaster over the wall behind it.
+const float FIT_NEAR = 0.5; // The same as in wall_fit.gd.
+const float FIT_HIGH = 2.5;
+
+// Above 0 where plaster has come off a wall, by how far into the hole. Big ragged patches with a chipped edge.
+float plaster_gone(vec2 at) {
+	float broad = textureLod(noise, at * 0.085 + 0.31, 0.0).r * 0.72 + textureLod(noise, at * 0.31 + 0.7, 0.0).r * 0.28;
+	float chips = textureLod(noise, at * 1.7, 0.0).r - 0.5;
+	return broad + chips * 0.07 - mix(0.80, 0.42, crumble);
+}
+
+// Above 0 where the thin white skin has flaked off its sandy undercoat. `strain` is above 0 where walls wear first.
+float skin_gone(vec2 at, float strain) {
+	float broad = texture(noise, at * 0.21 + 0.11).r * 0.56 + texture(noise, at * 0.83 + 0.4).r * 0.32 + texture(noise, at * 3.7).r * 0.12;
+	return broad + strain - mix(0.86, 0.60, plaster_wear);
+}
+
+// The way a wall leans where `height` (in metres) changes from pixel to pixel.
+vec3 lean_of(float height, vec3 along, vec3 down, vec3 outward) {
+	vec3 a = cross(down, outward);
+	vec3 b = cross(outward, along);
+	float size = dot(along, a);
+	vec3 lean = -(a * dFdx(height) + b * dFdy(height)) * sign(size) / max(abs(size), 1e-9);
+	return lean / max(length(lean) / 0.7, 1.0);
 }
 
 // Looks into the hollows: follows the eye's line into the surface until it meets the bumps.
@@ -181,6 +214,8 @@ void fragment() {
 	color *= mix(vec3(1.0), vec3(1.0 + tone * 0.35, 1.0, 1.0 - tone * 0.45), strokes_here);
 	Skin skin = Skin(vec4(0.5, 1.0, 0.5, 1.0), vec3(0.0));
 	float sun_here = 1.0;
+	float hole_sun = 1.0;
+	int kind = surface_kind;
 #ifdef FABRIC
 	cloth = vec4(0.0);
 	warp_way = vec3(0.0, 1.0, 0.0);
@@ -209,8 +244,53 @@ void fragment() {
 		bool sawn = timber_size.y > 0.0 && surface_kind == 6;
 		vec3 sides = max(shares - 0.06, vec3(0.0));
 		sides /= sides.x + sides.y + sides.z;
+		vec4 fit = vec4(1.0);
+		float strain = 0.0;
+		if (surface_kind == 11) {
+			fit = texture(fit_map, UV);
+			fit.rg *= FIT_NEAR;
+			fit.b *= FIT_HIGH;
+			strain = 0.19 * exp(-fit.r / 0.06) + 0.12 * exp(-fit.g / 0.09) + 0.10 * exp(-fit.b / 0.22);
+		}
+		if (crumble > 0.0 && sides.y < 0.5) {
+			// Where plaster is gone the eye goes on, past the broken edge, to the wall behind it.
+			int side = sides.x > sides.z ? 0 : 2;
+			float gone = plaster_gone(seen_from(side, place)) + strain * 0.6;
+			strain += 0.5 * smoothstep(-0.05, -0.015, gone); // The skin goes first, so a ring of undercoat shows around each hole.
+			float pull = strain > 0.0 ? 0.6 * (0.19 * exp(-fit.r / 0.06) + 0.12 * exp(-fit.g / 0.09) + 0.10 * exp(-fit.b / 0.22)) : 0.0;
+			if (gone > 0.0) {
+				float thick = PLASTER_THICK * depth_share(distance_to_eye);
+				vec3 slide = way_across(normalize(place - eye), facing_out, thick);
+				bool at_edge = false;
+				for (int index = 1; index <= 5 && parallax_steps > 0; index++) {
+					vec3 farther = place + slide * float(index) / 5.0;
+					if (plaster_gone(seen_from(side, farther)) + pull <= 0.0) {
+						at_edge = true;
+						place = farther;
+						break;
+					}
+				}
+				if (at_edge) {
+					color *= vec3(0.74, 0.70, 0.66); // The raw, broken side of the plaster.
+				} else {
+					place += slide * (parallax_steps > 0 ? 1.0 : 0.0);
+					kind = under_kind;
+					color = under_color * (1.0 + tone * 0.12);
+					gone = plaster_gone(seen_from(side, place)) + pull;
+					color *= mix(0.62, 1.0, smoothstep(0.0, 0.035, gone)); // Dim right under the edge.
+					if (parallax_steps >= 12 && dot(toward_sun, facing_out) > 0.0) {
+						vec3 out_to_sun = way_across(toward_sun, facing_out, thick);
+						for (int index = 1; index <= 4; index++) {
+							if (plaster_gone(seen_from(side, place + out_to_sun * float(index) / 4.0)) + pull <= 0.0) {
+								hole_sun = 0.15;
+							}
+						}
+					}
+				}
+			}
+		}
 		if (parallax_steps > 0 && crag <= 0.0 && !sawn && distance_to_eye < PARALLAX_REACH) {
-			int deep_kind = surface_kind;
+			int deep_kind = kind;
 			float sure = 1.0;
 			if (blends_ground) {
 				// Whichever material covers most, going flat where two meet so no seam shows.
@@ -265,7 +345,45 @@ void fragment() {
 				skin.look = mix(skin.look, vec4(skin.look.r, grain.look.g, mix(skin.look.b, grain.look.b, 0.5), skin.look.a * mix(1.0, grain.look.a, 0.5)), near_by);
 			}
 		} else {
-			skin = skin_at(surface_kind, place, along, down, sides);
+			skin = skin_at(kind, place, along, down, sides);
+			if (surface_kind == 11 && sides.y < 0.5) {
+				vec2 at = seen_from(sides.x > sides.z ? 0 : 2, place);
+				float seen = length(along) + length(down); // Metres covered by one pixel.
+				float cloud = texture(noise, at * 0.13 + 0.6).r;
+				float grit = texture(noise, at * 2.3 + 0.2).r;
+				float height = 0.0;
+				if (kind == 11) {
+					// Limewash: brushed on by hand, thin and warm here, thick and cool there.
+					float wash = strokes(vec3(at * 0.62, 0.0).xyz, vec3(0.0, 0.0, 1.0)) - 0.5;
+					float thin = smoothstep(0.35, 0.65, cloud * 0.7 + grit * 0.3);
+					color *= mix(vec3(1.05, 1.06, 1.07), vec3(0.93, 0.88, 0.79), thin * (0.35 + 0.65 * plaster_wear));
+					color *= 1.0 + wash * 0.38;
+					// Its skin flakes off in chips, thin as a coin, down to a sandy undercoat.
+					float gone = skin_gone(at, strain);
+					float blur = max(fwidth(gone), 0.002);
+					float bare = smoothstep(-blur, blur, gone);
+					float rim = smoothstep(-0.022 - blur, -0.002, gone) * (1.0 - bare);
+					float under_edge = bare * (1.0 - smoothstep(0.0, 0.016 + blur, gone));
+					vec3 undercoat = color * vec3(0.76, 0.66, 0.54) * (0.88 + 0.24 * grit);
+					color = mix(color * (1.0 + 0.10 * rim), undercoat, bare);
+					color *= 1.0 - 0.38 * under_edge;
+					height -= bare * 0.0025;
+					skin.tilt *= mix(1.0, 1.7, bare);
+					skin.look.g = mix(skin.look.g, 1.0, bare);
+					// Dirt: smoke and dust in the corners, splashes at the foot, rain running off the sills.
+					float corner = exp(-fit.r / 0.05) * 0.65 + exp(-fit.r / 0.20) * 0.50 + exp(-fit.g / 0.15) * 0.14;
+					float splash = 1.0 - smoothstep(0.0, 0.55, fit.b + (cloud - 0.5) * 0.7 + (grit - 0.5) * 0.25);
+					float runs = smoothstep(0.42, 0.72, texture(noise, vec2(at.x * 1.9, at.y * 0.07)).r * 0.8 + grit * 0.2);
+					float dirt = corner * (0.55 + grit * 0.9) + splash * 0.42 + (1.0 - fit.a) * (0.18 + runs * 0.75);
+					color *= mix(vec3(1.0), vec3(0.50, 0.42, 0.33), clamp(dirt * (0.35 + 0.65 * plaster_wear), 0.0, 0.85));
+				}
+				// Plaster shrinks away from timber: a dark, uneven gap, and an edge that rounds down into it.
+				float gap = 0.007 + 0.03 * smoothstep(0.35, 0.95, grit) * plaster_wear;
+				float open = (1.0 - smoothstep(gap - seen * 0.5, gap + seen * 0.5 + 0.002, fit.r)) * min(0.012 / max(seen, 0.012), 1.0);
+				color *= mix(vec3(1.0), vec3(0.24, 0.19, 0.16), open);
+				height -= 0.012 * exp(-max(fit.r - gap, 0.0) / 0.022) + 0.006 * exp(-fit.g / 0.02);
+				skin.tilt += lean_of(height, along, down, facing_out) * (1.0 - smoothstep(6.0, 18.0, distance_to_eye));
+			}
 #ifdef FABRIC
 			Weave weave = weave_around(fabric_kind, weave_scale, place, along, down, sides);
 			skin.tilt = skin.tilt * 0.6 + weave.lean * 1.1;
@@ -372,6 +490,14 @@ void fragment() {
 		skin.look = mix(vec4(0.5, 1.0, 0.5, 1.0), skin.look, fade);
 		skin.tilt *= fade * surface_depth;
 		float shade_of = skin.look.b - 0.5;
+		if (kind >= 11) {
+			// Broad fading, so that no wall shows its picture repeating.
+			color *= 0.88 + 0.24 * smoothstep(0.3, 0.7, texture(noise, vec2(place.x + place.z, place.y * 0.8) * 0.055).r);
+		}
+		if (kind >= 13) {
+			color *= vec3(1.0) + shade_of * vec3(0.0, 0.35, 0.45) * (kind == 15 ? 1.0 : 0.25); // Dark bricks are redder.
+			color = mix(color, mortar_color, 1.0 - smoothstep(0.22, 0.40, skin.look.r));
+		}
 		color *= 1.0 + shade_of * vec3(1.25, 1.15, 1.0);
 		color *= mix(0.68, 1.08, skin.look.a);
 		float gathers = clamp(relief_scale - 1.0, 0.0, 1.0) * depth_share(distance_to_eye) * smoothstep(0.35, 0.95, sunk);
@@ -461,5 +587,5 @@ void fragment() {
 		AO = clamp(skin.look.a * (0.88 + (bumped.y - outward.y) * 0.55), 0.2, 1.0);
 		AO_LIGHT_AFFECT = 0.0;
 	}
-	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME) * step(sheltered, 1.5) * sun_here;
+	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME) * step(sheltered, 1.5) * sun_here * hole_sun;
 }

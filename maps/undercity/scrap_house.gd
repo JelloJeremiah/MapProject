@@ -7,6 +7,7 @@ extends MapBuilding
 ## The share of boards among the metal sheets outside. Inside there are always more boards.
 var boards: float = 0.35
 var brick_color := Color("6c5046")
+var plaster_color := Color("a99c88")
 
 var _nailed := ScrapBuilder.new()
 var _grafts: Array[Array] = []
@@ -15,7 +16,10 @@ var _grafts: Array[Array] = []
 func set_up(map: GameMap, spot: Vector2, turn: float, plan: Vector2, kind: Style) -> void:
 	super(map, spot, turn, plan, kind)
 	stone_color = brick_color
-	inner_color = Color("8a7866")
+	masonry = PaintKit.Surface.BRICK
+	mortar_color = Color("7c7266")
+	crumble = 0.44 # Plaster has come off in patches, down to the brick.
+	inner_color = Color("9c907e")
 	wall_color = Color("5c4c40")
 	beam_color = Color("4a3c32")
 	floor_color = Color("6a5844")
@@ -38,14 +42,14 @@ func _is_old(level: int) -> bool:
 
 
 func _outside(level: int) -> Array:
-	return [stone_color, PaintKit.Surface.STONE] if _is_old(level) else [wall_color, PaintKit.Surface.PLANKS]
+	return [plaster_color, PaintKit.Surface.PLASTER] if _is_old(level) else [wall_color, PaintKit.Surface.PLANKS]
 
 
-## Walls: old brick stays as the kit makes it. Everything else is a dark core with scrap nailed to both sides.
+## Walls: old plastered brick stays as the kit makes it. Everything else is a dark core with scrap nailed to both sides.
 func _panel(line: Transform3D, from: float, to: float, low: float, high: float, thick: float, outer: Array) -> void:
 	if to - from < 0.01 or high - low < 0.01:
 		return
-	if not outer.is_empty() and outer[1] == PaintKit.Surface.STONE:
+	if not outer.is_empty() and outer[1] == PaintKit.Surface.PLASTER:
 		super(line, from, to, low, high, thick, outer)
 		return
 	var middle := Vector3((from + to) * 0.5, (low + high) * 0.5, 0.0)
@@ -98,9 +102,6 @@ func _dress_wall(line: Transform3D, length: float, tall: float, openings: Array,
 				_put(line, Vector3(one.at, one.sill - 0.06, face + 0.03), Vector3(one.wide + 0.3, 0.12, 0.18), brick_color.lightened(0.16), PaintKit.Surface.STONE, -1, false)
 			elif one.wide < 1.6:
 				_nailed.put("brick_frame", out * Transform3D(Basis.from_scale(Vector3((one.wide + 0.5) / 1.58, (one.tall + 0.2) / 2.37, 0.6)), Vector3(one.at, 0.0, face)), brick_color.lightened(0.05))
-		for patch in int(length / 1.6): # Where the plaster has come off.
-			var at := Vector2(_random.randf_range(-0.5, 0.5) * (length - 1.6), _random.randf_range(0.3, tall - 0.7))
-			_bare_brick(line, at, Vector2(_random.randf_range(0.5, 1.1), _random.randf_range(0.4, 0.9)), face, openings)
 		return
 	_dress_with_beams(line, length, reach, tall, openings, false)
 	for one: Opening in openings:
@@ -120,24 +121,6 @@ func _dress_wall(line: Transform3D, length: float, tall: float, openings: Array,
 		if _is_free(openings, at, 0.6):
 			_nailed.sheet(out * Transform3D(Basis(Vector3.BACK, _random.randf_range(-0.25, 0.25)), Vector3(at, _random.randf_range(0.6, tall - 0.6), face + 0.07)),
 					_random.randf_range(0.5, 1.0), _random.randf_range(0.4, 0.8), _pick(UndercityMap.RUST))
-
-
-## A ragged patch of brickwork, leaving out bricks that would hang over a door or window.
-func _bare_brick(line: Transform3D, middle: Vector2, half: Vector2, face: float, openings: Array) -> void:
-	var tall := levels[1]
-	for row in range(-int(half.y / 0.095), int(half.y / 0.095) + 1):
-		for column in range(-int(half.x / 0.25), int(half.x / 0.25) + 1):
-			var at := middle + Vector2((column + (0.5 if row % 2 == 0 else 0.0)) * 0.25, row * 0.095)
-			var out := ((at - middle) / half).length()
-			if out > _random.randf_range(0.75, 1.05) or at.y < 0.1 or at.y > tall - 0.2:
-				continue
-			var is_clear := true
-			for one: Opening in openings:
-				if absf(at.x - one.at) < one.wide * 0.5 + 0.35 and at.y > one.sill - 0.25 and at.y < one.tall + 0.35:
-					is_clear = false
-			if is_clear:
-				_nailed.box(transform * line * Transform3D(Basis(), Vector3(at.x, at.y, face)), Vector3(0.235, 0.082, 0.03 + _random.randf() * 0.02),
-						Color("7e4a3a").lightened(_random.randf() * 0.12).darkened(_random.randf() * 0.3), "brick")
 
 
 ## A closet somebody bolted onto the outside of an upper floor, propped up from below.
@@ -173,9 +156,10 @@ func _build_graft(level: int, side: Wall, at: float, plan: Vector3) -> void:
 func _add(place: Transform3D, plan: Vector3, color: Color, surface: PaintKit.Surface, grain: int = -1, dry: bool = false, line: Transform3D = Transform3D.IDENTITY) -> void:
 	if surface == PaintKit.Surface.WOOD:
 		_nailed.stuff = ScrapBuilder.WOOD
+		_fit.add_thing(place, plan)
 		_nailed.box(transform * place, plan, color)
 		_nailed.stuff = ScrapBuilder.METAL
-	elif surface == PaintKit.Surface.STONE and plan.y < 0.1 and place.origin.y > 1.0:
+	elif surface == PaintKit.Surface.FLAGSTONES and plan.y < 0.1 and place.origin.y > 1.0:
 		super(place, plan, floor_color.darkened(0.2), PaintKit.Surface.PLANKS, 0, dry, line)
 	else:
 		super(place, plan, color, surface, grain, dry, line)

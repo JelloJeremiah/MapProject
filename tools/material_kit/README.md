@@ -41,6 +41,16 @@ python tools/material_kit/make_fabrics.py C:/MapProject
 
 It writes `art/materials/fabric.png` (linen, canvas, twill, wool, knit, satin) and a preview, `test_output/small/fabrics.jpg`. Then import the project. The top of the file says how to add one.
 
+## Walls and stone floors
+
+Plaster, clay, cut blocks, fieldstone, brick and flagstones have a script too. It needs Python with NumPy and OpenCV:
+
+```powershell
+python tools/material_kit/make_walls.py C:/MapProject
+```
+
+Add `small` for only the preview, `test_output/small/walls_kit.jpg`. It writes the layers after the ones from Material Maker in `surface.png` and `bumps.png`; each script leaves the other's layers alone. Then import the project. If the number of Material Maker layers ever changes, change `FIRST` at its top and run it again.
+
 ## Adding a material
 
 1. Write a recipe function that returns height, roughness and tint, and add its name to `ORDER` and `DEPTH`.
