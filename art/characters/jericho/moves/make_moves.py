@@ -249,17 +249,20 @@ class Stand:
         return s
 stand = Stand(); run = recorded_run(); RUN.update(length=run.length, speed=run.speed)
 
-from jumps import JUMPS
+from jumps import JUMPS, ARMS, KEEP_ARMS
 def jump(name, h):
     """A recorded leap, from pushing off to the landing foot touching down. The game moves him through the air, so here his hips stay where they are."""
     T = h['length']; r = Recorded(HERE + h['recording'] + '.bvh' if not BVH or os.path.exists(HERE + h['recording'] + '.bvh') else f"{BVH}/{h['recording']}.bvh", h['start'], h['taken'], False, leap=True); N = 36; MEMO.clear()
     q = [r(i / N) for i in range(N + 1)]; low = [min(s['foot' + n][0].z - at['foot' + n].z for n in ('_l', '_r')) for s in q]; r.taste = {n: (1, h.get('lean', 0) * k) for n, k in zip(SPINE[:3], (.4, .7, 1))}
     mean = {n: np.mean([s[n] for s in q], 0) for n in ('neck_01', 'Head')}; r.level = {n: (mean[n], (0, 0, c), .4) for n, c in zip(('neck_01', 'Head'), h.get('chin', (3, 1)))}
-    if 'arms' in h: r.livelier(h['arms'], 1); r.usual.pop('hips')
-    made = []
+    first = '_l' if q[N // 3]['foot_l'][0].y < q[N // 3]['foot_r'][0].y else '_r'; made = []      # the leading leg
+    def led(s, n, t):
+        g = 1 if n == '_l' else -1; f1, out, f2, f3 = through(ARMS[h['arms']]['behind' if n == first else 'ahead'], t); was = s['arm' + n]; hinge = X - Y * g * .25
+        go = [facing((s['spine_03'][0], 0, s['spine_03'][2] * .5)) @ way(g, f, o) for f, o in ((f1, out), (f2, out * .3), (f3, out * .1))]
+        s['arm' + n] = dict(swing=[(d * (1 - KEEP_ARMS) + V(w).normalized() * KEEP_ARMS).normalized() for d, w in zip(go, was['swing'])]); s['curl' + n] = (58, 64, 70, 76, 12)
     for i in range(N + 1):
         t = i / N; s = r(t); drop = -low[0] * (1 - smooth(0, .3, t)) - low[-1] * smooth(.6, 1, t); drop = max(min(drop, .02), -.3); s['hips'] = (0, 0, drop)
-        for n in ('_l', '_r'): a, *rest_ = s['foot' + n]; s['foot' + n] = (a + V((0, 0, drop)), *rest_)
+        for n in ('_l', '_r'): a, *rest_ = s['foot' + n]; s['foot' + n] = (a + V((0, 0, drop)), *rest_); led(s, n, t)
         made.append(solve(s))
     print('CHECK jump %s: leg reach %.3f, feet at %.2f and %.2f' % (name, worst[0], low[0], low[-1])); worst[0] = 0
     return dict(name=name, length=T, loop=False, jump=True, speed=0, poses=made, whole=KEEP, added=[], hips_too=True, settings=dict(when=h['when']))
