@@ -482,10 +482,13 @@ func change_sheet(who: Node3D, field: StringName, value: Variant) -> void:
 	next.change(field, value)
 	if next.state() == sheet.state():
 		return
-	var same: bool = value is int and _last_change.size() == 3 and _last_change[0] == who.get_instance_id() and _last_change[1] == field and Time.get_ticks_msec() - int(_last_change[2]) < SAME_CHANGE
+	var about := String(field)
+	if value is Array and value.size() == 3 and value[0] is int and value[2] is int: # A number of one thing in a list.
+		about = "%s %d %s" % [field, value[0], value[1]]
+	var same: bool = (value is int or about != String(field)) and _last_change.size() == 3 and _last_change[0] == who.get_instance_id() and _last_change[1] == about and Time.get_ticks_msec() - int(_last_change[2]) < SAME_CHANGE
 	if not same and who != _held:
 		_remember()
-	_last_change = [who.get_instance_id(), field, Time.get_ticks_msec()]
+	_last_change = [who.get_instance_id(), about, Time.get_ticks_msec()]
 	sheet.apply(next.state())
 	_until_reach = 0
 	_changed()

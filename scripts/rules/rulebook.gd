@@ -56,6 +56,50 @@ static func kind(title: String) -> Dictionary:
 	return (book().get("kinds", {}) as Dictionary).get(title, {})
 
 
+# --- NPCs ---
+
+## What NPCs are made of. A rulebook from before that has nothing here.
+static func npcs() -> Dictionary:
+	return book().get("npcs", {})
+
+
+static func npc_list(what: String) -> Array:
+	return npcs().get(what, [])
+
+
+## One species, rank, skill, spell or quality by its name, or nothing.
+static func npc_part(what: String, title: String) -> Dictionary:
+	if what == "species":
+		return (npcs().get(what, {}) as Dictionary).get(title, {})
+	for one: Dictionary in npc_list(what):
+		if one["name"] == title:
+			return one
+	return {}
+
+
+## What a monster of the folder creatures/ starts with, on top of its sheet.tres.
+static func start_of(monster: String) -> Dictionary:
+	return (npcs().get("starts", {}) as Dictionary).get(monster.to_lower(), {})
+
+
+## A spell as an NPC knows it: a copy, so it can be renamed and changed. `from` is a spell for NPCs, or one from a list that players learn.
+static func npc_spell(from: Dictionary) -> Dictionary:
+	var made := from.duplicate(true)
+	made["from"] = from["name"]
+	if from.has("deals"):
+		return made
+	if int(from["mp"]) == 0 and from["cost"] != "":
+		made["text"] = "Costs %s MP. %s" % [from["cost"], from["text"]]
+	var dealt := RegEx.create_from_string("^Higher die \\+ (\\d+) (\\w+) damage[.,]?\\s*").search(from["text"])
+	if dealt != null and dealt.get_string(2) in npc_list("types"): # The sheet adds what level and skills give, so the number cannot stay in the words.
+		made["deals"] = true
+		made["damage"] = int(dealt.get_string(1))
+		made["type"] = dealt.get_string(2)
+		var rest := str(from["text"]).substr(dealt.get_end())
+		made["text"] = rest.left(1).to_upper() + rest.substr(1)
+	return made
+
+
 ## A weapon, armor or shield as somebody carries it.
 static func item(from: Dictionary) -> Dictionary:
 	var made := from.duplicate(true)

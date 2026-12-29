@@ -7,6 +7,7 @@ signal closed
 
 const WIDTH: float = 540.0
 const PAGES: Array[String] = ["Sheet", "Classes", "Abilities", "Gear"]
+const SHOWN_PROBLEMS: int = 2
 
 var _title: Label
 var _about: Label
@@ -20,6 +21,7 @@ var _tabs: Array[Button] = []
 var _page: int = 0
 var _first: VBoxContainer # The sheet itself. The other pages are lists.
 var _lists := SheetLists.new()
+var _npc := NpcPages.new() # NPCs have pages of their own instead.
 var _problems: Label
 var _sheet: CharacterSheet
 var _filling: bool = false # Showing numbers must not count as typing them.
@@ -51,9 +53,8 @@ func build() -> void:
 
 	var tabs := HBoxContainer.new()
 	rows.add_child(tabs)
-	for index in PAGES.size():
+	for index in maxi(PAGES.size(), NpcPages.PAGES.size()):
 		var tab := Button.new()
-		tab.text = PAGES[index]
 		tab.toggle_mode = true
 		tab.focus_mode = Control.FOCUS_NONE
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -65,6 +66,8 @@ func build() -> void:
 	_problems.add_theme_color_override("font_color", SheetLists.WARNING)
 	rows.add_child(_lists)
 	_lists.changed.connect(func(what: StringName, value: Variant) -> void: changed.emit(what, value))
+	rows.add_child(_npc)
+	_npc.changed.connect(func(what: StringName, value: Variant) -> void: changed.emit(what, value))
 	_first = VBoxContainer.new()
 	_first.add_theme_constant_override("separation", 8)
 	rows.add_child(_first)
@@ -130,6 +133,8 @@ func build() -> void:
 ## `beside` keeps it clear of the list of encounters on the DM screen.
 func show_sheet(title: String, sheet: CharacterSheet, beside: bool) -> void:
 	_filling = true
+	if _sheet == null or _sheet.is_npc != sheet.is_npc:
+		_page = 0
 	_sheet = sheet
 	offset_left = 356.0 if beside else 24.0
 	offset_top = 108.0
@@ -158,6 +163,9 @@ func show_sheet(title: String, sheet: CharacterSheet, beside: bool) -> void:
 			sheet.get(sheet.accuracy_first), sheet.get(sheet.accuracy_second), sheet.attack_bonus(), sheet.attack_damage(),
 			sheet.reach().x, "square" if sheet.reach().x == 1 else "squares", ", but not within %d" % sheet.reach().y if sheet.reach().y > 0 else ""]
 	var problems := sheet.problems()
+	if sheet.is_npc and problems.size() > SHOWN_PROBLEMS: # The page Profile has all of them.
+		problems = problems.slice(0, SHOWN_PROBLEMS)
+		problems.append("and %d more, listed on the page Profile" % (sheet.problems().size() - SHOWN_PROBLEMS))
 	_problems.text = "\n".join(problems)
 	_problems.visible = not problems.is_empty()
 	turn_to(_page)
@@ -166,14 +174,20 @@ func show_sheet(title: String, sheet: CharacterSheet, beside: bool) -> void:
 	reset_size.call_deferred()
 
 
-## 0 is the sheet itself, then as in PAGES.
+## 0 is the sheet itself, then as in PAGES, or for NPCs in NpcPages.PAGES.
 func turn_to(page: int) -> void:
 	_page = page
+	var pages := NpcPages.PAGES if _sheet.is_npc else PAGES
 	for index in _tabs.size():
+		_tabs[index].visible = index < pages.size()
+		_tabs[index].text = pages[index] if index < pages.size() else ""
 		_tabs[index].set_pressed_no_signal(index == page)
-	_first.visible = page == 0
-	_lists.visible = page > 0
-	if page > 0:
+	_first.visible = page == 0 and not _sheet.is_npc
+	_lists.visible = page > 0 and not _sheet.is_npc
+	_npc.visible = _sheet.is_npc
+	if _sheet.is_npc:
+		_npc.show_npc(page, _sheet)
+	elif page > 0:
 		_lists.show_page((page - 1) as SheetLists.Page, _sheet)
 	reset_size.call_deferred()
 

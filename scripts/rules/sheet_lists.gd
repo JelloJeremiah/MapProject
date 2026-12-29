@@ -44,9 +44,24 @@ func _fill() -> void:
 		return
 	_shown = now
 	var place := scroll_vertical
+	var at := get_viewport().gui_get_focus_owner() # Clicking from one box into the next must not end the writing.
+	var key: String = at.get_meta(&"key", "") if at != null and is_ancestor_of(at) else ""
+	var caret: int = (at as LineEdit).caret_column if at is LineEdit else 0
 	for old in _rows.get_children():
 		_rows.remove_child(old)
 		old.queue_free()
+	_fill_page()
+	if key != "":
+		for box: Control in _rows.find_children("*", "Control", true, false):
+			if box.get_meta(&"key", "") == key:
+				box.grab_focus()
+				if box is LineEdit:
+					(box as LineEdit).caret_column = caret
+	await get_tree().process_frame # The rows have no height before that.
+	scroll_vertical = place
+
+
+func _fill_page() -> void:
 	if not Rulebook.is_there():
 		_add_words(_rows, NO_BOOK)
 	if _page == Page.CLASSES:
@@ -55,8 +70,6 @@ func _fill() -> void:
 		_fill_abilities()
 	else:
 		_fill_gear()
-	await get_tree().process_frame # The rows have no height before that.
-	scroll_vertical = place
 
 
 # --- Classes ---

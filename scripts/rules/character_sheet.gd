@@ -13,6 +13,7 @@ const FIELDS: Array[StringName] = [
 	&"hp_bonus", &"mp_bonus", &"defense_bonus", &"magic_defense_bonus", &"initiative_bonus", &"move_bonus",
 	&"weapon", &"accuracy_first", &"accuracy_second", &"accuracy_bonus", &"damage_bonus", &"notes",
 	&"ip_lost", &"ip_bonus", &"zenit", &"classes", &"learned", &"gear",
+	&"species", &"species_picks", &"rank", &"replaces", &"villain", &"up_lost", &"traits", &"vulnerable", &"npc_skills", &"attacks", &"spells",
 ]
 const WEAPON_FIELDS: Array[StringName] = [&"accuracy_first", &"accuracy_second", &"accuracy_bonus", &"damage_bonus"]
 ## Levels in one class before it is mastered.
@@ -51,6 +52,23 @@ const CLASS_LIMIT: int = 10
 ## The abilities learned from each list of the rulebook.
 @export var learned: Dictionary = {}
 @export_multiline var notes: String = ""
+@export_group("Only for NPCs")
+## The names here are those of the rulebook. NpcRules knows what follows from them.
+@export var species: String = ""
+## The damage types chosen for it, if the species leaves a choice.
+@export var species_picks: Array = []
+@export var rank: String = ""
+## For ranks that stand for as many of the lowest rank as you choose.
+@export_range(1, 10) var replaces: int = 3
+@export var villain: String = ""
+## Four words or so, with commas between them.
+@export var traits: String = ""
+## Damage types it is Vulnerable to in exchange for skills.
+@export var vulnerable: Array = []
+## Each like NpcRules.NEW_SKILL, and the others like NEW_ATTACK and NEW_SPELL.
+@export var npc_skills: Array = []
+@export var attacks: Array = []
+@export var spells: Array = []
 
 ## Monsters and everybody else the DM runs are worked out a little differently from players.
 var is_npc: bool = false
@@ -58,14 +76,17 @@ var is_npc: bool = false
 var hp_lost: int = 0
 var mp_lost: int = 0
 var ip_lost: int = 0
+var up_lost: int = 0
 
 
 ## A fresh sheet that starts like `like`, or with plain numbers.
 static func starting(like: CharacterSheet, npc: bool) -> CharacterSheet:
 	var made := CharacterSheet.new()
+	made.is_npc = npc
 	if like != null:
 		made.apply(like.state())
-	made.is_npc = npc
+	if npc and (like == null or not like.is_npc) and made.attacks.is_empty() and made.main_weapon().is_empty():
+		made.attacks = [NpcRules.attack_from(made.state())]
 	return made
 
 
@@ -75,10 +96,14 @@ func movement() -> int:
 
 
 func most_hp() -> int:
-	return maxi(level * (2 if is_npc else 1) + might * 5 + hp_bonus + _from_classes("hp"), 1)
+	if is_npc:
+		return maxi((level * 2 + might * 5 + _from_classes("hp") + NpcRules.total(self, "hp")) * NpcRules.times(self, "hp") + hp_bonus, 1)
+	return maxi(level + might * 5 + hp_bonus + _from_classes("hp"), 1)
 
 
 func most_mp() -> int:
+	if is_npc:
+		return maxi((level + willpower * 5 + _from_classes("mp") + NpcRules.total(self, "mp")) * NpcRules.times(self, "mp") + mp_bonus, 0)
 	return maxi(level + willpower * 5 + mp_bonus + _from_classes("mp"), 0)
 
 
@@ -110,15 +135,15 @@ func defense() -> int:
 		fixed = maxi(fixed, int(item.get("fixed", 0)))
 		if item["type"] == "shield" or (item["type"] == "armor" and item.get("martial", false)):
 			is_light = false
-	return (fixed if fixed > 0 else dexterity) + _worn_total("defense") + defense_bonus + (_from_skills("dodge") if is_light else 0)
+	return (fixed if fixed > 0 else dexterity) + _worn_total("defense") + defense_bonus + NpcRules.total(self, "defense") + (_from_skills("dodge") if is_light else 0)
 
 
 func magic_defense() -> int:
-	return insight + _worn_total("magic_defense") + magic_defense_bonus
+	return insight + _worn_total("magic_defense") + magic_defense_bonus + NpcRules.total(self, "magic_defense")
 
 
 func initiative() -> int:
-	return (floori((dexterity + insight) / 2.0) if is_npc else 0) + _worn_total("initiative") + initiative_bonus
+	return (floori((dexterity + insight) / 2.0) + NpcRules.total(self, "initiative") + NpcRules.from_rank(self, "initiative") if is_npc else 0) + _worn_total("initiative") + initiative_bonus
 
 
 ## What is added to the two dice of an attack.
@@ -180,15 +205,19 @@ func knows(list: String, ability: String) -> bool:
 ## What does not follow the rules. Only told, never forbidden: the table decides.
 func problems() -> Array[String]:
 	var found: Array[String] = []
-	if is_npc or not Rulebook.is_there():
+	if not Rulebook.is_there():
 		return found
-	if levels_used() > level:
+	if is_npc:
+		found = NpcRules.problems(self)
+	elif levels_used() > level:
 		found.append("%d levels in classes, but the character is level %d." % [levels_used(), level])
 	var lists := learns()
 	for list: String in learned:
 		var many: int = lists.get(list, 0)
 		if many >= 0 and (learned[list] as Array).size() > many:
 			found.append("%s: %d learned, %d allowed." % [list, (learned[list] as Array).size(), many])
+	if is_npc: # Whatever they can hold, they may use.
+		return found
 	var allowed: Array = []
 	for title: String in classes:
 		if class_level(title) > 0:
@@ -212,6 +241,8 @@ func _from_skills(what: String) -> int:
 ## The same, and what each class gives at once.
 func _from_classes(what: String) -> int:
 	var sum := _from_skills(what)
+	if is_npc: # They take single skills, not the class.
+		return sum
 	for title: String in classes:
 		var free: Dictionary = (Rulebook.classes().get(title, {}) as Dictionary).get("free", {})
 		if class_level(title) > 0:
@@ -256,7 +287,7 @@ func _wear(item: Dictionary, on: bool) -> void:
 		for other in others:
 			var same: bool = other["type"] == item["type"]
 			if _hands_for(item) == 0:
-				if same and item["type"] == "armor":
+				if same and item["type"] in ["armor", "accessory"]:
 					other["worn"] = false
 			elif _hands_for(other) > 0:
 				hands -= _hands_for(other)
@@ -291,6 +322,8 @@ static func _hands_for(item: Dictionary) -> int:
 
 ## Changes one thing: a field by its name, or one of the actions below. Anything that makes no sense does nothing.
 func change(what: StringName, value: Variant) -> void:
+	if is_npc and NpcRules.change(self, what, value):
+		return
 	match what:
 		&"hp":
 			hp_lost = most_hp() - int(value)
@@ -339,6 +372,7 @@ func change(what: StringName, value: Variant) -> void:
 				_wear(gear[int(value[0])], value[1])
 		&"name_item":
 			if int(value[0]) < gear.size() and value[1] != "":
+				NpcRules.rename_source(self, gear[int(value[0])]["name"], value[1])
 				gear[int(value[0])]["name"] = value[1]
 				if gear[int(value[0])].get("main", false):
 					weapon = value[1]
@@ -369,6 +403,8 @@ func state() -> Dictionary:
 
 ## Takes over what was saved. Anything missing or damaged stays as it is.
 func apply(saved: Dictionary) -> void:
+	if is_npc and saved.has("weapon") and not saved.has("attacks") and (saved["weapon"] != weapon or int(saved.get("damage_bonus", 0)) != damage_bonus):
+		attacks = [NpcRules.attack_from(saved)] # From before NPCs had attacks: one weapon was typed over the one it started with.
 	for field in FIELDS:
 		var value: Variant = saved.get(String(field))
 		if value == null:
@@ -387,4 +423,6 @@ func apply(saved: Dictionary) -> void:
 				continue
 			if field == &"learned" and not (value as Dictionary).values().all(func(one: Variant) -> bool: return one is Array):
 				continue
+			if NpcRules.LISTS.has(field):
+				value = NpcRules.whole_list(value, NpcRules.LISTS[field])
 			set(field, value.duplicate(true) if value is Dictionary or value is Array else value)

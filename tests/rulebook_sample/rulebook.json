@@ -67,7 +67,7 @@
     "each": true,
     "target": "Up to three creatures",
     "lasts": "Instantaneous",
-    "text": "Higher die + 5 fire damage."
+    "text": "Higher die + 5 hot damage. Smells good."
    },
    {
     "name": "Soft Roll",
@@ -181,6 +181,407 @@
    "die": "insight",
    "least": 2,
    "text": ""
+  }
+ },
+ "npcs": {
+  "types": [
+   "blunt",
+   "hot",
+   "cold",
+   "sour"
+  ],
+  "statuses": [
+   "sleepy",
+   "sticky",
+   "burnt"
+  ],
+  "spells_from": [
+   "Loaves"
+  ],
+  "arrays": [
+   {
+    "name": "Even",
+    "dice": [
+     8,
+     8,
+     8,
+     8
+    ]
+   },
+   {
+    "name": "Lopsided",
+    "dice": [
+     10,
+     8,
+     8,
+     6
+    ]
+   }
+  ],
+  "species": {
+   "Crumb": {
+    "skills": 2,
+    "statuses": [
+     "burnt"
+    ],
+    "choose": {
+     "how": "resistant",
+     "many": 1,
+     "from": []
+    },
+    "free": [],
+    "never": [],
+    "text": "Small.",
+    "vulnerable": [],
+    "resistant": [],
+    "immune": [],
+    "absorbs": []
+   },
+   "Cook": {
+    "skills": 3,
+    "statuses": [],
+    "choose": {},
+    "free": [
+     "Kitchen Tools"
+    ],
+    "never": [],
+    "text": "Has hands.",
+    "vulnerable": [],
+    "resistant": [],
+    "immune": [],
+    "absorbs": []
+   },
+   "Dough": {
+    "skills": 1,
+    "statuses": [],
+    "choose": {},
+    "free": [],
+    "never": [
+     "Kitchen Tools"
+    ],
+    "text": "Soft.",
+    "vulnerable": [
+     "hot"
+    ],
+    "resistant": [],
+    "immune": [
+     "sour"
+    ],
+    "absorbs": []
+   }
+  },
+  "ranks": [
+   {
+    "name": "Plain",
+    "hp": 1,
+    "mp": 1,
+    "skills": 0,
+    "turns": 1,
+    "initiative": 0,
+    "text": "One."
+   },
+   {
+    "name": "Double",
+    "hp": 2,
+    "mp": 1,
+    "skills": 1,
+    "turns": 2,
+    "initiative": 2,
+    "text": "Two."
+   },
+   {
+    "name": "Feast",
+    "hp": -1,
+    "mp": 2,
+    "skills": -1,
+    "turns": -1,
+    "initiative": -1,
+    "text": "Many."
+   }
+  ],
+  "villains": [
+   {
+    "name": "Burglar",
+    "points": 5,
+    "text": "Steals cookies."
+   }
+  ],
+  "villain_uses": [
+   {
+    "name": "Run",
+    "text": "Gone."
+   }
+  ],
+  "skills": [
+   {
+    "name": "Thick Crust",
+    "most": 0,
+    "text": "10 more HP.",
+    "gives": {
+     "hp": 10
+    },
+    "options": [],
+    "types": {},
+    "statuses": 0,
+    "for": "",
+    "differ": false,
+    "page": "",
+    "ideas": []
+   },
+   {
+    "name": "Hard Shell",
+    "most": 2,
+    "text": "Harder to hit.",
+    "gives": {},
+    "options": [
+     {
+      "name": "Outside",
+      "gives": {
+       "defense": 2,
+       "magic_defense": 1
+      }
+     },
+     {
+      "name": "Inside",
+      "gives": {
+       "defense": 1,
+       "magic_defense": 2
+      }
+     }
+    ],
+    "types": {},
+    "statuses": 0,
+    "for": "",
+    "differ": false,
+    "page": "",
+    "ideas": []
+   },
+   {
+    "name": "Heavy Hand",
+    "most": 0,
+    "text": "5 more damage.",
+    "gives": {
+     "damage": 5
+    },
+    "options": [],
+    "types": {},
+    "statuses": 0,
+    "for": "any",
+    "differ": true,
+    "page": "",
+    "ideas": []
+   },
+   {
+    "name": "Trick",
+    "most": 0,
+    "text": "An attack does more.",
+    "gives": {},
+    "options": [],
+    "types": {},
+    "statuses": 0,
+    "for": "attack",
+    "differ": false,
+    "page": "attack",
+    "ideas": [
+     "The target suffers sticky."
+    ]
+   },
+   {
+    "name": "Oven Proof",
+    "most": 0,
+    "text": "Resists one.",
+    "gives": {},
+    "options": [],
+    "types": {
+     "how": "resistant",
+     "many": 1
+    },
+    "statuses": 0,
+    "for": "",
+    "differ": false,
+    "page": "",
+    "ideas": []
+   },
+   {
+    "name": "Fire Proof",
+    "most": 0,
+    "text": "Immune to one.",
+    "gives": {},
+    "options": [],
+    "types": {
+     "how": "immune",
+     "many": 1
+    },
+    "statuses": 0,
+    "for": "",
+    "differ": false,
+    "page": "",
+    "ideas": []
+   },
+   {
+    "name": "Never Sleeps",
+    "most": 0,
+    "text": "Immune to one status effect.",
+    "gives": {},
+    "options": [],
+    "types": {},
+    "statuses": 1,
+    "for": "",
+    "differ": false,
+    "page": "",
+    "ideas": []
+   },
+   {
+    "name": "Recipe",
+    "most": 0,
+    "text": "Learns.",
+    "gives": {},
+    "options": [
+     {
+      "name": "One and MP",
+      "gives": {
+       "spells": 1,
+       "mp": 10
+      }
+     },
+     {
+      "name": "Two",
+      "gives": {
+       "spells": 2
+      }
+     }
+    ],
+    "types": {},
+    "statuses": 0,
+    "for": "",
+    "differ": false,
+    "page": "",
+    "ideas": []
+   },
+   {
+    "name": "Kitchen Tools",
+    "most": 1,
+    "text": "Uses things.",
+    "gives": {
+     "equip": 1
+    },
+    "options": [],
+    "types": {},
+    "statuses": 0,
+    "for": "",
+    "differ": false,
+    "page": "",
+    "ideas": []
+   },
+   {
+    "name": "Ding",
+    "most": 0,
+    "text": "Something of its own.",
+    "gives": {},
+    "options": [],
+    "types": {},
+    "statuses": 0,
+    "for": "",
+    "differ": false,
+    "page": "action",
+    "ideas": [
+     "Rings a bell."
+    ]
+   }
+  ],
+  "spells": [
+   {
+    "name": "Sneeze",
+    "offensive": true,
+    "mp": 5,
+    "each": false,
+    "target": "One creature",
+    "lasts": "Instantaneous",
+    "deals": true,
+    "flat": false,
+    "damage": 10,
+    "status_many": 1,
+    "status_from": [
+     "sleepy",
+     "sticky"
+    ],
+    "text": "",
+    "needs_level": 0,
+    "needs_rank": false
+   },
+   {
+    "name": "Flood",
+    "offensive": false,
+    "mp": 30,
+    "each": false,
+    "target": "Everybody",
+    "lasts": "Instantaneous",
+    "deals": true,
+    "flat": true,
+    "damage": 30,
+    "status_many": 0,
+    "status_from": [],
+    "text": "",
+    "needs_level": 30,
+    "needs_rank": true
+   }
+  ],
+  "qualities": [
+   {
+    "name": "Glazed",
+    "on": [
+     "weapon",
+     "armor"
+    ],
+    "text": "Resists one type.",
+    "gives": {},
+    "types": {
+     "how": "resistant",
+     "many": 1
+    },
+    "statuses": 0,
+    "vulnerable": [],
+    "resistant": [],
+    "immune": [],
+    "absorbs": []
+   },
+   {
+    "name": "Sharp",
+    "on": [
+     "armor"
+    ],
+    "text": "+1 to hit.",
+    "gives": {
+     "accuracy": 1,
+     "initiative": 4
+    },
+    "types": {},
+    "statuses": 0,
+    "vulnerable": [],
+    "resistant": [],
+    "immune": [],
+    "absorbs": []
+   }
+  ],
+  "starts": {
+   "thornmaw": {
+    "species": "Crumb",
+    "species_picks": [
+     "cold"
+    ],
+    "traits": "a, b, c, d",
+    "attacks": [
+     {
+      "name": "Bite",
+      "type": "blunt"
+     }
+    ],
+    "npc_skills": [
+     {
+      "name": "Thick Crust"
+     }
+    ]
+   }
   }
  }
 }

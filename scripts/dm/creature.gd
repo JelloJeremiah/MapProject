@@ -71,6 +71,7 @@ func dress(look: Node3D) -> void:
 	_model = look
 	if look is CreatureModel or look is CharacterModel:
 		sheet = CharacterSheet.starting(look.get(&"sheet") as CharacterSheet, true)
+		sheet.apply(Rulebook.start_of(kind))
 	if look is CreatureModel:
 		squares = (look as CreatureModel).squares
 		tall = (look as CreatureModel).tall

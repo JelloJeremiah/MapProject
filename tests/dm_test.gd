@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays the DM: opens the screen, flies, puts creatures down with real clicks, moves, hides, removes and undoes.
 ## Usage: <godot> --headless --path . --fixed-fps 60 --quit-after 20000 -s res://tests/dm_test.gd   (exit code 0 = pass)
-## Add `-- table`, `-- maps`, `-- combat`, `-- grids`, `-- groups`, `-- dice`, `-- sheets` or `-- classes` to run one part, so they can run side by side.
+## Add `-- table`, `-- maps`, `-- combat`, `-- grids`, `-- groups`, `-- dice`, `-- sheets`, `-- classes` or `-- npcs` to run one part, so they can run side by side.
 ## Without --headless and with `-- pictures`, it saves test_output/small/dm.jpg instead, with `-- pictures combat` combat.jpg,
 ## and with `-- pictures moves` moves.jpg: the blue squares, somebody running, a box around several, and dice.
 
@@ -32,7 +32,9 @@ func _run() -> void:
 	_dm = _main.get_node("DmScreen")
 	var parts := OS.get_cmdline_user_args()
 	if pictures:
-		if parts.has("sheet"):
+		if parts.has("npc"):
+			await _take_npc_pictures()
+		elif parts.has("sheet"):
 			await _take_sheet_picture()
 		elif parts.has("combat"):
 			await _take_combat_pictures()
@@ -60,6 +62,8 @@ func _run() -> void:
 			await _test_sheets()
 		if parts.is_empty() or parts.has("classes"):
 			await _test_classes()
+		if parts.is_empty() or parts.has("npcs"):
+			await _test_npcs()
 		var found := _errors.take()
 		_check("no errors along the way" + ("" if found.is_empty() else ": " + "; ".join(found.slice(0, 5))), found.is_empty())
 	print("RESULT: ", "all passed" if _failures == 0 else "%d failed" % _failures)
@@ -536,6 +540,194 @@ func _test_classes() -> void:
 	_dm.call("_load_sheets")
 	_dm.give_sheet(player)
 	_check("all of it is saved", player.sheet.class_level("Baker") == level + 1 and player.sheet.gear.size() == (before["gear"] as Array).size() and player.sheet.defense() == 11)
+
+
+## The adversary creator: an NPC built from nothing, with the made-up rulebook, and what the monsters here start with.
+func _test_npcs() -> void:
+	var player := _main.get_node("Player") as Player
+	if not Rulebook.npcs().is_empty(): # The real one, if it is on this computer.
+		for title: String in Rulebook.npcs()["starts"]:
+			var one := _dm.add(title.capitalize(), player.global_position)
+			var wrong := one.sheet.problems()
+			_check("%s starts by the rules %s" % [one.title, wrong], wrong.is_empty() and NpcRules.skills_used(one.sheet) == NpcRules.skills_allowed(one.sheet))
+			_dm.remove(one)
+		var all := CharacterSheet.starting(null, true)
+		for list: String in Rulebook.npc_list("spells_from"):
+			for spell: Dictionary in Rulebook.abilities(list):
+				all.change(&"add_spell", Rulebook.npc_spell(spell))
+		for spell: Dictionary in Rulebook.npc_list("spells"):
+			all.change(&"add_spell", Rulebook.npc_spell(spell))
+		_check("its spells can be learned (%d)" % all.spells.size(), all.spells.size() > 40 and all.spells.any(func(one: Dictionary) -> bool: return one["deals"] and one["type"] != ""))
+	_check("the sample is read", Rulebook.read("res://tests/rulebook_sample/rulebook.json"))
+	_check("a new sheet has nothing for players", CharacterSheet.starting(player.model().sheet, false).attacks.is_empty())
+
+	await _key(KEY_G)
+	await _frames(20)
+	var monster := _dm.add("Thornmaw", player.global_position + Vector3(6.0, 0.0, 0.0))
+	var sheet := monster.sheet
+	_check("a monster starts with its own kit", sheet.species == "Crumb" and sheet.most_hp() == 70 and sheet.problems().is_empty() and sheet.attacks.size() == 1)
+	_dm.choose(monster)
+	await _key(KEY_C)
+	var panel := _dm.get("_sheet") as SheetPanel
+	var pages := panel.get("_npc") as NpcPages
+	_check("C opens the creator for it", pages.visible and not (panel.get("_first") as Control).visible)
+
+	var tell := func(what: StringName, value: Variant) -> void: _dm.change_sheet(monster, what, value)
+	tell.call(&"drop_npc_skill", 0)
+	tell.call(&"species", "Dough")
+	_check("a new Species forgets the choices of the old one", sheet.species_picks.is_empty() and NpcRules.skills_allowed(sheet) == 1)
+	_check("and brings its own damage types", NpcRules.affinities(sheet) == ({"blunt": "", "hot": "vulnerable", "cold": "", "sour": "immune"} as Dictionary[String, String]))
+	tell.call(&"vulnerable_to", ["blunt", true])
+	tell.call(&"vulnerable_to", ["cold", true])
+	_check("Vulnerabilities buy skills, the first type two", NpcRules.skills_allowed(sheet) == 4 and sheet.problems().is_empty())
+	tell.call(&"add_npc_skill", "Oven Proof")
+	_check("open choices are pointed out", sheet.problems().size() == 1)
+	tell.call(&"edit_npc_skill", [0, "types", ["hot"]])
+	_check("resisting takes away a Vulnerability of the Species", NpcRules.affinities(sheet)["hot"] == "" and sheet.problems().is_empty())
+	tell.call(&"edit_npc_skill", [0, "types", ["cold"]])
+	_check("but not one that bought a skill", sheet.problems().size() == 1)
+	tell.call(&"drop_npc_skill", 0)
+
+	tell.call(&"level", 20)
+	_check("at level 20 one die must be raised", sheet.problems().size() == 1)
+	tell.call(&"might", 12)
+	_check("and then the dice fit", sheet.problems().is_empty() and NpcRules.skills_allowed(sheet) == 6)
+	tell.call(&"use_array", [8, 8, 8, 8])
+	_check("an array sets all four", sheet.might == 8 and sheet.dexterity == 8)
+	tell.call(&"willpower", 10)
+	var hp := sheet.most_hp()
+	_check("level and dice make HP and MP", hp == 80 and sheet.most_mp() == 70)
+	tell.call(&"add_npc_skill", "Thick Crust")
+	tell.call(&"rank", "Feast")
+	tell.call(&"replaces", 4)
+	_check("the rank multiplies HP and MP", sheet.most_hp() == 360 and sheet.most_mp() == 140 and sheet.initiative() == 12 and NpcRules.skills_allowed(sheet) == 10)
+	tell.call(&"add_npc_skill", "Hard Shell")
+	tell.call(&"edit_npc_skill", [1, "option", 1])
+	_check("a skill with options", sheet.defense() == 9 and sheet.magic_defense() == 10)
+	tell.call(&"add_npc_skill", "Hard Shell")
+	tell.call(&"add_npc_skill", "Hard Shell")
+	_check("too many of one are pointed out", sheet.problems().size() == 1)
+	tell.call(&"drop_npc_skill", 3)
+	tell.call(&"add_npc_skill", "Never Sleeps")
+	tell.call(&"edit_npc_skill", [3, "statuses", ["sleepy"]])
+	_check("status effects it cannot suffer", NpcRules.immunities(sheet) == (["sleepy"] as Array[String]))
+
+	tell.call(&"add_attack", {"name": "Bite", "type": "hot"})
+	_check("no two attacks share a name", sheet.attacks[1]["name"] == "Bite 2")
+	tell.call(&"add_npc_skill", ["Heavy Hand", "Bite 2"])
+	tell.call(&"add_npc_skill", ["Trick", "Bite 2"])
+	tell.call(&"edit_npc_skill", [5, "text", "The target suffers sticky."])
+	tell.call(&"edit_attack", [1, "name", "Spit"])
+	tell.call(&"edit_attack", [1, "ranged", true])
+	var attack := NpcRules.all_attacks(sheet)[1]
+	_check("skills stay with a renamed attack", attack["name"] == "Spit" and attack["deal"] == 15 and attack["hit"] == 2 and attack["effects"] == "The target suffers sticky." and attack["ranged"])
+	_check("and leave the others alone", NpcRules.all_attacks(sheet)[0]["deal"] == 10 and sheet.problems().is_empty())
+
+	tell.call(&"add_npc_skill", "Recipe")
+	tell.call(&"edit_npc_skill", [6, "option", 1])
+	tell.call(&"add_spell", Rulebook.npc_spell(Rulebook.npc_part("spells", "Sneeze")))
+	tell.call(&"add_spell", Rulebook.npc_spell(Rulebook.abilities("Loaves")[0]))
+	_check("a spell asks for its choices", sheet.problems().size() == 2)
+	tell.call(&"edit_spell", [0, "type", "cold"])
+	tell.call(&"edit_spell", [0, "statuses", ["sticky"]])
+	var spells := NpcRules.all_spells(sheet)
+	_check("spells count level and skills", sheet.problems().is_empty() and spells[0]["deal"] == 15 and spells[1]["deal"] == 10 and spells[1]["type"] == "hot" and spells[1]["text"] == "Smells good.")
+	tell.call(&"add_spell", Rulebook.npc_spell(Rulebook.npc_part("spells", "Flood")))
+	_check("one too many, and above its level", sheet.problems().size() == 3)
+	_dm.undo()
+	_check("undo takes back one thing", sheet.spells.size() == 2 and sheet.problems().is_empty())
+
+	tell.call(&"add_item", Rulebook.item(Rulebook.book()["weapons"][0]))
+	tell.call(&"wear", [0, true])
+	_check("some cannot use equipment", sheet.problems().size() == 1 and NpcRules.all_attacks(sheet).size() == 3)
+	tell.call(&"species", "Cook")
+	_check("others can for free", NpcRules.total(sheet, "equip") == 1 and sheet.problems().is_empty())
+	tell.call(&"edit_item", [0, "quality", "Glazed"])
+	tell.call(&"edit_item", [0, "quality_types", ["sour"]])
+	_check("a rare item gives what it says", NpcRules.affinities(sheet)["sour"] == "resistant")
+	tell.call(&"villain", "Burglar")
+	tell.call(&"up", 4)
+	_check("villains have points to spend", NpcRules.up(sheet) == 4)
+	tell.call(&"add_npc_skill", "")
+	tell.call(&"edit_npc_skill", [7, "title", "Sings"])
+	tell.call(&"add_class", "Baker")
+	tell.call(&"skill", ["Baker", "Crusty", 1])
+	_check("skills of classes count as well, without what the class gives", NpcRules.skills_used(sheet) == 9 and sheet.most_hp() == 372)
+
+	for page in NpcPages.PAGES.size():
+		panel.turn_to(page)
+		await _frames(4)
+		_check("page %s has rows" % NpcPages.PAGES[page], (pages.get("_rows") as Node).get_child_count() > 3)
+	panel.turn_to(NpcPages.NpcPage.ATTACKS)
+	await _frames(4)
+	var box := _box(pages, "attack0name")
+	box.grab_focus()
+	box.text = "Chomp"
+	var next := _box(pages, "attack0text")
+	next.grab_focus()
+	await _frames(4)
+	_check("what is typed is kept, and the next box stays open", sheet.attacks[0]["name"] == "Chomp" and root.gui_get_focus_owner() == _box(pages, "attack0text"))
+	await _key(KEY_G)
+	_check("letters go to the creator while writing", _dm.open and _dm.is_writing())
+	root.gui_get_focus_owner().release_focus()
+
+	var before := sheet.state()
+	_dm.copy()
+	_dm.paste(monster.global_position + Vector3(0.0, 0.0, 6.0))
+	_check("a copy has all of it", _dm.chosen != monster and _dm.chosen.sheet.state() == before)
+	_dm.change_sheet(_dm.chosen, &"edit_attack", [0, "damage", 0])
+	_check("and shares nothing", sheet.state() == before)
+	_dm.remove(_dm.chosen)
+	await _main.call("change_map", "Moor")
+	await _main.call("change_map", "Valley")
+	await _frames(30)
+	_check("all of it is saved", _dm.creatures.size() == 1 and JSON.parse_string(JSON.stringify(_dm.creatures[0].sheet.state())) == JSON.parse_string(JSON.stringify(before))) # Files know no whole numbers.
+
+	var older := {"level": 9, "dexterity": 8, "weapon": "Bite", "damage_bonus": 5, "hp_lost": 3}
+	var loaded := CharacterSheet.starting((_dm.creatures[0].get("_model") as CreatureModel).sheet, true)
+	loaded.apply(Rulebook.start_of("Thornmaw"))
+	loaded.apply(older)
+	_check("an older sheet loads and keeps the new kit", loaded.level == 9 and loaded.species == "Crumb" and loaded.attacks[0]["name"] == "Bite")
+	older["weapon"] = "Claw"
+	older["damage_bonus"] = 7
+	loaded.apply(older)
+	_check("and what somebody typed over the weapon", loaded.attacks.size() == 1 and loaded.attacks[0]["name"] == "Claw" and loaded.attacks[0]["damage"] == 7)
+	loaded.apply({"attacks": [3, {"name": 5}], "npc_skills": [{"option": "x"}], "vulnerable": [1], "spells": "no"})
+	_check("a damaged one does no harm", loaded.attacks.size() == 1 and loaded.npc_skills.size() == 1 and loaded.vulnerable.is_empty() and NpcRules.all_attacks(loaded).size() == 1)
+
+	Rulebook._book = {} # Nobody has to have a rulebook.
+	var plain := _dm.add("Spindlejaw", player.global_position + Vector3(-9.0, 0.0, 0.0))
+	_dm.choose(plain)
+	_dm.open_sheet(plain)
+	_dm.change_sheet(plain, &"add_attack", {"name": "Stomp"})
+	_dm.change_sheet(plain, &"add_npc_skill", "")
+	for page in NpcPages.PAGES.size():
+		panel.turn_to(page)
+		await _frames(4)
+	_check("without a rulebook it still works", plain.sheet.problems().is_empty() and NpcRules.all_attacks(plain.sheet).size() == 2 and plain.sheet.most_hp() == 60)
+
+
+func _box(pages: Node, key: String) -> LineEdit:
+	for box: LineEdit in pages.find_children("*", "LineEdit", true, false):
+		if box.get_meta(&"key", "") == key:
+			return box
+	return null
+
+
+## Every page of the adversary creator, with the biggest monster in it.
+func _take_npc_pictures() -> void:
+	var player := _main.get_node("Player") as Player
+	await _key(KEY_G)
+	_dm.choose(_dm.add("Spindlejaw", player.global_position + Vector3(5.0, 0.0, 0.0)))
+	_dm.open_sheet(_dm.chosen)
+	var sheet := Image.create_empty(1860, 1580, false, Image.FORMAT_RGB8)
+	for page in NpcPages.PAGES.size():
+		(_dm.get("_sheet") as SheetPanel).turn_to(page)
+		await _frames(20)
+		var picture := root.get_texture().get_image()
+		picture.convert(Image.FORMAT_RGB8)
+		sheet.blit_rect(picture, Rect2i(340, 90, 620, 790), Vector2i(page % 3 * 620, page / 3 * 790))
+	sheet.save_jpg("res://test_output/small/npc_pages.jpg", 0.85)
 
 
 func _take_sheet_picture() -> void:
