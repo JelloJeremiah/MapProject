@@ -2,13 +2,13 @@
 Places are written as (degrees round her, millimetres up): 0 is her breastbone, 90 her side, 180 her spine. Shapes sweep back and down to her waist, like the shoulders and the head."""
 from knight import *
 import head
-ROWS = [(.965, (0, -.002, .965), .080, .056, .060), (1.045, (0, .000, 1.045), .063, .053, .053), (1.130, (0, .006, 1.130), .079, .070, .064), (1.205, (0, .008, 1.205), .103, .088, .076), (1.270, (0, .012, 1.270), .117, .086, .082), (1.320, (0, .016, 1.320), .104, .066, .070), (1.352, (0, .019, 1.352), .078, .050, .054)]
-CORE = Limb(ROWS, power=2.15)
-BUST, HIGH, SIDE = .020, 1.228, .056      # how far the chest stands out, how high its fullest place is, and how far from the middle
+ROWS = [(.965, (0, -.002, .965), .080, .056, .060), (1.045, (0, .000, 1.045), .063, .053, .053), (1.130, (0, .005, 1.130), .074, .070, .066), (1.205, (0, .007, 1.205), .087, .086, .078), (1.270, (0, .011, 1.270), .099, .086, .084), (1.320, (0, .016, 1.320), .097, .066, .071), (1.352, (0, .019, 1.352), .074, .050, .054)]
+CORE = Limb(ROWS, power=2.2)
+BUST, HIGH, SIDE = .021, 1.228, .047      # how far the chest stands out, how high its fullest place is, and how far from the middle
 def S(a, z):
     """A place on the sculpted torso."""
     p = CORE.at(z, a); c = math.cos(math.radians(a))
-    if c > 0: x = abs(p[0]); up = .074 if z > HIGH else .040; p = p + np.array((math.copysign(.18, a), -1, 0)) * BUST * min(1, c * 2.2) * math.exp(-((x - SIDE) / .050) ** 2 - ((z - HIGH) / up) ** 2)
+    if c > 0: x = abs(p[0]); up = .074 if z > HIGH else .040; p = p + np.array((math.copysign(.18, a), -1, 0)) * BUST * float(step(0, .75, c)) * math.exp(-((x - SIDE) / .044) ** 2 - ((z - HIGH) / up) ** 2)
     else: p = p + np.array((0, 1, 0)) * .010 * math.exp(-((abs(a) - 146) / 20) ** 2 - ((z - 1.265) / .045) ** 2)
     return p
 def out(a, z): e = .6, .0012; n = unit(np.cross(S(a + e[0], z) - S(a - e[0], z), S(a, z + e[1]) - S(a, z - e[1]))); p = S(a, z) - (0, .010, z); return n if n @ p > 0 else -n
@@ -20,8 +20,8 @@ class Wrap:
         if gasket: s.solid('x_' + name + '_gasket' + ('_l' if both else ''), head.edge_out(s.P, 2.2), -.0024, thick, BLACK, 'dark', .0005)
         if trim: q = head.edge_out(s.P, -trim); line(s.name, [tuple(p / 100) for p in q] + [tuple(q[0] / 100)], .0011, BLACK, lift=.0004)
     def at(s, x, z, off=0.):      # x counts two to a degree, so both ways are about a millimetre
-        a, h = x / 2, z / 1000; up = s.lift + off
-        for p, q, hi, w in s.creases: d = q - p; t = np.clip(((x, z) - p) @ d / (d @ d), 0, 1); up += hi * max(0, 1 - np.linalg.norm((x, z) - (p + d * t)) / w)
+        a, h = x / 2, z / 1000; hug = float(step(38, 80, a) * (1 - step(116, 134, a))); up = s.lift * (1 - .5 * hug) + off      # along her side a plate lies close and has no fold, or it stands out as a ridge
+        for p, q, hi, w in s.creases: d = q - p; t = np.clip(((x, z) - p) @ d / (d @ d), 0, 1); up += hi * (1 - hug) * max(0, 1 - np.linalg.norm((x, z) - (p + d * t)) / w)
         if s.flare: up += s.flare(a, z)
         return S(a, h) + out(a, h) * up
     def solid(s, name, P_, up, thick, colour, kind, bevel):
@@ -38,6 +38,9 @@ class Wrap:
 def chest(W):
     fixed = lambda z: (lambda p: {k: np.full(len(p), v[0]) for k, v in W(np.array([[0, 0, z]])).items()})
     done(loft([[S(k * 7.5 if k <= 24 else k * 7.5 - 360, z) - out(k * 7.5 if k <= 24 else k * 7.5 - 360, z) * .006 for k in range(48)] for z in np.linspace(1.040, 1.350, 40)]), 'x_torso', None, MUSCLE, 'rubber', 0, both=False, weights=W)
+    # chest, back and shoulder are tied to the arm by muscle, so no daylight shows between them
+    B = lambda p: {'spine_03': 1 - step(.100, .150, np.abs(p[:, 0])), 'upperarm_l': step(.100, .150, np.abs(p[:, 0]))}
+    for P_, r_, f in (([(.060, -.014, 1.300), (.100, .002, 1.312), (.140, .008, 1.314), (.178, .014, 1.276)], .023, (0, -1, .3)), ([(.066, -.014, 1.256), (.103, .002, 1.268), (.144, .010, 1.284), (.186, .018, 1.250)], .023, (.2, -1, -.2)), ([(.074, .012, 1.205), (.098, .020, 1.248), (.140, .026, 1.276), (.182, .032, 1.250)], .026, (1, -.3, -.6)), ([(.072, .050, 1.215), (.102, .050, 1.255), (.142, .046, 1.284), (.184, .040, 1.252)], .024, (.3, 1, -.2)), ([(.056, .050, 1.314), (.100, .046, 1.322), (.140, .040, 1.322), (.178, .034, 1.280)], .024, (0, 1, .3))): muscle(P_, r_, 'bridge', None, weights=B, face=f, fibres=11)
     # the breastplate: one long plate a side that starts at the breastbone, sweeps up under the arm and ends in a point behind it
     A = 'spine_03'; FOLD = [((4, 1238), (58, 1236), .0125, 40), ((58, 1236), (120, 1262), .0125, 36)]; c = Wrap('breast', A, [(5.5, 1294), (22, 1300), (46, 1290), (70, 1268), (92, 1250), (120, 1262), (102, 1234), (80, 1214), (58, 1200), (36, 1194), (17, 1197), (5, 1208)], .0070, creases=FOLD); c.groove([(11, 1288), (11, 1252), (17, 1243), (20, 1226)]); c.groove([(48, 1280), (62, 1264), (92, 1249)]); c.slots(58, 1249, 3, 2.8, 2.2, 9); c.rivets((11, 1212), (18, 1292), (106, 1254), (64, 1273))
     c = Wrap('sweep', A, [(17, 1203), (36, 1200), (57, 1206), (79, 1220), (101, 1239), (112, 1254), (88, 1241), (66, 1230), (44, 1224), (27, 1227), (20, 1219)], .0108, SECOND, thick=.006, creases=FOLD); c.groove([(28, 1213), (46, 1211), (66, 1219), (90, 1235)]); c.rivets((24, 1216), (98, 1241))
