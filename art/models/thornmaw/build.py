@@ -1,5 +1,5 @@
 """Thornmaw, the first monster: an armored hull with swept-back horns, jaws that open like a flower,
-four jointed arms, and a crowd of tendrils to walk on. Our own design, in the spirit of a painting Riley chose.
+four jointed arms, and a crowd of tendrils to walk on. Our own design, in the spirit of a painting Cinnjamin chose.
 
 Run it inside Blender (5.3), in this order, after PROJECT = r"<project>", which finish.py needs. Each works in a scene of its own called "Thornmaw" and touches no other:
     exec(open(r"<project>/art/models/thornmaw/build.py").read())    shape, skeleton and weights (seconds)
