@@ -16,7 +16,8 @@ const HURRY: float = 2.6
 const WAVE := Vector2(0.98, 1.62)
 const WAVE_REACH: float = 1.9
 const CROWN := Vector2(4.22, 4.74)
-const LAMPS: float = 4.76
+const LAMPS: float = 4.92
+const VISOR: float = 4.55 # Its sound starts here and ends with the visor in place.
 const GRIP: float = 5.27
 const DRAWN: float = 5.50
 const BLADE_READY := Vector2(6.45, 7.15)
@@ -37,9 +38,13 @@ const PLATES: Dictionary[String, Array] = {
 	"vambrace": [3.56, Vector3(0.6, 0.8, 0.4), 0.65, 120.0], "catcher": [3.62, Vector3(1.0, 0.2, -0.4), 0.70, -120.0],
 	"hand": [3.66, Vector3(0.2, 1.0, 0.6), 0.50, 60.0], "pauldron": [3.76, Vector3(0.7, 1.0, 0.0), 0.75, -45.0],
 	"vee2": [3.86, Vector3(1.0, 0.3, 0.1), 0.80, 30.0], "vee1": [3.95, Vector3(1.0, 0.6, 0.1), 0.80, -30.0],
-	"vee0": [4.04, Vector3(1.0, 0.9, 0.1), 0.80, 30.0], "nape": [4.34, Vector3(0.0, 0.3, -1.0), 0.55, 25.0],
-	"temple": [4.44, Vector3(1.0, 0.1, -0.2), 0.50, -30.0], "jaw": [4.56, Vector3(0.6, -0.5, 1.0), 0.45, 25.0],
-	"fin": [4.80, Vector3(0.6, 0.5, -1.0), 0.45, 160.0],
+	"vee0": [4.04, Vector3(1.0, 0.9, 0.1), 0.80, 30.0],
+	# The helmet: its shell comes down over her head, the neck guard laps on plate by plate, the jaw closes, and last of all
+	# the brow and the red visor.
+	"shell": [4.50, Vector3(0.0, 1.0, -0.35), 0.50, 0.0], "guard0": [4.56, Vector3(0.0, 0.4, -1.0), 0.50, 20.0],
+	"guard1": [4.62, Vector3(0.0, 0.1, -1.0), 0.55, -20.0], "guard2": [4.68, Vector3(0.0, -0.3, -1.0), 0.60, 20.0],
+	"jaw": [4.70, Vector3(0.0, -0.5, 1.0), 0.40, 0.0], "brow": [4.80, Vector3(0.0, 0.7, 1.0), 0.36, 0.0],
+	"visor": [4.88, Vector3(0.0, 0.1, 1.0), 0.30, 0.0],
 }
 const RIGHT_LATER: float = 0.05
 ## What the view does: time, turned from straight ahead of her (degrees, to her left), tilt, distance, height it looks at.
@@ -321,7 +326,7 @@ func _say(from: float, to: float) -> void:
 	for stomp: float in [2.12, 2.56]:
 		if hit.call(stomp):
 			SoundKit.play("steps/metal_land", here + Vector3.DOWN, -2.0, 0.8)
-	if hit.call(CROWN.x + 0.05):
+	if hit.call(VISOR):
 		SoundKit.play("suit/visor", here, -5.0, 1.0 if on else 0.9, 0.4)
 	if hit.call(GRIP + 0.04):
 		SoundKit.play("suit/draw", here, -4.0, 1.0 if on else 0.82, 0.5)

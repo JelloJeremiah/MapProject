@@ -2,7 +2,7 @@
 Everything added here is fine detail that game.py turns into pictures."""
 from knight import *
 import head, random
-PLAIN = ('belly_plate', 'belt_front', 'crotch_front', 'crotch_back', 'hip_wing_l', 'x_occiput', 'x_inlay', 'x_handplate_l', 'x_vambrace_l', 'x_vambrace_front_l', 'x_layer78_l', 'x_layer77_l', 'x_couter_l', 'x_rerebrace_l', 'x_eave_l', 'x_pauldron_l', 'x_gorget_l', 'x_belt_plate_l', 'x_cuisse', 'x_hip_plate_l', 'x_greave', 'x_calf', 'x_instep_plate_l', 'x_heel_guard_l', 'heel_plate_l', 'toe_plate_l', 'instep_l', 'calf_plate_l', 'calf_low_l', 'thigh_back_l', 'sheath_body', 'sheath_tip', 'sheath_mouth', 'guard')
+PLAIN = ('belly_plate', 'belt_front', 'crotch_front', 'crotch_back', 'hip_wing_l', 'x_helm_frame_l', 'x_handplate_l', 'x_vambrace_l', 'x_vambrace_front_l', 'x_layer_vambrace_', 'x_layer_couter_', 'x_couter_l', 'x_rerebrace_', 'x_eave_l', 'x_pauldron_l', 'x_gorget_l', 'x_belt_plate_l', 'x_cuisse', 'x_hip_plate_l', 'x_greave', 'x_calf', 'x_instep_plate_l', 'x_heel_guard_l', 'heel_plate_l', 'toe_plate_l', 'instep_l', 'calf_plate_l', 'calf_low_l', 'thigh_back_l', 'sheath_body', 'sheath_tip', 'sheath_mouth', 'guard')
 SKIP = ('_under',)
 def flat(name, P3, n, bone, colour, weights, both, wide, lift=.0004):      # a thin strip along a line of points on one flat side
     P3 = np.array(P3); t = np.gradient(P3, axis=0); t = unit(t); x = np.cross(t, n) * wide / 2; return done(loft([[p - q - n * .001, p - q + n * lift, p + q + n * lift, p + q - n * .001] for p, q in zip(P3, x)]), tag('facet', both), bone, colour, 'dark', None, both=both, weights=weights, smooth=False)

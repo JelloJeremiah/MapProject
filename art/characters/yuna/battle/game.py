@@ -59,8 +59,9 @@ lights = [o for o in fine if o['kind'] == 'glow']; glow += [o.copy() for o in li
 for o in glow:
     if o.data.users > 1: o.data = o.data.copy()
     o.name not in s.collection.all_objects and s.collection.objects.link(o)
-fine = together(fine, 'Fine'); glow = together(glow, 'Glow'); glass = together(glass, 'Glass'); fine.hide_render = True
-for o, m in ((body, 'Metal'), (glow, 'Glow'), (glass, 'Glass')): o.data.materials.clear(); o.data.materials.append(bpy.data.materials.new(m)); [setattr(p, 'material_index', 0) for p in o.data.polygons]
+fine = together(fine, 'Fine'); glow = together(glow, 'Glow'); glass = together(glass, 'Glass') if glass else None; fine.hide_render = True
+for o, m in ((body, 'Metal'), (glow, 'Glow'), (glass, 'Glass')):
+    if o: o.data.materials.clear(); o.data.materials.append(bpy.data.materials.new(m)); [setattr(p, 'material_index', 0) for p in o.data.polygons]
 s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.render.bake.margin = 0; s.render.bake.use_clear = True
 def bake(name, make, size, samples=1, from_=None):
     src = from_ or body; m = body.data.materials[0]
@@ -77,4 +78,4 @@ def uvm(T): q = T.nodes.new('ShaderNodeUVMap'); q.uv_map = 'along'; return q.out
 def ao(T): q = T.nodes.new('ShaderNodeAmbientOcclusion'); q.samples = 12; q.inputs['Distance'].default_value = .040; return q.outputs['Color']
 for n, f in (('at', geo('Position')), ('facing', geo('Normal')), ('tint', attr('tint')), ('tag', attr('tag')), ('along', uvm)): bake(n, f, SIZE)
 bake('fine', attr('say'), SIZE, 4, fine); bake('ao', ao, min(SIZE, 2048), 6)
-bpy.data.objects.remove(fine); say('triangles', {o.name: count([o]) for o in (body, glow, glass)}); bpy.ops.wm.save_as_mainfile(filepath=W + '/battle_model.blend')
+bpy.data.objects.remove(fine); say('triangles', {o.name: count([o]) for o in (body, glow, glass) if o}); bpy.ops.wm.save_as_mainfile(filepath=W + '/battle_model.blend')

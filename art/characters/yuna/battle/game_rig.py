@@ -1,15 +1,16 @@
-"""Puts the painted battle form on the skeleton every animation uses and saves characters/yuna_battle/body.glb: Armor, Sword, Glass, Glow, and Scabbard, which is her own from ../work/rigged.blend, untouched, in her own paint.
+"""Puts the painted battle form on the skeleton every animation uses and saves characters/yuna_battle/body.glb: Armor, Sword, Glow, and Scabbard, which is her own from ../work/rigged.blend, untouched, in her own paint.
 blender -b --factory-startup --python-exit-code 1 -P game_rig.py"""
 import sys, os; D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(os.path.dirname(D), 'build'))
 from shapes import *
 import re
 # Which plates fly together when she puts her armor on (scripts/suit_up.gd): the first pattern that fits. Everything else is the body underneath.
-GROUPS = [('foot', 'instep_plate|heel_guard|jet'), ('greave', 'greave'), ('calf', 'calf_out|calf_in'), ('knee', 'poleyn|knee_cap'), ('cuisse', 'cuisse_low|cuisse_under|cuisse_l|layer1_'), ('thigh', 'cuisse_side|cuisse_back'), ('hip', 'hip_plate|belt_plate'), ('tail', 'tail'),
-    ('belly', 'belly'), ('rib', 'rib'), ('sternum', 'sternum'), ('breast', 'breast|crescent|sweep'), ('collar', 'collar|gorget'), ('spine', 'spine'), ('scapula', 'scapula'), ('wing', 'wing'), ('hand', 'handplate|thumb|index|middle|ring|pinky'), ('vambrace', 'vambrace|layer77|layer78'), ('catcher', 'catcher'), ('couter', 'couter'), ('rerebrace', 'rerebrace|hoop'),
-    ('pauldron', 'pauldron|eave|rail74'), ('vee0', 'vee0'), ('vee1', 'vee1'), ('vee2', 'vee2'), ('nape', 'back$|back_under|occiput|inlay|strap'), ('fin', 'fin'), ('temple', 'temple|arrow|vent|bearing|eye|piston11|rod117'), ('jaw', 'cheek|jaw$|jaw_under')]
+GROUPS = [('visor', 'helm_visor'), ('brow', 'helm_brow'), ('guard0', 'helm_guard0'), ('guard1', 'helm_guard1'), ('guard2', 'helm_guard2'), ('jaw', 'helm_jaw'), ('shell', 'helm_shell|helm_crest'), ('body', 'helm_'), ('foot', 'instep_plate|heel_guard|jet'), ('greave', 'greave'), ('calf', 'calf_out|calf_in'), ('knee', 'poleyn|knee_cap'), ('cuisse', 'cuisse_low|cuisse_under|cuisse_l|layer_cuisse_'), ('thigh', 'cuisse_side|cuisse_back'), ('hip', 'hip_plate|belt_plate'), ('tail', 'tail'),
+    ('belly', 'belly'), ('rib', 'rib'), ('sternum', 'sternum'), ('breast', 'breast|crescent|sweep'), ('collar', 'collar|gorget'), ('spine', 'spine'), ('scapula', 'scapula'), ('wing', 'wing'), ('hand', 'handplate|thumb|index|middle|ring|pinky'), ('vambrace', 'vambrace'), ('catcher', 'catcher'), ('couter', 'couter'), ('rerebrace', 'rerebrace|hoop'),
+    ('pauldron', 'pauldron|eave|rail'), ('vee0', 'vee0'), ('vee1', 'vee1'), ('vee2', 'vee2')]
+WHOLE = ('visor', 'brow', 'jaw', 'shell')      # both sides of these move as one
 def group_of(name, right):
     if not name.startswith('x_'): return 'body'
-    k = next((g for g, w in GROUPS if re.search(w, name[2:])), 'body'); return k if k == 'body' or not name.endswith('_l') else k + ('_r' if right else '_l')
+    k = next((g for g, w in GROUPS if re.search(w, name[2:])), 'body'); return k if k == 'body' or k in WHOLE or not name.endswith('_l') else k + ('_r' if right else '_l')
 bpy.ops.wm.open_mainfile(filepath=W + '/rigged.blend'); s = bpy.context.scene; arm = next(o for o in s.objects if o.type == 'ARMATURE')
 def only(o, keep):      # leaves the loose pieces of which most faces are wanted
     b = bmesh.new(); b.from_mesh(o.data); b.faces.ensure_lookup_table(); seen = set(); dead = []

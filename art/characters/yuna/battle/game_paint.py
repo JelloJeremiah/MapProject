@@ -6,6 +6,7 @@ D = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace('\\', '/
 sys.argv = sys.argv[:2]; from paint import hx, step, line, noise, stamp, letters
 WHITE, GRAY, DARK = 'c3d0d6', '454b57', '262930'      # plates, second layer, mechanics: normal Yuna's own colours (../build)
 AMBER, TEAL, LIGHT = 'c8842c', '14848a', '5fd8f5'      # small fittings, the bright muscles (her top), what the lamps spill on their surroundings
+VISOR, WORKS = 'c3161a', '7a1a1c'      # her helmet's visor and the works behind its jaw, the only red on her
 WEAR, GRIME, CUT = .8, .5, 1.      # chipped edges, dirt, how deep lines are cut
 I = json.load(open(W + 'battle_parts.json')); NAMES, KINDS = I['names'], np.array(I['kinds'])
 load = lambda n: np.load(f'{W}battle_{n}.npy'); tag = load('tag'); on = tag[..., 3] > .5; n = on.shape[0]; dots = I['dots'] * n      # dots a metre
@@ -16,7 +17,7 @@ fine = load('fine').astype(np.float32)[..., :3]; soft = lambda m, r: cv2.Gaussia
 cut, up, mark = fine[..., 0], fine[..., 1], fine[..., 2] * (1 - fine[..., 0]); lamp = fine[..., 0] * fine[..., 2]
 x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; big, mid, small, hair = noise(p, .11, 1), noise(p, .028, 2), noise(p, .0065, 3), noise(p, .0022, 4); run = noise(p * (1, 1, .10), .006, 5); blot = noise(p, .0135, 6)
 light = tint.mean(1); painted, soft_, steel, leather = kind == 'paint', kind == 'rubber', kind == 'steel', kind == 'leather'; metal, dark = kind == 'metal', (kind == 'dark') | (kind == 'mark')
-white = (painted | metal) & (light > .55); gray = painted & ~white; red = (tint[:, 0] > tint[:, 1] * 2)
+white = (painted | metal) & (light > .55); gray = painted & ~white; red = (tint[:, 0] > tint[:, 1] * 2); visor, works = of('x_helm_visor*'), of('x_helm_red*'); gray &= ~(visor | works); helmet = white & of('x_helm*')
 c = tint * 1.; shine = np.full(len(p), .3, np.float32)
 def put(col, how):
     global c; h = np.clip(how, 0, 1)[:, None]; c = c * (1 - h) + (hx(col) if isinstance(col, str) else col) * h
@@ -24,14 +25,14 @@ def times(col, how):
     global c; h = np.clip(how, 0, 1)[:, None]; c = c * (1 - h + hx(col) * h)
 # ---- plain colours, each plate a little different from its neighbour
 own = np.random.default_rng(4).random(len(NAMES))[part]
-put(WHITE, white); put(GRAY, gray); put(DARK, dark & ~red); put('3c4048', metal & ~white); put('1d1f24', soft_ & ~red); put(TEAL, soft_ & red); put('aab2ba', steel); put('17181c', leather); put('30323b', of('wrap*')); put(WHITE, of('pommel')); amber = of('x_fin_band*', 'x_bearing_band_l', 'x_hoop*', 'shin_bolt*', 'back_bolt_l', 'grip_collar', 'pommel_ring'); white &= ~amber; gray &= ~amber; put(AMBER, amber); put('f0b861', amber & edge)
+put(WHITE, white); put(GRAY, gray); put(DARK, dark & ~red); put('3c4048', metal & ~white); put('1d1f24', soft_ & ~red); put(TEAL, soft_ & red); put('aab2ba', steel); put('17181c', leather); put('30323b', of('wrap*')); put(WHITE, of('pommel')); put(VISOR, visor); put(WORKS, works); put('ef4a3c', visor & edge); amber = of('x_hoop*', 'shin_bolt*', 'back_bolt_l', 'grip_collar', 'pommel_ring'); white &= ~amber; gray &= ~amber; put(AMBER, amber); put('f0b861', amber & edge)
 c *= (1 + (own - .5) * np.where(gray, .16, np.where(white, .06, .20)))[:, None]; tone = .16 * nor[:, 2] + .10 * (big - .5); put('dce8ec', white * step(.04, .16, tone) * .45); times('c9d6e2', white * step(.0, -.14, tone) * .7)
-shine[:] = np.where(amber, .8, np.where(white, .45, np.where(gray, .42, np.where(steel, 1.15, np.where(soft_, .10, np.where(leather, .06, np.where(metal, .60, .50)))))))
+shine[:] = np.where(amber, .8, np.where(visor, 1.0, np.where(helmet, .62, np.where(white, .45, np.where(gray, .42, np.where(steel, 1.15, np.where(soft_, .10, np.where(leather, .06, np.where(metal, .60, .50)))))))))
 # ---- dirt: settled where plates meet, run down from edges, dust on the feet, soot by the jets
 plate = painted | metal; deep = 1 - step(.30, .82, ao); times('8d8a86', plate * deep * GRIME); times('77736e', plate * deep * step(.42, .7, mid) * .7 * GRIME); times('c4beb4', plate * step(.60, .78, run) * step(.45, .62, big) * .55 * GRIME); times('8b7a66', (z < .30) * step(.30, .02, z) * step(.25, .62, mid * .6 + small * .4) * .85 * GRIME); times('dcd8d0', white * step(.52, .74, mid) * .6); times('55504c', of('x_jet*') * .5)
 shine *= 1 - .45 * np.clip(deep + step(.60, .78, run) * .4, 0, 1)
 # ---- wear: corners rubbed bright, paint knocked off in chips down to steel, most on the sword side, knuckles, knees and feet
-busy = .30 + .35 * (right & (x > .10)) + .30 * (z < .22) + .30 * of('x_handplate*', 'x_finger*', 'kneecap*', 'x_poleyn*', 'x_couter*', 'x_vee*', 'x_vambrace*'); 
+busy = .30 + .35 * (right & (x > .10)) + .30 * (z < .22) + .30 * of('x_handplate*', 'x_finger*', 'kneecap*', 'x_poleyn*', 'x_couter*', 'x_vee*', 'x_vambrace*', 'x_helm_brow'); 
 E_ = np.zeros((n, n), np.float32); E_[on] = edge; rim = soft(E_, dots * .0011)[on]; put('eef6f8', white * edge * .6); put('7d8796', gray * edge * .6); put('5e646f', (dark | metal & ~white) * edge * .65)
 flake = small * .62 + hair * .20 + mid * .18; worn = rim * (.55 + .6 * busy); chip = step(.60, .64, flake + worn * .20) * step(.06, .22, rim) * plate * WEAR; lip = step(.56, .60, flake + worn * .20) * step(.04, .18, rim) * plate * WEAR; put('5b6068', lip * .55); put('8f979f', chip * .95); shine = np.where(chip > .5, .95, shine)
 rng = np.random.default_rng(8); scratch = np.zeros(len(p), np.float32)      # cuts from fights: long thin scores across the outside of plates

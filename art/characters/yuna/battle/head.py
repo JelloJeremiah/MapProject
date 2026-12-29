@@ -1,74 +1,73 @@
-"""Yuna's battle head, traced from a drawing of her player's choice (736 by 736, facing right). Places in it are written as in the drawing: (across, down).
-A dome of dark tinted glass is the whole face and crown; matte plates lie over it behind one border, and the jaw closes round the chin."""
+"""Yuna's battle helmet: a white samurai helmet, traced from a side view her player chose (400 by 400 dots, facing left). Places in it are written as in the picture: (across, down), and x to her left, all in dots.
+A long shell sweeps back from the brow to an overhanging crest, a narrow red visor sits under it, a pointed jaw closes the face, three plates guard the neck, and the open sides show red works, cables and a breather.
+The player's words: as in the picture, but without its red stripes. The tables below are the taste."""
 from knight import *
-from mathutils.bvhtree import BVHTree
-K = .000443; TINT = '1a080b'; H = 'Head'; SMALL = .84      # metres to a dot of the drawing; colour of the glass; size of the finished head
-Yd, Zd = lambda a: .015 + (330 - a) * K, lambda d: 1.624 - (d - 68) * K
-D = lambda a, d, x=0.: np.array((x, Yd(a), Zd(d)))
-# the glass, ring by ring from the crown down: front (across, down), height at the side, half width, back (across, down)
-RINGS = np.array([(428, 68, 68, .002, 412, 68), (505, 80, 78, .031, 315, 75), (572, 121, 104, .053, 232, 95), (622, 181, 148, .067, 172, 121), (651, 250, 212, .0750, 200, 172), (666, 328, 296, .0775, 178, 250), (664, 337, 368, .0750, 185, 330), (634, 420, 444, .0610, 225, 385), (597, 500, 508, .0420, 300, 425), (556, 556, 548, .022, 400, 480)], float); MID = 420.
-def ring(s):
-    s = float(np.clip(s, 0, 9)); a, b = (0, 5) if s <= 5 else (5, 6) if s <= 6 else (6, 9); i = min(int(s), b - 1); f = s - i; R_ = RINGS; m = lambda j: (R_[min(j + 1, b)] - R_[max(j - 1, a)]) / (min(j + 1, b) - max(j - 1, a)); return (2 * f**3 - 3 * f**2 + 1) * R_[i] + (f**3 - 2 * f**2 + f) * m(i) + (3 * f**2 - 2 * f**3) * R_[i + 1] + (f**3 - f**2) * m(i + 1)
-def G(s, deg, off=0.):      # a place on the glass: which ring, and how far round (0 front, 90 side, 180 back)
-    r = ring(s); t = math.radians(deg); c, n = math.cos(t), math.sin(t); e = (r[0], r[1]) if c >= 0 else (r[4], r[5]); p = D(MID + (e[0] - MID) * abs(c), e[1] * c * c + r[2] * n * n, r[3] * n); return p + unit((p - D(MID, 300)) * (1, 1, .6)) * off
-def glass():
-    S_ = np.concatenate([np.linspace(0, 5, 27), np.linspace(5, 6, 4)[1:], np.linspace(6, 9, 11)[1:]]); m = 56; o = loft([[G(s, k * 360 / m) if k <= m // 2 else G(s, 360 - k * 360 / m) * (-1, 1, 1) for k in range(m)] for s in S_])
-    tree = BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices], [tuple(p.vertices) for p in o.data.polygons]); o = done(o, 'x_glass', H, TINT, 'glass', None, both=False) or PARTS[-1][0]
-    creases = [i for i, s in enumerate(S_) if abs(s - 5) < 1e-6 or abs(s - 6) < 1e-6]      # the two lines that run together on the nose
-    for e in o.data.edges:
-        a, b = (v // m for v in e.vertices)
-        if a == b and a in creases: e.use_edge_sharp = True
-    return tree
+K = .00095; H = 'Head'; FRONT, CHIN = -.118, 1.394      # metres to a dot; how far forward the brow is; how high the chin is
+D = lambda a, d, x=0.: np.array((x * K, FRONT + (a - 33) * K, CHIN + (262 - d) * K))
+VISOR, WORKS, CLOTH = 'c01810', '6e1512', '1d1f25'
+MIDDLE, WIDE = (142, 150), 85      # the ear, from which the shell is drawn like a fan; how far out it stands
+SKULL = curve([(p[0], p[1], 0) for p in ((49, 176), (37, 154), (33, 126), (40, 97), (55, 75), (72, 58), (92, 42), (118, 28), (152, 20), (196, 17), (236, 28), (264, 46), (262, 66), (248, 92), (242, 120), (230, 150))], 400)[:, :2]
+def P(g, t, off=0.):      # a place on the shell: how far from the brow's edge over the crown to the nape, and how far round to the side (-1 to 1)
+    i = np.clip(g, 0, 1) * 399; s = np.array([np.interp(i, np.arange(400), SKULL[:, k]) for k in (0, 1)]); m = np.array(MIDDLE, float); q = math.radians(90 * min(abs(t), 1)); c = math.cos(q); r = m + (s - m) * (c ** .84, c ** lerp(1.9, .84, float(step(0, .16, g)))); p = D(*r, math.copysign(WIDE * math.sin(q) ** .90, t) if t else 0.)
+    return p + unit((p - D(*m)) * (1.15, 1, 1)) * off
 def edge_out(P_, d):      # an outline moved outward by d
     P_ = np.array(P_, float); a = np.roll(P_, 1, 0); b = np.roll(P_, -1, 0); area = np.sum(P_[:, 0] * b[:, 1] - b[:, 0] * P_[:, 1]); s = 1 if area > 0 else -1; n = lambda v: unit(np.stack([v[:, 1], -v[:, 0]], 1)) * s; n1, n2 = n(P_ - a), n(b - P_); k = n1 + n2; return P_ + k * (d / np.maximum(1 + np.sum(n1 * n2, 1), .55))[:, None]
-class Fit:
-    """A matte plate laid on the glass: an outline in the drawing, seen from the side, bent over the dome in flat facets."""
-    tree = None
-    def __init__(s, name, P_, lift=.0045, colour=PLATE, thick=.006, tilt=0., gasket=True, trim=0, kind='paint', step_=42):
-        s.lift, s.tilt, s.name = lift, tilt, 'x_' + name + '_l'; s.P = np.array(P_, float); form.SURF[s.name] = (lambda g, u, off=0.: s.at(g * 100, u * 100, off), H, True, None); s.solid(s.name, s.P, 0, thick, colour, kind, .0012, step_)
-        if gasket: s.solid('x_' + name + '_gasket_l', edge_out(s.P, 3.2), -.0022, thick, BLACK, 'dark', .0005, step_)
-        if trim: q = edge_out(s.P, -trim); s.groove([tuple(p) for p in q] + [tuple(q[0])])
-    def at(s, a, d, off=0.):
-        p = D(a, d); hit, n, _, _ = Fit.tree.ray_cast(V((.3, p[1], p[2])), V((-1, 0, 0)))
-        if hit is None: hit, n, _, _ = Fit.tree.find_nearest(V((.02, p[1], p[2]))); hit = V((hit.x, p[1], p[2]))
-        n = np.array(n); n = n if n[0] > 0 else -n; n = unit(n * (1, .55, .55)); return np.array(hit) + n * (s.lift + off + s.tilt * (330 - a) / 330)
-    def solid(s, name, P_, up, thick, colour, kind, bevel, step_):
-        b = bmesh.new(); b.faces.new([b.verts.new((x, y, 0)) for x, y in P_]); lo, hi = P_.min(0), P_.max(0)
-        for ax in (0, 1):
-            for c in np.arange(lo[ax] + step_ * .6, hi[ax] - step_ * .25, step_): bmesh.ops.bisect_plane(b, geom=b.verts[:] + b.edges[:] + b.faces[:], dist=1e-3, plane_co=(c, 0, 0) if ax == 0 else (0, c, 0), plane_no=(1, 0, 0) if ax == 0 else (0, 1, 0))
-        b.verts.index_update(); Q = [(v.co.x, v.co.y) for v in b.verts]; F_ = [tuple(v.index for v in f.verts) for f in b.faces]; rim = [tuple(v.index for v in (l.vert, l.link_loop_next.vert)) for f in b.faces for l in f.loops if len(l.edge.link_faces) == 1]; b.free(); n = len(Q)
-        v = [s.at(x, y, up) for x, y in Q] + [s.at(x, y, up - thick) for x, y in Q]; done(raw(name, v, F_ + [tuple(n + i for i in f[::-1]) for f in F_] + [(j, i, n + i, n + j) for i, j in rim]), name, H, colour, kind, bevel, 2, angle=24)
-    def groove(s, pts, wide=.0011, colour=BLACK, kind='dark', **k): line(s.name, [(a / 100, d / 100) for a, d in pts], wide, colour, kind, **{'lift': .0004, **k}); return s
-    def rivets(s, *pts): [done(turned([(0, .0021), (.7, .0021), (1, .0014)], s.at(a, d, -.001), s.at(a, d, .0012), 8), tag('rivet', True), H, STEEL, 'dark', None) for a, d in pts]; return s
-def head():
-    first = len(PARTS); Fit.tree = glass()
-    # behind the border, top: the plate over the temple. Its long notch lets the glass run back into it like a gill
-    c = Fit('temple', [(214, 127), (350, 130), (476, 221), (455, 216), (345, 182), (296, 179), (312, 200), (370, 221), (436, 241), (412, 266), (300, 236), (206, 200)], .0050); c.groove([(228, 142), (340, 146), (404, 188)]); c.groove([(228, 142), (228, 190), (286, 212)]); c.rivets((246, 158), (352, 160), (262, 200), (398, 246)); [c.groove([(268 + i * 13, 158), (262 + i * 13, 170)], .0026) for i in range(3)]
-    c = Shell('back', H, [[G(s0, a, .0042) for a in (180, 164, 148, 134, 122)] for s0 in (5.3, 4.6, 4.0)] + [[G(s0, a, .0042) for s0, a in zip((3.42, 3.32, 3.14, 2.94, 2.78), (180, 164, 148, 134, 122))]], sym=True, out=(0, 1, 0), trim=0, thick=.006); c.groove([(.30, .12), (.30, .88)]); c.groove([(.30, .34), (.94, .38)]); c.groove([(.30, .66), (.94, .62)]); c.slots(.45, .46, 3, .035, .22, 0, .0030)
-    # the arrowhead over the ear, with a vent, running out into the long swept blade
-    c = Fit('arrow', [(206, 196), (300, 232), (395, 262), (487, 297), (343, 322), (262, 301), (152, 250), (168, 214)], .0095, thick=.010); c.groove([(250, 262), (300, 276), (340, 300), (436, 298)]); c.groove([(186, 222), (300, 258)]); c.rivets((196, 244), (276, 292), (348, 312), (430, 288))
-    v = Fit('vent', [(312, 271), (386, 260), (411, 268), (342, 288)], .0100, BLACK, .004, gasket=False, kind='dark'); [v.groove([(326 + i * 15, 283 - i * 2.6), (338 + i * 15, 268 - i * 2)], .0022, STEEL) for i in range(5)]
-    secs = [(330, 250, 276, .0800, .010), (240, 207, 256, .0860, .012), (100, 137, 178, .0925, .0095), (0, 90, 127, .0975, .0075), (-110, 46, 68, .1025, .0050), (-190, 14, 20, .1055, .0014)]
-    def fin(a0, a1, name, col, grow=0.):
-        rows = [r for r in secs if a0 <= r[0] <= a1]; ends = [tuple(np.interp(a, [r[0] for r in secs[::-1]], [r[i] for r in secs[::-1]]) for i in range(5)) for a in (a1, a0)]; rows = [ends[0]] + [r for r in rows if a0 < r[0] < a1] + [ends[1]]
-        done(loft([[D(a, t - grow, x), D(a, t + (b - t) * .30, x + th / 2 + grow * K), D(a, t + (b - t) * .72, x + th / 2 + grow * K), D(a, b + grow, x), D(a, t + (b - t) * .72, x - th / 2 - grow * K), D(a, t + (b - t) * .30, x - th / 2 - grow * K)] for a, t, b, x, th in rows]), name, H, col, 'paint', .0010, 2, angle=20)
-    fin(96, 330, 'x_fin_root_l', PLATE); fin(80, 96, 'x_fin_joint_l', EDGE, -3); fin(-190, 80, 'x_fin_l', PLATE); fin(30, 58, 'x_fin_band_l', SECOND, 1.6); fin(8, 18, 'x_fin_band2_l', SECOND, 1.6)
-    # cheek: a stepped plate that bites into the glass, and a darker strap behind it
-    c = Fit('cheek', [(335, 325), (343, 355), (445, 388), (445, 428), (409, 430), (409, 452), (440, 462), (432, 512), (388, 474), (350, 424)], .0056); c.groove([(352, 372), (426, 398)]); c.groove([(362, 420), (392, 424), (396, 462)]); c.rivets((434, 398), (372, 388), (420, 480)); [c.groove([(378 + i * 11, 402), (375 + i * 11, 413)], .0026) for i in range(3)]
-    c = Fit('strap', [(266, 304), (328, 325), (347, 420), (322, 402), (276, 334)], .0040, SECOND, .010); c.groove([(290, 326), (322, 382)]); c.groove([(304, 326), (330, 376)])
-    # the back of the skull, hung on a bearing below the ear
-    hull('occiput', H, (-.07, .07, Yd(312), Yd(120), 1.44, Zd(243)), [((0, Yd(160), 1.52), (0, 1, 0)), ((0, Yd(177), Zd(362)), (0, .90, -.43)), ((0, Yd(240), Zd(411)), (0, .41, -.91)), ((.0640, 0, 1.52), (1, -.10, -.22)), ((.044, Yd(178), 1.52), (.85, 1, -.1)), ((0, Yd(300), Zd(420)), (0, -.8, -.6))], SECOND, inlays=(((0, 1, 0), .006, .0035, PLATE), ((1, -.1, -.22), .006, .0035, PLATE), ((-1, -.1, -.22), .006, .0035, PLATE), ((.85, 1, -.1), .005, .0025, PLATE), ((-.85, 1, -.1), .005, .0025, PLATE)))
-    e = D(306, 412, .050); w_ = np.array((1., 0, 0)); done(turned([(0, .015), (.5, .0165), (.86, .0165), (.94, .0150), (1, .0125), (1, .0105), (.88, .0095), (.88, .006), (1, .0052), (1, .0008)], e, e + w_ * .023, 28), 'x_bearing_l', H, SECOND, 'paint', .0005); done(turned([(0, .0172), (1, .0172)], e + w_ * .009, e + w_ * .0125, 28), 'x_bearing_band_l', H, EDGE, 'dark', None)
-    piston(D(236, 384, .0600), D(296, 416, .0600), .0050, H); piston(D(318, 420, .0640), D(384, 470, .0590), .0046, H)
-    cable([D(214, 372, .046), D(262, 424, .050), D(330, 452, .052), D(388, 492, .046)], .0042, 'x_hose_l', H, ribs=.22, n=44)
-    # jaw: a guard that hugs the glass and turns up round the chin
-    col = [(600, 509, 582, 569, 0.), (598, 506, 577, 573, .013), (560, 516, 535, 579, .026), (512, 537, 484, 566, .037), (474, 500, 432, 540, .047), (438, 459, 378, 494, .058), (409, 440, 324, 444, .064)]; probe = Fit('probe', [(400, 200), (410, 200), (410, 210)], 0., gasket=False); [PARTS.remove(q) or bpy.data.objects.remove(q[0]) for q in list(PARTS) if q[0]['of'].startswith('x_probe')]
-    def jp(a, d, x, up): q = probe.at(a, d)[0] if x > .02 else 0; return D(a, d, max(x, q + up) if x else 0.)
-    low, mid, top = [jp(l0, l1, x * .90, .000) for _, _, l0, l1, x in col], [D(lerp(u0, l0, .55) + (4 if x < .02 else 0), lerp(u1, l1, .55), 0 if x == 0 else max(x + .003, probe.at(lerp(u0, l0, .5), lerp(u1, l1, .5))[0] + .008 if x > .02 else x + .002)) for u0, u1, l0, l1, x in col], [jp(u0, u1, x, .0050) for u0, u1, _, _, x in col]
-    c = Shell('jaw', H, [low, mid, top], sym=True, out=(0, -1, 0), trim=0, thick=.007); [c.groove([(.40, .5 + g * .17), (.40, .5 + g * .44)]) for g in (-1, 1)]; [c.groove([(.10, .5 + g * .16), (.92, .5 + g * .16)]) for g in (-1, 1)]; [line(c.name, [(.62, .5 + g * u), (.86, .5 + g * u)], .0028, BLACK, lift=.0004) for g in (-1, 1) for u in (.205, .225, .245)]; [line(c.name, [(.34, .5 + g * .035), (.62, .5 + g * .035)], .0030, BLACK, lift=.0004) for g in (-1, 1)]
-    done(loft([[D(a, d, x) for a, d, x in ((570, 560, -w), (570, 560, w), (430, 528, w * 1.7), (330, 440, w * 2.2), (330, 440, -w * 2.2), (430, 528, -w * 1.7))][::1] for w in (.002, .024)]) if False else loft([[D(a, d, x) for x in (-w, w)] + [D(a - 10, d - 30, x) for x in (w, -w)] for a, d, w in ((560, 566, .018), (480, 552, .034), (430, 528, .044), (330, 440, .054), (250, 402, .050))]), 'x_under_jaw', H, BLACK, 'dark', .001, 1, both=False)
-    for o, _ in PARTS[first:]: o.data.transform(M.Translation((0, 0, 1.405)) @ M.Scale(SMALL, 4) @ M.Translation((0, 0, -1.405)))
-    # neck: a sleek sleeve with a few seams, narrower than the head by a lot
+class Skin(Shell):
+    """A smooth plate from a fine grid, with a hard, clean rim."""
+    def __init__(s, name, G, colour=PLATE, thick=.0055, both=False, out=None, kind='paint', rim=True, bone=H, weights=None):
+        s.rim = rim; super().__init__(name, bone, G, colour, thick, None, False, both, weights, out, 0, .0014, kind)
+        if rim: E = s.G - s.N * thick * .9; [E.__setitem__(k, E[k] + unit(E[k] - E[j]) * .0028) for k, j in ((0, 1), (-1, -2))]; s.solid('x_' + name + '_under' + ('_l' if both else ''), E, .003, EDGE, 'dark', None)
+    def solid(s, name, G, thick, colour, kind, bevel):
+        R_, C_ = G.shape[:2]; v = np.concatenate([G.reshape(-1, 3), (G - s.N * thick).reshape(-1, 3)]); o = R_ * C_; ix = lambda i, j: i * C_ + j; f = []
+        for i in range(R_ - 1):
+            for j in range(C_ - 1): q = (ix(i, j), ix(i, j + 1), ix(i + 1, j + 1), ix(i + 1, j)); f += [q, tuple(o + x for x in q[::-1])]
+        rim = [ix(0, j) for j in range(C_)] + [ix(i, C_ - 1) for i in range(1, R_)] + [ix(R_ - 1, j) for j in range(C_ - 2, -1, -1)] + [ix(i, 0) for i in range(R_ - 2, 0, -1)]; f += [(rim[k], rim[(k + 1) % len(rim)], o + rim[(k + 1) % len(rim)], o + rim[k]) for k in range(len(rim))]
+        return done(raw(name, v, f), name, s.bone, colour, kind, bevel, 2, angle=48, both=s.both, weights=s.weights)
+def shell():
+    T_ = np.sin(np.linspace(-1, 1, 33) * math.pi / 2 * .93) / math.sin(math.pi / 2 * .93) * .985; g_ = np.linspace(0, 1, 40); c = Skin('helm_shell', [[P(g, t) for t in T_] for g in g_], thick=.007)
+    form.SURF[c.name] = (lambda g, u, off=0.: P(g, u * 2 - 1, off), H, False, None); both = lambda pts, *a, **k: [line(c.name, [(g, .5 + s * t / 2) for g, t in pts], *a, **{'lift': .0005, **k}) for s in (-1, 1)]
+    # thin lines where its parts meet: the smooth face plate, the temple, and the long side
+    both([(.012, .60), (.10, .575), (.22, .50), (.33, .38), (.40, .26), (.44, .14)], .0015, BLACK); both([(.13, .555), (.16, .80), (.22, .885)], .0013, BLACK); both([(.44, .30), (.56, .56), (.66, .72), (.80, .78), (.985, .76)], .0014, BLACK); both([(.56, .56), (.50, .74), (.42, .84), (.30, .88)], .0012, BLACK)
+    [done(turned([(0, .0021), (.7, .0021), (1, .0014)], P(g, s * t, -.001), P(g, s * t, .0012), 8), tag('rivet', False), H, STEEL, 'dark', None, both=False) for s in (-1, 1) for g, t in ((.08, .63), (.36, .47), (.60, .72), (.94, .70))]
+    # the brow: a second plate over the eyes that rises to a point under the crest
+    c = Skin('helm_brow', [[P(v * (.055 + .165 * max(0, 1 - abs(t) / .60) ** 1.2) - .0, t, .0050 - .002 * abs(t)) for t in np.linspace(-.66, .66, 31)] for v in np.linspace(0, 1, 8)], thick=.006, out=(0, -1, 0)); [c.groove([(.14, .5 + s * .46), (.14, .5 + s * .05), (.80, .5 + s * .05)], .0013) for s in (-1, 1)]; [c.groove([(.36, .5 + s * u), (.62, .5 + s * u)], .0026) for s in (-1, 1) for u in (.20, .225, .25)]
+    # the crest: a raised ridge from the brow over the crown, drawn out into a point behind
+    M_ = curve([(p[0], p[1], p[2]) for p in ((44, 86, 5), (62, 62, 11), (94, 34, 17), (128, 19, 22), (164, 11, 26), (204, 10, 28), (240, 19, 25), (268, 36, 16), (290, 56, 3))], 30); t = unit(np.gradient(M_[:, :2], axis=0)); n = np.stack([t[:, 1], -t[:, 0]], 1); at = lambda i, x, down: D(*(M_[i, :2] - n[i] * down), x * M_[i, 2])
+    c = Skin('helm_crest', [[at(i, x, dn) for x, dn in ((-1, 12), (-.94, 4), (-.62, 1.6), (-.30, 1.0), (0, 0), (.30, 1.0), (.62, 1.6), (.94, 4), (1, 12))] for i in range(30)], thick=.0095, out=(0, 0, 1), rim=False); [c.groove([(.06, .5 + s * .19), (.88, .5 + s * .19)], .0013) for s in (-1, 1)]; [c.groove([(.42, .5 + s * .19), (.45, .5 + s * .34)], .0012) for s in (-1, 1)]
+def arc(side, back, n=15):      # half a hoop from one side round the back to the other, flatter behind than a circle
+    q = np.linspace(-90, 90, n * 2 - 1); return [D(side[0] + (back[0] - side[0]) * math.cos(math.radians(a)) ** .86, side[1] + (back[1] - side[1]) * math.cos(math.radians(a)) ** 1.2, side[2] * math.copysign(abs(math.sin(math.radians(a))) ** .92, a)) for a in q]
+def guard():
+    """The neck guard: three great plates that lap one over the next, down and outward."""
+    for k, (s0, b0, s1, b1) in enumerate((((206, 80, 79), (244, 54), (230, 124, 99), (300, 110)), ((224, 112, 88), (268, 92), (244, 178, 115), (326, 156)), ((237, 162, 102), (298, 140), (252, 236, 127), (346, 210)))):
+        A, B = np.array(arc(s0, b0)), np.array(arc(s1, b1)); mid = lambda t: A + (B - A) * t; swell = lambda t: unit((mid(t) - D(170, 150)) * (1, 1, 0)) * .0055 * math.sin(math.pi * t)
+        c = Skin(f'helm_guard{k}', [mid(t) + swell(t) for t in (1, .94, .72, .48, .24, 0)], thick=.0062, out=(0, 1, 0)); c.groove([(.13, .03), (.13, .97)], .0013); [c.groove([(.13, u), (.98, .5 + (u - .5) * .97)], .0012) for u in (.16, .36, .64, .84)]; [c.slots(.30, u, 3, .016, .16, 0, .0026) for u in ((.23, .72) if k == 1 else ())]
+        for u in (.06, .26, .5, .74, .94): done(turned([(0, .0028), (.7, .0028), (1, .0018)], c.spot(.22, u, -.001), c.spot(.22, u, .0014), 10), tag('rivet', False), H, STEEL, 'dark', None, both=False)
+def hoop(front, back, x, d, deg, tilt=0.): q = math.radians(deg); c = math.cos(q); return D(170 + ((front if c > 0 else back) - 170) * abs(c) ** .9, d + tilt * abs(math.sin(q)), x * math.sin(q))
+def face():
+    # what lies under the shell: a dark hood, narrower than the shell, down to the neck
+    rows = [(96, 60, 232, 72, 0), (130, 48, 232, 78, 0), (158, 53, 228, 75, -6), (176, 64, 224, 66, -8), (205, 70, 219, 59, -8), (232, 84, 212, 51, -6), (248, 108, 200, 42, 0)]
+    done(loft([[hoop(f, b, x, d, k * 10, t) for k in range(36)] for d, f, b, x, t in rows]), 'x_helm_core', H, BLACK, 'dark', None, both=False)
+    # the visor: a slit under the brow, and below it a grille of upright panes
+    top = lambda q: D(142 + (56 - 142) * math.cos(q) ** .84, 150 + 23 * math.cos(q) ** 1.9, 79 * math.sin(q)); low = lambda q: D(130 + (64 - 130) * math.cos(q), 184 + 30 * math.cos(q), 61 * math.sin(q))
+    def pane(name, a0, a1, s0, s1, off, lean=0.):
+        G = []
+        for s in np.linspace(s0, s1, 4): G.append([(lambda p: p + unit((p - D(150, 190)) * (1, 1, .2)) * off)(top(q) * (1 - s) + low(q) * s) for q in np.radians(np.linspace(a0 + lean * s, a1 + lean * s, 6))])
+        return Skin(name, G, VISOR, .004, True, (0, -1, 0), rim=False)
+    for k, (a0, a1) in enumerate(((.8, 27), (28.5, 55))): pane(f'helm_visor_slit{k}', a0, a1, .06, .34, .0010)
+    for k, (a0, a1) in enumerate(((.9, 14), (16, 30), (32, 46), (48, 60))): pane(f'helm_visor_grille{k}', a0, a1, .43, .90, .0024 - k * .0002)
+    # the jaw: one white band a side, from under the shell above the ear down to a pointed chin
+    T_ = [(57, 211, 0), (60, 209, 18), (76, 204, 42), (96, 192, 58), (112, 174, 67), (124, 156, 72), (132, 146, 74)]; B_ = [(66, 266, 0), (75, 261, 12), (97, 247, 33), (116, 226, 51), (131, 198, 63), (144, 172, 70), (152, 148, 73)]; row = lambda t, push: [D(lerp(a[0], b[0], t) - push * (1 - i / 9), lerp(a[1], b[1], t), lerp(a[2], b[2], t) + (push * .75 if i else 0)) for i, (a, b) in enumerate(zip(T_, B_))]
+    c = Shell('helm_jaw', H, [row(1, 0), row(.80, 5), row(.34, 6.5), row(0, 2)], sym=True, out=(0, -1, 0), trim=0, thick=.007, bevel=.0018, lip=.003)
+    for g in (-1, 1): c.groove([(.92, .5 + g * .10), (.52, .5 + g * .15), (.50, .5 + g * .40)], .0014); c.groove([(.06, .5 + g * .055), (.92, .5 + g * .075)], .0013); [line(c.name, [(.42, .5 + g * u), (.62, .5 + g * u)], .0026, BLACK, lift=.0004) for u in (.095, .115)] and None
+    # behind the jaw: a dark frame, red works in the opening, cables, and the breather
+    fr = lambda pts, x0, x1, name, colour, kind='paint', w=.0014: done(loft([[D(a, d, x) for a, d in pts] for x in (x0, x1)]), name, H, colour, kind, w, 2)
+    fr([(196, 146), (226, 146), (229, 176), (222, 214), (204, 232), (192, 214), (200, 180)], 44, 77, 'x_helm_frame_l', EDGE); fr([(138, 160), (150, 150), (156, 158), (134, 206), (112, 238), (100, 246), (118, 218)], 34, 66, 'x_helm_strut_l', EDGE)
+    fr([(158, 152), (194, 152), (196, 178), (188, 200), (166, 196), (152, 178)], 44, 71, 'x_helm_red0_l', WORKS); fr([(150, 184), (164, 200), (186, 206), (188, 222), (160, 236), (130, 232), (134, 212)], 34, 64, 'x_helm_red1_l', WORKS); fr([(166, 160), (186, 160), (187, 176), (180, 188), (168, 186), (162, 174)], 60, 75, 'x_helm_red2_l', WORKS)
+    [done(turned([(0, r), (.7, r), (1, r * .7)], D(a, d, x - 4), D(a, d, x + 2.5), 12), tag('helm_stud', True), H, STEEL, 'dark', None) for a, d, x, r in ((176, 168, 75, .0042), (190, 196, 70, .0030), (142, 222, 64, .0032), (206, 160, 77, .0030), (212, 208, 77, .0030))]
+    for k, (pts, r) in enumerate(((((146, 156, 74), (162, 164, 80), (176, 188, 78), (166, 214, 70), (134, 236, 56)), .0030), (((152, 152, 76), (174, 156, 82), (190, 180, 80), (188, 208, 74), (176, 230, 62)), .0026), (((140, 174, 70), (152, 188, 74), (150, 208, 70), (124, 238, 50)), .0024), (((198, 156, 76), (200, 184, 80), (192, 216, 72), (170, 240, 54)), .0030))): cable([D(*p) for p in pts], r, f'x_helm_cable{k}_l', H, CLOTH, n=22, m=8)
+    a, b = D(172, 200, 68), D(150, 244, 54); done(turned([(0, .0060), (.06, .0088), (.20, .0088), (.22, .0074), (.30, .0074), (.32, .0092), (.42, .0092), (.44, .0074), (.52, .0074), (.54, .0092), (.64, .0092), (.66, .0076), (.80, .0076), (.84, .0098), (.96, .0098), (1, .0070)], a, b, 20), 'x_helm_breather_l', H, STEEL, 'dark', .0004, 1); cable([a, D(180, 184, 72), D(196, 174, 74), D(212, 178, 66)], .0062, 'x_helm_hose_l', H, SINEW, ribs=.20, n=34); cable([b, D(136, 256, 44), D(112, 254, 32), D(98, 246, 20)], .0056, 'x_helm_hose_low_l', H, SINEW, ribs=.20, n=30)
+def neck():
+    """Dark padded cloth in close ribs, narrower than the helmet by a lot."""
     N = lambda p: {'spine_03': 1 - step(1.345, 1.375, p[:, 2]), 'neck_01': step(1.345, 1.375, p[:, 2]) * (1 - step(1.405, 1.440, p[:, 2])), 'Head': step(1.405, 1.440, p[:, 2])}
-    L_ = Limb([(0, (0, .026, 1.300), .056, .056, .052), (.35, (0, .022, 1.350), .047, .049, .047), (.7, (0, .016, 1.405), .042, .044, .044), (1, (0, .014, 1.460), .042, .044, .044)]); L_.core('x_neck_sleeve', None, 0, 1, m=32, both=False, colour=SINEW, weights=N)
-    for P_ in ([(.97, 24), (.62, 30), (.50, 46), (.05, 40)], [(.97, 72), (.40, 62), (.05, 70)], [(.97, 118), (.62, 112), (.50, 126), (.05, 120)]): done(loft([[L_.at(t, a - .9, .0004), L_.at(t, a + .9, .0004), L_.at(t, a + .9, -.001), L_.at(t, a - .9, -.001)] for (t0, a0), (t1, a1) in zip(P_, P_[1:]) for t, a in zip(np.linspace(t0, t1, 9), np.linspace(a0, a1, 9))][::1]), tag('neck_seam', True), None, BLACK, 'dark', None, weights=N)
+    L_ = Limb([(0, (0, .026, 1.300), .062, .060, .058), (.35, (0, .022, 1.350), .054, .054, .054), (.7, (0, .016, 1.405), .049, .049, .050), (1, (0, .014, 1.460), .048, .048, .050)]); done(loft([[L_.at(t, k * 10, .0024 * (1 - (i % 4 == 0) * 1.5)) for k in range(36)] for i, t in enumerate(np.linspace(0, 1, 49))]), 'x_neck_sleeve', None, SINEW, 'rubber', 0, both=False, weights=N)
+def head(): shell(); guard(); face(); neck()

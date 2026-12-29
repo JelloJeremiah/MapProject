@@ -22,7 +22,6 @@ vividness = 1.1
 open_hands = 0.25
 metal_shine = 1.0
 glow_energy = 1.9
-glass_color = Color(0.03, 0.085, 0.11, 1)
 own_walk = ExtResource("2")
 own_walk_speed = 1.45
 own_run = ExtResource("4")
