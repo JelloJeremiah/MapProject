@@ -11,6 +11,13 @@ const CITY_LOOK: Shader = preload("res://maps/granvale/city.gdshader")
 const GRUNGE_COLORS: CompressedTexture2DArray = preload("res://maps/granvale/textures/grunge_color.jpg")
 const GRUNGE_BUMPS: CompressedTexture2DArray = preload("res://maps/granvale/textures/grunge_bumps.jpg")
 const GRUNGE_HEIGHTS: CompressedTexture2DArray = preload("res://maps/granvale/textures/grunge_heights.png")
+const MECHANIC: String = "res://characters/beatrice/beatrice.tscn"
+const BEAM: Shader = preload("res://maps/granvale/beam.gdshader")
+## Airships: where on its round each one starts, how wide and how far forward the round is, its height, its way and pace, its size.
+const AIRSHIPS: Array[Array] = [[0.5, 300.0, 90.0, 118.0, 1.0, 1.5], [3.4, 340.0, 40.0, 196.0, -0.8, 1.7], [5.0, 240.0, 130.0, 160.0, 1.2, 1.0], [2.0, 380.0, -20.0, 236.0, 0.7, 1.2]]
+## Where searchlights stand, in the city's own places.
+const SEARCHLIGHTS: Array[Vector3] = [Vector3(-34.0, 84.0, 150.0), Vector3(34.0, 84.0, 150.0), Vector3(-66.0, 60.0, -10.0), Vector3(66.0, 60.0, -10.0), Vector3(-158.0, 96.0, 26.0),
+	Vector3(170.0, 90.0, 34.0), Vector3(-240.0, 66.0, 50.0), Vector3(248.0, 70.0, 56.0), Vector3(-330.0, 80.0, 24.0), Vector3(338.0, 78.0, 30.0)]
 const RAILS: float = 9.42 ## Height of the rails on the bridge.
 const BRIDGE_Z: float = -46.0
 const PROP_CELL: float = 32.0 ## Small things this close together are drawn as one.
@@ -19,29 +26,29 @@ const SMALL: Array[String] = ["bottle", "jar", "can", "mug", "toolbox", "bucket"
 
 ## Shops people can enter: model, place, the way it faces (0 south, 90 east), width and depth, height.
 const SHOPS: Array[Array] = [
-	["garage", Vector2(-24.0, 24.0), 90.0, Vector2(16.0, 12.0), 6.0],
-	["workshop", Vector2(-12.0, 1.0), 90.0, Vector2(14.0, 10.0), 8.0],
-	["bar", Vector2(17.0, 20.0), -90.0, Vector2(11.0, 9.0), 8.0],
-	["store", Vector2(10.2, 35.0), -90.0, Vector2(8.0, 7.0), 3.0],
-	["arms", Vector2(9.6, 4.0), -90.0, Vector2(9.0, 6.0), 2.8],
-	["tram", Vector2(4.8, -25.0), 180.0, Vector2(2.6, 10.6), 5.4],
+	["garage", Vector2(-27.0, 14.0), 90.0, Vector2(16.0, 12.0), 7.4],
+	["workshop", Vector2(-17.0, -12.0), 45.0, Vector2(14.0, 10.0), 7.0],
+	["bar", Vector2(21.0, 6.0), -90.0, Vector2(12.0, 9.0), 6.7],
+	["store", Vector2(14.0, 26.0), -135.0, Vector2(8.0, 7.0), 3.4],
+	["arms", Vector2(15.0, -12.0), -45.0, Vector2(9.0, 6.0), 3.1],
+	["tram", Vector2(4.8, -26.0), 180.0, Vector2(2.6, 10.6), 5.4],
 ]
 ## Everything else that stands still: model, place, turn, tilt sideways, sunk into the ground.
 const THINGS: Array[Array] = [
-	# Homes along the street, then those behind it, then those that cling to the rim.
-	["home_0", Vector2(-11.8, 47.0), 90.0], ["home_3", Vector2(11.6, 47.0), -90.0], ["home_1", Vector2(-11.6, -14.6), 90.0],
-	["home_5", Vector2(-12.2, -25.0), 90.0], ["home_2", Vector2(-12.0, -35.4), 90.0], ["home_4", Vector2(11.6, -8.0), -90.0],
-	["home_6", Vector2(12.6, -17.2), -90.0], ["home_0", Vector2(13.6, -26.4), -90.0], ["home_3", Vector2(13.4, -36.4), -90.0],
-	["home_5", Vector2(36.4, 26.0), -90.0], ["home_2", Vector2(37.6, 14.4), -90.0], ["home_1", Vector2(38.6, 3.0), -84.0],
-	["home_6", Vector2(36.6, -6.6), -90.0], ["home_4", Vector2(35.4, -16.0), -96.0], ["home_3", Vector2(30.0, -30.0), -40.0],
-	["home_2", Vector2(-38.0, 5.0), 90.0], ["home_6", Vector2(-38.0, -5.6), 80.0], ["home_4", Vector2(-36.4, -16.0), 98.0],
-	["home_5", Vector2(-32.0, -29.0), 60.0], ["home_6", Vector2(-20.0, 53.0), 140.0], ["home_4", Vector2(18.6, 57.0), -150.0],
-	["home_3", Vector2(-55.0, 26.0), 84.0], ["home_4", Vector2(-57.0, 8.0), 95.0], ["home_6", Vector2(57.0, 20.0), -96.0],
-	["home_1", Vector2(59.0, -4.0), -88.0], ["home_5", Vector2(56.0, 36.0), -110.0], ["home_0", Vector2(-54.0, -14.0), 80.0],
-	["stall", Vector2(10.4, 12.6), -90.0], ["pump", Vector2(27.6, -11.0), 0.0], ["overlook", Vector2(1.5, -93.2), 0.0],
+	["heart", Vector2(0.0, 6.0), 0.0], ["gate", Vector2(0.0, 51.0), 0.0], ["stall", Vector2(11.6, 17.0), -130.0], ["overlook", Vector2(1.5, -93.2), 0.0],
+	# Homes along the south lane and the north lane.
+	["home_1", Vector2(-13.0, 32.0), 90.0], ["home_0", Vector2(-13.2, 43.0), 92.0], ["home_5", Vector2(-13.4, 54.0), 88.0],
+	["home_2", Vector2(12.8, 37.0), -90.0], ["home_6", Vector2(13.4, 48.0), -88.0], ["home_1", Vector2(13.6, 58.0), -94.0],
+	["home_6", Vector2(-12.8, -27.0), 90.0], ["home_2", Vector2(-12.6, -37.0), 88.0], ["home_0", Vector2(13.0, -24.6), -90.0], ["home_5", Vector2(13.0, -35.6), -92.0],
+	# Those behind them, in a ring, then those that cling to the rim.
+	["home_4", Vector2(-41.5, 24.0), 90.0], ["home_3", Vector2(-42.5, 11.0), 95.0], ["home_0", Vector2(-41.0, -4.0), 86.0], ["home_5", Vector2(-34.0, -20.0), 62.0], ["home_3", Vector2(-30.0, -34.0), 30.0],
+	["home_1", Vector2(38.0, 27.0), -100.0], ["home_3", Vector2(40.0, 14.0), -90.0], ["home_6", Vector2(41.0, 2.0), -88.0], ["home_4", Vector2(38.0, -11.5), -80.0], ["home_2", Vector2(31.0, -28.0), -46.0],
+	["home_4", Vector2(-26.0, 44.0), 150.0], ["home_0", Vector2(27.0, 43.0), -150.0],
+	["home_3", Vector2(-58.0, 28.0), 84.0], ["home_1", Vector2(-59.0, 8.0), 95.0], ["home_2", Vector2(-57.0, -14.0), 80.0],
+	["home_6", Vector2(60.0, 20.0), -96.0], ["home_5", Vector2(60.0, -4.0), -88.0], ["home_0", Vector2(58.0, 38.0), -110.0],
 	# What the mechanic has promised to look at.
-	["armored_truck", Vector2(-11.2, 27.4), 64.0], ["pickup", Vector2(-9.4, 18.4), 112.0], ["buggy", Vector2(-13.6, 38.6), 70.0],
-	["van", Vector2(24.0, 14.0), 8.0], ["wreck_car", Vector2(-24.6, 35.0), 95.0], ["wreck_truck", Vector2(-32.4, 40.6), 160.0],
+	["armored_truck", Vector2(-16.0, 18.6), 64.0], ["pickup", Vector2(-15.4, 9.0), 112.0], ["buggy", Vector2(-19.4, 25.6), 70.0],
+	["van", Vector2(27.0, 19.6), 20.0], ["wreck_car", Vector2(-24.6, 27.0), 95.0], ["wreck_truck", Vector2(-32.6, 32.4), 160.0], ["heap_small", Vector2(-34.6, -8.6), 60.0], ["heap_small", Vector2(24.0, -36.0), 220.0],
 	# The wreck fields beyond the bridge.
 	["big_pipe", Vector2(-17.0, -61.0), 12.0], ["big_pipe", Vector2(-24.6, -67.0), 58.0], ["big_pipe_broken", Vector2(-9.6, -72.0), -24.0],
 	["big_pipe_broken", Vector2(-31.0, -58.0), 118.0], ["tank", Vector2(-46.0, -70.0), 30.0], ["tank", Vector2(-41.0, -84.0), 150.0],
@@ -50,11 +57,11 @@ const THINGS: Array[Array] = [
 	["tank_car", Vector2(49.0, -62.0), 20.0, 0.0, 0.35], ["wreck_car", Vector2(-3.4, -84.0), 40.0], ["wreck_truck", Vector2(6.8, -76.4), 200.0],
 	["wreck_car", Vector2(33.0, -66.0), -60.0, 178.0, -1.3], ["heap_big", Vector2(20.4, -70.6), 0.0], ["heap_big", Vector2(-54.0, -58.0), 90.0],
 	["heap_big", Vector2(53.0, -76.0), 200.0], ["heap_small", Vector2(-3.0, -61.0), 40.0], ["heap_small", Vector2(-30.0, -76.0), 130.0],
-	["heap_small", Vector2(43.0, -56.0), 10.0], ["heap_small", Vector2(-31.0, 10.4), 60.0], ["heap_small", Vector2(24.0, -36.0), 220.0],
+	["heap_small", Vector2(43.0, -56.0), 10.0],
 	["pylon", Vector2(-9.0, -91.0), 12.0], ["pylon", Vector2(18.0, -53.4), 12.0], ["pylon", Vector2(-28.0, 61.0), 40.0],
 ]
 ## Old drums with a fire inside.
-const FIRES: Array[Vector2] = [Vector2(-4.0, 21.0), Vector2(22.8, -4.0), Vector2(-7.4, -66.0), Vector2(5.4, -90.6), Vector2(-26.0, -8.0)]
+const FIRES: Array[Vector2] = [Vector2(5.4, 23.0), Vector2(29.8, -1.0), Vector2(-7.4, -66.0), Vector2(5.4, -90.6), Vector2(-29.0, -7.0), Vector2(-6.6, -23.0)]
 
 ## Seconds between trains over the bridge.
 @export_range(5.0, 300.0, 5.0) var train_wait: float = 38.0
@@ -62,13 +69,16 @@ const FIRES: Array[Vector2] = [Vector2(-4.0, 21.0), Vector2(22.8, -4.0), Vector2
 @export_range(0, 8) var train_coaches: int = 4
 ## Cars on the highways around Oreskos. 0 is none.
 @export_range(0.0, 2.0, 0.1) var city_traffic: float = 1.0
+## Metres a second for the airships over Oreskos.
+@export_range(0.0, 30.0, 0.5) var airship_speed: float = 7.0
 ## How much the air between hides the city.
-@export_range(0.0, 0.9, 0.02) var city_haze: float = 0.36
+@export_range(0.0, 0.9, 0.02) var city_haze: float = 0.28
 
 var _meshes: Dictionary[String, Mesh] = {}
 var _notes: Dictionary[String, Dictionary] = {}
 var _grunge: ShaderMaterial
 var _city_look: ShaderMaterial
+var _ship_look: ShaderMaterial
 var _traffic_look: ShaderMaterial
 var _props: Dictionary[String, Array] = {}
 var _solids := StaticBody3D.new()
@@ -79,6 +89,9 @@ var _train_at: float = -40.0
 var _train_way: float = 1.0
 var _until_train: float = 6.0
 var _city_trains: Array[Dictionary] = []
+var _airships: Array[MeshInstance3D] = []
+var _beams: ShaderMaterial
+var _airship_at: float = 0.0
 var _city_glows: Array[ShaderMaterial] = []
 
 
@@ -88,9 +101,9 @@ func _make_land() -> MapLand:
 
 func _build_landmarks() -> void:
 	_random.seed = map_seed
-	_grunge = PaintKit.bare_material(GRUNGE, {&"colors": GRUNGE_COLORS, &"bumps": GRUNGE_BUMPS, &"heights": GRUNGE_HEIGHTS, &"noise": PaintKit.NOISE, &"fabrics": PaintKit.FABRICS})
+	_grunge = PaintKit.bare_material(GRUNGE, {&"colors": GRUNGE_COLORS, &"bumps": GRUNGE_BUMPS, &"heights": GRUNGE_HEIGHTS,
+			&"shared_surfaces": PaintKit.SURFACES, &"shared_bumps": PaintKit.BUMPS, &"fabrics": PaintKit.FABRICS, &"noise": PaintKit.NOISE})
 	_solids.name = "Solids"
-	add_child(_solids)
 	for file: String in ["props", "vehicles", "shops", "homes", "bridge", "wreckage", "street", "city"]:
 		_open(file)
 	for shop in SHOPS:
@@ -109,9 +122,11 @@ func _build_landmarks() -> void:
 	_draw_props()
 	_build_oreskos()
 	_couple_train()
+	add_child(_solids) # Only now: a body already in the world works itself out anew with every box it gets.
 	_build_dust()
 	_build_probe()
 	_park_motorcycle()
+	_add_mechanic()
 	add_to_group(&"vistas") # So that `set_night` is called.
 
 
@@ -122,17 +137,20 @@ func _process(delta: float) -> void:
 	_run_train(delta)
 	for train in _city_trains:
 		_run_city_train(train, delta)
+	_fly_airships(delta)
 	if get_world_3d().environment != null and _city_look != null: # The city fades into whatever sky there is.
 		var sky := get_world_3d().environment.fog_light_color
 		_city_look.set_shader_parameter(&"haze", sky)
+		_ship_look.set_shader_parameter(&"haze", sky)
 		_traffic_look.set_shader_parameter(&"haze", sky)
 
 
 ## Called by Atmosphere: 1 when the stars are out.
 func set_night(night: float) -> void:
 	_grunge.set_shader_parameter(&"glow", lerpf(1.5, 2.6, night))
-	for look in [_city_look, _traffic_look]:
+	for look in [_city_look, _ship_look, _traffic_look]:
 		(look as ShaderMaterial).set_shader_parameter(&"night", night)
+	_beams.set_shader_parameter(&"strength", lerpf(0.10, 0.32, night))
 	for glow in _city_glows:
 		glow.set_shader_parameter(&"strength", lerpf(0.03, 0.3, night))
 
@@ -291,10 +309,9 @@ func _draw_props() -> void:
 ## Drums, crates, tires and rubbish along the walls, more of it out in the fields.
 func _scatter() -> void:
 	var paints: Array[Color] = [Color("6a7a72"), Color("8a5a3a"), Color("9a8a4a"), Color("4a6a72"), Color("a33f2a"), Color("a89a88")]
-	var walls: Array[Vector2] = [Vector2(-6.6, 43.0), Vector2(6.4, 41.4), Vector2(-17.4, 15.0), Vector2(-6.4, -9.6), Vector2(-7.0, -20.6), Vector2(-7.2, -30.6),
-		Vector2(8.0, -13.0), Vector2(8.4, -32.0), Vector2(22.6, 26.6), Vector2(31.4, 20.0), Vector2(32.6, 8.6), Vector2(33.0, -2.0), Vector2(31.0, -21.0), Vector2(20.6, -13.0),
-		Vector2(-33.0, 0.0), Vector2(-32.0, -11.0), Vector2(-26.0, -20.0), Vector2(-9.0, 9.6), Vector2(-15.4, 16.0), Vector2(6.6, 29.6), Vector2(14.0, -1.6), Vector2(16.8, 30.4),
-		Vector2(-8.0, -41.0), Vector2(8.2, -41.4), Vector2(-15.0, 41.0), Vector2(-21.0, 8.0)]
+	var walls: Array[Vector2] = [Vector2(-8.0, 37.6), Vector2(-8.2, 48.6), Vector2(8.0, 42.8), Vector2(8.2, 53.4), Vector2(-19.4, 8.0), Vector2(-20.0, 20.4), Vector2(-8.0, -20.8),
+		Vector2(-8.0, -31.6), Vector2(8.0, -29.8), Vector2(8.6, -40.6), Vector2(22.4, 17.0), Vector2(27.6, 3.0), Vector2(27.6, -8.0), Vector2(34.0, 20.6), Vector2(34.8, 8.4), Vector2(34.6, -4.4), Vector2(31.0, -20.0),
+		Vector2(-35.0, 4.0), Vector2(-35.4, 17.0), Vector2(-27.6, -14.0), Vector2(-26.0, -26.0), Vector2(20.0, 31.0), Vector2(9.0, 28.6), Vector2(-20.0, 34.4), Vector2(20.6, -17.0), Vector2(8.4, -5.6)]
 	for wall in walls:
 		for count in _random.randi_range(3, 6):
 			var spot := wall + Vector2(_random.randf_range(-1.6, 1.6), _random.randf_range(-1.3, 1.3))
@@ -326,7 +343,7 @@ func _drop_any(spot: Vector2, paints: Array[Color], kinds: Array) -> void:
 
 ## Whether a small thing here would stay out of shops, doorways and the middle of the street.
 func _is_free(spot: Vector2, in_street: bool = false) -> bool:
-	if not in_street and absf(spot.x) < 3.6 and spot.y > -50.0:
+	if not in_street and (absf(spot.x) < 3.6 and spot.y > -50.0 or spot.distance_to(GranvaleLand.YARD) < 8.0):
 		return false
 	for shop in SHOPS:
 		var size: Vector2 = shop[3]
@@ -355,7 +372,21 @@ func _light_drum(spot: Vector2) -> void:
 func _park_motorcycle() -> void:
 	var bike := (load(MOTORCYCLE) as PackedScene).instantiate() as Node3D
 	add_child(bike)
-	bike.transform = Transform3D(Basis(Vector3.UP, 0.5), terrain.ground(Vector2(-2.6, 53.0)) + Vector3.UP * 0.05)
+	bike.transform = Transform3D(Basis(Vector3.UP, 0.5), terrain.ground(Vector2(-3.0, 46.0)) + Vector3.UP * 0.05)
+
+
+## Beatrice has the engineering hall to herself: an engine on a stand, and a bench under the window. The places
+## are measured inside the workshop, whose model has the engine and bench to match (shops.py).
+func _add_mechanic() -> void:
+	var hall := (buildings.get_node("Workshop") as Node3D).transform
+	var mechanic := Helper.new()
+	mechanic.name = "Beatrice"
+	mechanic.character = load(MECHANIC)
+	mechanic.title = "Beatrice"
+	mechanic.add_station(&"engine", hall * Transform3D(Basis(), Vector3(2.3, 0.1, 0.72)), ["spanner"])
+	mechanic.add_station(&"bench", hall * Transform3D(Basis(Vector3.UP, PI), Vector3(4.2, 0.1, 3.48)), ["spanner", "part"])
+	mechanic.way.append(hall * Vector3(3.2, 0.1, 2.3))
+	add_child(mechanic)
 
 
 # --- The train over the street ---
@@ -448,10 +479,10 @@ func _build_oreskos() -> void:
 		traffic.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		traffic.custom_aabb = AABB(GranvaleLand.CITY + Vector3(-1200.0, -20.0, -200.0), Vector3(2400.0, 200.0, 800.0))
 		add_child(traffic)
-	# Colored light hangs over the city at night: the dome, the gate, the glass towers and streets full of signs.
-	for light: Array in [[Vector3(0.0, 130.0, -10.0), Color("ffb45a"), 150.0], [Vector3(0.0, 24.0, 175.0), Color("ff9a3a"), 80.0], [Vector3(-118.0, 150.0, 0.0), Color("3fe0d8"), 90.0],
-			[Vector3(142.0, 130.0, 0.0), Color("ff8a3a"), 90.0], [Vector3(-168.0, 90.0, 0.0), Color("8a6aff"), 80.0], [Vector3(-250.0, 40.0, 110.0), Color("ff4a7a"), 90.0],
-			[Vector3(-80.0, 40.0, 130.0), Color("ff4a7a"), 70.0], [Vector3(90.0, 45.0, 130.0), Color("3fe0d8"), 80.0], [Vector3(235.0, 45.0, 100.0), Color("9a6aff"), 90.0], [Vector3(330.0, 40.0, 90.0), Color("ff7a3a"), 80.0]]:
+	# Golden light hangs over the city at night: the dome, the gate and the golden towers.
+	for light: Array in [[Vector3(0.0, 130.0, -10.0), Color("ffc46a"), 150.0], [Vector3(0.0, 34.0, 175.0), Color("ffb04a"), 90.0], [Vector3(-122.0, 160.0, 0.0), Color("ffd08a"), 90.0],
+			[Vector3(146.0, 145.0, 0.0), Color("ffd08a"), 90.0], [Vector3(-196.0, 90.0, 0.0), Color("5fe0d8"), 80.0], [Vector3(206.0, 90.0, 0.0), Color("ffc46a"), 80.0],
+			[Vector3(-90.0, 45.0, 130.0), Color("ffb85a"), 80.0], [Vector3(95.0, 45.0, 130.0), Color("5fe0d8"), 80.0], [Vector3(250.0, 45.0, 100.0), Color("ffb85a"), 90.0], [Vector3(-280.0, 40.0, 100.0), Color("ffc46a"), 90.0]]:
 		_halo(_in_city(light[0]), light[1], light[2], 0.1)
 		_city_glows.append((get_child(-1) as MeshInstance3D).material_override as ShaderMaterial)
 	for index in rails.size() * 2:
@@ -463,6 +494,73 @@ func _build_oreskos() -> void:
 			cars.append(_draw(_meshes["city_carriage"], _city_look, Transform3D(), self))
 			cars[-1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_city_trains.append({"line": line, "cars": cars, "at": 250.0 * index, "speed": 30.0 + index * 3.0})
+
+
+	_ship_look = PaintKit.bare_material(CITY_LOOK, {&"haze_amount": city_haze * 0.6, &"floodlit": 0.5})
+	for index in AIRSHIPS.size():
+		var ship := _draw(_meshes["airship"], _ship_look, Transform3D())
+		ship.name = "Airship%d" % (index + 1)
+		ship.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_airships.append(ship)
+		for one: Dictionary in _notes["airship"].turns:
+			var screw := _draw(_meshes[one.kind], _ship_look, _place(one.at).scaled_local(Vector3.ONE * float(one.size)), ship)
+			screw.set_meta(&"speed", float(one.speed))
+			screw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_spinning.append(screw)
+	_light_the_sky()
+
+
+## They glide in front of the towers and come back higher up behind them.
+func _fly_airships(delta: float) -> void:
+	_airship_at += delta * airship_speed
+	for index in _airships.size():
+		var way: Array = AIRSHIPS[index]
+		var angle: float = _airship_at / float(way[1]) * float(way[4]) + float(way[0])
+		var spot := Vector3(sin(angle) * way[1], way[3] + sin(angle * 3.0) * 6.0, way[2] + cos(angle) * 110.0)
+		var ahead := (Vector3(cos(angle) * way[1], 0.0, -sin(angle) * 110.0) * signf(way[4])).normalized()
+		_airships[index].transform = Transform3D(Basis(ahead, Vector3.UP, ahead.cross(Vector3.UP)) * float(way[5]), _in_city(spot))
+
+
+## Searchlights that sweep the sky from rooftops, the gate and the foot of the dome.
+func _light_the_sky() -> void:
+	var cone := CylinderMesh.new()
+	cone.bottom_radius = 2.0
+	cone.top_radius = 26.0
+	cone.height = 420.0
+	cone.radial_segments = 20
+	cone.rings = 6
+	cone.cap_top = false
+	cone.cap_bottom = false
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.use_custom_data = true
+	many.mesh = _standing_on_its_foot(cone)
+	many.instance_count = SEARCHLIGHTS.size()
+	for index in SEARCHLIGHTS.size():
+		many.set_instance_transform(index, Transform3D(Basis.from_scale(Vector3.ONE * GranvaleLand.CITY_SIZE), _in_city(SEARCHLIGHTS[index])))
+		many.set_instance_color(index, Color("fff0cc") if index % 3 != 1 else Color("bff2ec"))
+		many.set_instance_custom_data(index, Color(index * 0.381, 0.09 + 0.02 * (index % 4), 0.42 + 0.06 * (index % 3), 0.8 + 0.15 * (index % 3)))
+	_beams = PaintKit.bare_material(BEAM, {})
+	var drawn := MultiMeshInstance3D.new()
+	drawn.name = "Searchlights"
+	drawn.multimesh = many
+	drawn.material_override = _beams
+	drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	drawn.custom_aabb = AABB(GranvaleLand.CITY + Vector3(-900.0, -20.0, -500.0), Vector3(1800.0, 800.0, 1000.0))
+	add_child(drawn)
+
+
+## The same shape, moved up so that it turns about its lower end.
+func _standing_on_its_foot(shape: PrimitiveMesh) -> ArrayMesh:
+	var parts := shape.get_mesh_arrays()
+	var points: PackedVector3Array = parts[Mesh.ARRAY_VERTEX]
+	for index in points.size():
+		points[index].y += 210.0
+	parts[Mesh.ARRAY_VERTEX] = points
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
+	return made
 
 
 func _in_city(spot: Vector3) -> Vector3:

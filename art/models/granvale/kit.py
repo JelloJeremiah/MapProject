@@ -6,11 +6,10 @@ from mathutils import Vector as V, Matrix as M, noise as N
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import tessellate_polygon
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, "..", "..", "..", "maps", "granvale", "models"); os.makedirs(OUT, exist_ok=True)
-LOOKS = ["plate", "corrugated", "rust", "iron", "planks", "wood", "brick", "plaster", "stone", "concrete", "canvas", "glass"]
+LOOKS = ["plate", "corrugated", "rust", "iron", "planks", "wood", "brick", "plaster", "stone", "concrete", "canvas", "glass", "brass"]
 PLAIN = "bcbcbc"; TAU = math.tau
 WOODS = ["d8b68a", "c09c72", "b27a58", "b6b0a4", "96765c", "cc9a60"] # Pine, oak, chestnut, silvered, walnut, larch: as tints.
 WARM, AMBER, TEAL, RED = "ffb45e", "ff8a2e", "4fe8c0", "ff3a24"
-for _o in list(bpy.data.objects): bpy.data.objects.remove(_o)
 models = []
 
 def lin(h):
@@ -270,7 +269,7 @@ class Model:
         c = V(c); s.cyl(c, c + V((0, drop, 0)), .012, "iron", sides=4); s.lathe(c - V((0, .02, 0)), (0, 1, 0), [(r, 0), (r * .8, r * .35), (r * .25, r * .6), (.03, r * .8)], "plate", shade, 12, False); s.ball(c + V((0, -.01, 0)), r * .34, "glass", color, 8, glow=1.); s.note("glows", move(*(c - V((0, .08, 0)))), color=color, size=r * 5)
         if power: s.lamp(c - V((0, .25, 0)), color, power, reach)
     # --- shade and saving ---
-    def finish(s, rays=14, reach=2.2):
+    def finish(s, rays=14, reach=2.2, least=0.):
         me = bpy.data.meshes.new(s.name); flip = lambda p: (p.x - s.origin.x, -(p.z - s.origin.z), p.y - s.origin.y); pts = [flip(p) for p in s.v]; me.from_pydata(pts, [], s.f); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.update(); me.set_sharp_from_angle(angle=math.radians(36))
         one, two, three, four = (me.uv_layers.new(name=k) for k in ("UVMap", "Kind", "TimberPlace", "TimberSize")); col = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER"); me.color_attributes.active_color = col; vs = [V(p) for p in pts]; fs = list(s.f)
         if s.ground: k = len(vs); r = 60; vs += [V((-r, -r, 0)), V((r, -r, 0)), V((r, r, 0)), V((-r, r, 0))]; fs = fs + [[k, k + 1, k + 2, k + 3]]
@@ -281,27 +280,33 @@ class Model:
             for i, t, sawn in zip(p.vertices, uv, tim or [(0, 0, 0, 0)] * len(uv)):
                 n = normals[li]; li += 1; key = (i, round(n[0], 1), round(n[1], 1), round(n[2], 1)); ao = seen.get(key)
                 if ao is None:
-                    n = V(n); mid = p.center; o = vs[i].lerp(mid, .3) + n * .02; e = n.orthogonal().normalized(); g = n.cross(e); hit = 0.
+                    n = V(n); mid = p.center; o = vs[i].lerp(mid, .3) + n * (.09 if s.ground else .02); e = n.orthogonal().normalized(); g = n.cross(e); hit = 0.
                     for w in ways:
                         d = tree.ray_cast(o, e * w.x + g * w.y + n * w.z, reach)[3]
                         if d is not None: hit += 1 - (d / reach) ** .7 * .8
-                    ao = seen[key] = max(0., 1 - hit / rays)
+                    ao = seen[key] = max(least, 1 - hit / rays)
                 u1 += t; u2 += (l, 1 - glow); u3 += (sawn[0], 1 - sawn[1]); u4 += (sawn[2], 1 - sawn[3]); cc += (*tone, ao)
         one.data.foreach_set("uv", u1); two.data.foreach_set("uv", u2); three.data.foreach_set("uv", u3); four.data.foreach_set("uv", u4); col.data.foreach_set("color", cc); me.materials.append(bpy.data.materials.get("grunge") or bpy.data.materials.new("grunge")); o = bpy.data.objects.new(s.name, me); bpy.context.scene.collection.objects.link(o); me.calc_loop_triangles(); s.tris = len(me.loop_triangles); return o
 
-def export(name):
-    done = [m.finish() for m in models]; bpy.ops.object.select_all(action="DESELECT")
+def export(name, save=True):
+    """Writes the game's files, checks for faces that lie in the same place, and leaves the models standing in a row in Blender."""
+    from check import fights
+    import io, contextlib
+    old = bpy.data.collections.get(name)
+    if old:
+        for o in list(old.objects): bpy.data.objects.remove(o)
+        bpy.data.collections.remove(old)
+    shelf = bpy.data.collections.new(name); bpy.context.scene.collection.children.link(shelf); done = []; bad = []
+    for m in models: o = m.finish(); o.name = m.name; done.append(o); bpy.context.scene.collection.objects.unlink(o); shelf.objects.link(o)
+    bpy.ops.object.select_all(action="DESELECT")
     for o in done: o.select_set(True)
     bpy.context.view_layer.objects.active = done[0]
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), use_selection=True, export_format="GLB", export_materials="PLACEHOLDER", export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_animations=False)
-    notes = {m.name: {k: v for k, v in m.notes.items() if v} for m in models}; json.dump(notes, open(os.path.join(OUT, name + ".json"), "w"), separators=(",", ":"), default=lambda v: round(v, 4))
-    print("MODELS", name, [(m.name, m.tris) for m in models], sum(m.tris for m in models))
-
-def picture(path, cols=4, size=(1800, 1100), view=(1, -1.25, .62)):
-    """One quick sheet of everything made so far, to check shapes."""
-    obs = [o for o in bpy.data.objects if o.type == "MESH"]; big = [max(o.dimensions) * 1.02 for o in obs]; rows = [obs[i:i + cols] for i in range(0, len(obs), cols)]; y = 0; right = V((1.25, 1, 0)).normalized(); into = V((-1, 1.25, 0)).normalized(); up = V(view).normalized().cross(right) * -1
-    d = -V(view).normalized(); rgt = d.cross(V((0, 0, 1))).normalized(); upp = rgt.cross(d); cell = 1.
-    for i, o in enumerate(obs):
-        c = sum((V(b) for b in o.bound_box), V()) / 8; k = 1 / (max(o.dimensions) or 1); spot = rgt * (i % cols) * 1.12 - upp * (i // cols) * .86; o.scale = (k,) * 3; o.location = spot - c * k
-    sc = bpy.context.scene; cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = "ORTHO"; n = len(rows); cam.location = rgt * (min(cols, len(obs)) - 1) * .56 - upp * (n - 1) * .43 - d * 30; cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler(); cam.data.ortho_scale = max(min(cols, len(obs)) * 1.14, n * .88 * size[0] / size[1])
-    sc.render.engine = "BLENDER_WORKBENCH"; sh = sc.display.shading; sh.color_type = "VERTEX"; sh.light = "STUDIO"; sh.show_cavity = True; sh.show_shadows = True; sh.show_backface_culling = False; sc.render.resolution_x, sc.render.resolution_y = size; sc.render.image_settings.file_format = "JPEG"; sc.view_settings.view_transform = "Standard"; sc.render.filepath = path; bpy.ops.render.render(write_still=True)
+    if save:
+        with contextlib.redirect_stdout(io.StringIO()): bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), use_selection=True, export_format="GLB", export_materials="PLACEHOLDER", export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_animations=False)
+        notes = {m.name: {k: v for k, v in m.notes.items() if v} for m in models}; json.dump(notes, open(os.path.join(OUT, name + ".json"), "w"), separators=(",", ":"), default=lambda v: round(v, 4))
+    x = 0.
+    for m, o in zip(models, done):
+        f = fights(o)
+        if f[0]: bad.append((m.name, *f))
+        wide = o.dimensions.x; o.location = (x - min(c[0] for c in o.bound_box), ['shops', 'homes', 'bridge', 'street', 'vehicles', 'wreckage', 'props', 'city'].index(name) * 45, 0); x += wide + 3
+    print("MODELS", name, [(m.name, m.tris) for m in models], sum(m.tris for m in models)); print("FACES IN THE SAME PLACE:", bad or "none")
