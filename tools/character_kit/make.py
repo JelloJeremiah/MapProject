@@ -10,6 +10,9 @@
   python make.py face <name>                 only the finished face again, after changing "planes" (20 seconds). Works for every character in characters/
   python make.py clothes <name> [colors]     flat, clean cloth instead of the sculpt's smudges (15 seconds). `clothes <name> undo` brings the old picture back
   python make.py heads <name> [pictures]     the plain head from four sides, beside pictures to compare with (10 seconds)
+  python make.py live                        a Blender window of its own for Claude to model in, through the MCP add-on
+  python make.py poses <name>                a rebuilt outfit (art/characters/<name>/build/) in four hard poses, before anything is baked
+  python make.py outfit <name>               the rebuilt outfit all the way into the game. Only once shape and poses are right
 
 Everything about a character stays in art/characters/<name>/ and characters/<name>/."""
 import sys, os, json, glob, shutil, subprocess, time, urllib.request
@@ -57,6 +60,22 @@ def settle(out):
     if changed: godot()
 def heads(name, out, pictures):
     w = f'{GAME}/art/characters/{name}/work'; os.makedirs(w, exist_ok=True); open(w + '/.gitignore', 'w').write('*\n'); blender('show_head.py', out, w); python('sheet.py', w + '/check_heads.jpg', '4', *[f'{w}/h_{i}.png' for i in range(7)], *pictures); print('Look at', w + '/check_heads.jpg')
+def outfit(name, here, out, only_poses):
+    """A body and clothes rebuilt from shape.py, bake.py, paint.py and rig.py in the character's own build folder."""
+    b, w = here + '/build', here + '/work'; t0 = [time.time()]
+    if not os.path.exists(b + '/shape.py'): stop(f'there is no {b}/shape.py. Copy the four files of art/characters/beatrice/build and change them')
+    os.makedirs(w, exist_ok=True); open(w + '/.gitignore', 'w').write('*\n')
+    def say(what): print(f'  {time.time() - t0[0]:5.1f} s  {what}', flush=True); t0[0] = time.time()
+    def together(*jobs):      # jobs that do not need each other, side by side
+        run = [(j, subprocess.Popen(j, stdout=open(f'{w}/job_{i}.txt', 'w'), stderr=subprocess.STDOUT)) for i, j in enumerate(jobs)]; codes = [p.wait() for _, p in run]
+        for i, c in enumerate(codes):
+            if c: print(open(f'{w}/job_{i}.txt', errors='replace').read()[-1500:]); stop('a step failed')
+    B = [PATHS['blender'], '-b', '--factory-startup', '--python-exit-code', '1']; O = B + [w + '/outfit.blend', '-P']
+    together(B + ['-P', b + '/bake.py', '--', 'layout']); say('shape')
+    if only_poses: together(O + [KIT + '/blender/pose_look.py', '--', w]); say('poses'); print('Look at', w + '/check_poses.png'); return
+    M = O + [b + '/bake.py', '--', 'maps']; together(M + ['Body', 'at', 'facing'], M + ['Body', 'tint', 'tag', 'along'], M + ['Body', 'ao'], *[M + [k, 'at', 'facing', 'tint', 'tag', 'along', 'ao'] for k in ('Metal', 'Skin')]); say('maps')
+    together(*[[sys.executable, b + '/paint.py', k] for k in ('cloth', 'skin', 'metal')], O + [b + '/rig.py']); say('paint and skeleton')
+    finish(name, out); say('light'); settle(out); say('import into the game')
 def awake():
     try: server('/system_stats'); return True
     except OSError: return False
@@ -68,6 +87,7 @@ def main():
         models = PATHS['comfyui'] + '/ComfyUI/models'
         for what, ok in (('Blender 5', PATHS['blender']), ('Godot', PATHS['godot']), ('OpenCV', python_has_cv2()), ('shared animations', os.path.exists(PATHS['animations'])), ('plain face', glob.glob(KIT + '/base/face.*')), ('sculptor (ComfyUI)', os.path.exists(models)), ('sculptor models', len(glob.glob(models + '/**/trellis_2_*', recursive=True)) >= 3)): print('ok     ' if ok else 'MISSING', what)
         return
+    if step == 'live': subprocess.run([PATHS['blender'], '--online-mode', '-P', KIT + '/blender/live.py']); return
     if len(a) < 2: print(__doc__); return
     name = a[1]; HERE = f'{GAME}/art/characters/{name}'; W = HERE + '/work'; OUT = f'{GAME}/characters/{name}'
     if not name.replace('_', '').isalnum() or name != name.lower(): stop('names look like kara or old_tom')
@@ -84,6 +104,7 @@ def main():
             if not os.path.exists(first): shutil.copy(now, first)
             python('clean_clothes.py', first, now, *a[2:3], *([HERE + '/clothes.json', OUT + '/body.glb'] if os.path.exists(HERE + '/clothes.json') else []))
         settle(OUT); return
+    if step in ('outfit', 'poses'): outfit(name, HERE, OUT, step == 'poses'); return
     if step in ('face', 'heads'):
         if not os.path.exists(OUT + '/body.glb'): stop(f'{name} is not in the game yet')
         if step == 'face': finish(name, OUT); settle(OUT)

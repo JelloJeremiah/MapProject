@@ -107,6 +107,26 @@ Read positions off the rulers and edit `art/characters/<name>/character.json`. T
 
 Two or three rounds are normal. The kit was first proven on two men, one with short hair, a long coat and a scarf, one in a hood, tunic and boots. It has also made a woman with a ponytail, goggles, a headset and an open jacket. Dresses and heavy armor should work but are untested: expect more rounds, and improve the kit rather than patching one character. Compare with the drawing each time, face first: that is what people look at.
 
+## Rebuilding a body and clothes
+For a character whose face and hair are good but whose body or outfit is not. Beatrice is the example: `art/characters/beatrice/build/`. Her first rebuild took about 40 minutes, mostly from repeating the whole trip into the game for one collar. Follow this order instead:
+
+1. **List what is already approved** (figure, face, hair, moves, design) and keep it. Render the old shape and measure it before changing it. Read approved forms off the old model, as `CHEST` in `shape.py` does. Never replace them with a formula.
+2. **Copy the four files** of Beatrice's `build` folder and change the tables at the top of `shape.py`. Work in live Blender: `make.py live` opens a window of its own for the MCP add-on. Never touch a Blender the person has open.
+3. **Shape, all of it, in Blender only.** After each round run `make.py poses <name>` (8 seconds) and look at `work/check_poses.png` once: standing, hand on hip, arms forward, running. Fix everything you see in one edit, then look again. Do not go on while cloth pokes through.
+4. **Paint once the shape is settled.** Skin gets warm shade, flush and light, never one flat color. Round forms are shaded by their own direction, never by outlines around them.
+5. **Into the game once:** `make.py outfit <name>` (1 minute).
+6. **One look, one test:** the character sheet (`tests/character_sheet.gd`) and the smoke test part `characters`, side by side. If the character works on a map, add `helper_test.gd`. Then commit and hand over.
+
+Two trips into the game is normal. At a third, stop and find the cause in Blender.
+
+**Skip these**, which cost time on Beatrice and found nothing: comparing skeletons after every export (the build never touches the skeleton), the hair sway test (unless the hair changed), pictures in many moods and distances, pictures of her at work, tests before the last version, and reading whole files again. The owner looks at the result and reports small things: name any flaw you know of instead of chasing it.
+
+**Mistakes already paid for:**
+- Work out what follows which bone before removing hidden leather, or a collar copies the wrong spots.
+- Layers that lie on each other share one set of weights (`w_drape`).
+- A garment made for the old body does not fit the new one. Build it new instead of bending it.
+- A high collar, a boxy jacket and a flat chest make a grown woman look like a child, even with the same face. Keep the neck in sight.
+
 ## 5. Hand over
 
 Tell the person: open the project in Godot, press F5, press Tab, and click the name under Character. Say honestly what is still rough.
