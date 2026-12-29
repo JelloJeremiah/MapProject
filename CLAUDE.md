@@ -139,6 +139,10 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - `art/models/thornmaw/` is the example: `build.py` (shape, skeleton and weights from one script), `moves.py` (tips planted on the ground, limbs pulled after them) and `finish.py` (paints and exports). Run them in Blender through MCP; they use a Blender scene of their own.
 - Every change goes through `_remember` first, or undo misses it. Undo and saving share one table of `Creature.state()`: anything new about a creature, such as HP, belongs in there and in `_restore`.
 - Barriers nobody can see belong in the group `unseen`, and a map's roof is called `Ceiling`, so the DM can point past them.
+- Encounters: a creature's `encounter` is the fight it was prepared for. It is `waiting`, unseen by the players, until that fight is on; `secret` is separate, so an ambusher can stay hidden during combat. Ask `is_hidden()`, not `secret`, for whether players can see somebody.
+- `scripts/combat/combat.gd` is a fight and `combat_grid.gd` its squares. The grid is found by physics when combat starts, spreading outward from everybody's feet (`survey`, about 30 ms), so it needs nothing from a map and works on bridges and upper floors, with one height per square. Who stands where is read from where they are; there is no second list to keep in step. Somebody 2 squares wide is placed by their corner square (`base_at`, `place_of`).
+- While `DmScreen.watching`, the view from above is on the screen: for the DM always, for the players only in combat. `Combat.push_for` walks the player. If anybody has a roof overhead, `DmCamera.cut` moves the near plane down to slice off everything above their heads.
+- Undo starts empty when combat starts; "Put everything back" (`call_off_combat`) returns to before it.
 - When a game is started by a test, creatures are neither loaded nor saved (`remembers`).
 
 ## Commands (PowerShell, from this folder)
@@ -146,7 +150,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Import after adding files or classes: `<godot> --headless --path . --import`
 - Smoke test: `<godot> --headless --path . --fixed-fps 60 --quit-after 40000 -s res://tests/smoke_test.gd` (exit code 0 = pass)
 - The smoke test splits into parts that can run side by side: add `-- moving`, `-- characters`, `-- weather`, `-- maps`, `-- walls_a` or `-- walls_b`
-- DM screen, as parts `table` and `maps` side by side: `<godot> --headless --path . --fixed-fps 60 --quit-after 20000 -s res://tests/dm_test.gd -- table`. Pictures (`test_output/small/dm.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/dm_test.gd -- pictures`
+- DM screen, as parts `table`, `maps`, `combat` and `grids` (a fight on every map) side by side: `<godot> --headless --path . --fixed-fps 60 --quit-after 20000 -s res://tests/dm_test.gd -- table`. Pictures (`test_output/small/dm.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/dm_test.gd -- pictures` (add `combat` for `combat.jpg`, a fight in Granvale and inside the inn)
 - Weather pictures to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/weather_pictures.gd` (add `-- w3 w5` for only some)
 - Somebody at work on a map: `<godot> --headless --path . --fixed-fps 60 --quit-after 20000 -s res://tests/helper_test.gd -- undercity Beatrice`, and pictures of them (`test_output/small/helper_<name>.jpg`): `<godot> --path . -s res://tests/helper_pictures.gd -- undercity Beatrice engine:engine_pull:2`
 - Riding test: `<godot> --headless --path . --fixed-fps 60 --quit-after 12000 -s res://tests/ride_test.gd` (without `--headless` and with `-- pictures`, it saves `test_output/small/ride.jpg`)

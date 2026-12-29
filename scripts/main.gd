@@ -29,7 +29,8 @@ func _ready() -> void:
 	_sound.listen(_player, _atmosphere)
 	_dm.name = "DmScreen"
 	add_child(_dm)
-	_dm.build($Hud as CanvasLayer, find_characters(), find_monsters())
+	_dm.build($Hud as CanvasLayer, find_characters(), find_monsters(), [_player] as Array[Player])
+	_dm.combat_changed.connect(_show_view)
 	_enter_map()
 	_camera.follow(_player)
 	_panel.map_chosen.connect(change_map)
@@ -115,14 +116,20 @@ func show_dm_screen(open: bool) -> void:
 		return
 	if open:
 		_dm.enter(($FollowCamera/Camera as Camera3D).global_transform)
-		_sound.away = _dm.camera
-		_show_controls(DmScreen.HINT)
 	else:
 		_dm.leave()
-		_sound.away = null
+	_show_view()
+
+
+## The DM's view from above belongs to the players too while they fight. Otherwise theirs follows the character.
+func _show_view() -> void:
+	if _dm.watching:
+		_dm.camera.make_current()
+	else:
 		($FollowCamera/Camera as Camera3D).make_current()
-		_show_controls(_own_controls)
-	_camera.set_process_unhandled_input(not open) # The mouse and wheel belong to the DM meanwhile.
+	_sound.away = _dm.camera if _dm.watching else null
+	_show_controls(DmScreen.HINT if _dm.open else (DmScreen.COMBAT_HINT if _dm.watching else _own_controls))
+	_camera.set_process_unhandled_input(not _dm.watching) # The mouse and wheel belong to the view from above meanwhile.
 	_show_panel(false)
 
 
@@ -137,15 +144,15 @@ func _show_controls(words: String) -> void:
 
 
 func _process(delta: float) -> void:
-	_atmosphere.follow(_dm.camera.focus() if _dm.open else _player.global_position)
+	_atmosphere.follow(_dm.camera.focus() if _dm.watching else _player.global_position)
 	_atmosphere.streak(_camera.rush())
 	_atmosphere.press_grass(_player.global_position, _player.is_grounded(), delta)
-	_prompt.text = "" if _panel.visible or _changing_map or _dm.open else _player.prompt()
+	_prompt.text = "" if _panel.visible or _changing_map or _dm.watching else _player.prompt()
 
 
-func _physics_process(_delta: float) -> void:
-	if _dm.open: # The character waits.
-		_player.move_direction = Vector3.ZERO
+func _physics_process(delta: float) -> void:
+	if _dm.watching: # The character waits, or walks from square to square.
+		_player.move_direction = _dm.combat.push_for(_player, delta)
 		_player.drive_input = Vector2.ZERO
 		_player.wants_run = false
 		_player.wants_brake = _player.vehicle != null
@@ -179,4 +186,5 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _show_panel(open: bool) -> void:
 	_panel.visible = open
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open or _dm.open else Input.MOUSE_MODE_CAPTURED
+	_dm.make_room(open)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open or _dm.watching else Input.MOUSE_MODE_CAPTURED

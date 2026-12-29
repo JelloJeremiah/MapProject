@@ -18,6 +18,8 @@ const STEEPEST: float = -89.9
 
 ## Looking straight down.
 var top_down: bool = false
+## Looking straight down, everything above this height is left out, so a fight under a roof can be seen.
+var cut: float = INF
 
 var _map: GameMap
 var _place := Vector3.ZERO
@@ -61,6 +63,7 @@ func fly(wish: Vector3, hurry: bool, delta: float) -> void:
 	global_position = global_position.lerp(_place, ease_in)
 	_seen = Vector2(lerpf(_seen.x, _turn.x, ease_in), rad_to_deg(lerp_angle(deg_to_rad(_seen.y), deg_to_rad(_turn.y), ease_in)))
 	rotation = Vector3(deg_to_rad(_seen.x), deg_to_rad(_seen.y), 0.0)
+	near = maxf(global_position.y - cut, 0.05) if top_down and _seen.x < -89.0 else 0.05
 
 
 func look_around(motion: Vector2) -> void:
@@ -89,6 +92,15 @@ func look_down(straight: bool) -> void:
 	else:
 		_turn.x = minf(_tilt_before, -20.0)
 		_place = middle + Vector3(0.0, 0.55, 0.83).rotated(Vector3.UP, deg_to_rad(_turn.y)) * minf(_height(), 14.0)
+	_keep_inside()
+
+
+## Drifts to a view straight down on a round area. `squarely` also turns it the least bit needed for a grid to lie level.
+func show_area(middle: Vector3, radius: float, squarely: bool = false) -> void:
+	look_down(true)
+	if squarely:
+		_turn.y = snappedf(_turn.y, 90.0)
+	_place = middle + Vector3.UP * clampf(radius / tan(deg_to_rad(fov * 0.5)), 12.0, 80.0)
 	_keep_inside()
 
 

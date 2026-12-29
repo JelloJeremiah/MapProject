@@ -12,6 +12,7 @@ const TURN: float = 6.0
 const STEP: float = 0.9
 const RING_COLORS: Array[Color] = [Color(1.0, 0.24, 0.16), Color(1.0, 0.76, 0.30), Color(0.55, 0.80, 1.0)]
 const SECRET_COLOR := Color(0.62, 0.46, 0.95)
+const WAITING_COLOR := Color(0.30, 0.82, 0.76)
 
 static var _ring_picture: ImageTexture
 static var _ring_glow: ImageTexture
@@ -27,6 +28,20 @@ var secret: bool = false:
 	set(value):
 		secret = value
 		_show_state()
+## The encounter it was prepared for, or nothing.
+var encounter: String = ""
+## Its encounter has not started yet, so only the DM screen shows it.
+var waiting: bool = false:
+	set(value):
+		if value != waiting:
+			waiting = value
+			_show_state()
+## In a fight everybody sees the ring, not only the DM.
+var fighting: bool = false:
+	set(value):
+		if value != fighting:
+			fighting = value
+			_show_state()
 ## Which way it faces, in radians.
 var facing: float = 0.0
 var squares: int = 1
@@ -36,6 +51,8 @@ var _model: Node3D
 var _speed: float = 0.0
 var _walking_speed: float = 1.6
 var _goal: Vector3 = Vector3.INF
+var _way: Array[Vector3] = [] # Places to pass after that one.
+var _is_sure: bool = false # The way was found on the grid, so nothing needs to be felt for.
 var _marked: bool = false # Whether the DM screen is open.
 var _chosen: bool = false
 var _ring: Decal
@@ -64,14 +81,7 @@ func _ready() -> void:
 	_shape.position.y = tall * 0.5
 	add_child(_shape)
 	add_child(_model)
-	_ring = Decal.new()
-	_ring.size = Vector3(squares * SQUARE, 2.4, squares * SQUARE)
-	_draw_rings()
-	_ring.texture_albedo = _ring_picture
-	_ring.texture_emission = _ring_glow
-	_ring.albedo_mix = 0.7
-	_ring.upper_fade = 0.0001
-	_ring.lower_fade = 0.0001
+	_ring = new_ring(squares)
 	add_child(_ring)
 	rotation.y = facing
 	_show_state()
@@ -85,7 +95,26 @@ func mark(marked: bool, chosen: bool = false) -> void:
 
 
 func ring_color() -> Color:
-	return SECRET_COLOR if secret else RING_COLORS[group]
+	return SECRET_COLOR if secret else (WAITING_COLOR if waiting else RING_COLORS[group])
+
+
+## Whether the players cannot see it.
+func is_hidden() -> bool:
+	return secret or waiting
+
+
+## A ring on the ground around somebody this many squares wide.
+static func new_ring(wide: int) -> Decal:
+	_draw_rings()
+	var ring := Decal.new()
+	ring.size = Vector3(wide * SQUARE, 2.4, wide * SQUARE)
+	ring.texture_albedo = _ring_picture
+	ring.texture_emission = _ring_glow
+	ring.albedo_mix = 0.7
+	ring.upper_fade = 0.0001
+	ring.lower_fade = 0.0001
+	ring.normal_fade = 0.6 # Only on the ground, not up the sides of whoever stands in it.
+	return ring
 
 
 ## In the DM's hand it floats a little and nobody bumps into it.
@@ -93,23 +122,40 @@ func lift(up: bool) -> void:
 	_lifted = up
 	_shape.disabled = up
 	if up:
-		_goal = Vector3.INF
+		_stop()
 
 
 func put_at(place: Vector3) -> void:
 	global_position = place
-	_goal = Vector3.INF
+	_stop()
 	reset_physics_interpolation()
 
 
 ## Where it stands, or where it will once it gets there.
 func place_now() -> Vector3:
-	return global_position if _goal == Vector3.INF else _goal
+	if _goal == Vector3.INF:
+		return global_position
+	return _goal if _way.is_empty() else _way[-1]
 
 
 ## Walks there in a straight line, and stops at a wall or a drop.
 func walk_to(place: Vector3) -> void:
+	_stop()
 	_goal = place
+
+
+## Walks past each of these places in turn, along a way already known to be free.
+func walk_along(places: Array[Vector3]) -> void:
+	_stop()
+	_way = places.duplicate()
+	_goal = _way.pop_front()
+	_is_sure = true
+
+
+func _stop() -> void:
+	_goal = Vector3.INF
+	_way.clear()
+	_is_sure = false
 
 
 func enter() -> void:
@@ -120,7 +166,7 @@ func enter() -> void:
 ## Everything needed to make it again.
 func state() -> Dictionary:
 	var place := place_now()
-	return {"number": number, "kind": kind, "title": title, "secret": secret, "facing": facing, "place": [place.x, place.y, place.z]}
+	return {"number": number, "kind": kind, "title": title, "secret": secret, "encounter": encounter, "facing": facing, "place": [place.x, place.y, place.z]}
 
 
 func _physics_process(delta: float) -> void:
@@ -129,14 +175,20 @@ func _physics_process(delta: float) -> void:
 		var ahead := _goal - global_position
 		ahead.y = 0.0
 		if ahead.length() < 0.05:
-			_goal = Vector3.INF
+			if not _way.is_empty():
+				_goal = _way.pop_front()
+				wanted = _speed
+			else:
+				if _is_sure:
+					global_position = _goal
+				_stop()
 		else:
 			facing = atan2(-ahead.x, -ahead.z)
-			wanted = _walking_speed * clampf(ahead.length() * 1.5, 0.3, 1.0)
+			wanted = _walking_speed * (clampf(ahead.length() * 1.5, 0.3, 1.0) if _way.is_empty() else 1.0)
 			var step := ahead.normalized() * minf(move_toward(_speed, wanted, delta * 3.0) * delta, ahead.length())
 			var ground := _ground_after(step)
 			if ground == Vector3.INF:
-				_goal = Vector3.INF
+				_stop()
 				wanted = 0.0
 			else:
 				global_position = Vector3(ground.x, lerpf(global_position.y, ground.y, 1.0 - exp(-14.0 * delta)), ground.z)
@@ -153,24 +205,26 @@ func _ground_after(step: Vector3) -> Vector3:
 	var space := get_world_3d().direct_space_state
 	var chest := global_position + Vector3.UP * (STEP + 0.15)
 	var reach := step.normalized() * ((_shape.shape as CylinderShape3D).radius + step.length())
-	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest + reach, 1, [get_rid()])).is_empty():
+	if not _is_sure and not space.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest + reach, 1, [get_rid()])).is_empty():
 		return Vector3.INF
 	var top := chest + step
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * (STEP * 2.0 + 0.15), 1, [get_rid()]))
-	return Vector3.INF if hit.is_empty() else hit["position"]
+	if hit.is_empty():
+		return Vector3(top.x, _goal.y, top.z) if _is_sure else Vector3.INF
+	return hit["position"]
 
 
 func _show_state() -> void:
 	if _ring == null:
 		return
-	visible = _marked or not secret
+	visible = _marked or not is_hidden()
 	# Asleep it cannot be bumped into either, so nobody finds a secret by walking.
 	process_mode = Node.PROCESS_MODE_INHERIT if visible else Node.PROCESS_MODE_DISABLED
-	_ring.visible = _marked
+	_ring.visible = _marked or fighting
 	_ring.modulate = ring_color()
 	_ring.emission_energy = 1.6 if _chosen else 0.35
 	for part: GeometryInstance3D in _model.find_children("*", "GeometryInstance3D", true, false):
-		part.transparency = 0.45 if secret else 0.0
+		part.transparency = 0.45 if is_hidden() else 0.0
 
 
 ## One picture for the color, and one for the glow, which knows only brightness and no transparency.

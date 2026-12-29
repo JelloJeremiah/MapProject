@@ -4,7 +4,7 @@ extends PanelContainer
 
 signal kind_wanted(kind: String)
 signal title_typed(title: String)
-## One of: "hide", "turn", "remove", "undo", "view".
+## One of: "hide", "turn", "remove", "undo", "view", "join".
 signal asked(what: StringName)
 
 const HEADINGS: Array[String] = ["Monsters", "People", "Stand-ins"]
@@ -15,6 +15,7 @@ var _about: Label
 var _chosen: VBoxContainer
 var _hide: Button
 var _view: Button
+var _join: Button
 
 
 ## `kinds` gives each name its Creature.Group.
@@ -61,6 +62,7 @@ func build(kinds: Dictionary[String, int]) -> void:
 	_hide = _add_button(acts, "Hide (H)", func() -> void: asked.emit(&"hide"))
 	_add_button(acts, "Turn (R)", func() -> void: asked.emit(&"turn"))
 	_add_button(acts, "Remove", func() -> void: asked.emit(&"remove"))
+	_join = _add_button(_chosen, "", func() -> void: asked.emit(&"join"))
 	rows.add_child(HSeparator.new())
 	var always := HBoxContainer.new()
 	rows.add_child(always)
@@ -74,14 +76,17 @@ func show_view(top_down: bool) -> void:
 	_view.text = "Fly freely (T)" if top_down else "Look down (T)"
 
 
-func show_chosen(creature: Creature) -> void:
+## `encounter` is the one being prepared, if any.
+func show_chosen(creature: Creature, encounter: String = "") -> void:
 	_chosen.visible = creature != null
 	_about.visible = creature == null
 	if creature != null:
 		if not _name.has_focus():
 			_name.text = creature.title
 		_hide.text = "Reveal (H)" if creature.secret else "Hide (H)"
-	reset_size()
+		_join.visible = encounter != "" or creature.encounter != ""
+		_join.text = "Take out of %s" % creature.encounter if creature.encounter != "" else "Add to %s" % encounter
+	reset_size.call_deferred() # Only once what was hidden no longer counts.
 
 
 ## Whether somebody is typing, so letters should not fly the camera.

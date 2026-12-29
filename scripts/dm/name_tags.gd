@@ -27,7 +27,7 @@ func _draw() -> void:
 		var away := eye.global_position.distance_to(top)
 		if eye.is_position_behind(top) or away > 90.0:
 			continue
-		var words := creature.title + ("  (hidden)" if creature.secret else "")
+		var words := creature.title + ("  (hidden)" if creature.secret else ("  (waiting)" if creature.waiting else ""))
 		var size := SIZE + (4 if creature == chosen else 0)
 		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var spot := eye.unproject_position(top) - Vector2(width * 0.5, 0.0)
