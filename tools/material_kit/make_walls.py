@@ -105,14 +105,27 @@ def laid(rows, cuts, wide, seed, wob, corner):
 # --- The materials. Each gives [height in metres, roughness, tint], where a tint of 0 leaves the color as it is ---
 
 def plaster():
-    """Smoothed by hand with a trowel: long shallow strokes, soft swells, very few hairlines."""
-    swell, lumps = noise(1, 1, 5, 1.5), noise(2, 4, 18, 1.3)
-    # Wide sweeps of the trowel, each a little flat.
-    sweep = bent(noise(3, 3, 14, 1.3, .45, 1.5), 5, .09, 4)
-    drag = bent(noise(9, 14, 60, 1.2, .3, 1.6), 5, .09, 4) * step(0, .4, noise(10, 2, 6))
-    fine, line = noise(6, 60, 300, .4), cracks(7, 5, .0011, -.12)
-    high = swell * .0016 + lumps * .0009 + sweep * .0010 + drag * .0002 + fine * .00012 - line * .0022
-    return high, .9 + sweep * .04, swell * .07 + lumps * .03 + sweep * .04 + drag * .012 + fine * .015 - line * .28 + noise(8, 1, 8, 1.4) * .06
+    """Thin lime plaster, skimmed on by hand: every pull of the trowel overlaps the last and leaves a crisp edge."""
+    rng = np.random.default_rng(1)
+    skim, shade = np.zeros((SIZE, SIZE)), np.zeros((SIZE, SIZE))
+    ragged = noise(2, 8, 70, .9)
+    for _ in range(330):
+        long_, wide, turn, bow = rng.uniform(.10, .23) * SIZE, rng.uniform(.028, .055) * SIZE, rng.normal(.35, .75), rng.uniform(-.5, .5)
+        far = int(long_ + wide) + 4
+        cy, cx = rng.integers(0, SIZE, 2)
+        y, x = np.mgrid[-far:far, -far:far].astype(np.float32)
+        rows, cols = (np.arange(-far, far) + cy) % SIZE, (np.arange(-far, far) + cx) % SIZE
+        u, v = (x * np.cos(turn) + y * np.sin(turn)) / long_, (y * np.cos(turn) - x * np.sin(turn)) / wide
+        v = v + bow * u * u * 2 + ragged[np.ix_(rows, cols)] * .22
+        # Pressed hard at one edge (crisp), let go at the other three (soft).
+        on = step(1, .93, v) * step(-1.1, -.3, v) * step(1, .6, np.abs(u) + ragged[np.ix_(rows, cols)] * .12)
+        a = on * rng.uniform(.55, .95)
+        skim[np.ix_(rows, cols)] = skim[np.ix_(rows, cols)] * (1 - a) + (rng.normal(0, .5) + v * .75) * a
+        shade[np.ix_(rows, cols)] = shade[np.ix_(rows, cols)] * (1 - a) + rng.normal(0, 1) * a
+    swell, fine = noise(3, 1, 5, 1.5), noise(6, 60, 300, .4)
+    line = np.maximum(cracks(7, 9, .0016, .05), cracks(8, 40, .0010, -.22) * .7)
+    high = swell * .0010 + skim * .0016 + fine * .00014 - line * .0030
+    return high, .9 - skim * .05, swell * .05 + skim * .045 + shade * .048 + fine * .02 - line * .36
 
 
 def clay():

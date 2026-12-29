@@ -36,11 +36,11 @@ const WALL_RELIEF: Dictionary[PaintKit.Surface, float] = {
 
 
 ## The colors, to change before the map has finished building.
-var wall_color := Color("cfc0a0")
+var wall_color := Color("ddd2ba")
 var stone_color := Color("9a9288")
 var beam_color := Color("5a4232")
 var floor_color := Color("8a6a48")
-var inner_color := Color("c9b898")
+var inner_color := Color("d6cab2")
 var roof_color := Color("7a4a3a")
 var door_color := Color("6a4a34")
 var chimney_color := Color("8a5442")
@@ -77,6 +77,8 @@ var _tools: Dictionary[Material, SurfaceTool] = {}
 var _looks: Dictionary[String, Material] = {}
 var _weave: PaintKit.Fabric = PaintKit.Fabric.LINEN # How the next cloth is woven.
 var _body := StaticBody3D.new()
+var _fit := WallFit.new() # Where plaster meets timber, windows and corners.
+var _sides_here: Array[WallFit.WallSide] = [] # Of the wall being raised now.
 var _is_attic: bool = false # While building what lies close under a roof.
 
 
@@ -265,6 +267,11 @@ func finish() -> void:
 	else:
 		_build_parapet()
 	_build_chimneys()
+	if not _fit.is_empty():
+		var picture := _fit.make_picture()
+		for look: ShaderMaterial in _looks.values():
+			if look.get_shader_parameter(&"surface_kind") == PaintKit.Surface.PLASTER:
+				look.set_shader_parameter(&"fit_map", picture)
 	for look in _tools:
 		PaintKit.add_mesh(self, _tools[look].commit(), look)
 	_tools.clear()
@@ -419,6 +426,10 @@ func _check_openings(openings: Array, length: float, tall: float, level: int) ->
 ## A wall with holes in it, painted differently on each side. An empty `outer` means indoors on both.
 func _raise_wall(line: Transform3D, length: float, tall: float, thick: float, openings: Array, outer: Array) -> void:
 	var from := -length * 0.5
+	var out := line * Transform3D(Basis(), Vector3(from, 0.0, thick * 0.5))
+	var back := line * Transform3D(Basis(Vector3.UP, PI), Vector3(-from, 0.0, thick * -0.5))
+	_describe_side(out, Vector2(length, tall), _inside() if outer.is_empty() else outer, openings, 1.0, not outer.is_empty())
+	_describe_side(back, Vector2(length, tall), _inside(), openings, -1.0, false)
 	for one: Opening in openings:
 		var left := one.at - one.wide * 0.5
 		var right := one.at + one.wide * 0.5
@@ -434,6 +445,22 @@ func _raise_wall(line: Transform3D, length: float, tall: float, thick: float, op
 		else:
 			_frame_doorway(line, one, thick)
 	_panel(line, from, length * 0.5, 0.0, tall, thick, outer)
+	_sides_here.clear()
+
+
+## Notes down one side of a wall if it is plastered. `turned` is -1 when looking at it from behind.
+func _describe_side(frame: Transform3D, plan: Vector2, made_of: Array, openings: Array, turned: float, outdoors: bool) -> void:
+	if made_of[1] != PaintKit.Surface.PLASTER:
+		return
+	var side := _fit.add_side(frame, plan)
+	if side == null:
+		return
+	_sides_here.append(side)
+	for one: Opening in openings:
+		var middle := Vector3(plan.x * 0.5 + one.at * turned, (one.sill + one.tall) * 0.5, 0.0)
+		_fit.add_thing(frame * Transform3D(Basis(), middle), Vector3(one.wide, one.tall - one.sill, 0.1))
+		if outdoors and one.hole == Hole.WINDOW:
+			side.sills.append(Rect2(middle.x - one.wide * 0.5, one.sill, one.wide, 0.0))
 
 
 func _panel(line: Transform3D, from: float, to: float, low: float, high: float, thick: float, outer: Array) -> void:
@@ -753,6 +780,11 @@ func _shingle(sheet: Transform3D, length: float, slope: float) -> void:
 func _prism(frame: Transform3D, x: float, thick: float, span: float, rise: float, color: Color, surface: PaintKit.Surface, dry: bool) -> void:
 	var tool := _tool(_look(surface, 1, dry))
 	tool.set_color(color.srgb_to_linear())
+	if surface == PaintKit.Surface.PLASTER:
+		var turn := Basis(Vector3.UP, PI * 0.5 * signf(x))
+		var side := _fit.add_side(frame * Transform3D(turn, Vector3(x + thick * 0.5 * signf(x), 0.0, span * 0.5 * signf(x))), Vector2(span, rise))
+		if side != null:
+			_sides_here.append(side)
 	var a: Array[Vector3] = []
 	var b: Array[Vector3] = []
 	for corner: Vector2 in [Vector2(-span * 0.5, 0.0), Vector2(0.0, rise), Vector2(span * 0.5, 0.0)]:
@@ -760,6 +792,7 @@ func _prism(frame: Transform3D, x: float, thick: float, span: float, rise: float
 		b.append(frame * Vector3(x + thick * 0.5, corner.y, corner.x))
 	_face(tool, [a[0], a[1], a[2]], -frame.basis.x)
 	_face(tool, [b[0], b[1], b[2]], frame.basis.x)
+	_sides_here.clear()
 
 
 ## One flat face, wound so that it is seen from the side `out` points to.
@@ -768,7 +801,16 @@ func _face(tool: SurfaceTool, points: Array, out: Vector3) -> void:
 		points.reverse()
 	tool.set_normal(out)
 	for point: Vector3 in points:
+		if not _sides_here.is_empty():
+			tool.set_uv(_place_on_side(point, out))
 		tool.add_vertex(point)
+
+
+func _place_on_side(point: Vector3, out: Vector3) -> Vector2:
+	for side in _sides_here:
+		if side.frame.basis.z.dot(out) > 0.9 and absf((side.frame.affine_inverse() * point).z) < 0.02:
+			return _fit.uv_of(side, point)
+	return _fit.blank()
 
 
 ## A low wall around a terrace, notched on stone buildings.
@@ -811,6 +853,8 @@ func _put(line: Transform3D, at: Vector3, plan: Vector3, color: Color, surface: 
 ## `grain` is the axis of `line` that boards and beams run along: 0, 1 or 2, or -1 for none.
 ## `dry` things are indoors, so rain and snow leave them alone.
 func _add(place: Transform3D, plan: Vector3, color: Color, surface: PaintKit.Surface, grain: int = -1, dry: bool = false, line: Transform3D = Transform3D.IDENTITY) -> void:
+	if surface != PaintKit.Surface.PLASTER:
+		_fit.add_thing(place, plan)
 	if surface == PaintKit.Surface.WOOD:
 		var beams := _tool(_look(surface, -1, dry))
 		Timber.add(beams, place, plan, color, grain)
@@ -834,7 +878,10 @@ func _add(place: Transform3D, plan: Vector3, color: Color, surface: PaintKit.Sur
 			b[(axis + 2) % 3] = side # Keeps every side facing outward.
 			tool.set_normal(place.basis * out)
 			for corner: Vector3 in [out - a - b, out + a + b, out + a - b, out - a - b, out - a + b, out + a + b]:
-				tool.add_vertex(place * (corner * plan * 0.5))
+				var point := place * (corner * plan * 0.5)
+				if surface == PaintKit.Surface.PLASTER:
+					tool.set_uv(_place_on_side(point, place.basis * out))
+				tool.add_vertex(point)
 
 
 ## A flat thing made of boards. They run along `grain` and lie side by side along `across`.
@@ -859,6 +906,8 @@ func _look(surface: PaintKit.Surface, grain: int, dry: bool) -> Material:
 		if surface == PaintKit.Surface.PLASTER and crumble > 0.0 and not dry:
 			look = PaintKit.old_plaster(Color.WHITE, crumble, PaintKit.Surface.BRICK, bare_color)
 		look.set_shader_parameter(&"mortar_color", mortar_color)
+		if surface == PaintKit.Surface.PLASTER:
+			look.set_shader_parameter(&"plaster_wear", clampf((0.4 if dry else 0.75) * wear, 0.0, 1.0))
 		if surface == PaintKit.Surface.CLOTH:
 			look = PaintKit.fabric(Color.WHITE, _weave, grain as PaintKit.Grain)
 		if surface == PaintKit.Surface.STONE: # Only corner stones, lintels and steps: too small for deep veins.

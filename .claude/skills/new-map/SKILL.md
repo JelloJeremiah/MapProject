@@ -89,7 +89,7 @@ inn.add_inner_wall(1, Vector2(-6.4, -1.0), Vector2(6.4, -1.0), [MapBuilding.door
 inn.add_lamp(0, Vector2(0.0, 1.0))
 ```
 
-- Styles: `TIMBER` (plaster and beams over stone), `STONE`, `WOOD`, `ADOBE`. Set `wall_color`, `roof_color`, `wear` and the other colors on the building. `roof` is `GABLE` (an attic) or `FLAT` (a terrace); stairs from the top story lead up to either. `masonry` is what stone parts are built of (`PaintKit.Surface.FIELDSTONE`, `BLOCKS` or `BRICK`), `chimney` and `chimney_color` do the same for chimneys, and `crumble` (0 to 0.6) lets plaster fall off a `TIMBER` house, baring brick.
+- Styles: `TIMBER` (plaster and beams over stone), `STONE`, `WOOD`, `ADOBE`. Set `wall_color`, `roof_color`, `wear` and the other colors on the building. `roof` is `GABLE` (an attic) or `FLAT` (a terrace); stairs from the top story lead up to either. `masonry` is what stone parts are built of (`PaintKit.Surface.FIELDSTONE`, `BLOCKS` or `BRICK`), `chimney` and `chimney_color` do the same for chimneys, and `crumble` (0 to 0.6) lets plaster fall off a `TIMBER` house, baring brick. Plaster chips and gathers dirt around beams, windows and corners by itself; `wear` (0 to 1.3, normally 1) says how much.
 - Plans are metres from the middle of the building: x to the right, y toward the front.
 - A story is 3.2 m tall unless you say so. Its stairs run 1.35 m forward for each metre up (4.3 m), and need 0.8 m free before and after. Put the next flight along another part of the wall. Attic stairs must arrive under the ridge, where there is headroom.
 - Also: `gap` (a doorway without a door), `add_balcony` (give that story a door in the same place), `add_chimney`, `add_table`, `add_bed`, `add_shelves`, and `spot_on(level, place)` for your own things.

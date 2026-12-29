@@ -7,7 +7,7 @@ extends MapBuilding
 ## The share of boards among the metal sheets outside. Inside there are always more boards.
 var boards: float = 0.35
 var brick_color := Color("6c5046")
-var plaster_color := Color("8a7360")
+var plaster_color := Color("a99c88")
 
 var _nailed := ScrapBuilder.new()
 var _grafts: Array[Array] = []
@@ -18,8 +18,8 @@ func set_up(map: GameMap, spot: Vector2, turn: float, plan: Vector2, kind: Style
 	stone_color = brick_color
 	masonry = PaintKit.Surface.BRICK
 	mortar_color = Color("7c7266")
-	crumble = 0.5 # Plaster has come off in patches, down to the brick.
-	inner_color = Color("8a7866")
+	crumble = 0.44 # Plaster has come off in patches, down to the brick.
+	inner_color = Color("9c907e")
 	wall_color = Color("5c4c40")
 	beam_color = Color("4a3c32")
 	floor_color = Color("6a5844")
@@ -156,6 +156,7 @@ func _build_graft(level: int, side: Wall, at: float, plan: Vector3) -> void:
 func _add(place: Transform3D, plan: Vector3, color: Color, surface: PaintKit.Surface, grain: int = -1, dry: bool = false, line: Transform3D = Transform3D.IDENTITY) -> void:
 	if surface == PaintKit.Surface.WOOD:
 		_nailed.stuff = ScrapBuilder.WOOD
+		_fit.add_thing(place, plan)
 		_nailed.box(transform * place, plan, color)
 		_nailed.stuff = ScrapBuilder.METAL
 	elif surface == PaintKit.Surface.FLAGSTONES and plan.y < 0.1 and place.origin.y > 1.0:

@@ -5,6 +5,7 @@ extends SceneTree
 ##        add `speed` to print frames per second at each quality instead (run it alone): -- speed
 ##        or a map's name for only its walls, so that maps can run side by side: -- granvale
 ##        or for beams, cut ends and frames up close: -- timber
+##        or for plaster against timber, at corners and with holes: -- plaster
 
 const TILE := Vector2i(800, 450)
 ## Each view: map, building, where the camera is, what it looks at (both in the building's own places), and the mood.
@@ -34,6 +35,16 @@ const TIMBER: Array[Array] = [
 	["Crossroads", "Inn", Vector3(4.2, 1.7, 6.4), Vector3(3.4, 3.0, 5.0), 1],
 ]
 
+## Plaster near and far, for `-- plaster`.
+const PLASTER: Array[Array] = [
+	["Crossroads", "Inn", Vector3(9.0, 3.6, 13.0), Vector3(1.5, 4.8, 4.7), 0],
+	["Crossroads", "Inn", Vector3(4.6, 4.9, 7.4), Vector3(3.6, 4.9, 4.7), 0],
+	["Crossroads", "Inn", Vector3(3.4, 4.2, 5.8), Vector3(2.7, 4.1, 4.7), 1],
+	["Crossroads", "Inn", Vector3(-2.0, 1.7, 0.5), Vector3(-5.5, 1.5, 4.2), 0],
+	["Undercity", "Stacks", Vector3(1.2, 1.7, 9.5), Vector3(0.4, 1.8, 4.5), 1],
+	["Undercity", "Stacks", Vector3(2.6, 1.7, 5.9), Vector3(1.4, 1.9, 4.5), 1],
+]
+
 
 func _initialize() -> void:
 	_run()
@@ -43,8 +54,9 @@ func _run() -> void:
 	var given := OS.get_cmdline_user_args()
 	var measure := given.has("speed")
 	var timber := given.has("timber")
-	var views := (TIMBER if timber else (VIEWS.slice(0, 8) if measure else VIEWS)).filter(func(view: Array) -> bool:
-		return given.is_empty() or timber or measure or given.has((view[0] as String).to_lower()))
+	var plaster := given.has("plaster")
+	var views := (PLASTER if plaster else TIMBER if timber else (VIEWS.slice(0, 8) if measure else VIEWS)).filter(func(view: Array) -> bool:
+		return given.is_empty() or timber or plaster or measure or given.has((view[0] as String).to_lower()))
 	await process_frame
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
