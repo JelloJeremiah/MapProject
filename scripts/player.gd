@@ -28,6 +28,8 @@ const JUMP_BUFFER: float = 0.12
 const REACH: float = 2.4
 ## How long momentum lasts after touching down, in seconds, for characters who have it.
 const CARRY_TIME: float = 0.35
+## How far the legs turn away from the aim when walking sideways, in radians.
+const MOST_ASIDE: float = 1.1
 const FALL_LIMIT: float = -30.0
 
 ## Flat direction to move in, with a length from 0 to 1.
@@ -36,6 +38,9 @@ var wants_run: bool = false
 ## While riding: x steers from -1 (left) to 1 (right), y is the throttle, negative to brake.
 var drive_input: Vector2 = Vector2.ZERO
 var wants_brake: bool = false
+## Whether to raise the gun, and at what point in the world. Only characters with guns do.
+var wants_aim: bool = false
+var aim_point: Vector3 = Vector3.ZERO
 ## What the character is riding, if anything.
 var vehicle: Motorcycle
 var spawn_position: Vector3 = Vector3.ZERO
@@ -104,6 +109,8 @@ func interact() -> void:
 ## The vehicle moves the character from here on, until [method end_ride].
 func begin_ride(what: Motorcycle) -> void:
 	vehicle = what
+	_model.aim_gun(false, aim_point)
+	_model.show_gun(false) # Both hands are needed.
 	velocity = Vector3.ZERO
 	drive_input = Vector2.ZERO
 	wants_brake = false
@@ -124,6 +131,21 @@ func rush() -> float:
 	if vehicle != null or fast <= run_speed or _model.speed_rush <= 0.0:
 		return 0.0
 	return smoothstep(run_speed * 0.9, fast * 0.98, Vector2(velocity.x, velocity.z).length()) * _model.speed_rush
+
+
+## Summons a gun or sends it away.
+func toggle_gun() -> void:
+	if vehicle == null:
+		_model.show_gun(not _model.gun_out())
+
+
+func switch_gun() -> void:
+	if vehicle == null:
+		_model.switch_gun()
+
+
+func is_aiming() -> bool:
+	return wants_aim and vehicle == null and _model.has_guns()
 
 
 func request_jump() -> void:
@@ -158,7 +180,7 @@ func _physics_process(delta: float) -> void:
 		_time_since_ground = COYOTE_TIME + 1.0
 	_jump_requested_for = maxf(_jump_requested_for - delta, 0.0)
 
-	var speed := _model.run_speed(run_speed) if wants_run else _model.walk_speed(walk_speed)
+	var speed := _model.run_speed(run_speed) if wants_run and not is_aiming() else _model.walk_speed(walk_speed)
 	var target := move_direction.limit_length(1.0) * speed
 	var rate := acceleration * (1.0 if on_ground else air_control) * delta
 	var before := Vector3(velocity.x, 0.0, velocity.z)
@@ -177,7 +199,27 @@ func _physics_process(delta: float) -> void:
 
 
 func _animate(delta: float) -> void:
+	if is_aiming():
+		_animate_aiming(delta)
+		return
+	_model.aim_gun(false, aim_point)
 	if move_direction.length_squared() > 0.01:
 		var facing := atan2(-move_direction.x, -move_direction.z)
 		_model.rotation.y = lerp_angle(_model.rotation.y, facing, 1.0 - exp(-turn_speed * delta))
 	_model.animate(Vector2(velocity.x, velocity.z).length(), is_grounded(), delta)
+
+## The upper body follows the aim. The legs turn toward where they walk, as far as looks natural, and step backward when retreating.
+func _animate_aiming(delta: float) -> void:
+	_model.show_gun(true)
+	_model.aim_gun(true, aim_point)
+	var toward := aim_point - global_position
+	var facing := atan2(-toward.x, -toward.z)
+	var backward := false
+	if move_direction.length_squared() > 0.01:
+		var aside := wrapf(atan2(-move_direction.x, -move_direction.z) - facing, -PI, PI)
+		backward = absf(aside) > deg_to_rad(100.0)
+		if backward:
+			aside = wrapf(aside + PI, -PI, PI)
+		facing += clampf(aside, -MOST_ASIDE, MOST_ASIDE)
+	_model.rotation.y = lerp_angle(_model.rotation.y, facing, 1.0 - exp(-turn_speed * 1.5 * delta))
+	_model.animate(Vector2(velocity.x, velocity.z).length(), is_grounded(), delta, backward)

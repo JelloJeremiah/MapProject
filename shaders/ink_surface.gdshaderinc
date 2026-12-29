@@ -43,6 +43,9 @@ varying float cloud_shade;
 varying vec3 light_normal;
 varying vec3 shape_seen; // The same, turned toward the viewer on the inside of thin cloth.
 varying vec3 shade_tint;
+#ifdef VERTEX_PAINT
+varying vec4 painted; // Things without pictures keep their color, and how shiny they are, in their corners.
+#endif
 #ifdef METAL
 uniform float metal_shine = 1.0;
 varying float polish; // How shiny this spot is, from the picture.
@@ -65,6 +68,13 @@ varying vec2 stays_lit; // How far a light can go around before this spot is in 
 #endif
 
 void vertex() {
+#ifdef VERTEX_PAINT
+	painted = COLOR;
+	UV = vec2(VERTEX.z, VERTEX.x + VERTEX.y) * 2.5;
+	mat3 swing = hang(VERTEX, mat3(MODEL_MATRIX), TIME);
+	VERTEX = KNOT + swing * (VERTEX - KNOT);
+	NORMAL = swing * NORMAL;
+#endif
 #ifdef HAIR
 	up_seen = normalize(mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
 #endif
@@ -92,7 +102,11 @@ float pencil(vec2 at, float angle, float width) {
 }
 
 void fragment() {
+#ifdef VERTEX_PAINT
+	vec4 paint = vec4(painted.rgb * painted.rgb, painted.a);
+#else
 	vec4 paint = texture(picture, UV);
+#endif
 #ifdef CUT_OUT
 	if (paint.a < 0.35) {
 		discard;

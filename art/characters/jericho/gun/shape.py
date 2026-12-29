@@ -16,6 +16,7 @@ for m in [m for m in bpy.data.meshes if not m.users]: bpy.data.meshes.remove(m)
 for n in ('Cube', 'Light'):
     if n in bpy.data.objects: bpy.data.objects.remove(bpy.data.objects[n])
 COL = bpy.data.collections.new('Gun'); bpy.context.scene.collection.children.link(COL)
+DETAIL = globals().get('DETAIL', 1.) # below 1 builds rounder things from fewer sides, for the game
 ROOT = bpy.data.objects.new('JerichoGun', None); COL.objects.link(ROOT); ROOT.empty_display_size = .03
 ROOT['apart'] = 0.0; ROOT.id_properties_ui('apart').update(min=0, max=1.5, soft_max=1, description='0 = whole, 1 = taken apart')
 PIECES = []
@@ -101,7 +102,7 @@ def thing(bm, m, bevel=.07, seg=2, angle=32, cut=(), smooth=True):
         q = o.modifiers.new('cut', 'BOOLEAN'); q.object = c; q.operation = 'DIFFERENCE'; q.solver = SOLVER
     if smooth: me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
     if bevel:
-        q = o.modifiers.new('edge', 'BEVEL'); q.width = bevel * CM; q.segments = seg; q.limit_method = 'ANGLE'; q.angle_limit = math.radians(angle); q.harden_normals = True; q.use_clamp_overlap = True
+        q = o.modifiers.new('edge', 'BEVEL'); q.width = bevel * CM; q.segments = seg if DETAIL >= 1 else 1; q.limit_method = 'ANGLE'; q.angle_limit = math.radians(angle); q.harden_normals = True; q.use_clamp_overlap = True
         if m in EDGE: me.materials.append(EDGE[m]); q.material = 1
     solid = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.clear(); o.data = solid
     for c in cut:
@@ -122,7 +123,7 @@ def slab(pts, x0, x1, m, cham=0., inset=None, both=True, bevel=.07, cut=()): ret
 def cutter(pts, x0, x1): o = thing(prism(pts, x0, x1), STEEL, 0); o.hide_render = True; return o
 def lathe(rings, m, seg=48, bevel=.05, u=AXIS, x=0., f=0., a0=0., a1=2 * PI, along='f', cut=(), angle=32):
     """Spins an outline of (place along, radius) round an axis: 'f' runs with the barrel, 'x' sideways. The outline must be closed."""
-    bm = bmesh.new(); full = a1 - a0 > 2 * PI - .001; k = seg if full else seg + 1; R = []
+    seg = seg if DETAIL >= 1 or seg <= 8 else max(8, round(seg * DETAIL)); bm = bmesh.new(); full = a1 - a0 > 2 * PI - .001; k = seg if full else seg + 1; R = []
     for i in range(k):
         a = a0 + (a1 - a0) * i / seg; c, s = math.cos(a), math.sin(a)
         R.append([bm.verts.new(P(f + p, u + s * r, x + c * r) if along == 'f' else P(f + c * r, u + s * r, x + p)) for p, r in rings])

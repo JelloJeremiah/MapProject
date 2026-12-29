@@ -9,8 +9,14 @@ const KEYS: Dictionary[StringName, Array] = {
 	&"run": [KEY_SHIFT],
 	&"jump": [KEY_SPACE],
 	&"interact": [KEY_E],
+	&"summon_gun": [KEY_F],
+	&"switch_gun": [KEY_Q],
 	&"release_mouse": [KEY_ESCAPE],
 	&"toggle_look_panel": [KEY_TAB],
+}
+
+const BUTTONS: Dictionary[StringName, MouseButton] = {
+	&"aim": MOUSE_BUTTON_RIGHT,
 }
 
 
@@ -24,3 +30,10 @@ static func ensure_actions() -> void:
 			# Physical keys keep WASD in the same place on any keyboard layout.
 			event.physical_keycode = key
 			InputMap.action_add_event(action, event)
+	for action: StringName in BUTTONS:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		var event := InputEventMouseButton.new()
+		event.button_index = BUTTONS[action]
+		InputMap.action_add_event(action, event)

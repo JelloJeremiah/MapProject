@@ -26,6 +26,14 @@ extends SpringArm3D
 ## How much wider the view gets when a character with enhanced speed runs flat out, in degrees.
 @export_range(0.0, 25.0, 0.5) var sprint_widen: float = 9.0
 
+@export_group("Aiming")
+## Distance behind the character while aiming, in metres.
+@export_range(0.8, 5.0, 0.1) var aim_distance: float = 1.9
+## How far the view moves over the right shoulder, in metres.
+@export_range(0.0, 1.5, 0.05) var aim_aside: float = 0.7
+## How much narrower the view gets, in degrees.
+@export_range(0.0, 40.0, 0.5) var aim_narrow: float = 14.0
+
 const MIN_PITCH: float = -70.0
 const MAX_PITCH: float = 35.0
 
@@ -35,6 +43,8 @@ var _mouse_rest: float = 0.0 # Seconds since the mouse last moved.
 var _view: float = 0.0 # The normal width of the view.
 var _seen: Motorcycle
 var _rush: float = 0.0
+var _aim: float = 0.0 # 0 is the usual view, 1 is over the shoulder.
+var _aside: float = 0.0
 
 
 func follow(player: Player) -> void:
@@ -73,8 +83,38 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if target == null:
 		return
-	global_position = global_position.lerp(_focus_point(), 1.0 - exp(-follow_speed * delta))
-	spring_length = lerpf(spring_length, distance + _ride_along(delta), 1.0 - exp(-10.0 * delta))
+	_aim = lerpf(_aim, 1.0 if target.is_aiming() else 0.0, 1.0 - exp(-9.0 * delta))
+	global_position = global_position.lerp(_focus_point() + _over_shoulder(), 1.0 - exp(-lerpf(follow_speed, 40.0, _aim) * delta))
+	var back := lerpf(distance + _ride_along(delta), minf(aim_distance, distance), _aim)
+	spring_length = lerpf(spring_length, back, 1.0 - exp(-10.0 * delta))
+	if _aim > 0.001:
+		($Camera as Camera3D).fov = _view - aim_narrow * _aim
+
+
+## To the right, but never into a wall.
+func _over_shoulder() -> Vector3:
+	if _aim < 0.001:
+		_aside = 0.0
+		return Vector3.ZERO
+	var right := global_basis.x * aim_aside * _aim
+	var from := _focus_point()
+	var hit := _look(from, from + right.normalized() * (right.length() + 0.35))
+	var room := 1.0 if hit.is_empty() else clampf(((hit.position as Vector3).distance_to(from) - 0.35) / right.length(), 0.0, 1.0)
+	_aside = lerpf(_aside, room, 0.3)
+	return right * _aside
+
+
+func _look(from: Vector3, to: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, collision_mask, [target.get_rid()]))
+
+
+## What the middle of the screen is on. Call during a physics frame.
+func aim_point() -> Vector3:
+	var ahead := -global_basis.z
+	var from := global_position + ahead * 0.6 # Past the character, so nothing beside them is hit.
+	var hit := _look(from, from + ahead * 150.0)
+	var far := 150.0 if hit.is_empty() else (hit.position as Vector3).distance_to(from)
+	return from + ahead * maxf(far, 2.5)
 
 
 ## Trails behind a vehicle, a little farther and wider the faster it goes. Returns the extra distance.

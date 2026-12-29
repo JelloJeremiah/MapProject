@@ -64,6 +64,10 @@ const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
 ## Average seconds between habits while walking. Running doubles it.
 @export_range(3.0, 120.0, 1.0) var habit_gap_moving: float = 32.0
 
+@export_group("Guns")
+## Guns this character can summon, the first one first. See scripts/gun.gd.
+@export var guns: Array[PackedScene] = []
+
 @export_group("Sound")
 ## Whose recordings to use for breath, effort, greetings and the rare sigh.
 @export var voice: Voice = Voice.NONE
@@ -92,6 +96,8 @@ var busy_with: StringName = &""
 var _habits: Habits
 var _sounds: BodySounds
 var _held: bool = false
+var _gun_pose: GunPose
+var _gun: int = 0 # Which of the guns comes next.
 var _tree: AnimationTree
 var _pace: float = 0.0
 var _state: StringName = &"ground"
@@ -118,6 +124,13 @@ func _ready() -> void:
 		var cloth := skeleton.get_node_or_null("Cloth")
 		if cloth != null:
 			skeleton.move_child(_habits, cloth.get_index()) # Before cloth, so coats follow the moves.
+	if not guns.is_empty():
+		_gun_pose = GunPose.new()
+		_gun_pose.name = "GunPose"
+		var bones := body.find_children("*", "Skeleton3D")[0] as Skeleton3D
+		bones.add_child(_gun_pose)
+		bones.move_child(_gun_pose, 0) # Before cloth, so coats and scarves follow the arms.
+		_gun_pose.set_up(self)
 	_sounds = BodySounds.new()
 	_sounds.name = "Sounds"
 	_sounds.model = self
@@ -133,8 +146,8 @@ func _make_body() -> Node3D:
 	return body
 
 
-## Call every physics frame with the real movement.
-func animate(speed: float, on_ground: bool, delta: float) -> void:
+## Call every physics frame with the real movement. Walking `backward` plays the steps in reverse.
+func animate(speed: float, on_ground: bool, delta: float, backward: bool = false) -> void:
 	_pace = lerpf(_pace, speed, 1.0 - exp(-step_response * delta))
 	_landing_left = maxf(_landing_left - delta, 0.0)
 	_jump_left = maxf(_jump_left - delta, 0.0)
@@ -152,14 +165,60 @@ func animate(speed: float, on_ground: bool, delta: float) -> void:
 	if own_stand != null:
 		_tree.set(&"parameters/moving/blend_amount", smoothstep(0.05, 0.9, _pace / _paces[1]))
 	_tree.set(&"parameters/pace/blend_position", _pace if own_stand == null else maxf(_pace, _paces[1]))
-	_tree.set(&"parameters/rate/scale", _step_rate(_pace))
+	_tree.set(&"parameters/rate/scale", _step_rate(_pace) * (-1.0 if backward else 1.0))
+	if _gun_pose != null:
+		_gun_pose.live(delta)
 	if _habits != null:
 		var gait := &"stand" if _pace < 0.2 else (&"walk" if _pace < _paces[1] + 1.0 else &"run")
 		if gait == &"stand" and busy_with != &"":
 			gait = busy_with
-		_habits.live(&"" if _held or _state != &"ground" else gait, delta)
+		_habits.live(&"" if _held or gun_out() or _state != &"ground" else gait, delta)
 	if not _held:
 		_sounds.live(speed, on_ground, delta)
+
+
+func has_guns() -> bool:
+	return _gun_pose != null
+
+
+func gun_out() -> bool:
+	return _gun_pose != null and _gun_pose.shown
+
+
+## The gun appears in the hand, or goes away.
+func show_gun(out: bool) -> void:
+	if _gun_pose == null or out == _gun_pose.shown:
+		return
+	if out:
+		_gun_pose.take(guns[_gun])
+	else:
+		_gun_pose.show_gun(false)
+	_rest_hands(_gun_pose.get_skeleton(), not out)
+	if _habits != null:
+		_habits.stop()
+
+
+## Swaps the gun for the next one, and summons it if none is out.
+func switch_gun() -> void:
+	if _gun_pose == null:
+		return
+	if gun_out():
+		_gun = (_gun + 1) % guns.size()
+		_gun_pose.take(guns[_gun])
+	else:
+		show_gun(true)
+
+
+## Raises the gun at a point in the world, or lowers it.
+func aim_gun(aiming: bool, point: Vector3) -> void:
+	if _gun_pose != null:
+		_gun_pose.wants_aim = aiming
+		_gun_pose.aim_point = point
+
+
+## 0 with the gun lowered or away, 1 with it fully raised.
+func aimed() -> float:
+	return _gun_pose.raised() if _gun_pose != null else 0.0
 
 
 ## Call when jumping, with the speed over the ground. Characters with jumps of their own choose one.
