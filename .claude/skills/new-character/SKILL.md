@@ -132,7 +132,7 @@ Two trips into the game is normal. At a third, stop and find the cause in Blende
 - `build` and `clothes` refuse to run for a character with a `build` folder, because they would bring the sculpt back.
 - The front of a jacket, a collar and the chest never follow an arm: only the armhole does, and a collar takes at most a few hundredths (`COLLAR_ARM`). Otherwise running drags the coat and warps the chest.
 - The chest moves as one piece with the upper spine; the bend lies below it. It hangs: fullest low, with a slope above, never straight out.
-- Loose hems hang from `coat0_1`, `coat0_2` and so on, which swing by themselves. A short jacket needs `coat_stiffness` near 4.5 on the scene, a long coat 1.8, or the hem flies up like a shelf.
+- Loose hems hang from `coat0_1`, `coat0_2` and so on, which swing by themselves. Set `coat_pace` on the scene (1.3 for a short jacket): it then hangs loose and smooth through `hair_sway.gd` and rests softly on the legs. Without it the engine's springs swing it, which twitch at every step on a short jacket. `sway_test.gd -- <Name> coat` measures it.
 - Leather texture is fine and quiet. Large pale patches look like camouflage.
 - A garment made for the old body does not fit the new one. Build it new instead of bending it.
 - A high collar, a boxy jacket and a flat chest make a grown woman look like a child, even with the same face. Keep the neck in sight.

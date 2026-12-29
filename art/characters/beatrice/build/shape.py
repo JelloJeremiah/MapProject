@@ -145,10 +145,10 @@ f_v = points(was('Front')); f_t = BVHTree.FromPolygons([tuple(q) for q in f_v], 
 for i_, z_ in enumerate(CZ):
     for k_, x_ in enumerate(CX): got_ = [h[0].y for h in (f_t.ray_cast(V((sg * x_, -.6, z_)), V((0, 1, 0)), .7) for sg in (1, -1)) if h[0]]; CHEST[i_, k_] = np.mean(got_) if got_ else 0
 for _ in range(3): e = np.pad(CHEST, 1, 'edge'); CHEST = CHEST * .4 + (e[:-2, 1:-1] + e[2:, 1:-1] + e[1:-1, :-2] + e[1:-1, 2:]) * .15
-CHEST_SIZE, CHEST_DROP = .74, .017      # how far forward, and how much lower it hangs than in her former top (metres)
+CHEST_SIZE, CHEST_LOW, CHEST_SHORT = .74, 1.066, 1.35      # how far forward, the height it rests at, and how much shorter from there to its top than in her former top
 def bust(x, z, yf, valley):      # how far forward of a flat chest
-    x = np.abs(x); z = np.broadcast_to(z, x.shape); low = z; z = z + CHEST_DROP; u, w = np.clip(x / CX[1], 0, 47.999), np.clip((z - CZ[0]) / (CZ[1] - CZ[0]), 0, 86.999); i, k = w.astype(int), u.astype(int); fu, fw = u - k, w - i; y = (CHEST[i, k] * (1 - fu) + CHEST[i, k + 1] * fu) * (1 - fw) + (CHEST[i + 1, k] * (1 - fu) + CHEST[i + 1, k + 1] * fu) * fw
-    b = np.maximum(0, yf - y) * step(.136, .112, x) * step(1.052, 1.092, z) * step(1.275, 1.235, z); b = b * CHEST_SIZE * (1 - .22 * step(1.115, 1.20, low)); return b - valley * np.exp(-(x / .017) ** 2) * np.clip(b / .06, 0, 1)
+    x = np.abs(x); z = np.broadcast_to(z, x.shape); low = z; z = 1.070 + (z - CHEST_LOW) * CHEST_SHORT; u, w = np.clip(x / CX[1], 0, 47.999), np.clip((z - CZ[0]) / (CZ[1] - CZ[0]), 0, 86.999); i, k = w.astype(int), u.astype(int); fu, fw = u - k, w - i; y = (CHEST[i, k] * (1 - fu) + CHEST[i, k + 1] * fu) * (1 - fw) + (CHEST[i + 1, k] * (1 - fu) + CHEST[i + 1, k + 1] * fu) * fw
+    b = np.maximum(0, yf - y) * step(.136, .112, x) * step(1.052, 1.092, z) * step(1.275, 1.235, z); b = b * CHEST_SIZE * (1 - .22 * step(1.110, 1.180, low)); return b - valley * np.exp(-(x / .017) ** 2) * np.clip(b / .06, 0, 1)
 def torso_at(a, z, more=0., valley=.026):
     T = even(TORSO, 90); hw, yf, yb = (np.interp(z, T[:, 0], T[:, k]) for k in (1, 2, 3)); x, y = oval(a, hw + more, yf - more, yb + more, .88); front = np.cos(a) > 0; b = bust(x, z, y + more, valley)
     if np.ndim(b): b = (b + np.roll(b, 1, -1) + np.roll(b, -1, -1)) / 3

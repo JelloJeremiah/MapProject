@@ -50,6 +50,10 @@ const SHARED_HIPS: float = 0.917
 ## How open his hands hang. 0 follows the animation exactly, which often means tight fists.
 @export_range(0.0, 1.0, 0.05) var open_hands: float = 0.5
 @export_group("Cloth")
+## Above 0, a jacket or coat hangs loose and swings this many times a second. 0 uses the firmer springs set by Coat Stiffness.
+@export_range(0.0, 3.0, 0.05) var coat_pace: float = 0.0
+## How far a loose jacket streams back while moving.
+@export_range(0.0, 0.2, 0.005) var coat_stream: float = 0.045
 ## How firmly the coat keeps its shape. Lower swings more.
 @export_range(0.2, 6.0, 0.1) var coat_stiffness: float = 1.8
 ## How firmly scarves, capes and long hair keep their shape. Lower swings more.
@@ -314,12 +318,17 @@ func _hang_cloth(skeleton: Skeleton3D) -> void:
 	var chains: Array[PackedStringArray] = []
 	var hair := HairSway.new()
 	hair.name = "HairSway"
+	var coat := HairSway.new()
+	coat.name = "CoatSway"
 	for bone in skeleton.get_bone_count():
 		var first := skeleton.get_bone_name(bone)
 		if not first.ends_with("_1"):
 			continue
 		if first.begins_with("hair_"): # Locks of hair swing more softly than cloth.
 			hair.add_lock(skeleton, first)
+			continue
+		if coat_pace > 0.0 and first.begins_with("coat"):
+			coat.add_cloth(skeleton, first)
 			continue
 		var last := first
 		var count := 1
@@ -333,6 +342,14 @@ func _hang_cloth(skeleton: Skeleton3D) -> void:
 		skeleton.add_child(hair)
 	else:
 		hair.free()
+	if coat.has_locks():
+		coat.pace = coat_pace
+		coat.stream = coat_stream
+		coat.calm = 0.38
+		coat.hang = 0.5
+		skeleton.add_child(coat)
+	else:
+		coat.free()
 	if chains.is_empty():
 		return
 	var cloth := SpringBoneSimulator3D.new()

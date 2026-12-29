@@ -1,6 +1,7 @@
 extends SceneTree
 ## Measures how smoothly a character's hair swings while walking and running: how far it sways, and how much it trembles.
 ## Usage: <godot> --headless --path . --fixed-fps 144 -s res://tests/sway_test.gd -- Beatrice
+## Add the word coat to measure a loose jacket or coat instead of the hair.
 ## Try --fixed-fps 60 and 144: she moves 60 times a second, and a fast monitor draws more often than that.
 ## Exit code 0 = smooth.
 const MOST_TREMBLE := 1.0 ## In millimetres.
@@ -9,6 +10,7 @@ var _places: Array[PackedVector3Array] = []
 var _tips := PackedInt32Array()
 var _skeleton: Skeleton3D
 var _recording := false
+var _coat := false
 
 
 func _initialize() -> void:
@@ -23,9 +25,13 @@ func _run() -> void:
 	main.call("change_character", words[0])
 	await create_timer(1.0).timeout
 	_skeleton = main.get_node("Player/Model").find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	_coat = "coat" in words
 	var swinger: SkeletonModifier3D = _skeleton.get_node("HairSway")
+	if _coat:
+		swinger = _skeleton.get_node("CoatSway" if _skeleton.has_node("CoatSway") else "Cloth")
 	for bone in _skeleton.get_bone_count():
-		if _skeleton.get_bone_name(bone).begins_with("hair_tail") and _skeleton.get_bone_name(bone).ends_with("_4"):
+		var called := _skeleton.get_bone_name(bone)
+		if (called.begins_with("coat") and called.ends_with("_2")) if _coat else (called.begins_with("hair_tail") and called.ends_with("_4")):
 			_tips.append(bone)
 			_places.append(PackedVector3Array())
 	swinger.modification_processed.connect(_record)
@@ -65,6 +71,6 @@ func _run() -> void:
 
 func _record() -> void:
 	if _recording:
-		var head := _skeleton.get_bone_global_pose(_skeleton.find_bone("Head")).affine_inverse()
+		var head := _skeleton.get_bone_global_pose(_skeleton.find_bone("spine_02" if _coat else "Head")).affine_inverse()
 		for i in _tips.size():
-			_places[i].append(head * _skeleton.get_bone_global_pose(_tips[i]).origin)
+			_places[i].append(head * (_skeleton.get_bone_global_pose(_tips[i]) * Vector3(0.0, 0.15 if _coat else 0.0, 0.0)))

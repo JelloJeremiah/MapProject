@@ -2,8 +2,10 @@ class_name HairSway
 extends SkeletonModifier3D
 ## Swings long hair softly. It follows the character's smoothed speed, not each small step of their movement, so it never
 ## trembles, and it looks the same at any number of pictures a second. Bones are named "hair_<lock>_1", "hair_<lock>_2" and so on.
+## It also swings loose jackets, whose chains "coat0_1", "coat0_2" go around the body and rest softly against the legs (add_cloth).
 
 const STEP := 1.0 / 240.0
+const LEG := 0.105 ## How thick a leg is to the cloth on it, in metres.
 const FASTEST := 8.0 ## Speeds above this, in metres a second, are somebody being moved to another place.
 
 ## How quickly hair swings back: swings a second.
@@ -28,6 +30,7 @@ var _bob := Vector3.ZERO
 var _head_was := Vector3.ZERO
 var _clock := 0.0
 var _started := false
+var _legs := PackedInt32Array() ## Thigh and calf of each side, for cloth to rest on.
 
 
 ## One chain of bones.
@@ -37,6 +40,8 @@ class Lock:
 	var points: Array[Vector3] = [] ## Where each points now, in the skeleton's space.
 	var speeds: Array[Vector3] = []
 	var is_tail := true
+	var is_cloth := false
+	var out := Vector3.BACK ## Away from the body, for cloth.
 	var own := 1.0
 	var phase := 0.0
 
@@ -61,6 +66,22 @@ func add_lock(skeleton: Skeleton3D, first: String) -> void:
 		var out := skeleton.get_bone_global_rest(lock.bones[mini(1, lock.bones.size() - 1)]).origin - skeleton.get_bone_global_rest(_head).origin
 		_back = Vector3(out.x, 0.0, out.z).normalized()
 	_locks.append(lock)
+
+
+## One strip of a jacket. Neighbours move nearly alike, so the hem stays one piece of cloth.
+func add_cloth(skeleton: Skeleton3D, first: String) -> void:
+	add_lock(skeleton, first)
+	var lock := _locks[-1]
+	var at := skeleton.get_bone_global_rest(lock.bones[-1]).origin
+	lock.is_tail = true
+	lock.is_cloth = true
+	lock.out = Vector3(at.x, 0.0, at.z).normalized()
+	lock.own = 1.0 + 0.05 * lock.out.x
+	lock.phase = (_locks.size() - 1) * 0.6
+	if _legs.is_empty():
+		for side: String in ["_l", "_r"]:
+			_legs.append(skeleton.find_bone("thigh" + side))
+			_legs.append(skeleton.find_bone("calf" + side))
 
 
 func has_locks() -> bool:
@@ -112,6 +133,7 @@ func _swing(skeleton: Skeleton3D, lock: Lock, root_turn: Quaternion, delta: floa
 	var parent_turn := root_turn
 	var steps := maxi(1, ceili(delta / STEP))
 	var step := delta / steps
+	var back := lock.out if lock.is_cloth else _back
 	for i in lock.bones.size():
 		var bone := lock.bones[i]
 		var rest_turn := parent_turn * skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
@@ -120,18 +142,19 @@ func _swing(skeleton: Skeleton3D, lock: Lock, root_turn: Quaternion, delta: floa
 			lock.points[i] = target
 		# The air a moving head goes through, with a little life in it.
 		var place := skeleton.get_bone_global_pose(bone).origin
-		var air := -(into * _speed_soft).limit_length(FASTEST) - (into * _turn_soft).cross(place - skeleton.get_bone_global_pose(_head).origin + _back * 0.25) - _bob * 3.0
+		var air := -(into * _speed_soft).limit_length(FASTEST) - (into * _turn_soft).cross(place - skeleton.get_bone_global_pose(_head).origin + back * 0.25) - _bob * 3.0
 		var gust := sin(_clock * 2.3 + lock.phase - i * 0.7) * 0.6 + sin(_clock * 3.7 + lock.phase * 1.7 - i * 0.9) * 0.4
-		air += _back.cross(Vector3.UP) * gust * (0.2 + minf(_speed_soft.length(), 5.0) * 0.24)
+		air += (back if lock.is_cloth else back.cross(Vector3.UP)) * gust * (0.2 + minf(_speed_soft.length(), 5.0) * 0.24)
 		var push := air * stream * (1.0 if lock.is_tail else 0.35) * swing * swing
+		var off_legs := _off_legs(skeleton, place, lock.points[i]) * swing * swing if lock.is_cloth else Vector3.ZERO
 		var point := lock.points[i]
 		var speed := lock.speeds[i]
 		for n in steps:
-			var pull := (target - point) * swing * swing - speed * 2.0 * calm * swing + push
+			var pull := (target - point) * swing * swing - speed * 2.0 * calm * swing + push + off_legs
 			# Softly kept from swinging forward into the back.
-			var inside := (target - point).dot(_back) - 0.06
+			var inside := (target - point).dot(back) - 0.06
 			if lock.is_tail and inside > 0.0:
-				pull += _back * inside * swing * swing * 4.0
+				pull += back * inside * swing * swing * 4.0
 			speed += pull * step
 			speed -= point * speed.dot(point)
 			point = (point + speed * step).normalized()
@@ -141,3 +164,16 @@ func _swing(skeleton: Skeleton3D, lock: Lock, root_turn: Quaternion, delta: floa
 		var parent := skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone)).basis.get_rotation_quaternion()
 		skeleton.set_bone_pose_rotation(bone, parent.inverse() * turn)
 		parent_turn = turn
+
+
+## A soft push away from a thigh that comes up under the cloth. Soft, so the cloth is lifted and never knocked.
+func _off_legs(skeleton: Skeleton3D, place: Vector3, point: Vector3) -> Vector3:
+	var push := Vector3.ZERO
+	for side: int in [0, 2]:
+		var hip := skeleton.get_bone_global_pose(_legs[side]).origin
+		var knee := skeleton.get_bone_global_pose(_legs[side + 1]).origin
+		for reach: float in [0.08, 0.16]:
+			var spot := place + point * reach
+			var away := spot - Geometry3D.get_closest_point_to_segment(spot, hip, knee)
+			push += away.normalized() * maxf(0.0, LEG - away.length()) * 14.0
+	return push
