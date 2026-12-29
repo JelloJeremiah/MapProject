@@ -8,7 +8,9 @@ S = bpy.context.scene; names = ('ivory', 'midnight', 'oxblood', 'heat', 'copper'
 for i, r in enumerate(roots): # each alone, in the same place and light
     for q in roots:
         for o in q.children: o.hide_render = q != r
-    r.location = (0, 0, 0); L['shoot'](names[i], *L['VIEWS']['front']); r.location = homes[i]
+    r.location = (0, 0, 0); L['shoot'](names[i], *L['VIEWS']['front'])
+    if names[i] == 'copper': L['shoot']('copper_far', (3, .2, 0), (0, .2, 0), 70, 1.2, (1000, 560))
+    r.location = homes[i]
 for o in roots[0].children: o.hide_render = False
 for o in roots[-1].children: o.hide_render = True
 L['shoot']('back', *L['VIEWS']['rear']); L['shoot']('gems', (.42, .13, .17), (0, .062, .078), 75); L['shoot']('apart', (1.75, .95, .45), (0, .27, .03), 42, apart=1.)
