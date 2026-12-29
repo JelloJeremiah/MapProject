@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gun.gd" id="1"]
+[ext_resource type="PackedScene" path="res://characters/jericho/guns/copper.glb" id="2"]
+
+[node name="Gun" type="Node3D"]
+script = ExtResource("1")
+model = ExtResource("2")
+wrist = Vector3(0.033, -0.003, 0.076)
+brightness = 1.25
+vividness = 1.0

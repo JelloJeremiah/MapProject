@@ -6,4 +6,4 @@
 [node name="Gun" type="Node3D"]
 script = ExtResource("1")
 model = ExtResource("2")
-wrist = Vector3(0.035, -0.003, 0.083)
+wrist = Vector3(0.033, -0.003, 0.076)

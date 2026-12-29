@@ -1,5 +1,5 @@
 """Makes the lighter copy of a gun for the game: one model whose colors and shine are stored in its corners, so it needs no pictures.
-Run: blender -b --factory-startup -P export_game.py -- sleek      (or rust). Writes characters/jericho/guns/<look>.glb.
+Run: blender -b --factory-startup -P export_game.py -- sleek      (or rust, or copper). Writes characters/jericho/guns/<look>.glb.
 In a corner's color: red, green and blue are the square root of the color (dark steel keeps its fine steps), alpha is how shiny it is.
 The surfaces: Solid, Strip (the scarf's end, which hangs), Phase (the flowing energy), Glow (little lamps), Gem and Glass."""
 import bpy, sys, os, math, random, time
@@ -8,7 +8,7 @@ from mathutils.bvhtree import BVHTree
 LOOK = sys.argv[sys.argv.index('--') + 1]; HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '..', '..', '..', '..', 'characters', 'jericho', 'guns'); os.makedirs(OUT, exist_ok=True)
 SMALL = .0004 # square metres: only faces below this get dirt and shade in their corners, or it would smear over whole plates
 ns = {'DETAIL': .5}; t0 = time.time()
-for f in ('shape.py', 'finish.py' if LOOK == 'rust' else LOOK + '.py', 'energy.py'): exec(open(os.path.join(HERE, f), encoding='utf-8').read(), ns)
+for f in ('shape.py', *{'rust': ['finish.py'], 'copper': ['sleek.py', 'copper.py']}.get(LOOK, [LOOK + '.py']), 'energy.py'): exec(open(os.path.join(HERE, f), encoding='utf-8').read(), ns)
 bpy.context.view_layer.update()
 def kind(name): return 'Phase' if name.startswith('Phase') else 'Glow' if name.startswith('Element') else 'Gem' if name.startswith('Gem') else 'Glass' if name == 'Glass' else 'Solid'
 def look_of(m):

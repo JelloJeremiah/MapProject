@@ -10,7 +10,7 @@ const GLASS: Shader = preload("res://vehicles/motorcycle/lamp_glass.gdshader")
 
 @export var model: PackedScene
 ## 1 is the size it was modeled at.
-@export_range(0.5, 1.5, 0.01) var size: float = 0.85
+@export_range(0.5, 1.5, 0.01) var size: float = 0.78
 @export_group("Look")
 ## Brightens the metal so it reads clearly in the painted world.
 @export_range(0.5, 4.0, 0.05) var brightness: float = 1.35
@@ -24,7 +24,7 @@ const GLASS: Shader = preload("res://vehicles/motorcycle/lamp_glass.gdshader")
 @export_range(0.0, 3.0, 0.05) var crystals: float = 0.75
 @export_group("Hands")
 ## Where the right wrist is.
-@export var wrist: Vector3 = Vector3(0.035, -0.003, 0.083)
+@export var wrist: Vector3 = Vector3(0.033, -0.003, 0.076)
 ## How far the right hand points down along the grip, in degrees.
 @export_range(0.0, 45.0, 1.0) var hand_tilt: float = 25.0
 
