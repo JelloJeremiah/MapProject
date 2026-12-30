@@ -119,6 +119,7 @@ func _ready() -> void:
 	terrain = _make_land()
 	if calm_meadow:
 		terrain.dry_share = 0.0
+		terrain.far_dry_share = 0.3
 	terrain.own_mountains = not graphic_mountains
 	terrain.keep_clear(Vector2(_spawn.position.x, _spawn.position.z), 9.0, 0.0, 5.0, 7.0)
 	_build_ground()

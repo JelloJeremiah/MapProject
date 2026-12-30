@@ -298,7 +298,7 @@ func apply() -> void:
 		&"sun_glow_color": _seen.sun_glow_color, &"sun_glow": _seen.sun_glow, &"sun_size": _seen.sun_size,
 		&"cloud_light_color": _seen.cloud_light, &"cloud_shadow_color": _seen.cloud_shadow,
 		&"cloud_cover": _seen.cloud_cover, &"cloud_speed": _seen.cloud_speed, &"stars": _seen.stars,
-		&"overcast": _felt.overcast,
+		&"overcast": _felt.overcast, &"puffy": _place.puffy_clouds,
 	}
 	for key: StringName in sky_values:
 		_sky.set_shader_parameter(key, sky_values[key])

@@ -94,7 +94,8 @@ func _peak(tool: SurfaceTool, foot: Vector3, tall: float, wide: float, depth: fl
 		var height := pow(1.0 - away, 1.35)
 		if away > 0.0 and away < 1.0:
 			# Knobs and saddles, larger lower down.
-			height *= (1.12 if knot % 2 == 0 else 0.86) * _random.randf_range(0.88, 1.12)
+			var rough := lerpf(0.12, 0.42, away)
+			height *= (1.0 + rough if knot % 2 == 0 else 1.0 - rough) * _random.randf_range(0.85, 1.15)
 		crest.append(foot + along * at * wide + seen * sin(at * 4.0 + phase) * wander + Vector3.UP * minf(height, 1.0) * tall)
 	for side: float in [1.0, -1.0]:
 		var lines: Array[PackedVector3Array] = []

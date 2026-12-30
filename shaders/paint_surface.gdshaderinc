@@ -201,7 +201,7 @@ void fragment() {
 #ifdef CALM_MEADOW
 	// 1 where only meadow shows. Earth, banks and rock keep their real materials, with a ragged edge between.
 	float other = max(UV.x, max(UV.y, UV2.x)) + (texture(noise, world_position.xz * 0.4).r - 0.5) * 0.5;
-	float calm = (1.0 - smoothstep(0.3, 0.42, other)) * (1.0 - smoothstep(110.0, 210.0, distance_to_eye));
+	float calm = (1.0 - smoothstep(0.3, 0.42, other)) * (1.0 - smoothstep(900.0, 1700.0, distance_to_eye));
 	// Under the grass it keeps the moss and soil of the turf, dark as the bottom of real grass. Never plain color.
 	float roots = mix(ROOT_SHADE, 1.0, smoothstep(14.0, 48.0, distance_to_eye));
 #endif
@@ -493,7 +493,19 @@ void fragment() {
 		skin.look.a *= 1.0 - 0.3 * gathers;
 	}
 #ifdef CALM_MEADOW
-	color *= mix(vec3(1.0), meadow_tone(noise, world_position.xz, 0.0, wind_at(noise, world_position.xz, TIME)) * roots, calm);
+	vec2 wind = wind_at(noise, world_position.xz, TIME);
+	color *= mix(vec3(1.0), meadow_tone(noise, world_position.xz, 0.0, wind) * roots, calm);
+	float farther = smoothstep(38.0, 75.0, distance_to_eye) * calm;
+	if (farther > 0.0) {
+		// Beyond the last blades the ground still looks like clumps of grass: tops in the light, gaps in the shade.
+		// Two sizes, and the smaller one fades before it could shimmer.
+		vec2 way = vec2(dot(world_position.xz, GUST_WAY), dot(world_position.xz, vec2(GUST_WAY.y, -GUST_WAY.x)));
+		vec2 bent = way - vec2(wind.x * 0.5, 0.0); // Gusts push the clumps over a little.
+		float small = texture(noise, bent * vec2(0.09, 0.16)).r - 0.5;
+		float large = texture(noise, bent * vec2(0.021, 0.034) + 0.4).r - 0.5;
+		float tufts = small * 1.1 * (1.0 - smoothstep(120.0, 320.0, distance_to_eye)) + large * 0.9 * (1.0 - smoothstep(500.0, 1300.0, distance_to_eye));
+		color *= 1.0 + tufts * vec3(0.85, 0.75, 0.6) * farther;
+	}
 #endif
 	float bare_metal = 0.0;
 	if (real && surface_kind == 8) {

@@ -17,6 +17,8 @@ var grid: float = 1.0
 var far_radius: float = 4200.0
 ## How much dry, yellow grass there is near the middle, against the usual amount.
 var dry_share: float = 1.0
+## The same for the land beyond the map.
+var far_dry_share: float = 1.0
 ## Whether the far land rises into mountains of its own. Off where MapMountains stands behind it instead.
 var own_mountains: bool = true
 ## Height of the lakes far below, or NAN for none.
@@ -168,7 +170,7 @@ func color_at(x: float, z: float, height: float, upness: float, colors: MapColor
 	var dry := smoothstep(-0.12, 0.35, _noise.get_noise_2d(x * 1.2, z * 1.2 + 300.0))
 	if from_middle > 150.0:
 		dry = smoothstep(-0.25, 0.3, _broad.get_noise_2d(x * 4.0, z * 4.0))
-	dry *= lerpf(dry_share, 1.0, smoothstep(90.0, 150.0, from_middle))
+	dry *= lerpf(dry_share, far_dry_share, smoothstep(90.0, 150.0, from_middle))
 	var color := colors.grass_color.lerp(colors.dry_grass_color, dry)
 	var cliff := colors.cliff_color
 	if river != null and from_middle < 110.0:

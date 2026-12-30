@@ -35,6 +35,9 @@ extends Resource
 ## Soft shadows of single clouds that drift over the land with the wind. At 0 they are huge and barely seen.
 @export_range(0.0, 1.0, 0.05) var cloud_shadows: float = 0.0
 
+## Clouds in the sky made of clear, round puffs with bright tops and shaded undersides, like the leaves of graphic trees.
+@export_range(0.0, 1.0, 0.05) var puffy_clouds: float = 0.0
+
 @export_group("Life")
 @export_range(0.0, 1.0) var birds: float = 1.0
 @export_range(0.0, 1.0) var leaves: float = 1.0
