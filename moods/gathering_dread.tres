@@ -21,6 +21,7 @@ cloud_cover = 0.85
 cloud_speed = 4.0
 shadow_tint = Color(0.34, 0.36, 0.5, 1)
 shadow_fill = 0.6
+shade_lift = 1.9
 haze_color = Color(0.2, 0.09, 0.1, 1)
 haze = 0.0007
 mist = 0.0022

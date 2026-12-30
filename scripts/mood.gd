@@ -45,6 +45,8 @@ extends Resource
 
 @export_group("Picture")
 @export var exposure: float = 1.0
+## How much brighter shade is in places where the sky lights it (`sky_light` in Surroundings). For moods that turn too dark there.
+@export_range(0.5, 3.0, 0.05) var shade_lift: float = 1.0
 @export var contrast: float = 1.0
 @export var saturation: float = 1.1
 ## Strength of the bloom around glowing things: runes, fireflies, lightning, the sun.

@@ -317,7 +317,7 @@ func apply() -> void:
 	_environment.fog_density = _seen.haze * mist_amount
 	_environment.volumetric_fog_density = _seen.mist * mist_amount
 	_environment.volumetric_fog_albedo = _seen.haze_color.lerp(Color.WHITE, 0.5)
-	_environment.tonemap_exposure = _seen.exposure * brightness * lerpf(1.0, 1.07, _place.clear_highlights)
+	_environment.tonemap_exposure = _seen.exposure * brightness * lerpf(1.0, 1.07, _place.clear_highlights) * lerpf(1.0, sqrt(_seen.shade_lift), _place.sky_light)
 	_environment.fog_height = lerpf(_place.low_mist_height, _place.low_mist_height_in_fog, _felt.valley_fog)
 	_environment.fog_height_density = lerpf(0.022, 0.05, _felt.valley_fog)
 	_environment.adjustment_contrast = _seen.contrast
@@ -480,7 +480,7 @@ func _light_shade() -> void:
 	var below := _place.ground_light.srgb_to_linear() * (sun * (0.12 + 0.35 * height) + tint * 0.55)
 	var sunward := _seen.sun_glow_color.srgb_to_linear() * gray * minf(_seen.sun_glow, 1.0) * 0.9
 	for part: Array in [[&"shade_above", above], [&"shade_beside", beside], [&"shade_below", below], [&"shade_sunward", sunward]]:
-		var color: Color = part[1]
+		var color: Color = part[1] * lerpf(1.0, _seen.shade_lift, share)
 		_sky.set_shader_parameter(part[0], Vector3(color.r, color.g, color.b))
 
 

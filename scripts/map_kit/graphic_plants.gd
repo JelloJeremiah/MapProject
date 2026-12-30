@@ -28,6 +28,9 @@ static func shape(plant: Plant, plant_seed: int) -> ArrayMesh:
 static func look(plant: Plant, leaf: Color, blossom: Color) -> ShaderMaterial:
 	var tones: Array
 	if plant <= Plant.FLOWER_BUSH:
+		if leaf.h < 0.14 or leaf.h > 0.9:
+			# Autumn bushes are dry and russet. The bright orange belongs to the trees, and a low sun adds its own.
+			leaf = Color.from_hsv(lerpf(leaf.h, 0.115, 0.5) if leaf.h < 0.5 else leaf.h, leaf.s * 0.62, leaf.v * 0.86)
 		tones = GraphicTree.tones_for(leaf, Species.OAK)
 	else:
 		tones = (FERN_TONES if plant == Plant.FERN else BROAD_TONES).map(func(code: String) -> Color: return Color(code))
