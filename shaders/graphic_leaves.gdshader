@@ -1,0 +1,69 @@
+shader_type spatial;
+render_mode cull_disabled;
+// Leaves of the graphic trees: clear balls of foliage, each with its own light and shade, edged with single leaves.
+// Every leaf is a small flat shape that turns to the camera, and takes one tone as a whole. Nothing is see-through.
+// CUSTOM0 is the middle of the leaf's clump and its size. UV2 is where this corner sits around the leaf's middle.
+// COLOR: a random number, how light the clump is, how closed in the spot is, another random number.
+// ROUGHNESS 0 tells the outline pass to leave these alone.
+
+#include "res://shaders/graphic_light.gdshaderinc"
+#include "res://shaders/weather.gdshaderinc"
+#ifdef CUTAWAY
+#include "res://shaders/cutaway.gdshaderinc"
+#endif
+
+global uniform float wind_strength;
+
+uniform vec3 bright_color : source_color = vec3(0.62, 0.78, 0.25);
+uniform vec3 middle_color : source_color = vec3(0.33, 0.58, 0.22);
+uniform vec3 shade_color : source_color = vec3(0.13, 0.4, 0.33);
+uniform vec3 deep_color : source_color = vec3(0.07, 0.27, 0.28);
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+
+varying vec3 world_position;
+varying float upward;
+
+void vertex() {
+	vec3 middle = CUSTOM0.xyz;
+	float size = CUSTOM0.w;
+	vec3 clump = (MODEL_MATRIX * vec4(middle, 1.0)).xyz;
+	// A whole clump rocks slowly as one; its leaves flutter a little on top.
+	float rock = sin(TIME * 0.8 + clump.x * 0.5 + clump.z * 0.4) * 0.07 + sin(TIME * 1.7 + clump.y * 1.3 + clump.x) * 0.025;
+	float flutter = sin(TIME * 4.0 + COLOR.a * 40.0) * 0.018 * step(0.0001, dot(UV2, UV2));
+	vec3 moved = (VERTEX - middle);
+	// A clump the camera is inside of folds away, so it never blocks the view.
+	float open = smoothstep(size * 1.05, size * 1.7, distance(clump, CAMERA_POSITION_WORLD) / length(MODEL_MATRIX[1].xyz));
+	moved *= open;
+	vec4 place = MODEL_MATRIX * vec4(middle + moved, 1.0);
+	place.xyz += vec3(rock + flutter, flutter, rock * 0.6 - flutter) * wind_strength;
+	world_position = place.xyz;
+	vec4 seen = VIEW_MATRIX * place;
+	seen.xy += UV2 * open * length(MODEL_MATRIX[1].xyz);
+	upward = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
+	form_normal = MODELVIEW_NORMAL_MATRIX * NORMAL;
+	// Godot turns VERTEX by MODELVIEW_MATRIX afterward.
+	VERTEX = (inverse(MODELVIEW_MATRIX) * seen).xyz;
+}
+
+void fragment() {
+#ifdef CUTAWAY
+	if (!IN_SHADOW_PASS && is_cut_away(world_position, CAMERA_POSITION_WORLD, FRAGCOORD.xy, false)) {
+		discard;
+	}
+#endif
+	float luck = COLOR.r - 0.5;
+	float clump_tone = COLOR.g - 0.5;
+	// Under the clump and between clumps the shade is deepest.
+	float open_air = step(0.84, upward * 0.35 + 0.35 + COLOR.b * 0.45 + luck * 0.16);
+	vec3 dye = vec3(1.0 + clump_tone * 0.22, 1.0 + clump_tone * 0.1, 1.0 - clump_tone * 0.12) * (1.0 + luck * 0.07);
+	float snowy = snow_cover * smoothstep(0.0, 0.25, upward + luck * 0.5);
+	float soaked = 1.0 - wetness * 0.25;
+	middle_tone = mix(middle_color * dye * soaked, SNOW_COLOR * 0.9, snowy);
+	bright_tone = mix(bright_color * dye * soaked, SNOW_COLOR, snowy);
+	ALBEDO = mix(mix(deep_color, shade_color, open_air) * dye * soaked, SNOW_COLOR, snowy * 0.85);
+	NORMAL = normalize(form_normal);
+	ROUGHNESS = 0.0;
+	SPECULAR = 0.0;
+	tone_nudge = luck * 0.3 - (1.0 - COLOR.b) * 0.25;
+	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME);
+}

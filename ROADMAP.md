@@ -132,6 +132,17 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - [ ] Cover
 
 ### 6. The next level of looks (chosen with the owner, one at a time)
+**Graphic nature, rich buildings** (the owner's decision, 29 December 2026). Trees, grass and mountains become simple and graphic, as in Breath of the Wild; buildings and props keep their rich materials. Suggested order, one at a time; only the split itself is decided:
+- [ ] Distant lights, fog and god rays. Causes found: `halo.gdshader` makes every glow larger (`away * 0.045`) and up to 3.5 times brighter with distance, while the real lights stop at 70 m; the fog grid is the default 64x64x64 over 180 m; god rays come from both the fog and `finish.gdshader`; and one slider (`mist_amount`) runs haze, mist, banks and rays
+- [x] The first graphic tree, a spreading oak: three in the valley, on the right after the start, beside the old trees (awaiting the owner's look). About 14,000 triangles each, so a simpler version for far away is needed before planting whole woods. Speed not measured yet
+- [ ] The other trees and leaves: separate clumps each shaded as its own form, crisp light, teal shade, clear leaf shapes at the outline, trunks that fork, curve and flare, three or four species (today: one recipe in `_grow_trees`)
+- [ ] Grass as a calm carpet: broad patches of color, blades that show only at patch edges and up close
+- [ ] Backdrops: mountains with broad painted facets, hero peaks and few close blues, shadows on far land (none beyond 160 m today), haze in layers, something in the middle distance, and puffy clouds in the same shapes as the leaves
+- [ ] Decals: cracks, gum, stains, leaks, posters, moss. Test first that they do not disturb the outlines
+- [ ] Contact shadows (built into Godot 4.8, off today), and highlights that do not shimmer
+- [ ] Swappable facade parts: shopfronts, cornices, signs, pipes, awnings
+
+Chosen earlier:
 - [x] Materials: stone, rock, earth, turf, pebbles, bark
 - [x] Grass that belongs to the ground: soft turf without drawn blades, curved clumps in four kinds, no random brown patches (awaiting the owner's look)
 - [x] Grass density: `lushness` per map, three times as thick near the camera, thinning into flat turf by 70 m, grown in squares around the camera. On the owner's laptop the valley went from Low 273, Medium 123, High 86 to Low 279, Medium 116, High 79 (awaiting the owner's look)

@@ -8,6 +8,20 @@ extends GameMap
 @export_range(5.0, 60.0, 1.0) var wall_height: float = 26.0
 ## Height of the bumps on the meadow, in metres.
 @export_range(0.0, 5.0, 0.1) var floor_bumps: float = 1.6
+## The first trees in the new graphic style, beside the old ones to compare: x, z and size of each.
+@export var graphic_trees: Array[Vector3] = [Vector3(12.0, 26.5, 1.0), Vector3(25.0, 35.0, 1.15), Vector3(16.5, 34.0, 0.85)]
+
+
+func _ready() -> void:
+	super()
+	# Planted last, so nothing else on the map moves for them.
+	for index in graphic_trees.size():
+		var spot := graphic_trees[index]
+		var tree := GraphicTree.new()
+		tree.name = "GraphicTree%d" % (index + 1)
+		tree.position = terrain.ground(Vector2(spot.x, spot.y))
+		tree.grow(map_seed + 900 + index, spot.z)
+		add_child(tree)
 
 
 func _make_land() -> MapLand:
