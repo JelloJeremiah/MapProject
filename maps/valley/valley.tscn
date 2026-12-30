@@ -4,6 +4,7 @@
 
 [node name="Valley" type="Node3D"]
 script = ExtResource("1")
+calm_meadow = true
 
 [node name="SpawnPoint" type="Marker3D" parent="."]
 position = Vector3(0, 0, 40)

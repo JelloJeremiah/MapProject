@@ -7,6 +7,9 @@
 #ifdef SAND
 #include "res://shaders/sand.gdshaderinc"
 #endif
+#ifdef CALM_MEADOW
+#include "res://shaders/graphic_meadow.gdshaderinc"
+#endif
 
 global uniform float brush_strength;
 global uniform vec3 water_sheen;
@@ -195,6 +198,13 @@ void fragment() {
 
 	vec3 color = base_color * COLOR.rgb * pow(texture(picture, UV).rgb, vec3(picture_lift)) * picture_brightness;
 	bool real = surface_kind >= 0 && distance_to_eye < 220.0;
+#ifdef CALM_MEADOW
+	// 1 where only meadow shows. Earth, banks and rock keep their real materials, with a ragged edge between.
+	float other = max(UV.x, max(UV.y, UV2.x)) + (texture(noise, world_position.xz * 0.4).r - 0.5) * 0.5;
+	float calm = (1.0 - smoothstep(0.3, 0.42, other)) * (1.0 - smoothstep(110.0, 210.0, distance_to_eye));
+	float edge = max(fwidth(texture(noise, world_position.xz * 0.026).r), 0.002);
+	vec3 calm_color = color * meadow_tone(noise, world_position.xz, edge, TIME);
+#endif
 	// Real materials bring their own variety, so only a hint of brushwork stays on them.
 	float strokes_here = brush_strength * (strokes_follow_uv ? 1.0 : (surface_kind >= 0 ? 0.16 : 0.4));
 	color *= 1.0 + tone * 0.85 * strokes_here;
@@ -480,6 +490,11 @@ void fragment() {
 		color *= 1.0 - 0.45 * gathers;
 		skin.look.a *= 1.0 - 0.3 * gathers;
 	}
+#ifdef CALM_MEADOW
+	color = mix(color, calm_color, calm);
+	skin.look = mix(skin.look, vec4(0.5, 1.0, 0.5, 1.0), calm);
+	skin.tilt *= 1.0 - calm;
+#endif
 	float bare_metal = 0.0;
 	if (real && surface_kind == 8) {
 		// Rust starts in the roughest places and spreads from there.
@@ -563,5 +578,11 @@ void fragment() {
 		AO = clamp(skin.look.a * (0.88 + (bumped.y - outward.y) * 0.55), 0.2, 1.0);
 		AO_LIGHT_AFFECT = 0.0;
 	}
+#ifdef CALM_MEADOW
+	// Lit exactly as the grass is.
+	realness *= 1.0 - calm;
+	band_jitter *= 1.0 - calm;
+	AO = mix(AO, 1.0, calm);
+#endif
 	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME) * step(sheltered, 1.5) * sun_here * hole_sun;
 }

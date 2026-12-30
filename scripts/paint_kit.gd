@@ -15,6 +15,9 @@ const INK_GLASS: Shader = preload("res://shaders/ink_glass.gdshader")
 const LEAVES: Shader = preload("res://shaders/leaves.gdshader")
 const UNDERGROWTH: Shader = preload("res://shaders/undergrowth.gdshader")
 const GRASS: Shader = preload("res://shaders/grass.gdshader")
+const CALM_GRASS: Shader = preload("res://shaders/graphic_grass.gdshader")
+const CALM_GROUND: Shader = preload("res://shaders/graphic_ground.gdshader")
+const CALM_GROUND_MIRRORED: Shader = preload("res://shaders/graphic_ground_mirrored.gdshader")
 const WATER: Shader = preload("res://shaders/water.gdshader")
 const RIVER: Shader = preload("res://shaders/river.gdshader")
 const BRUSH: Texture2D = preload("res://art/brush.png")
@@ -42,12 +45,12 @@ enum Grain { WORLD = -1, X, Y, Z }
 static func material(shader: Shader, settings: Dictionary[StringName, Variant] = {}) -> ShaderMaterial:
 	var result := ShaderMaterial.new()
 	result.shader = shader
-	if shader != GRASS:
+	if shader != GRASS and shader != CALM_GRASS:
 		result.set_shader_parameter(&"brush", BRUSH)
 	result.set_shader_parameter(&"noise", NOISE)
 	if shader == FABRIC or shader == INK:
 		result.set_shader_parameter(&"fabrics", FABRICS)
-	if shader == PAINT or shader == PAINT_MIRRORED or shader == FABRIC:
+	if shader in [PAINT, PAINT_MIRRORED, CALM_GROUND, CALM_GROUND_MIRRORED, FABRIC]:
 		result.set_shader_parameter(&"surfaces", SURFACES)
 		result.set_shader_parameter(&"bumps", BUMPS)
 	for setting: StringName in settings:

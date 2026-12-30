@@ -6,13 +6,14 @@ extends Node3D
 
 ## What a map asks for, and the kinds of tuft it is made of.
 enum Meadow { MEADOW, LAWN, WILD, DRY }
-enum Grass { SHORT, FULL, TALL, WIRY }
+enum Grass { SHORT, FULL, TALL, WIRY, CARPET }
 ## Blades and seed stems in a tuft, blade height and half its width in metres, how much it droops and sways.
 const GRASS_SHAPES: Dictionary = {
 	Grass.SHORT: {blades = 11, stems = 0, low = 0.17, high = 0.32, half = 0.02, droop = 0.6, sway = 0.45},
 	Grass.FULL: {blades = 9, stems = 0, low = 0.34, high = 0.62, half = 0.024, droop = 0.7, sway = 1.0},
 	Grass.TALL: {blades = 7, stems = 2, low = 0.5, high = 0.82, half = 0.024, droop = 0.8, sway = 1.4},
 	Grass.WIRY: {blades = 10, stems = 1, low = 0.32, high = 0.6, half = 0.015, droop = 0.45, sway = 0.9},
+	Grass.CARPET: {blades = 9, stems = 0, low = 0.2, high = 0.42, half = 0.034, droop = 0.7, sway = 0.8},
 }
 const FLOWERS: int = -1
 ## Tufts tried per square metre close to the camera, where a map's `lushness` is 1.
@@ -44,6 +45,7 @@ class Job extends RefCounted:
 var _terrain: MapLand
 var _map: GameMap
 var _look: ShaderMaterial
+var _flower_look: ShaderMaterial
 var _near: Dictionary[int, Mesh] = {}
 var _far: Dictionary[int, Mesh] = {}
 var _squares: Dictionary[Vector2i, Array] = {} # The patches in each grown square.
@@ -60,6 +62,10 @@ func build(map: GameMap) -> void:
 		return
 	add_to_group(&"grass")
 	_look = PaintKit.material(PaintKit.GRASS, {&"translucency": 0.3, &"rim_amount": 0.0})
+	_flower_look = _look
+	if map.calm_meadow:
+		_look = PaintKit.material(PaintKit.CALM_GRASS, map.colors.patches())
+		_look.set_shader_parameter(&"rim_amount", 0.0)
 	_near[FLOWERS] = _flower_mesh()
 	_far[FLOWERS] = _near[FLOWERS]
 	for kind: int in GRASS_SHAPES:
@@ -77,8 +83,9 @@ func build(map: GameMap) -> void:
 ## 0, 1 or 2 for Low, Medium or High.
 func set_quality(level: int) -> void:
 	_level = level
-	_look.set_shader_parameter(&"reach", REACH[level])
-	_look.set_shader_parameter(&"share", SHARE[level])
+	for look: ShaderMaterial in [_look, _flower_look]:
+		look.set_shader_parameter(&"reach", REACH[level])
+		look.set_shader_parameter(&"share", SHARE[level])
 	_seen_from = Vector3.INF
 
 
@@ -141,7 +148,7 @@ func _away(square: Vector2i, here: Vector2) -> float:
 	return here.distance_to(here.clamp(corner, corner + Vector2.ONE * SQUARE))
 
 
-## The share of tufts still standing this far away. The same sum as `standing` in grass.gdshader.
+## The share of tufts still standing this far away. The same sum as `standing` in grass.gdshaderinc.
 func _standing(away: float) -> float:
 	var share := lerpf(1.0, 0.36, smoothstep(14.0, 26.0, away))
 	share = lerpf(share, 0.13, smoothstep(28.0, 52.0, away))
@@ -177,7 +184,7 @@ func _finish(job: Job) -> void:
 		multimesh.buffer = job.plants[kind]
 		var patch := MultiMeshInstance3D.new()
 		patch.multimesh = multimesh
-		patch.material_override = _look
+		patch.material_override = _flower_look if kind == FLOWERS else _look
 		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		patch.custom_aabb = job.box.grow(1.5)
 		patch.layers = WaterMirror.UNREFLECTED
@@ -242,6 +249,8 @@ func _grow(job: Job) -> void:
 
 ## Which grass grows here. Kinds change over tens of metres, with ragged borders.
 func _grass_kind(spot: Vector2, random: RandomNumberGenerator) -> Grass:
+	if _map.calm_meadow:
+		return Grass.CARPET
 	if _map.grass_type == Meadow.LAWN:
 		return Grass.SHORT
 	var ragged := random.randf_range(-0.12, 0.12)

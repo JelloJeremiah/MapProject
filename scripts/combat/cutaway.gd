@@ -8,7 +8,7 @@ const MOST: int = 8 # Holes at a time: the fighters nearest to the middle of the
 ## Everything solid that is not a person or a creature. New shaders for walls belong here too.
 const SHADERS: Array[String] = ["res://shaders/paint.gdshader", "res://shaders/fabric.gdshader", "res://shaders/window.gdshader",
 	"res://shaders/window_clear.gdshader", "res://shaders/leaves.gdshader", "res://shaders/graphic_leaves.gdshader",
-	"res://shaders/graphic_bark.gdshader", "res://maps/granvale/grunge.gdshader",
+	"res://shaders/graphic_bark.gdshader", "res://shaders/graphic_ground.gdshader", "res://maps/granvale/grunge.gdshader",
 	"res://maps/undercity/scrap.gdshader", "res://maps/cinder_wells/desert_ground.gdshader"]
 const SWITCH: String = "\n#define CUTAWAY\n"
 

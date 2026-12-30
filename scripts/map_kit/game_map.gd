@@ -26,6 +26,9 @@ extends Node3D
 @export_range(0, 6000) var far_tree_count: int = 2600
 ## Lawn is short all over. Meadow mixes short, full, tall and dry grass. Wild is taller, Dry is thin and wiry.
 @export var grass_type: MapGrass.Meadow = MapGrass.Meadow.MEADOW
+## Graphic grass: a carpet in broad patches of plain color, where blades show only at the edges of a patch.
+## The patches have their own colors in `colors`. `grass_type` then changes nothing.
+@export var calm_meadow: bool = false
 ## How thick the grass is. 0 is none, 0.4 is sparse, 1 is a full meadow.
 @export_range(0.0, 2.0, 0.05) var lushness: float = 1.0
 @export_range(0, 400) var bush_count: int = 130
@@ -93,6 +96,8 @@ func _ready() -> void:
 	if colors == null:
 		colors = MapColors.new()
 	terrain = _make_land()
+	if calm_meadow:
+		terrain.dry_share = 0.0
 	terrain.keep_clear(Vector2(_spawn.position.x, _spawn.position.z), 9.0, 0.0, 5.0, 7.0)
 	_build_ground()
 	_build_lakes()
@@ -216,7 +221,10 @@ func _build_ground() -> void:
 	var heights := terrain.sample_heights()
 	var settings: Dictionary[StringName, Variant] = {
 		&"rim_amount": 0.12, &"surface_kind": ground_surface, &"blends_ground": true, &"earth_color": colors.earth_color, &"bank_kind": bank_surface}
-	var look := PaintKit.material(PaintKit.PAINT, settings)
+	if calm_meadow:
+		settings[&"rim_amount"] = 0.0
+		settings.merge(colors.patches())
+	var look := PaintKit.material(PaintKit.CALM_GROUND if calm_meadow else PaintKit.PAINT, settings)
 	var shape := HeightMapShape3D.new()
 	shape.map_width = terrain.size_x + 1
 	shape.map_depth = terrain.size_z + 1
@@ -228,7 +236,7 @@ func _build_ground() -> void:
 	if terrain.river != null:
 		# Reflections get their own copy of the ground, cut off at the water.
 		var surface := terrain.river.plane()
-		var cut := PaintKit.material(PaintKit.PAINT_MIRRORED, settings)
+		var cut := PaintKit.material(PaintKit.CALM_GROUND_MIRRORED if calm_meadow else PaintKit.PAINT_MIRRORED, settings)
 		cut.set_shader_parameter(&"water_plane", Vector4(surface.normal.x, surface.normal.y, surface.normal.z, surface.d))
 		var mirrored := PaintKit.add_mesh(body, near, cut)
 		mirrored.layers = WaterMirror.ONLY_REFLECTED

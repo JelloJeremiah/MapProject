@@ -136,7 +136,7 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 - [ ] Distant lights, fog and god rays. Causes found: `halo.gdshader` makes every glow larger (`away * 0.045`) and up to 3.5 times brighter with distance, while the real lights stop at 70 m; the fog grid is the default 64x64x64 over 180 m; god rays come from both the fog and `finish.gdshader`; and one slider (`mist_amount`) runs haze, mist, banks and rays
 - [x] Four graphic trees in the valley, eleven in all, beside the old trees (awaiting the owner's look): spreading oak, tall needle pine, spruce and slender gray birch. 6,000 to 16,000 triangles each, so a simpler version for far away is needed before planting whole woods. With them the valley runs at Low 261, Medium 111, High 83
 - [ ] Graphic trees everywhere: simpler ones for far away, colors from each map (`leaf_colors`, autumn too), then replace the recipe in `_grow_trees`. Bushes, ferns and flowers in the same style
-- [ ] Grass as a calm carpet: broad patches of color, blades that show only at patch edges and up close
+- [x] Grass as a calm carpet, in the valley only (`calm_meadow`, awaiting the owner's look). The golden dry grass is gone there. With it the valley runs at Low 274, Medium 119, High 86. The land beyond the valley walls still has the old look and belongs to the backdrops
 - [ ] Backdrops: mountains with broad painted facets, hero peaks and few close blues, shadows on far land (none beyond 160 m today), haze in layers, something in the middle distance, and puffy clouds in the same shapes as the leaves
 - [ ] Decals: cracks, gum, stains, leaks, posters, moss. Test first that they do not disturb the outlines
 - [ ] Contact shadows (built into Godot 4.8, off today), and highlights that do not shimmer

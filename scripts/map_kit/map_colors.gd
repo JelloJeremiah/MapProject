@@ -10,6 +10,12 @@ extends Resource
 @export var earth_color: Color = Color("6b5644")
 @export var cliff_color: Color = Color("86706c")
 
+@export_group("Calm meadow")
+## The three greens of the patches, on maps with `calm_meadow`. They take the place of the grass colors above.
+@export var bright_patch_color: Color = Color("9cc24e")
+@export var middle_patch_color: Color = Color("6fae4a")
+@export var deep_patch_color: Color = Color("529c56")
+
 @export_group("Plants")
 @export var moss_color: Color = Color("6b8040")
 @export var ivy_color: Color = Color("4f7d42")
@@ -28,3 +34,13 @@ extends Resource
 @export var far_stone_color: Color = Color("6d6680")
 @export var far_mountain_color: Color = Color("6a6a8c")
 @export var snow_color: Color = Color("d8d4e0")
+
+
+## For shaders with a calm meadow: how each patch differs from `grass_color`, which the ground is painted with.
+func patches() -> Dictionary[StringName, Variant]:
+	var base := grass_color.srgb_to_linear()
+	var result: Dictionary[StringName, Variant] = {}
+	for patch: Array in [[&"bright_patch", bright_patch_color], [&"middle_patch", middle_patch_color], [&"deep_patch", deep_patch_color]]:
+		var tone := (patch[1] as Color).srgb_to_linear()
+		result[patch[0]] = Vector3(tone.r / base.r, tone.g / base.g, tone.b / base.b)
+	return result
