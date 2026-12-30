@@ -42,6 +42,7 @@ func _ready() -> void:
 	_enter_map()
 	_camera.follow(_player)
 	_player.form_changed.connect(func(folder: String) -> void:
+		_player.model().enter_map(_map.colors)
 		_character = folder.capitalize()
 		_panel.show_character(_character))
 	_panel.map_chosen.connect(change_map)
@@ -119,6 +120,7 @@ func change_character(title: String) -> void:
 	_character = title
 	_dm.close_sheet()
 	_player.wear(load(_characters[title]) as PackedScene)
+	_player.model().enter_map(_map.colors)
 	_dm.give_sheet(_player)
 	if not _dm.watching:
 		_show_controls(_own_controls())
@@ -127,6 +129,7 @@ func change_character(title: String) -> void:
 func _enter_map() -> void:
 	_atmosphere.enter(_map.surroundings)
 	_player.land = _map.terrain
+	_player.model().enter_map(_map.colors)
 	_player.place_at((_map.get_node("SpawnPoint") as Marker3D).global_position)
 	_sound.enter(_map)
 	_dm.enter_map(_map)

@@ -50,12 +50,20 @@ const SHOT_BUFFER: float = 0.6
 const STAYS_UP: float = 1.3
 ## How far the legs turn away from the aim when walking sideways, in radians.
 const MOST_ASIDE: float = 1.1
+## How far down the ground still holds the feet, as set on the scene.
+const SNAP: float = 0.3
 const FALL_LIMIT: float = -30.0
 ## How deep a swimmer's feet hang below the water, and from where on somebody swims instead of wading, in metres.
 const FLOAT_DEPTH: float = 1.42
 const SWIM_FROM: float = 1.3
 ## How far above the water somebody can pull themselves up: onto a pier, a rock or a quay.
 const CLIMB: float = 1.9
+## For those who run on water: the slowest speed that carries them (metres per second), how deep their soles dip in,
+## from how deep they still rise to the surface, and how fast.
+const CARRIES_FROM: float = 4.0
+const DIP: float = 0.06
+const RISES_FROM: float = 1.2
+const RISE: float = 4.0
 
 ## Flat direction to move in, with a length from 0 to 1.
 var move_direction: Vector3 = Vector3.ZERO
@@ -86,6 +94,10 @@ var _until_shot: float = 0.0
 var _stays_up: float = 0.0
 var _time_since_ground: float = 0.0
 var _carry_left: float = 0.0
+var _on_water: bool = false # Running across it.
+var _air_jumps: int = 0 # Used since the feet last touched something.
+var _left_from: float = 0.0 # Height of the last ground.
+var _built: float = 0.0 # The speed a sprint has built up to.
 var _turning: Tween
 var _facing_goal: float = 0.0
 
@@ -102,7 +114,7 @@ func is_grounded() -> bool:
 		return vehicle.is_grounded
 	if swimming:
 		return false
-	return is_on_floor() or (_time_since_ground < 0.12 and velocity.y <= 0.5)
+	return is_on_floor() or _on_water or (_time_since_ground < 0.12 and velocity.y <= 0.5)
 
 
 ## Changes who is seen. Position, speed and direction stay the same.
@@ -288,23 +300,32 @@ func _physics_process(delta: float) -> void:
 		wants_aim = false
 		_jump_requested_for = 0.0
 	_shoot(delta)
-	var on_ground := is_on_floor()
+	_on_water = _water_carries(delta)
+	var on_ground := is_on_floor() or _on_water
 	_look_for_water(on_ground, delta)
 	if swimming:
+		_air_jumps = 0
 		_swim(delta)
 		return
 	_time_since_ground = 0.0 if on_ground else _time_since_ground + delta
-	if not on_ground:
+	if on_ground:
+		_air_jumps = 0
+		_left_from = global_position.y
+	else:
 		velocity.y -= gravity * delta
+	floor_snap_length = 0.0 if _on_water else SNAP # Or the bed would pull runners down off the water.
+	if _on_water:
+		velocity.y = clampf((_water_at(global_position) - DIP - global_position.y) / delta, -RISE, RISE)
 
 	if _jump_requested_for > 0.0 and _time_since_ground <= COYOTE_TIME:
-		velocity.y = sqrt(2.0 * gravity * _model.jump_height(jump_height))
-		_leap()
-		_jump_requested_for = 0.0
-		_time_since_ground = COYOTE_TIME + 1.0
+		_jump(_model.jump_height(jump_height), false)
+	elif _jump_requested_for > 0.0 and _air_jumps < 1 and _model.air_jump_height > 0.0:
+		_air_jumps += 1
+		_jump(_model.air_jump_height, true)
 	_jump_requested_for = maxf(_jump_requested_for - delta, 0.0)
 
 	var speed := _model.run_speed(run_speed) if wants_run and not is_aiming() else _model.walk_speed(walk_speed)
+	speed = minf(speed, _build_up(speed, delta))
 	var target := move_direction.limit_length(1.0) * speed
 	var rate := acceleration * (1.0 if on_ground else air_control) * delta
 	var before := Vector3(velocity.x, 0.0, velocity.z)
@@ -321,6 +342,39 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < FALL_LIMIT:
 		place_at(spawn_position)
 	_animate(delta)
+
+
+## Those who need time for their full speed reach an ordinary run at once and the rest little by little. Returns the most they can run now.
+func _build_up(fast: float, delta: float) -> float:
+	if _model.sprint_build <= 0.0 or fast <= run_speed:
+		_built = run_speed
+		return INF
+	var at_once := run_speed / acceleration
+	var gain := (fast - run_speed) / maxf(_model.sprint_build - at_once, 0.05)
+	var now := Vector2(velocity.x, velocity.z).length()
+	# It starts over after stopping, turning back or running into something.
+	_built = clampf(minf(_built, now + gain * 0.1) + gain * delta, run_speed, fast) if now > run_speed * 0.9 else run_speed
+	return _built
+
+
+## Height of the water at a place, or -INF where there is none.
+func _water_at(place: Vector3) -> float:
+	if land == null:
+		return -INF
+	if land.lake != null and land.lake.from_shore(place.x, place.z) < 0.5:
+		return land.lake.level
+	var river := land.river
+	if river != null and place.z <= river.starts and place.z >= river.ends and absf(place.x - river.center(place.z)) <= river.half_width(place.z):
+		return river.level(place.z)
+	return -INF
+
+
+## Whether somebody who can is fast enough to run on the water here, or about to land on it.
+func _water_carries(delta: float) -> bool:
+	if not _model.runs_on_water or swimming or Vector2(velocity.x, velocity.z).length() < CARRIES_FROM or velocity.y > (RISE + 0.1 if _on_water else 0.5):
+		return false
+	var above := global_position.y - _water_at(global_position)
+	return above + minf(velocity.y, 0.0) * delta <= 0.03 and above > -RISES_FROM
 
 
 ## Metres that the feet are below the surface of the lake. Negative above it or without one.
@@ -387,10 +441,19 @@ func _edge_ahead() -> float:
 	return INF
 
 
+func _jump(height: float, again: bool) -> void:
+	velocity.y = sqrt(2.0 * gravity * height)
+	var drop := maxf(global_position.y + height - _left_from, 0.0) if again else height
+	_leap(again, velocity.y / gravity + sqrt(2.0 * drop / gravity))
+	_jump_requested_for = 0.0
+	_on_water = false
+	_time_since_ground = COYOTE_TIME + 1.0
+
+
 ## Sets off forward as well as up: a bit faster than the run-up, and toward where the character wants to go.
-func _leap() -> void:
+func _leap(again: bool, lasts: float) -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
-	_model.jumped(maxf(flat.length(), 1.0 if move_direction.length_squared() > 0.01 else 0.0))
+	_model.jumped(maxf(flat.length(), 1.0 if move_direction.length_squared() > 0.01 else 0.0), again, lasts)
 	var push := 1.0 + _model.push_of(jump_push)
 	# One jump after another keeps the speed, but does not add up.
 	var usual := _model.run_speed(run_speed) if wants_run and not is_aiming() else _model.walk_speed(walk_speed)

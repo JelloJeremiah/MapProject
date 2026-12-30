@@ -100,6 +100,8 @@ func _test_moving(player: CharacterBody3D) -> void:
 	_check("walks forward (%.1f m in 1 s)" % walked, walked > pace * 0.75 and walked < pace * 1.05)
 	var fast: float = model.call("run_speed", player.get("run_speed"))
 	Input.action_press(&"run")
+	if float(model.get("sprint_build")) > 0.0: # Some need a moment for their full speed.
+		await _travel(player, ceili(float(model.get("sprint_build")) * 60.0) + 6)
 	var ran := await _travel(player, 60)
 	_check("runs faster (%.1f m in 1 s)" % ran, ran > fast * 0.78 and ran < fast * 1.05)
 	Input.action_release(&"run")

@@ -118,6 +118,12 @@ func leap() -> void:
 		say("jump", 1.2)
 
 
+## Kicking off from nothing but air. The rush of it comes from SprintWind.
+func leap_again() -> void:
+	SoundKit.play("work/cloth", global_position + Vector3.UP, -14.0, 1.15, 1.0, 2.4)
+	say("jump", 0.4)
+
+
 func _land() -> void:
 	var ground := SoundKit.stage.footing(global_position, _body)
 	var hard := clampf(inverse_lerp(2.0, 11.0, _fall), 0.0, 1.0)

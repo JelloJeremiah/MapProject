@@ -49,11 +49,23 @@ const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
 @export_range(0.0, 12.0, 0.1) var own_run_speed: float = 0.0
 ## How strongly the view widens and streaks past at full speed. 0 is not at all.
 @export_range(0.0, 2.0, 0.05) var speed_rush: float = 0.0
+## Seconds from standing to full speed. 0 speeds up like everyone.
+@export_range(0.0, 4.0, 0.05) var sprint_build: float = 0.0
+## How far the body leans forward on top of its own run, in degrees, at full speed. See scripts/run_lean.gd.
+@export_range(0.0, 40.0, 1.0) var run_lean: float = 0.0
+## Wind streaming past while sprinting: ribbons of air, dust, sound and a ring at full speed. 0 is none. See scripts/sprint_wind.gd.
+@export_range(0.0, 2.0, 0.05) var sprint_wind: float = 0.0
+## Runs across lakes and rivers while fast enough, and sinks in when slowing down.
+@export var runs_on_water: bool = false
 @export_group("Own jump")
 ## Jumps only this character has. Each says when it fits: "run", "stand" (anything slower) or "walk" (slower, but not standing still). One is chosen at random, never the same twice in a row.
 @export var own_jumps: AnimationLibrary
 ## Jump height, in metres. 0 is the same as everyone.
 @export_range(0.0, 5.0, 0.1) var own_jump_height: float = 0.0
+## Height of a second jump in mid-air, in metres. 0 is no second jump.
+@export_range(0.0, 5.0, 0.1) var air_jump_height: float = 0.0
+## With a second jump: which of `own_jumps` the first one may use. The others are kept for the second. When none fits, the first is a plain jump.
+@export var first_jumps: PackedStringArray = []
 ## Extra speed gained when jumping while moving. 0.1 is a tenth more. 0 is the same as everyone (jump_push in player.gd).
 @export_range(0.0, 1.0, 0.01) var jump_push: float = 0.0
 ## How much speed is kept in the air, and for a moment after landing. 0 is the same as everyone (momentum in player.gd), 1 is all of it.
@@ -81,7 +93,7 @@ const PACE_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Jog_Fwd", &"Sprint"]
 @export var armor: ArmorPlan
 
 @export_group("Sword")
-## Carries a drawn sword in the right hand: the mesh called Sword in body.glb. See scripts/blade_pose.gd.
+## Carries a drawn sword in both hands: the mesh called Sword in body.glb. See scripts/blade_pose.gd.
 @export var drawn_sword: bool = false
 
 @export_group("Sound")
@@ -116,12 +128,14 @@ var _other_files: PackedStringArray = []
 var _other_kept: Array[Resource] = []
 var _gun_pose: GunPose
 var _blade_pose: BladePose
+var _lean: RunLean
+var _wind: SprintWind
 var _gun: int = 0 # Which of the guns comes next.
 var _tree: AnimationTree
 var _pace: float = 0.0
 var _state: StringName = &"ground"
 var _landing_left: float = 0.0
-var _jump_clip: AnimationNodeAnimation
+var _jump_clips: Array[AnimationNodeAnimation] = [] # The second follows a first that may still be playing.
 var _jump_left: float = 0.0
 var _last_jump: StringName = &""
 
@@ -155,6 +169,18 @@ func _ready() -> void:
 		_blade_pose.name = "BladePose"
 		_blade_pose.frame = self
 		(body.find_children("*", "Skeleton3D")[0] as Skeleton3D).add_child(_blade_pose)
+	if run_lean > 0.0:
+		_lean = RunLean.new()
+		_lean.name = "RunLean"
+		_lean.frame = self
+		var bones := body.find_children("*", "Skeleton3D")[0] as Skeleton3D
+		bones.add_child(_lean)
+		bones.move_child(_lean, 0) # Before the arms, cloth and hair, so they follow it.
+	if sprint_wind > 0.0:
+		_wind = SprintWind.new()
+		_wind.name = "SprintWind"
+		_wind.strength = sprint_wind
+		add_child(_wind)
 	if other_form != "":
 		_fetch_other_form()
 	_sounds = BodySounds.new()
@@ -220,6 +246,13 @@ func animate(speed: float, on_ground: bool, delta: float, backward: bool = false
 	_pace = lerpf(_pace, speed, 1.0 - exp(-step_response * delta))
 	_landing_left = maxf(_landing_left - delta, 0.0)
 	_jump_left = maxf(_jump_left - delta, 0.0)
+	if _wind != null:
+		_wind.live(0.0 if _held or swims else smoothstep(_paces[2], run_speed(_paces[3]) * 0.98, speed), on_ground, delta)
+	if _lean != null:
+		# Deeper still while gaining speed. In the air the jump decides.
+		var gaining := clampf((speed - _pace) / 1.5, 0.0, 1.0) * 0.35
+		var goal := smoothstep(_paces[1] + 0.5, run_speed(_paces[3]), _pace) + gaining * smoothstep(1.0, 4.0, _pace)
+		_lean.amount = lerpf(_lean.amount, 0.0 if _held or swims or backward or not on_ground else deg_to_rad(run_lean) * goal, 1.0 - exp(-8.0 * delta))
 	if swims:
 		_change_state(&"swim")
 		_tree.set(&"parameters/stroke/blend_position", _pace)
@@ -229,8 +262,11 @@ func animate(speed: float, on_ground: bool, delta: float, backward: bool = false
 	if _state == &"swim":
 		_change_state(&"ground" if on_ground else &"air")
 	if not on_ground:
-		_change_state(&"jump" if _jump_left > 0.0 else &"air")
-	elif _state == &"air" or _state == &"jump":
+		if _jump_left <= 0.0:
+			_change_state(&"air")
+		elif _state != &"jump_again":
+			_change_state(&"jump")
+	elif _state in [&"air", &"jump", &"jump_again"]:
 		_jump_left = 0.0
 		if speed < 0.5:
 			_landing_left = 0.75
@@ -321,8 +357,15 @@ func aimed() -> float:
 
 
 ## Call when jumping, with the speed over the ground. Characters with jumps of their own choose one.
-func jumped(speed: float) -> void:
-	_sounds.leap()
+## `again` is a second jump in mid-air, and `lasts` how long this one will take on level ground, in seconds.
+func jumped(speed: float, again: bool = false, lasts: float = 0.0) -> void:
+	_jump_left = 0.0
+	if again:
+		_sounds.leap_again()
+		if _wind != null:
+			_wind.burst(Vector3(0.0, 0.05, 0.0), Vector3.UP, 2.6)
+	else:
+		_sounds.leap()
 	if own_jumps == null:
 		return
 	var fast := speed > _paces[1] + 1.5
@@ -331,15 +374,20 @@ func jumped(speed: float) -> void:
 		when.append("walk")
 	var fitting: Array[StringName] = []
 	for jump in own_jumps.get_animation_list():
-		if own_jumps.get_animation(jump).get_meta(&"when") in when:
+		if own_jumps.get_animation(jump).get_meta(&"when") in when and (air_jump_height <= 0.0 or again != (jump in first_jumps)):
 			fitting.append(jump)
 	if fitting.is_empty():
 		return
 	if fitting.size() > 1:
 		fitting.erase(_last_jump)
 	_last_jump = fitting.pick_random()
-	_jump_clip.animation = &"own_jumps/" + _last_jump
-	_jump_left = own_jumps.get_animation(_last_jump).length + 0.3 # Then an ordinary fall, if the ground is far below.
+	var length := own_jumps.get_animation(_last_jump).length
+	var rate := clampf(length / lasts, 0.7, 1.6) if air_jump_height > 0.0 and lasts > 0.0 else 1.0 # A flip must be over before landing.
+	_jump_clips[int(again)].animation = &"own_jumps/" + _last_jump
+	_tree.set(&"parameters/jump_again_rate/scale" if again else &"parameters/jump_rate/scale", rate)
+	_jump_left = length / rate + 0.3 # Then an ordinary fall, if the ground is far below.
+	if again:
+		_change_state(&"jump_again")
 
 
 func run_speed(usual: float) -> float:
@@ -348,6 +396,12 @@ func run_speed(usual: float) -> float:
 
 func jump_height(usual: float) -> float:
 	return usual if own_jump_height <= 0.0 else own_jump_height
+
+
+## Gives the wind of a sprint the colors of the map.
+func enter_map(colors: MapColors) -> void:
+	if _wind != null and colors != null:
+		_wind.color_dust(colors)
 
 
 ## How much faster a jump makes this character, and how much of that speed lasts. Nobody has less than everyone's.
@@ -406,6 +460,10 @@ func hold_pose(pose: SkeletonModifier3D) -> void:
 	_rest_hands(skeleton, false)
 	_held = true
 	_put_sword_away(true)
+	if _wind != null:
+		_wind.still()
+	if _lean != null:
+		_lean.amount = 0.0
 	if _habits != null:
 		_habits.stop()
 
@@ -560,7 +618,7 @@ func _set_up_animation(body: Node3D) -> void:
 
 	var state := AnimationNodeTransition.new()
 	state.xfade_time = blend_time
-	for input: String in ["ground", "air", "land", "swim"] + (["jump"] if own_jumps != null else []):
+	for input: String in ["ground", "air", "land", "swim"] + (["jump", "jump_again"] if own_jumps != null else []):
 		state.add_input(input)
 
 	var graph := AnimationNodeBlendTree.new()
@@ -593,9 +651,13 @@ func _set_up_animation(body: Node3D) -> void:
 	graph.connect_node(&"state", 3, &"stroke")
 	if own_jumps != null:
 		player.add_animation_library(&"own_jumps", own_jumps)
-		_jump_clip = _clip(&"own_jumps/" + own_jumps.get_animation_list()[0])
-		graph.add_node(&"own_jump", _jump_clip)
-		graph.connect_node(&"state", 4, &"own_jump")
+		for slot in 2:
+			var title: StringName = [&"jump", &"jump_again"][slot]
+			_jump_clips.append(_clip(&"own_jumps/" + own_jumps.get_animation_list()[0]))
+			graph.add_node(title + "_clip", _jump_clips[slot])
+			graph.add_node(title + "_rate", AnimationNodeTimeScale.new())
+			graph.connect_node(title + "_rate", 0, title + "_clip")
+			graph.connect_node(&"state", 4 + slot, title + "_rate")
 	graph.connect_node(&"output", 0, &"state")
 
 	_tree = AnimationTree.new()

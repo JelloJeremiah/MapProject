@@ -3,6 +3,7 @@ extends SceneTree
 ## lights stand on solid ground and caves have no holes. Each failure says how to fix it.
 ## Usage: <godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- granvale
 ## `hillfold:steam_slum` checks it built in another style from styles/.
+## `who=yuna_battle` lets another character try to get out, with everything they can do.
 ## Name several maps, or none to check them all. Exit code 0 means everything passed.
 
 const ErrorWatch := preload("res://tests/error_watch.gd")
@@ -10,6 +11,7 @@ const Places := preload("res://tests/places.gd")
 const RUN_FRAMES: int = 540
 
 var _failures: int = 0
+var _who: String = "Ranger"
 var _errors := ErrorWatch.new()
 
 
@@ -23,6 +25,12 @@ func _run() -> void:
 	var main := await _start_game()
 	var known: Dictionary = main.call("find_maps")
 	var wanted := Array(OS.get_cmdline_user_args())
+	for one: String in wanted.duplicate():
+		if one.begins_with("who="):
+			wanted.erase(one)
+			_who = one.trim_prefix("who=").capitalize()
+			main.call("change_character", _who)
+			_check("the character exists", main.get("_character") == _who, "use the name of a folder in characters/")
 	if not wanted.is_empty():
 		known.merge(Places.ROOMS) # Test rooms are only checked when asked for.
 	if wanted.is_empty():
@@ -58,6 +66,7 @@ func _start_game() -> Node:
 	Places.open(main)
 	root.add_child(main)
 	await _frames(5)
+	main.call("change_character", _who)
 	_check_errors("the game starts")
 	return main
 
@@ -279,7 +288,7 @@ func _check_edges(main: Node, player: CharacterBody3D, land: MapLand, start: Vec
 		player.call("place_at", from)
 		player.set("move_direction", way)
 		for frame in RUN_FRAMES:
-			if frame % 40 == 0:
+			if frame % 40 == 0 or frame % 40 == 16 and float(player.get_node("Model").get("air_jump_height")) > 0.0:
 				player.call("request_jump")
 			await physics_frame
 		var at := player.global_position

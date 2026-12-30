@@ -61,7 +61,7 @@ func _test_steps() -> void:
 			var count := steps.steps - before
 			var length := _player.global_position.distance_to(from) / maxf(count, 1.0)
 			_check("%s %s: %d steps in 4 seconds, %.2f m each, on %s" % [title, "runs" if run else "walks", count, length, steps.last_footing],
-					count >= 5 and count <= 19 and length > 0.35 and length < 2.8)
+					count >= 5 and count <= 19.0 * maxf(1.0, _player.running_speed() / 7.2) and length > 0.35 and length < 2.8)
 			_player.move_direction = Vector3.ZERO
 		await _wait(0.8)
 		var standing := steps.steps
