@@ -29,6 +29,7 @@ func build(map: GameMap) -> void:
 
 
 func _grow_trees() -> void:
+	var shapes: Dictionary = {}
 	var bark := PaintKit.paint(_map.colors.trunk_color, PaintKit.Surface.BARK)
 	var canopies: Array[ArrayMesh] = []
 	for variant in 4:
@@ -61,13 +62,35 @@ func _grow_trees() -> void:
 			var turn := Basis(Vector3.UP, branch * TAU / 3.0 + 0.5) * Basis(Vector3.BACK, 0.75)
 			var middle := Vector3.UP * 2.9 + turn.y * 0.9
 			PaintKit.add_mesh(body, limb, bark, Transform3D(turn.scaled(Vector3.ONE * size), middle * size))
-		var look := looks[0 if _random.randf() < 0.55 else _random.randi() % looks.size()]
+		var tint := 0 if _random.randf() < 0.55 else _random.randi() % looks.size()
+		if _map.graphic_trees:
+			add_child(_graphic_tree(body.position, size, _map.colors.leaf_colors[tint], index, shapes))
+			body.free()
+			continue
+		var look := looks[tint]
 		PaintKit.add_mesh(body, canopies[index % canopies.size()], look, Transform3D(Basis().scaled(Vector3.ONE * size), Vector3.UP * 4.6 * size))
 		var shape := CylinderShape3D.new()
 		shape.radius = 0.32 * size
 		shape.height = 4.0 * size
 		PaintKit.add_shape(body, shape, Transform3D(Basis(), Vector3.UP * 1.9 * size))
 		add_child(body)
+
+
+## A tree in the graphic style. Kinds gather in groves, and only broad leaves turn in autumn.
+func _graphic_tree(place: Vector3, size: float, leaf: Color, index: int, shapes: Dictionary) -> GraphicTree:
+	var green := leaf.h > 0.18 and leaf.h < 0.5
+	var grove := _terrain.detail_noise(place.x * 1.1 + 80.0, place.z * 1.1 + 400.0) + (index % 5) * 0.05 - 0.1
+	var species := GraphicTree.Species.OAK
+	if grove > 0.16:
+		species = GraphicTree.Species.BIRCH
+	elif green and grove < -0.2:
+		species = GraphicTree.Species.SPRUCE if index % 3 > 0 else GraphicTree.Species.PINE
+	var tree := GraphicTree.new()
+	tree.name = "Tree%d" % index
+	tree.position = place + Vector3.UP * 0.1
+	tree.rotation.y = index * 2.4
+	tree.grow(_map.map_seed + 700 + index % 3, size * 0.82, species, GraphicTree.tones_for(leaf, species), shapes)
+	return tree
 
 
 ## Many leaf dabs over a few round clumps. Normals point outward so it shades softly.
@@ -135,8 +158,10 @@ func _grow_far_forest() -> void:
 		places.append(Transform3D(turn, Vector3(spot.x, height - 0.4, spot.y)))
 	if places.is_empty():
 		return
-	var pine := _pine_mesh()
+	var pine := GraphicTree.far_spruce(_map.map_seed) if _map.graphic_trees else _pine_mesh()
 	var look := PaintKit.material(PaintKit.PAINT, {&"rim_amount": 0.04, &"snow_catch": 0.3})
+	if _map.graphic_trees:
+		look = GraphicTree.leaf_look(GraphicTree.tones_for(_map.colors.pine_color, GraphicTree.Species.SPRUCE), Vector4(0.0, 3.6, 0.0, 5.0))
 	var groves: Dictionary[Vector2i, Array] = {}
 	for place in places:
 		groves.get_or_add(Vector2i(floori(place.origin.x / FOREST_PATCH), floori(place.origin.z / FOREST_PATCH)), []).append(place)

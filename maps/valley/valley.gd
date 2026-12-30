@@ -8,19 +8,19 @@ extends GameMap
 @export_range(5.0, 60.0, 1.0) var wall_height: float = 26.0
 ## Height of the bumps on the meadow, in metres.
 @export_range(0.0, 5.0, 0.1) var floor_bumps: float = 1.6
-@export_group("Graphic trees")
-## Trees in the new graphic style, beside the old ones to compare: x, z and size of each. These are the oaks.
-@export var graphic_trees: Array[Vector3] = [Vector3(12.0, 26.5, 1.0), Vector3(25.0, 35.0, 1.15), Vector3(16.5, 34.0, 0.85)]
-@export var graphic_pines: Array[Vector3] = [Vector3(29.0, 29.5, 1.0), Vector3(33.0, 19.5, 1.12), Vector3(24.0, 41.0, 0.88)]
-@export var graphic_spruces: Array[Vector3] = [Vector3(-18.0, 37.0, 1.1), Vector3(13.0, 44.0, 0.95), Vector3(16.5, 47.5, 0.7)]
-@export var graphic_birches: Array[Vector3] = [Vector3(-6.9, 33.5, 1.0), Vector3(-8.3, 36.5, 0.82)]
+@export_group("Trees planted by hand")
+## Trees with a place of their own: x, z and size of each. These are the oaks.
+@export var oaks: Array[Vector3] = [Vector3(12.0, 26.5, 1.0), Vector3(25.0, 35.0, 1.15), Vector3(16.5, 34.0, 0.85)]
+@export var pines: Array[Vector3] = [Vector3(29.0, 29.5, 1.0), Vector3(33.0, 19.5, 1.12), Vector3(24.0, 41.0, 0.88)]
+@export var spruces: Array[Vector3] = [Vector3(-18.0, 37.0, 1.1), Vector3(13.0, 44.0, 0.95), Vector3(16.5, 47.5, 0.7)]
+@export var birches: Array[Vector3] = [Vector3(-6.9, 33.5, 1.0), Vector3(-8.3, 36.5, 0.82)]
 
 
 func _plant_extras() -> void:
-	_plant(graphic_trees, GraphicTree.Species.OAK)
-	_plant(graphic_pines, GraphicTree.Species.PINE)
-	_plant(graphic_spruces, GraphicTree.Species.SPRUCE)
-	_plant(graphic_birches, GraphicTree.Species.BIRCH)
+	_plant(oaks, GraphicTree.Species.OAK)
+	_plant(pines, GraphicTree.Species.PINE)
+	_plant(spruces, GraphicTree.Species.SPRUCE)
+	_plant(birches, GraphicTree.Species.BIRCH)
 
 
 func _plant(spots: Array[Vector3], species: GraphicTree.Species) -> void:

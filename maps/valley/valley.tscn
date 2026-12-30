@@ -8,6 +8,7 @@ script = ExtResource("1")
 surroundings = ExtResource("sky")
 calm_meadow = true
 rolling_wind = true
+graphic_trees = true
 graphic_mountains = true
 
 [node name="SpawnPoint" type="Marker3D" parent="."]

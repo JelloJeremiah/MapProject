@@ -21,6 +21,8 @@ const BARK: Shader = preload("res://shaders/graphic_bark.gdshader")
 ## Single leaves on each square metre of a clump.
 const LEAVES_PER_METRE: float = 23.0
 const TRUNK_SIDES: int = 12
+## Beyond this many metres a tree has fewer, larger leaves.
+const PLAIN_FROM: float = 42.0
 
 var _random := RandomNumberGenerator.new()
 var _wood := SurfaceTool.new()
@@ -31,9 +33,64 @@ var _shaded_from: float = 2.6 # Height at which leaves begin to darken the wood.
 
 
 ## Grows the tree with its foot at the origin. At size 1 an oak is about 8 metres tall, a pine 12, a spruce 9 and a birch 8.
-func grow(tree_seed: int, size: float = 1.0, species: Species = Species.OAK) -> void:
-	_random.seed = tree_seed
+## `tones` are other colors, as in TONES. `shapes` keeps what was built, so trees with the same seed and species share it.
+func grow(tree_seed: int, size: float = 1.0, species: Species = Species.OAK, tones_used: Array = [], shapes: Dictionary = {}) -> void:
 	_species = species
+	var key := Vector2i(tree_seed, species)
+	if not shapes.has(key):
+		shapes[key] = _shape(tree_seed)
+	var shape: Dictionary = shapes[key]
+	var tones: Array = tones_used if not tones_used.is_empty() else tones_of(species)
+	var holder := Node3D.new()
+	holder.name = "Tree"
+	holder.scale = Vector3.ONE * size
+	add_child(holder)
+	PaintKit.add_mesh(holder, shape.wood, PaintKit.bare_material(BARK, {
+		&"bright_color": tones[4], &"middle_color": tones[5], &"shade_color": tones[6], &"noise": PaintKit.NOISE}))
+	var look := leaf_look(tones, shape.crown)
+	var near := PaintKit.add_mesh(holder, shape.leaves, look)
+	near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	near.visibility_range_end = PLAIN_FROM
+	near.visibility_range_end_margin = 4.0
+	# From afar, fewer and larger leaves look the same.
+	var far := PaintKit.add_mesh(holder, shape.far_leaves, look)
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far.visibility_range_begin = PLAIN_FROM
+	far.visibility_range_begin_margin = 4.0
+	# Shadows come from slightly smaller, plain balls, so leaves never speckle each other with shade.
+	PaintKit.add_mesh(holder, shape.shadow, look).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	var solid := CylinderShape3D.new()
+	solid.radius = (0.42 if species in [Species.OAK, Species.PINE] else 0.26) * size
+	solid.height = 3.0 * size
+	PaintKit.add_shape(self, solid, Transform3D(Basis(), Vector3.UP * 1.4 * size))
+
+
+static func tones_of(species: Species) -> Array:
+	return TONES[species].map(func(code: String) -> Color: return Color(code))
+
+
+## Tones for leaves of any color: greens stay close to the species' own, and autumn colors get a purer, warmer shade.
+static func tones_for(leaf: Color, species: Species) -> Array:
+	var tones := tones_of(species)
+	var green := leaf.h > 0.18 and leaf.h < 0.5
+	var own: Array[Color] = [
+		Color.from_hsv(fposmod(leaf.h + (0.03 if not green else -0.05), 1.0), leaf.s * 0.92, minf(leaf.v * 1.22, 1.0)), leaf,
+		Color.from_hsv(fposmod(leaf.h - (0.015 if not green else -0.03), 1.0), minf(leaf.s * (0.82 if green else 1.12), 1.0), minf(leaf.v * (1.12 if green else 1.3), 1.0)),
+		Color.from_hsv(fposmod(leaf.h - (0.035 if not green else -0.06), 1.0), minf(leaf.s * (0.8 if green else 1.1), 1.0), minf(leaf.v * (0.88 if green else 1.08), 1.0))]
+	for index in 4:
+		tones[index] = (tones[index] as Color).lerp(own[index], 0.3 if green else 1.0)
+	return tones
+
+
+static func leaf_look(tones: Array, crown: Vector4) -> ShaderMaterial:
+	return PaintKit.bare_material(LEAVES, {
+		&"bright_color": tones[0], &"middle_color": tones[1], &"shade_color": tones[2], &"deep_color": tones[3],
+		&"noise": PaintKit.NOISE, &"see_through": 0.3, &"middle_from": 0.3, &"bright_from": 0.68, &"step_softness": 0.16, &"crown": crown})
+
+
+func _shape(tree_seed: int) -> Dictionary:
+	_random.seed = tree_seed
+	var species := _species
 	_wood.begin(Mesh.PRIMITIVE_TRIANGLES)
 	match species:
 		Species.OAK: _grow_oak()
@@ -41,23 +98,35 @@ func grow(tree_seed: int, size: float = 1.0, species: Species = Species.OAK) -> 
 		Species.SPRUCE: _grow_spruce()
 		Species.BIRCH: _grow_birch()
 	_wood.index()
-	var tones: Array = TONES[species].map(func(code: String) -> Color: return Color(code))
-	var holder := Node3D.new()
-	holder.name = "Tree"
-	holder.scale = Vector3.ONE * size
-	add_child(holder)
-	PaintKit.add_mesh(holder, _wood.commit(), PaintKit.bare_material(BARK, {
-		&"bright_color": tones[4], &"middle_color": tones[5], &"shade_color": tones[6], &"noise": PaintKit.NOISE}))
-	var look := PaintKit.bare_material(LEAVES, {
-		&"bright_color": tones[0], &"middle_color": tones[1], &"shade_color": tones[2], &"deep_color": tones[3],
-		&"noise": PaintKit.NOISE, &"see_through": 0.3, &"middle_from": 0.3, &"bright_from": 0.68, &"step_softness": 0.16, &"crown": _crown()})
-	PaintKit.add_mesh(holder, _spruce_mesh(false) if species == Species.SPRUCE else _leaf_mesh(), look).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Shadows come from slightly smaller, plain balls, so leaves never speckle each other with shade.
-	PaintKit.add_mesh(holder, _spruce_mesh(true) if species == Species.SPRUCE else _shadow_mesh(), look).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	var shape := CylinderShape3D.new()
-	shape.radius = (0.42 if species in [Species.OAK, Species.PINE] else 0.26) * size
-	shape.height = 3.0 * size
-	PaintKit.add_shape(self, shape, Transform3D(Basis(), Vector3.UP * 1.4 * size))
+	var conical := species == Species.SPRUCE
+	return {wood = _wood.commit(), leaves = _spruce_mesh(false) if conical else _leaf_mesh(), far_leaves = _spruce_mesh(false) if conical else _leaf_mesh(true),
+		shadow = _spruce_mesh(true) if conical else _shadow_mesh(), crown = _crown()}
+
+
+## A spruce for whole forests seen from afar: a few ragged skirts, cheap enough for thousands.
+static func far_spruce(tree_seed: int) -> ArrayMesh:
+	var tree := GraphicTree.new()
+	tree._random.seed = tree_seed
+	var tool := tree._start_leaves()
+	for tier in 6:
+		var share := tier / 5.0
+		var top := lerpf(2.7, 9.2, share)
+		var wide := lerpf(2.2, 0.5, pow(share, 0.85))
+		var drop := lerpf(2.3, 1.3, share)
+		var clump := Vector4(0.0, top - drop * 0.6, 0.0, maxf(wide, 0.8))
+		var tone := tree._random.randf()
+		var teeth := 7 if tier < 4 else 5
+		for tooth in teeth * 2:
+			var points: Array[Vector3] = [Vector3.UP * top]
+			for corner in 2:
+				var angle := (tooth + corner) * PI / teeth + tier * 0.7
+				var long := (tooth + corner) % 2 == 0
+				points.append(Vector3(cos(angle), 0.0, sin(angle)) * wide * (1.05 if long else 0.68) + Vector3.UP * (top - drop * (1.08 if long else 0.78)))
+			var out := (points[1] + points[2]) * Vector3(1.0, 0.0, 1.0)
+			for point in points:
+				tree._add_corner(tool, clump, point, (out.normalized() + Vector3.UP * 0.6).normalized(), Color(0.5, tone, 0.8, 0.5))
+	tree.free()
+	return tool.commit()
 
 
 # --- Wood ---
@@ -189,7 +258,8 @@ func _limb(from: Vector3, bend: Vector3, to: Vector3, thick: float, thin: float,
 
 # --- Leaves ---
 
-func _leaf_mesh() -> ArrayMesh:
+## `plain` has a third of the leaves, each larger.
+func _leaf_mesh(plain: bool = false) -> ArrayMesh:
 	var tool := _start_leaves()
 	for index in _clumps.size():
 		var clump := _clumps[index]
@@ -197,7 +267,7 @@ func _leaf_mesh() -> ArrayMesh:
 		var tone := _random.randf()
 		_add_core(tool, clump, 0.93, tone)
 		var needles := _species == Species.PINE
-		var count := int(LEAVES_PER_METRE * (0.55 if needles else 1.0) * 4.0 * PI * clump.w * clump.w * 0.9)
+		var count := int(LEAVES_PER_METRE * (0.55 if needles else 1.0) * 4.0 * PI * clump.w * clump.w * 0.9 * (0.3 if plain else 1.0))
 		for leaf in count:
 			# Evenly spread over the ball, with a little disorder.
 			var height := 1.0 - 2.0 * (leaf + 0.5) / count
@@ -207,7 +277,7 @@ func _leaf_mesh() -> ArrayMesh:
 			var place := middle + _swell(out, clump) * _random.randf_range(0.93, 1.05)
 			if _is_buried(place, index):
 				continue
-			var reach := _random.randf_range(0.085, 0.17) * lerpf(0.8, 1.1, clump.w / 1.5)
+			var reach := _random.randf_range(0.085, 0.17) * lerpf(0.8, 1.1, clump.w / 1.5) * (1.7 if plain else 1.0)
 			var color := Color(_random.randf(), tone, _openness(place, index), _random.randf())
 			var spin := _random.randf() * TAU
 			var outline := PackedVector2Array()

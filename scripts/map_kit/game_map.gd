@@ -64,6 +64,8 @@ extends Node3D
 ## Height of the last ring of peaks behind everything. 0 is none.
 @export_range(0.0, 2.0, 0.05) var far_peaks: float = 1.0
 
+## Trees with clear balls of leaves and curved trunks (see GraphicTree): oaks, birches, pines and spruces in the map's own colors, and simpler ones far away.
+@export var graphic_trees: bool = false
 ## Mountains with broad, clean faces and layers of haze, instead of the land rising into sharp ridges.
 @export var graphic_mountains: bool = false
 
