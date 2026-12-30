@@ -64,6 +64,12 @@ var levels: Array[float] = [0.0]
 var climbs: Array[PackedVector3Array] = []
 var doors: Array[MapDoor] = []
 var roof: Roof = Roof.GABLE
+## What this building tells about the place. A building with the name of a settlement plot takes over its `why`.
+var why: String = ""
+## The building this is a wing of, or null.
+var part_of: MapBuilding
+## Sides that touch a neighbor. No roof hangs over them, and the ridge runs from one to the other.
+var joined: Array[Wall] = []
 
 var _map: GameMap
 var _random := RandomNumberGenerator.new()
@@ -275,6 +281,11 @@ func finish() -> void:
 	for look in _tools:
 		PaintKit.add_mesh(self, _tools[look].commit(), look)
 	_tools.clear()
+
+
+## Whether nothing has been added to its one box.
+func is_plain() -> bool:
+	return joined.is_empty()
 
 
 ## The space rain and snow stay out of: a box one metre across, moved and stretched over the inside.

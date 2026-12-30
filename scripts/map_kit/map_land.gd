@@ -31,6 +31,8 @@ var wall_height: float = 0.0
 var river: RiverCourse
 ## A lake people can swim and row on, or null. Set `lake_level` to its level too.
 var lake: LakeShape
+## The village that grew here, or null. See Settlement.
+var settlement: Settlement
 ## Between these distances from the middle, the map's own land hands over to the `far_land`. Large maps need it farther out.
 var blend_from: float = FarLand.BLEND_FROM
 var blend_to: float = FarLand.BLEND_TO
