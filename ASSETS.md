@@ -42,6 +42,11 @@ CC0 means free for any use, with no credit required.
 - Face and the shape of her hands: exported from VRoid Studio (pixiv), under the same terms as Jericho's.
 - Animations: the Quaternius packs listed above, plus her own. Her run and the swaying in her stance come from recordings 102_10 and 77_02 of the Carnegie Mellon library, credited under Jericho.
 
+## Zeke (`characters/zeke/`)
+- Body, clothes, hair and bat: made for this project in Blender, with proportions taken from a drawing that is not shared. All pictures are painted by script.
+- Face and the shape of his hands: exported from VRoid Studio (pixiv), under the same terms as Jericho's.
+- Animations: the Quaternius packs listed above, plus his own. His walk, run, stance and jumps come from recordings 82_09, 09_01, 77_02, 127_21, 49_04 and 16_09 of the Carnegie Mellon library, credited under Jericho.
+
 ## Granvale (`maps/granvale/`)
 Every model and texture was made for this project by the scripts in `art/models/granvale/`, in Blender and Photoshop. Nothing was downloaded.
 
@@ -58,3 +63,6 @@ Clothes, armor, pictures and the bones of the cloth were made for this project b
 
 ## Dice (`dice/`)
 Made for this project by `art/models/dice/build.py`, in Blender.
+
+## Methods learned from others
+- Eyes with depth and gliding lights, firmer lines in profile, and laying a render over its drawing: ideas from Anime Pilot by andrewtdiz, MIT license, https://github.com/andrewtdiz/anime-pilot. The code here is our own.

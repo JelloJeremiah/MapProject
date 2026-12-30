@@ -30,6 +30,10 @@ Claude follows the guide in `.claude/skills/new-map/SKILL.md`: it copies a small
 
 This needs some free programs once: see `tools/character_kit/SETUP.md`. The sculpting step also needs an NVIDIA graphics card with 8 GB. If you do not have one, a friend who does can run that step for you.
 
+Want a better face, richer clothes or livelier expressions? Ask Claude "which other modeling skills could help?". It knows eight free ones and installs those you choose.
+
+`Zeke` is unfinished and open to anyone: `art/characters/zeke/README.md` says how to change him.
+
 To share a character, copy their folder from `characters/` into someone else's copy of the project.
 
 ## What is new

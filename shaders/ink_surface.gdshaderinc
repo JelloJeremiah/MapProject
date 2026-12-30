@@ -65,6 +65,42 @@ varying vec3 bump_seen; // Which way the metal faces, bumps and all. NORMAL stay
 uniform vec3 depth_color : source_color = vec3(0.48, 0.32, 0.29); // What the hair tends toward where locks overlap.
 varying flat vec3 up_seen;
 #endif
+#ifdef EYE
+uniform float iris_depth = 0.0; // How deep the iris seems to lie. Only irises have any; 0 also leaves the painted lights alone.
+uniform float eye_shine = 1.0; // How lively the lights in the eyes are.
+uniform vec3 face_ahead = vec3(0.0, 0.0, 1.0);
+uniform vec3 face_left = vec3(1.0, 0.0, 0.0);
+varying vec2 slant; // Where the viewer is from this eye: to the character's left, and up.
+
+// Every built face has its irises in the same two ovals of the picture. 1 is the rim.
+const vec2 IRIS_MIDDLE = vec2(0.25, 0.508);
+const vec2 IRIS_SIZE = vec2(0.111, 0.250);
+
+float round_light(vec2 at, vec2 middle, vec2 size) {
+	float reach = length((at - middle) / size);
+	return smoothstep(1.0 + fwidth(reach), 1.0 - fwidth(reach), reach);
+}
+
+vec4 living_iris(vec2 uv) {
+	vec2 middle = vec2(IRIS_MIDDLE.x + step(0.5, uv.x) * 0.5, IRIS_MIDDLE.y);
+	vec2 at = (uv - middle) / IRIS_SIZE;
+	float inside = clamp(1.0 - dot(at, at), 0.0, 1.0);
+	// The deeper parts in the middle drift toward the viewer, while the rim stays where it is.
+	vec2 look = at - vec2(slant.x, -slant.y) * iris_depth * inside;
+	// The painted lights are taken out: the other half of the iris is the same without them.
+	if (length((look - vec2(-0.36, -0.24)) / vec2(0.36, 0.30)) < 1.0 || length((look - vec2(0.38, 0.43)) / vec2(0.22, 0.20)) < 1.0) {
+		look.x = -look.x;
+	}
+	vec4 seen = textureGrad(picture, middle + look * IRIS_SIZE, dFdx(uv), dFdy(uv));
+	vec2 glide = -vec2(slant.x, -slant.y) * 0.34 * eye_shine;
+	float flare = 0.5 + 0.5 * sin(slant.x * 7.0 + slant.y * 5.0 + 0.6);
+	float light = round_light(at, vec2(-0.36, -0.24) + glide, vec2(0.23, 0.20));
+	light = max(light, 0.85 * round_light(at, vec2(0.38, 0.43) + glide * 0.6, vec2(0.12, 0.11) * mix(1.0, 0.55 + 0.95 * flare, eye_shine)));
+	light = max(light, 0.6 * flare * eye_shine * round_light(at, vec2(-0.20, 0.60) + glide * 0.4, vec2(0.075, 0.065)));
+	seen.rgb = mix(seen.rgb, vec3(1.0), light);
+	return seen;
+}
+#endif
 #ifdef FACE
 uniform sampler2D face_form : hint_default_black, filter_linear_mipmap_anisotropic;
 uniform sampler2D hair_shade : hint_default_black, filter_linear_mipmap; // The fringe's shadow for a light from the left, ahead and the right.
@@ -97,6 +133,13 @@ void vertex() {
 #endif
 #ifdef HAIR
 	up_seen = normalize(mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
+#endif
+#ifdef EYE
+	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
+	slant = vec2(dot(to_eye, face_left), dot(to_eye, cross(face_ahead, face_left)));
+	// On the far side of the nose, from about 47 degrees on, it sinks into the head.
+	float far_side = -atan(slant.x, dot(to_eye, face_ahead)) * (UV.x > 0.5 ? 1.0 : -1.0);
+	VERTEX -= inverse(mat3(MODEL_MATRIX)) * face_ahead * 0.035 * smoothstep(0.82, 0.98, far_side);
 #endif
 	if (IN_SHADOW_PASS) {
 		VERTEX -= normalize((inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 1.0, 0.0)).xyz) * shadow_step;
@@ -133,6 +176,11 @@ void fragment() {
 	float turned = turned_at(build_place, build_state);
 #else
 	vec4 paint = texture(picture, UV);
+#ifdef EYE
+	if (iris_depth > 0.0) {
+		paint = living_iris(UV);
+	}
+#endif
 #endif
 #ifdef CUT_OUT
 	if (paint.a < 0.35) {
@@ -178,7 +226,9 @@ void fragment() {
 	vec4 form = texture(face_form, UV); // Shade, flush, lines and highlights.
 	color *= mix(vec3(1.0), vec3(0.70, 0.45, 0.38), form.r * face_depth);
 	color *= mix(vec3(1.0), vec3(0.98, 0.60, 0.54), form.g * face_depth);
-	color = mix(color, color * vec3(0.20, 0.09, 0.09), form.b);
+	// Thin lines nearly vanish when the face is seen from the side, so there they are drawn more firmly.
+	float sideways = smoothstep(0.55, 0.95, abs(dot(normalize(VIEW), left)));
+	color = mix(color, color * vec3(0.20, 0.09, 0.09), pow(form.b, mix(1.0, 0.5, sideways)));
 	color = mix(color, vec3(1.0, 0.95, 0.88), form.a * 0.65 * face_depth);
 	fringe = texture(hair_shade, UV).rgb;
 	stays_lit = vec2(texture(face_light, UV).r, texture(face_light, vec2(1.0 - UV.x, UV.y)).r);
