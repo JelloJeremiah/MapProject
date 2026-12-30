@@ -1,7 +1,20 @@
 class_name GraphicTree
 extends StaticBody3D
 ## A tree in the simple, graphic style: a trunk that flares at the foot, curves and forks, and clear balls of
-## leaves with sky between them. The same seed always grows the same tree. This first species is a spreading oak.
+## leaves with sky between them. The same seed always grows the same tree.
+
+## OAK spreads wide. PINE is tall and bare below, with tufts of needles. SPRUCE is a cone of drooping boughs.
+## BIRCH is slender and gray, with a few small balls of leaves on short twigs.
+enum Species { OAK, PINE, SPRUCE, BIRCH }
+
+## The tones of each species: sunlit, middle, shade and deepest shade of the leaves, then the same three of the bark.
+## The sky tints shade blue, so greens here end up teal.
+const TONES: Dictionary[Species, Array] = {
+	Species.OAK: ["a9c94e", "5f9a3e", "8cbc62", "5c9858", "a9785a", "825843", "8a6458"],
+	Species.PINE: ["8fce5a", "4a9a4c", "74b46c", "468a5a", "b07a56", "8a5a42", "8c6256"],
+	Species.SPRUCE: ["7dba62", "468a56", "80b468", "568c54", "86604e", "664838", "745650"],
+	Species.BIRCH: ["b4d455", "72ab42", "98c464", "68a25a", "b9b2a8", "948c88", "9a9490"],
+}
 
 const LEAVES: Shader = preload("res://shaders/graphic_leaves.gdshader")
 const BARK: Shader = preload("res://shaders/graphic_bark.gdshader")
@@ -9,47 +22,47 @@ const BARK: Shader = preload("res://shaders/graphic_bark.gdshader")
 const LEAVES_PER_METRE: float = 19.0
 const TRUNK_SIDES: int = 12
 
-## The four tones of the leaves, from full sun to deepest shade. The sky tints the shade blue, so greens here end up teal.
-@export var bright_leaf: Color = Color("a9c94e")
-@export var middle_leaf: Color = Color("5f9a3e")
-@export var shade_leaf: Color = Color("8cbc62")
-@export var deep_leaf: Color = Color("5c9858")
-@export var bright_bark: Color = Color("a9785a")
-@export var middle_bark: Color = Color("825843")
-@export var shade_bark: Color = Color("8a6458")
-
 var _random := RandomNumberGenerator.new()
 var _wood := SurfaceTool.new()
 var _clumps: Array[Vector4] = [] # Middle and size.
+var _species := Species.OAK
+var _corners: int = 0 # How many the mesh being built has so far.
+var _shaded_from: float = 2.6 # Height at which leaves begin to darken the wood.
 
 
-## Grows the tree with its foot at the origin, about 8 metres tall at size 1.
-func grow(tree_seed: int, size: float = 1.0) -> void:
+## Grows the tree with its foot at the origin. At size 1 an oak is about 8 metres tall, a pine 12, a spruce 9 and a birch 8.
+func grow(tree_seed: int, size: float = 1.0, species: Species = Species.OAK) -> void:
 	_random.seed = tree_seed
+	_species = species
 	_wood.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_grow_wood()
+	match species:
+		Species.OAK: _grow_oak()
+		Species.PINE: _grow_pine()
+		Species.SPRUCE: _grow_spruce()
+		Species.BIRCH: _grow_birch()
 	_wood.index()
+	var tones: Array = TONES[species].map(func(code: String) -> Color: return Color(code))
 	var holder := Node3D.new()
 	holder.name = "Tree"
 	holder.scale = Vector3.ONE * size
 	add_child(holder)
 	PaintKit.add_mesh(holder, _wood.commit(), PaintKit.bare_material(BARK, {
-		&"bright_color": bright_bark, &"middle_color": middle_bark, &"shade_color": shade_bark, &"noise": PaintKit.NOISE}))
+		&"bright_color": tones[4], &"middle_color": tones[5], &"shade_color": tones[6], &"noise": PaintKit.NOISE}))
 	var look := PaintKit.bare_material(LEAVES, {
-		&"bright_color": bright_leaf, &"middle_color": middle_leaf, &"shade_color": shade_leaf, &"deep_color": deep_leaf,
+		&"bright_color": tones[0], &"middle_color": tones[1], &"shade_color": tones[2], &"deep_color": tones[3],
 		&"noise": PaintKit.NOISE, &"see_through": 0.3, &"middle_from": -0.08})
-	PaintKit.add_mesh(holder, _leaf_mesh(), look).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	PaintKit.add_mesh(holder, _spruce_mesh(false) if species == Species.SPRUCE else _leaf_mesh(), look).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Shadows come from slightly smaller, plain balls, so leaves never speckle each other with shade.
-	PaintKit.add_mesh(holder, _shadow_mesh(), look).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	PaintKit.add_mesh(holder, _spruce_mesh(true) if species == Species.SPRUCE else _shadow_mesh(), look).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	var shape := CylinderShape3D.new()
-	shape.radius = 0.42 * size
+	shape.radius = (0.42 if species in [Species.OAK, Species.PINE] else 0.26) * size
 	shape.height = 3.0 * size
 	PaintKit.add_shape(self, shape, Transform3D(Basis(), Vector3.UP * 1.4 * size))
 
 
 # --- Wood ---
 
-func _grow_wood() -> void:
+func _grow_oak() -> void:
 	var lean := Vector2.from_angle(_random.randf() * TAU) * _random.randf_range(0.15, 0.4)
 	var fork := Vector3(lean.x, _random.randf_range(2.0, 2.5), lean.y)
 	_limb(Vector3(0.0, -0.5, 0.0), Vector3(-lean.x * 0.5, 1.0, -lean.y * 0.5), fork, 0.42, 0.33, true)
@@ -78,6 +91,57 @@ func _grow_wood() -> void:
 	_clumps.append(_ball(knee + low * 1.25 + Vector3.UP * 0.45, 0.5))
 
 
+## A thick, tall trunk with broken stubs below and curved branches above, each with a flat tuft of needles.
+func _grow_pine() -> void:
+	_shaded_from = 7.0
+	var lean := Vector2.from_angle(_random.randf() * TAU) * _random.randf_range(0.2, 0.6)
+	var foot := Vector3(0.0, -0.5, 0.0)
+	var bend := Vector3(-lean.x * 0.7, 5.5, -lean.y * 0.7)
+	var top := Vector3(lean.x, 11.2, lean.y)
+	_limb(foot, bend, top, 0.46, 0.13, true, 1.7)
+	_clumps.append(_ball(top + Vector3.UP * 0.2, 1.25))
+	var angle := _random.randf() * TAU
+	for index in 8:
+		angle += 2.4 + _random.randf_range(-0.3, 0.3)
+		var share := lerpf(0.52, 0.93, index / 7.0)
+		var from := _on_curve(foot, bend, top, share)
+		var out := Vector3(cos(angle), 0.0, sin(angle))
+		var reach := lerpf(2.3, 1.1, index / 7.0) * _random.randf_range(0.85, 1.15)
+		var tip := from + out * reach + Vector3.UP * _random.randf_range(0.5, 0.9)
+		_limb(from, from + out * reach * 0.7 - Vector3.UP * 0.1, tip, lerpf(0.13, 0.08, index / 7.0), 0.04)
+		_clumps.append(_ball(tip + Vector3.UP * 0.1, lerpf(1.3, 0.95, index / 7.0)))
+	for stub in 5:
+		angle += 2.0 + _random.randf()
+		var from := _on_curve(foot, bend, top, _random.randf_range(0.2, 0.5))
+		var out := Vector3(cos(angle), 0.0, sin(angle))
+		_limb(from, from + out * 0.45, from + out * _random.randf_range(0.6, 0.85) + Vector3.UP * _random.randf_range(-0.1, 0.25), 0.07, 0.03)
+
+
+func _grow_spruce() -> void:
+	_shaded_from = 0.6
+	_limb(Vector3(0.0, -0.5, 0.0), Vector3(0.0, 4.0, 0.0), Vector3(0.0, 8.6, 0.0), 0.24, 0.03, true, 1.7)
+
+
+## A thin trunk that sways to one side and back, with small balls of leaves far apart.
+func _grow_birch() -> void:
+	_shaded_from = 5.0
+	var lean := Vector2.from_angle(_random.randf() * TAU) * _random.randf_range(0.5, 0.9)
+	var foot := Vector3(0.0, -0.5, 0.0)
+	var bend := Vector3(-lean.x, 3.6, -lean.y)
+	var top := Vector3(lean.x, 7.0, lean.y)
+	_limb(foot, bend, top, 0.25, 0.07, true, 1.5)
+	_clumps.append(_ball(top + Vector3.UP * 0.35, 1.2))
+	var angle := _random.randf() * TAU
+	for index in 5:
+		angle += 2.4 + _random.randf_range(-0.35, 0.35)
+		var from := _on_curve(foot, bend, top, [0.42, 0.54, 0.65, 0.76, 0.86][index])
+		var out := Vector3(cos(angle), 0.0, sin(angle))
+		var reach: float = [0.9, 1.6, 1.5, 1.35, 1.1][index]
+		var tip := from + out * reach + Vector3.UP * _random.randf_range(0.35, 0.8)
+		_limb(from, from + out * reach * 0.6, tip, 0.07, 0.03)
+		_clumps.append(_ball(tip + Vector3.UP * 0.1, [0.42, 0.85, 0.95, 0.8, 0.7][index]))
+
+
 func _ball(middle: Vector3, size: float) -> Vector4:
 	return Vector4(middle.x, middle.y, middle.z, size * _random.randf_range(0.92, 1.08))
 
@@ -87,7 +151,8 @@ func _on_curve(from: Vector3, bend: Vector3, to: Vector3, share: float) -> Vecto
 
 
 ## A curved, tapering piece of wood. The trunk (`flares`) spreads into roots at its foot.
-func _limb(from: Vector3, bend: Vector3, to: Vector3, thick: float, thin: float, flares: bool = false) -> void:
+## `crowded` above 1 puts more of its rings near the foot, for tall trunks.
+func _limb(from: Vector3, bend: Vector3, to: Vector3, thick: float, thin: float, flares: bool = false, crowded: float = 1.0) -> void:
 	var rings := 12 if flares else 7
 	var sides := TRUNK_SIDES if flares else 8
 	var roots := _random.randf() * TAU
@@ -95,7 +160,7 @@ func _limb(from: Vector3, bend: Vector3, to: Vector3, thick: float, thin: float,
 	var tool_from: Array[PackedVector3Array] = []
 	var length := from.distance_to(to)
 	for ring in rings + 1:
-		var share := ring / float(rings)
+		var share := pow(ring / float(rings), crowded)
 		var along := (bend - from).lerp(to - bend, share).normalized()
 		side = (side - along * side.dot(along)).normalized()
 		var other := along.cross(side)
@@ -117,8 +182,8 @@ func _limb(from: Vector3, bend: Vector3, to: Vector3, thick: float, thin: float,
 				var around := tool_from[r][(c + 1) % sides] - tool_from[r][(c + sides - 1) % sides]
 				var up := tool_from[mini(r + 1, rings)][c] - tool_from[maxi(r - 1, 0)][c]
 				_wood.set_normal(up.cross(around).normalized() * -1.0)
-				_wood.set_uv(Vector2(c / float(sides), stretch + r / float(rings) * length))
-				_wood.set_color(Color(1.0 - smoothstep(2.6, 4.6, tool_from[r][c].y), 0.0, 0.0))
+				_wood.set_uv(Vector2(c / float(sides), stretch + pow(r / float(rings), crowded) * length))
+				_wood.set_color(Color(1.0 - smoothstep(_shaded_from, _shaded_from + 2.0, tool_from[r][c].y), 0.0, 0.0))
 				_wood.add_vertex(tool_from[r][c])
 
 
@@ -131,7 +196,8 @@ func _leaf_mesh() -> ArrayMesh:
 		var middle := Vector3(clump.x, clump.y, clump.z)
 		var tone := _random.randf()
 		_add_core(tool, clump, 0.93, tone)
-		var count := int(LEAVES_PER_METRE * 4.0 * PI * clump.w * clump.w * 0.9)
+		var needles := _species == Species.PINE
+		var count := int(LEAVES_PER_METRE * (0.55 if needles else 1.0) * 4.0 * PI * clump.w * clump.w * 0.9)
 		for leaf in count:
 			# Evenly spread over the ball, with a little disorder.
 			var height := 1.0 - 2.0 * (leaf + 0.5) / count
@@ -144,19 +210,31 @@ func _leaf_mesh() -> ArrayMesh:
 			var reach := _random.randf_range(0.085, 0.17) * lerpf(0.8, 1.1, clump.w / 1.5)
 			var color := Color(_random.randf(), tone, _openness(place, index), _random.randf())
 			var spin := _random.randf() * TAU
-			var first := -1
-			for corner in 6:
+			var outline := PackedVector2Array()
+			if needles:
+				# A fan of seven narrow blades.
+				for blade in 7:
+					var way := Vector2.from_angle(spin + (blade - 3) * 0.42)
+					var wide := way.orthogonal() * reach * 0.24
+					outline.append_array([wide, -wide, way * reach * (3.3 - absf(blade - 3) * 0.3)])
+			else:
+				for corner in 6:
+					outline.append(Vector2.from_angle(spin + corner * TAU / 6.0) * reach)
+			for corner in outline:
 				tool.set_normal(out)
 				tool.set_color(color)
 				tool.set_custom(0, Color(middle.x, middle.y, middle.z, clump.w))
-				tool.set_uv2(Vector2.from_angle(spin + corner * TAU / 6.0) * reach)
+				tool.set_uv2(corner)
 				tool.add_vertex(place)
-			first = _corners
-			for corner in 4:
-				tool.add_index(first)
-				tool.add_index(first + corner + 1)
-				tool.add_index(first + corner + 2)
-			_corners += 6
+			if needles:
+				for corner in outline.size():
+					tool.add_index(_corners + corner)
+			else:
+				for corner in 4:
+					tool.add_index(_corners)
+					tool.add_index(_corners + corner + 1)
+					tool.add_index(_corners + corner + 2)
+			_corners += outline.size()
 	return tool.commit()
 
 
@@ -167,7 +245,69 @@ func _shadow_mesh() -> ArrayMesh:
 	return tool.commit()
 
 
-var _corners: int = 0
+## Rows of drooping boughs with ragged edges around a solid cone. Shadows need only the cones.
+func _spruce_mesh(only_shadow: bool) -> ArrayMesh:
+	var tool := _start_leaves()
+	var tiers := 9
+	for tier in tiers:
+		var share := tier / float(tiers - 1)
+		var top := lerpf(2.5, 9.1, share)
+		var wide := lerpf(2.15, 0.42, pow(share, 0.85))
+		var drop := lerpf(1.55, 1.0, share)
+		var clump := Vector4(0.0, top - drop * 0.6, 0.0, maxf(wide, 0.8))
+		_add_skirt(tool, clump, top, wide * 0.72, drop * 0.8)
+		if only_shadow:
+			continue
+		var tone := _random.randf()
+		var boughs := roundi(lerpf(12.0, 6.0, share))
+		for layer in 2:
+			for bough in boughs:
+				var angle := (bough + layer * 0.5) * TAU / boughs + tier * 0.7 + _random.randf_range(-0.12, 0.12)
+				var reach := wide * _random.randf_range(0.85, 1.12) * (1.0 - layer * 0.18)
+				_add_bough(tool, clump, top + layer * 0.16, Vector3(cos(angle), 0.0, sin(angle)), reach, drop, reach * PI / boughs * 1.25, tone)
+	return tool.commit()
+
+
+func _add_skirt(tool: SurfaceTool, clump: Vector4, top: float, wide: float, drop: float) -> void:
+	for side in 12:
+		var a := Vector3(cos(side * TAU / 12.0), 0.0, sin(side * TAU / 12.0))
+		var b := Vector3(cos((side + 1) * TAU / 12.0), 0.0, sin((side + 1) * TAU / 12.0))
+		for point: Vector3 in [Vector3.UP * top, a * wide + Vector3.UP * (top - drop), b * wide + Vector3.UP * (top - drop)]:
+			_add_corner(tool, clump, point, (a + b + Vector3.UP * 0.5).normalized(), Color(0.5, 0.5, 0.0, 0.5))
+
+
+## One bough: it hangs down from the trunk, lifts a little at its tip, and has teeth along both edges.
+func _add_bough(tool: SurfaceTool, clump: Vector4, top: float, out: Vector3, reach: float, drop: float, half: float, tone: float) -> void:
+	var steps := 8
+	var across := out.cross(Vector3.UP)
+	var normal := (out + Vector3.UP * 0.55).normalized()
+	var color := Color(_random.randf(), tone, _random.randf_range(0.45, 1.0), _random.randf())
+	var spine: Array[Vector3] = []
+	var edge: Array[Vector3] = []
+	for step in steps + 1:
+		var share := step / float(steps)
+		spine.append(out * reach * share + Vector3.UP * (top - drop * (1.35 * share - 0.35 * share * share * share)))
+		var full := sin(minf(share * 1.25 + 0.12, 1.0) * PI * 0.5) * (1.0 - share * share * 0.9)
+		var wide := half * full * (1.0 if step % 2 == 1 else 0.6) if step < steps else 0.0
+		edge.append(across * wide + (out * 0.07 - Vector3.UP * 0.16) * (wide / maxf(half, 0.01)))
+	for step in steps:
+		for side: float in [-1.0, 1.0]:
+			var near_edge := spine[step] + edge[step] if side > 0.0 else spine[step] + _mirrored(edge[step], across)
+			var far_edge := spine[step + 1] + edge[step + 1] if side > 0.0 else spine[step + 1] + _mirrored(edge[step + 1], across)
+			for point: Vector3 in [spine[step], near_edge, spine[step + 1], near_edge, far_edge, spine[step + 1]]:
+				_add_corner(tool, clump, point, normal, color)
+
+
+func _mirrored(offset: Vector3, across: Vector3) -> Vector3:
+	return offset - across * offset.dot(across) * 2.0
+
+
+func _add_corner(tool: SurfaceTool, clump: Vector4, point: Vector3, normal: Vector3, color: Color) -> void:
+	tool.set_normal(normal)
+	tool.set_color(color)
+	tool.set_custom(0, Color(clump.x, clump.y, clump.z, clump.w))
+	tool.set_uv2(Vector2.ZERO)
+	tool.add_vertex(point)
 
 
 func _start_leaves() -> SurfaceTool:
