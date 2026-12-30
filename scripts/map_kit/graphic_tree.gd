@@ -64,13 +64,11 @@ func grow(tree_seed: int, size: float = 1.0, species: Species = Species.OAK, ton
 	PaintKit.add_mesh(holder, shape.wood, shapes[dress][0])
 	var near := PaintKit.add_mesh(holder, shape.leaves, shapes[dress][2])
 	near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	near.visibility_range_end = PLAIN_FROM
-	near.visibility_range_end_margin = 4.0
+	near.visibility_range_end = PLAIN_FROM + 0.6 # The two overlap a little and have no margins, or a tree this far away can lose both after the camera jumps.
 	# From afar, fewer and larger leaves look the same.
 	var far := PaintKit.add_mesh(holder, shape.far_leaves, look)
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	far.visibility_range_begin = PLAIN_FROM
-	far.visibility_range_begin_margin = 4.0
+	far.visibility_range_begin = PLAIN_FROM - 0.6
 	# Shadows come from slightly smaller, plain balls, so leaves never speckle each other with shade.
 	PaintKit.add_mesh(holder, shape.shadow, look).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	set_meta(&"struck", "wood")
