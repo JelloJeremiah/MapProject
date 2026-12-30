@@ -403,7 +403,11 @@ func _add_piece(face: Face, first: int, last: int, look: Material, solid: bool) 
 	var body := StaticBody3D.new()
 	body.collision_layer = CAMERA_LAYER | 1 if solid else CAMERA_LAYER
 	body.collision_mask = 0
-	PaintKit.add_mesh(body, mesh, look)
+	var rock := PaintKit.add_mesh(body, mesh, look)
+	if look == _ledge_rock and look != _rock:
+		var middle := face.bases[(first + last) / 2]
+		if _terrain.from_water(middle.x, middle.y) > 45.0: # Too far from any water to be mirrored.
+			rock.layers = WaterMirror.UNREFLECTED
 	PaintKit.add_shape(body, mesh.create_trimesh_shape())
 	add_child(body)
 

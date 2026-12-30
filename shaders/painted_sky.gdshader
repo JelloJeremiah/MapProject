@@ -1,4 +1,5 @@
 shader_type sky;
+render_mode use_half_res_pass; // Clouds are soft, so they are drawn at half the size and laid over the rest.
 // A painted sky: color gradient, sun or moon, towering clouds, high wisps and stars.
 
 uniform vec3 top_color : source_color = vec3(0.25, 0.32, 0.56);
@@ -96,17 +97,33 @@ vec4 heaps(vec3 dir, vec3 sun, float count, float low, float size, float seed, f
 	float up = asin(clamp(dir.y, -1.0, 1.0));
 	float width = TAU / count;
 	float cell = floor(around / width);
+	if (up < low - size * 1.4 || up > low + size * (2.7 + towers * 2.6)) {
+		return vec4(0.0); // No cloud of this row reaches here.
+	}
+	bool any_near = false;
+	for (int offset = -1; offset <= 1; offset++) {
+		float id = mod(cell + float(offset), count) + seed;
+		float middle = (cell + float(offset) + 0.5 + (luck(id) - 0.5) * 0.7) * width;
+		any_near = any_near || (luck(id + 3.7) <= mix(0.2, 1.0, cloud_cover) && abs(around - middle) * cos(up) < size * mix(0.55, 1.15, luck(id + 9.1)) * 1.7 + size * 0.4);
+	}
+	if (!any_near) {
+		return vec4(0.0);
+	}
 	vec3 right = normalize(vec3(-dir.z, 0.0, dir.x));
 	vec3 light = vec3(dot(sun, right), dot(sun, cross(right, dir)), -dot(sun, dir));
 	// Three sizes of swelling, from a third of the cloud down to its frayed edge.
-	vec2 at = vec2(around * cos(up), up) / size;
+	// Whole numbers of turns around the sky, so nothing is cut where it closes. (Scaling with cos(up) would shear it.)
+	float round_sky = TAU * cos(low + size * 0.8) / size;
+	vec2 at_large = vec2(around / TAU * round(round_sky * 0.16), up / size * 0.16);
+	vec2 at_knob = vec2(around / TAU * round(round_sky * 0.55), up / size * 0.55);
 	const float STEP = 0.012;
-	float large = textureLod(noise, at * 0.16 + seed, 0.0).r - 0.5;
-	float knob = textureLod(noise, at * 0.55 + large * 0.10, 0.0).r - 0.5;
-	float knob_x = textureLod(noise, at * 0.55 + large * 0.10 + vec2(STEP, 0.0), 0.0).r - 0.5;
-	float knob_y = textureLod(noise, at * 0.55 + large * 0.10 + vec2(0.0, STEP), 0.0).r - 0.5;
-	float fray = textureLod(noise, at * 1.9 + knob * 0.2, 0.0).r - 0.5;
-	vec2 bent = vec2(large + knob * 0.35, textureLod(noise, at * 0.19 + seed + 0.4, 0.0).r - 0.5 + knob * 0.35) * size * 0.55;
+	float large = textureLod(noise, at_large + seed, 0.0).r - 0.5;
+	at_knob += large * 0.10;
+	float knob = textureLod(noise, at_knob, 0.0).r - 0.5;
+	float knob_x = textureLod(noise, at_knob + vec2(STEP, 0.0), 0.0).r - 0.5;
+	float knob_y = textureLod(noise, at_knob + vec2(0.0, STEP), 0.0).r - 0.5;
+	float fray = textureLod(noise, vec2(around / TAU * round(round_sky * 1.9), up / size * 1.9) + knob * 0.2, 0.0).r - 0.5;
+	vec2 bent = vec2(large + knob * 0.35, textureLod(noise, at_large + seed + 0.43, 0.0).r - 0.5 + knob * 0.35) * size * 0.55;
 	float weight = 0.0;
 	vec3 normal = vec3(0.0);
 	float thick = 0.0;
@@ -166,8 +183,36 @@ vec4 heaps(vec3 dir, vec3 sun, float count, float low, float size, float seed, f
 	float edge = 1.0 - smoothstep(0.0, 0.45, thick);
 	color = mix(color, mix(color, cloud_light_color * 1.1, 0.35), edge * middle_step); // Thin edges are full of light.
 	color += sun_glow_color * pow(toward, 5.0) * edge * 0.8 * sun_glow;
-	color = mix(horizon_color, color, smoothstep(-0.02, 0.24, up) * 0.75 + 0.2);
+	color = max(mix(horizon_color, color, smoothstep(-0.02, 0.24, up) * 0.75 + 0.2), middle_color * 0.6); // At night, shade never sinks below the sky.
 	return vec4(color, smoothstep(0.0, mix(0.30, 0.12, clamp(high, 0.0, 1.0)), thick));
+}
+
+void lay_over(inout vec4 all, vec3 color, float solid) {
+	all = vec4(color * solid, solid) + all * (1.0 - solid);
+}
+
+// The flocks and the heaped clouds, already multiplied by how solid they are.
+vec4 clouds_at(vec3 dir, vec3 sun, float drift) {
+	vec4 all = vec4(0.0);
+	if (overcast >= 0.95) {
+		return all;
+	}
+	if (flocks > 0.0 && dir.y > 0.03) {
+		// The lower ones are larger and drift faster, so the two slide past each other.
+		vec2 wind = vec2(0.8, 0.6) * drift * 26.0;
+		vec4 upper = flock(dir, sun, 1.9, wind * 0.55, 3.7);
+		lay_over(all, upper.rgb, upper.a * 0.66 * flocks);
+		vec4 lower = flock(dir, sun, 1.05, wind, 11.3);
+		lay_over(all, lower.rgb, lower.a * flocks);
+	}
+	if (puffy > 0.0 && dir.y > 0.0) {
+		float move = drift * 1.6;
+		vec4 far = heaps(dir, sun, 23.0, 0.15, 0.115, 1.0, move * 0.6);
+		vec4 near = heaps(dir, sun, 10.0, 0.37, 0.19, 40.0, move);
+		lay_over(all, mix(far.rgb, horizon_color, 0.25), far.a * puffy * 0.92);
+		lay_over(all, near.rgb, near.a * puffy);
+	}
+	return all;
 }
 
 void sky() {
@@ -177,6 +222,10 @@ void sky() {
 		soft = mix(soft, shade_below, smoothstep(0.05, -0.45, dir.y));
 		vec3 flat_sun = normalize(vec3(LIGHT0_DIRECTION.x, 0.12, LIGHT0_DIRECTION.z));
 		COLOR = soft + shade_sunward * pow(max(dot(dir, flat_sun), 0.0), 2.0);
+	} else if (AT_HALF_RES_PASS) {
+		vec4 clouds = clouds_at(dir, LIGHT0_DIRECTION, TIME * 0.0009 * cloud_speed);
+		COLOR = clouds.rgb;
+		ALPHA = clouds.a;
 	} else {
 	float up = max(dir.y, 0.0);
 	vec3 color = mix(horizon_color, middle_color, smoothstep(0.0, 0.22, up));
@@ -228,6 +277,7 @@ void sky() {
 
 	// Towering banks, lit from the side facing the sun.
 	float around = atan(dir.x, -dir.z) / TAU;
+	if (puffy < 1.0) {
 	vec2 at = vec2(around + drift * 0.33, up);
 	float density = bank(at);
 	float body = smoothstep(0.0, 0.035, density) * (1.0 - puffy);
@@ -240,21 +290,8 @@ void sky() {
 	cloud += sun_glow_color * (1.0 - smoothstep(0.0, 0.1, density)) * pow(toward, 5.0) * 0.9 * sun_glow;
 	cloud = mix(horizon_color, cloud, smoothstep(-0.05, 0.16, up));
 	color = mix(color, cloud, body);
-	if (flocks > 0.0 && dir.y > 0.03 && overcast < 0.95) {
-		// The lower ones are larger and drift faster, so the two slide past each other.
-		vec2 wind = vec2(0.8, 0.6) * drift * 26.0;
-		vec4 upper = flock(dir, LIGHT0_DIRECTION, 1.9, wind * 0.55, 3.7);
-		color = mix(color, mix(upper.rgb, color, 0.22), upper.a * 0.85 * flocks);
-		vec4 lower = flock(dir, LIGHT0_DIRECTION, 1.05, wind, 11.3);
-		color = mix(color, lower.rgb, lower.a * flocks);
 	}
-	if (puffy > 0.0 && dir.y > 0.0 && overcast < 0.95) {
-		float move = drift * 1.6;
-		vec4 far = heaps(dir, LIGHT0_DIRECTION, 23.0, 0.15, 0.115, 1.0, move * 0.6);
-		vec4 near = heaps(dir, LIGHT0_DIRECTION, 10.0, 0.37, 0.19, 40.0, move);
-		color = mix(color, mix(far.rgb, horizon_color, 0.25), far.a * puffy * 0.92);
-		color = mix(color, near.rgb, near.a * puffy);
-	}
+	color = color * (1.0 - HALF_RES_COLOR.a) + HALF_RES_COLOR.rgb;
 
 	// A heavy cloud ceiling for bad weather.
 	if (overcast > 0.0) {

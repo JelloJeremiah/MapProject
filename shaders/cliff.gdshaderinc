@@ -46,6 +46,10 @@ Crag crag_at(vec3 place, vec3 facing, vec2 on_face, vec3 face_right, vec3 face_u
 	if (crag_size > 1.3) {
 		// The faces of large breaks are broken again, by smaller ones that fade before they could shimmer.
 		float fine = 1.0 - smoothstep(35.0, 120.0, away);
+		if (fine <= 0.0) {
+			found.tilt = -(right * lean.x + up * lean.y);
+			return found;
+		}
 		vec3 closer = vec3(at / vec2(CRAG_WIDE, CRAG_TALL) * vec2(-0.85, 0.85) + 0.37, float(crag_kind));
 		vec4 small = texture(crag_form, closer);
 		lean += (texture(crag_lean, closer).rg * vec2(-2.0, 2.0) + vec2(1.0, -1.0)) * CRAG_STEEPEST * 0.5 * fine;

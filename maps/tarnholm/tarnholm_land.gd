@@ -170,7 +170,7 @@ func blocks_view(x: float, z: float) -> bool:
 	return detail_noise(x * 0.5 + 300.0, z * 0.5) + smoothstep(100.0, 230.0, z) * 0.34 < 0.06
 
 
-## Bluffs and gorges belong in the hills: not in the village, on the headland or on the islands.
+## Rock breaks out in the hills: not in the village, on the headland or on the islands.
 func blocks_form(x: float, z: float) -> bool:
 	return z < 30.0 or Vector2(x, z - 58.0).length() < 88.0
 

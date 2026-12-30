@@ -351,8 +351,19 @@ void fragment() {
 			// The great pattern is turned and shifted by noise, so it never visibly repeats.
 			vec3 wander = (texture(noise, world_position.zy * 0.006).rgb - 0.5) * 5.0;
 			vec3 great = vec3(0.23, 0.17, 0.23) * mix(1.0, 0.62, calm_rock);
+#ifdef CLIFF
+			float split = 1.0 - smoothstep(90.0, 150.0, distance_to_eye); // Farther off, the broken shape says it all.
+			if (split > 0.0) {
+				Skin faces = skin_at(surface_kind, (world_position + wander.r).zyx * great, along.zyx * great, down.zyx * great, sides.zyx);
+				skin.look = mix(vec4(0.5, 0.85, 0.5, 0.9), faces.look, split);
+				skin.tilt = faces.tilt.zyx * 1.15 * split;
+			} else {
+				skin.look = vec4(0.5, 0.85, 0.5, 0.9);
+			}
+#else
 			skin = skin_at(surface_kind, (world_position + wander.r).zyx * great, along.zyx * great, down.zyx * great, sides.zyx);
 			skin.tilt = skin.tilt.zyx * 1.15;
+#endif
 			if (distance_to_eye < 60.0) {
 				Skin grain = skin_at(surface_kind, world_position, along, down, sides);
 				float near_by = (1.0 - smoothstep(25.0, 60.0, distance_to_eye)) * (1.0 - 0.6 * calm_rock);
@@ -593,16 +604,18 @@ void fragment() {
 		color *= mix(vec3(1.0), mix(vec3(0.55, 0.55, 0.64), vec3(1.34, 1.30, 1.24), smoothstep(0.10, 0.74, form.b)), fall_away);
 		color *= mix(vec3(0.42, 0.40, 0.44), vec3(1.0), form.a);
 		// Water runs down from the ledges: long dark streaks, a little greener at their edges.
-		if (damp_rock > 0.0 && !crag_loose) {
+		if (damp_rock > 0.0 && !crag_loose && distance_to_eye < 320.0) {
 			float runs = texture(noise, vec2(UV.x * 0.085, UV.y * 0.0075)).r * 0.62 + texture(noise, vec2(UV.x * 0.34, UV.y * 0.018 + 0.37)).r * 0.38;
 			float streak = smoothstep(0.53, 0.66, runs + (form.b - 0.5) * 0.06) * (1.0 - smoothstep(0.35, 0.7, ledge)) * damp_rock;
 			color *= mix(vec3(1.0), vec3(0.50, 0.54, 0.56), streak);
 			skin.look.g *= 1.0 - 0.3 * streak;
 		}
 		// Pale lichen in crusts on the outer faces.
-		float crust = texture(noise, seen_from(abs(world_normal.x) > abs(world_normal.z) ? 0 : 2, world_position) * 0.33 + 0.2).r * 0.7 + texture(noise, world_position.xy * 1.7 + world_position.z).r * 0.3;
-		crust = smoothstep(0.60, 0.68, crust + (form.b - 0.5) * 0.16) * (1.0 - smoothstep(40.0, 110.0, distance_to_eye)) * moss_amount;
-		color = mix(color, dot(color, vec3(0.3, 0.5, 0.2)) * vec3(1.32, 1.26, 0.86), crust * 0.55);
+		if (distance_to_eye < 110.0) {
+			float crust = texture(noise, seen_from(abs(world_normal.x) > abs(world_normal.z) ? 0 : 2, world_position) * 0.33 + 0.2).r * 0.7 + texture(noise, world_position.xy * 1.7 + world_position.z).r * 0.3;
+			crust = smoothstep(0.60, 0.68, crust + (form.b - 0.5) * 0.16) * (1.0 - smoothstep(40.0, 110.0, distance_to_eye)) * moss_amount;
+			color = mix(color, dot(color, vec3(0.3, 0.5, 0.2)) * vec3(1.32, 1.26, 0.86), crust * 0.55);
+		}
 		skin.look.a *= mix(0.55, 1.08, form.b) * mix(0.6, 1.0, form.a);
 		float moss = (ledge * 0.95 + damp * 1.7 + tone * 0.5 + (0.5 - skin.look.r) * 0.3 + (0.5 - form.b) * 0.3 + moss_amount - 1.10) * 0.6 + 0.85;
 #else

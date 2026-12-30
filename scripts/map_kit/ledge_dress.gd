@@ -112,7 +112,9 @@ func cover(line: LandLedges.Line, face: MapCliffs.Face) -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var body := StaticBody3D.new()
 		body.collision_layer = 1 | MapCliffs.CAMERA_LAYER
-		PaintKit.add_mesh(body, mesh, _map.ground_look)
+		var turf := PaintKit.add_mesh(body, mesh, _map.ground_look)
+		turf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # The rock below throws the same one.
+		turf.layers = WaterMirror.UNREFLECTED
 		var shape := mesh.create_trimesh_shape()
 		shape.backface_collision = true
 		PaintKit.add_shape(body, shape)
@@ -155,7 +157,9 @@ func _drop_stones(line: LandLedges.Line, face: MapCliffs.Face) -> void:
 		var patch := MultiMeshInstance3D.new()
 		patch.multimesh = multimesh
 		patch.material_override = _look
-		patch.visibility_range_end = 190.0
+		patch.visibility_range_end = 110.0
+		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		patch.layers = WaterMirror.UNREFLECTED
 		add_child(patch)
 
 

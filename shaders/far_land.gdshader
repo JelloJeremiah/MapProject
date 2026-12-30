@@ -46,8 +46,10 @@ vec2 lean(vec2 at, float size) {
 // xy is the lean toward east and south, z how open the spot is and w its own tone.
 vec4 broken_at(vec3 place, vec2 sides, float wide) {
 	vec4 found = vec4(0.0);
+	sides = max(sides - 0.2, vec2(0.0)); // Mostly one side counts, and the other is not even looked up.
+	sides /= sides.x + sides.y;
 	for (int side = 0; side < 2; side++) {
-		if (sides[side] > 0.05) {
+		if (sides[side] > 0.0) {
 			vec2 on = vec2(side == 0 ? place.z : place.x, place.y);
 			on.y += on.x * crag_dip;
 			vec3 spot = vec3(on / vec2(wide, wide * 0.5) + float(side) * 0.37, float(crag_kind));
@@ -63,6 +65,9 @@ vec4 broken_at(vec3 place, vec2 sides, float wide) {
 vec3 gullies_at(vec3 place, vec2 sides, float wander) {
 	vec3 found = vec3(0.0);
 	for (int side = 0; side < 2; side++) {
+		if (sides[side] <= 0.0) {
+			continue;
+		}
 		float on = (side == 0 ? place.z : place.x) + wander * 60.0;
 		float next = on + 9.0;
 		float large = texture(noise, vec2(on * 0.0030, place.y * 0.0006 + float(side) * 0.5)).r - 0.5;
@@ -90,14 +95,21 @@ void fragment() {
 	float upness = sqrt(max(1.0 - dot(tilt, tilt), 0.02));
 
 	// On steep land, the shape of the rock itself: ribs and gullies, walls and ledges.
-	float steep = smoothstep(0.93, 0.76, upness);
+	float steep = smoothstep(0.90, 0.76, upness);
 	vec3 gully = vec3(0.0);
 	vec4 broken = vec4(0.0, 0.0, 0.5, 0.5);
 	if (steep > 0.0) {
 		vec2 sides = pow(abs(tilt), vec2(3.0)) + 0.0001;
 		sides /= sides.x + sides.y;
+		sides = max(sides - 0.1, vec2(0.0));
+		sides /= sides.x + sides.y;
 		gully = gullies_at(world_position, sides, fine) * steep;
-		broken = mix(broken, broken_at(world_position, sides, 1250.0) * 0.68 + broken_at(world_position, sides, 390.0) * 0.32, steep);
+		vec4 walls = broken_at(world_position, sides, 1250.0);
+		float close = 1.0 - smoothstep(2200.0, 3000.0, away);
+		if (close > 0.0) {
+			walls = mix(walls, broken_at(world_position, sides, 390.0), 0.32 * close);
+		}
+		broken = mix(broken, walls, steep);
 	}
 	float rib = gully.z;
 	float ledge = broken.z - 0.5;
