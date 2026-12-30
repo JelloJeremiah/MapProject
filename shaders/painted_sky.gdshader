@@ -15,6 +15,11 @@ uniform float stars = 0.0;
 uniform float overcast = 0.0;
 uniform float flash = 0.0;
 uniform vec3 flash_direction = vec3(0.0, 0.0, -1.0);
+// What lights the shade from above, from the side and from below (`sky_light` in Surroundings). Nobody sees it as a picture.
+uniform vec3 shade_above = vec3(0.5);
+uniform vec3 shade_beside = vec3(0.5);
+uniform vec3 shade_below = vec3(0.5);
+uniform vec3 shade_sunward = vec3(0.0); // Added on the side of the sun.
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
@@ -38,6 +43,12 @@ float hash(vec3 p) {
 
 void sky() {
 	vec3 dir = EYEDIR;
+	if (AT_CUBEMAP_PASS) {
+		vec3 soft = mix(shade_beside, shade_above, smoothstep(0.0, 0.8, dir.y));
+		soft = mix(soft, shade_below, smoothstep(0.05, -0.45, dir.y));
+		vec3 flat_sun = normalize(vec3(LIGHT0_DIRECTION.x, 0.12, LIGHT0_DIRECTION.z));
+		COLOR = soft + shade_sunward * pow(max(dot(dir, flat_sun), 0.0), 2.0);
+	} else {
 	float up = max(dir.y, 0.0);
 	vec3 color = mix(horizon_color, middle_color, smoothstep(0.0, 0.22, up));
 	color = mix(color, top_color, smoothstep(0.12, 0.7, up));
@@ -108,4 +119,5 @@ void sky() {
 		color += (color * 1.2 + vec3(0.1, 0.12, 0.2)) * (0.25 + pow(near_bolt, 8.0) * 2.0) * flash;
 	}
 	COLOR = color;
+	}
 }

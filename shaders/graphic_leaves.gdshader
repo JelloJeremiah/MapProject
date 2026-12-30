@@ -41,7 +41,7 @@ void vertex() {
 	place.xyz += vec3(rock + flutter, flutter, rock * 0.6 - flutter) * wind_strength;
 	// The gust that rolls through the grass pushes the crown too, more at the top.
 	vec2 wind = wind_at(noise, clump.xz, TIME);
-	place.xz += WIND_WAY * (wind.x * 0.1 + (wind.y - 0.5) * 0.05) * clamp(middle.y / crown.y, 0.3, 1.5) * wind_strength;
+	place.xz += GUST_WAY * (wind.x * 0.13 + (wind.y - 0.5) * 0.05) * clamp(middle.y / crown.y, 0.3, 1.5) * wind_strength;
 	world_position = place.xyz;
 	vec4 seen = VIEW_MATRIX * place;
 	seen.xy += UV2 * open * length(MODEL_MATRIX[1].xyz);

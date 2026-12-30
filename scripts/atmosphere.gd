@@ -304,6 +304,7 @@ func apply() -> void:
 
 	get_tree().call_group(&"vistas", &"set_night", _seen.stars)
 	_environment.ambient_light_color = _seen.shadow_tint
+	_light_shade()
 	_environment.ambient_light_energy = _seen.shadow_fill
 	_environment.fog_light_color = _seen.haze_color
 	_environment.fog_density = _seen.haze * mist_amount
@@ -347,7 +348,7 @@ func apply() -> void:
 	var sheen := _seen.sky_horizon.lerp(_seen.sky_middle, 0.4).srgb_to_linear()
 	var globals: Dictionary[StringName, Variant] = {
 		&"brush_strength": brush_strokes, &"band_softness": softness, &"rim_strength": rim_light,
-		&"wind_strength": _seen.wind, &"cloud_shadow_strength": 0.55 * (1.0 - _felt.overcast),
+		&"wind_strength": _seen.wind, &"cloud_shadow_strength": 0.55 * (1.0 - _felt.overcast), &"drifting_clouds": _place.cloud_shadows,
 		&"rainfall": falling.rain,
 		&"water_sheen": Vector3(sheen.r, sheen.g, sheen.b) * 0.5 * lerpf(0.15, 1.0, _place.daylight),
 	}
@@ -440,9 +441,39 @@ func _mix_place() -> void:
 	_seen.grade_shadows += _place.grade_shadows - gray - Color(0.0, 0.0, 0.0, 1.0)
 	_seen.grade_middle += _place.grade_middle - gray - Color(0.0, 0.0, 0.0, 1.0)
 	_seen.grade_lights += _place.grade_lights - gray - Color(0.0, 0.0, 0.0, 1.0)
+	# Shade that has the sky's own color needs no second tint on top.
+	var dark := _seen.grade_shadows
+	var plain := (dark.r + dark.g + dark.b) / 3.0
+	_seen.grade_shadows = dark.lerp(Color(plain, plain, plain, dark.a), 0.65 * _place.sky_light)
 	_seen.saturation *= _place.saturation
 	_seen.wind *= _place.wind
 	_seen.fireflies *= _place.fireflies
+
+
+## Shade is light too: from the sky above, warmer toward the sun, and thrown back by the ground (`sky_light` of the place).
+func _light_shade() -> void:
+	var share := _place.sky_light
+	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if share > 0.0 else Environment.AMBIENT_SOURCE_COLOR
+	_environment.ambient_light_sky_contribution = share
+	if share <= 0.0:
+		return
+	_environment.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	_environment.sky.radiance_size = Sky.RADIANCE_SIZE_32
+	var tint := _seen.shadow_tint.srgb_to_linear()
+	var gray := tint.get_luminance()
+	var sky := _seen.sky_middle.lerp(_seen.sky_top, 0.6).srgb_to_linear()
+	sky *= gray / maxf(sky.get_luminance(), 0.01)
+	var rim := _seen.sky_horizon.srgb_to_linear()
+	rim *= gray / maxf(rim.get_luminance(), 0.01)
+	var above := tint.lerp(sky, 0.35).lerp(Color(gray, gray, gray), 0.15) * 1.3
+	var beside := tint.lerp(rim, 0.45) * 0.85
+	var sun := _seen.sun_color.srgb_to_linear() * _seen.sun_energy
+	var height := sin(deg_to_rad(maxf(_seen.sun_height, 0.0)))
+	var below := _place.ground_light.srgb_to_linear() * (sun * (0.12 + 0.35 * height) + tint * 0.55)
+	var sunward := _seen.sun_glow_color.srgb_to_linear() * gray * minf(_seen.sun_glow, 1.0) * 0.9
+	for part: Array in [[&"shade_above", above], [&"shade_beside", beside], [&"shade_below", below], [&"shade_sunward", sunward]]:
+		var color: Color = part[1]
+		_sky.set_shader_parameter(part[0], Vector3(color.r, color.g, color.b))
 
 
 ## Color grading: one curve each for red, green and blue, bent by the mood's tints.

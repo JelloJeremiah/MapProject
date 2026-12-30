@@ -57,6 +57,10 @@ cloud_shadow_strength={
 "type": "float",
 "value": 0.5
 }
+drifting_clouds={
+"type": "float",
+"value": 0.0
+}
 wind_strength={
 "type": "float",
 "value": 0.5

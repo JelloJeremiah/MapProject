@@ -55,14 +55,14 @@ void vertex() {
 	if (rolling_wind) {
 		vec2 wind = wind_at(noise, ground, TIME);
 		gust = wind.x;
-		lean = WIND_WAY * (0.03 + wind.x * 0.12 + (wind.y - 0.5) * 0.1 + flutter * 0.4) * wind_strength * INSTANCE_CUSTOM.a;
+		lean = GUST_WAY * (0.03 + wind.x * 0.12 + (wind.y - 0.5) * 0.1 + flutter * 0.4) * wind_strength * INSTANCE_CUSTOM.a;
 	}
 #ifdef CALM_MEADOW
 	vec2 wind = wind_at(noise, ground, TIME);
 	gust = wind.x;
 	float tall = max(VERTEX.y - stem.y, 0.2 * UV.y + 0.01);
 	// Every blade bends as far as its own length allows, and ripples run through the gust.
-	lean = WIND_WAY * (0.08 + wind.x * 0.34 + (wind.y - 0.5) * 0.35 + flutter) * grass_sway * wind_strength * INSTANCE_CUSTOM.a * tall;
+	lean = GUST_WAY * (0.08 + wind.x * 0.46 + (wind.y - 0.5) * 0.42 + flutter) * grass_sway * wind_strength * INSTANCE_CUSTOM.a * tall;
 #endif
 	// Measured from the root, so a whole plant leans one way instead of being pulled apart.
 	vec3 root = MODEL_MATRIX[3].xyz;
@@ -96,7 +96,7 @@ void vertex() {
 #ifdef CALM_MEADOW
 	ground_normal = fuller(ground_normal);
 	// Upright blades face the wind. The more they bend, the more they turn their backs to the sky.
-	vec3 back = ground_normal * (0.9 + wind.x * 0.3) + vec3(slope.x, 0.0, slope.y) - vec3(WIND_WAY.x, 0.0, WIND_WAY.y) * (0.35 - 0.12 * wind.x);
+	vec3 back = ground_normal * (0.9 + wind.x * 0.3) + vec3(slope.x, 0.0, slope.y) - vec3(GUST_WAY.x, 0.0, GUST_WAY.y) * (0.35 - 0.12 * wind.x);
 	sheen_normal = (VIEW_MATRIX * vec4(normalize(back), 0.0)).xyz;
 #else
 	ground_normal = normalize(ground_normal + normalize(MODEL_MATRIX[0].xyz) * 0.3 * UV.y);

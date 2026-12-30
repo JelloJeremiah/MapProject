@@ -13,8 +13,8 @@ const float ROOT_SHADE = 0.6; // How much light reaches the ground between blade
 // `nudge` sets one tuft apart from its neighbors, so greens mingle tuft by tuft instead of blurring like an airbrush.
 // `wind` comes from wind_at.
 vec3 meadow_tone(sampler2D noise_map, vec2 at, float nudge, vec2 wind) {
-	float along = dot(at, WIND_WAY);
-	float across = dot(at, vec2(WIND_WAY.y, -WIND_WAY.x));
+	float along = dot(at, GUST_WAY);
+	float across = dot(at, vec2(GUST_WAY.y, -GUST_WAY.x));
 	// Drifts wander from side to side, as wind combs a field.
 	across += (textureLod(noise_map, at * 0.0052 + 0.4, 0.0).r - 0.5) * 34.0;
 	float drift = textureLod(noise_map, vec2(across * 0.012, along * 0.0036), 3.0).r;

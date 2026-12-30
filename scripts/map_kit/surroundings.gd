@@ -2,13 +2,18 @@ class_name Surroundings
 extends Resource
 ## What kind of place a map is, and so how much of the sky, sun and weather reaches it.
 ## It adjusts whatever mood and weather are chosen, so all of them work in any place.
-## Ready-made: surroundings/outdoors.tres, sheltered.tres and underground.tres.
+## Ready-made: surroundings/outdoors.tres, meadow.tres (outdoors with sky light and cloud shadows), sheltered.tres and underground.tres.
 
 @export_group("Light from the sky")
 ## Share of the sun or moon that gets in. Roofs and walls still cast their own shadows.
 @export_range(0.0, 1.0) var sun: float = 1.0
 ## Share of the soft light from the sky that fills the shadows.
 @export_range(0.0, 1.0) var daylight: float = 1.0
+## Gives shade real form: it takes the sky's color from above, the sun's glow from its side and `ground_light` from below.
+## At 0, shade is one flat color from every side.
+@export_range(0.0, 1.0, 0.05) var sky_light: float = 0.0
+## The color that sunlit ground throws back up, for `sky_light`: green over grass, sandy over desert.
+@export var ground_light: Color = Color(0.45, 0.5, 0.3)
 ## Light that is always there, whatever the mood, so a cave is dim rather than black.
 @export var own_light: Color = Color(0.35, 0.45, 0.7)
 @export_range(0.0, 2.0) var own_light_strength: float = 0.0
@@ -19,6 +24,8 @@ extends Resource
 ## How far clouds and storms darken the place.
 @export_range(0.0, 1.0) var clouds: float = 1.0
 @export_range(0.0, 1.0) var wind: float = 1.0
+## Soft shadows of single clouds that drift over the land with the wind. At 0 they are huge and barely seen.
+@export_range(0.0, 1.0, 0.05) var cloud_shadows: float = 0.0
 
 @export_group("Life")
 @export_range(0.0, 1.0) var birds: float = 1.0

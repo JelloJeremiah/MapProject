@@ -7,7 +7,7 @@
 
 global uniform float band_softness;
 global uniform float rim_strength;
-global uniform float cloud_shadow_strength;
+#include "res://shaders/clouds.gdshaderinc"
 
 uniform float translucency = 0.0;
 uniform float rim_amount = 1.0;
@@ -27,11 +27,6 @@ varying vec3 bumpy_normal;
 varying float roughness_here;
 varying float realness; // 0 is flat paint, 1 is a real material.
 #endif
-
-float cloud_shadow_at(sampler2D noise, vec2 ground, float time) {
-	float cover = texture(noise, ground * 0.0021 + vec2(time * 0.0035, time * 0.002)).r;
-	return 1.0 - smoothstep(0.5, 0.64, cover) * cloud_shadow_strength;
-}
 
 void light() {
 	float facing = dot(NORMAL, LIGHT);

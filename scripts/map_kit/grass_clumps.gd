@@ -4,8 +4,8 @@ extends RefCounted
 ## so a field gets locks like hair instead of looking like an even lawn.
 ## Clumps come from the map's seed alone, so squares grown apart still fit together and every computer grows the same.
 
-## The way the wind blows, as x and z. The same as WIND_WAY in wind.gdshaderinc.
-const WIND_WAY := Vector2(0.49, 0.872)
+## The way the wind blows, as x and z. The same as GUST_WAY in wind.gdshaderinc.
+const GUST_WAY := Vector2(0.49, 0.872)
 
 ## What the last `find` found.
 var lean := Vector2.RIGHT ## Which way blades lie here.
@@ -36,7 +36,7 @@ func _init(map: GameMap, corner: Vector2, size: float) -> void:
 		# Mostly with the wind, turning slowly over the land, and each clump a little its own way.
 		var turn := map.terrain.detail_noise(middle.x * 0.6 + 700.0, middle.y * 0.6) * 2.5 + random.randf_range(-0.9, 0.9)
 		_middles.append(middle)
-		_leans.append(WIND_WAY.rotated(turn))
+		_leans.append(GUST_WAY.rotated(turn))
 		_looks.append(Vector2(random.randf_range(0.78, 1.22), random.randf_range(0.86, 1.14)))
 
 

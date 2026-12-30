@@ -10,7 +10,7 @@
 
 global uniform float band_softness;
 global uniform float rim_strength;
-global uniform float cloud_shadow_strength;
+#include "res://shaders/clouds.gdshaderinc"
 global uniform float brush_strength;
 global uniform vec3 water_sheen;
 
@@ -306,8 +306,7 @@ void fragment() {
 	ROUGHNESS = 0.75; // Tells finish.gdshader to keep the fine lines.
 	SPECULAR = 0.0;
 	edge_wobble = (texture(noise, UV * 4.0).r - 0.5) * 0.16 * (1.0 - cel);
-	float cover = texture(noise, world_position.xz * 0.0021 + vec2(TIME * 0.0035, TIME * 0.002)).r;
-	cloud_shade = 1.0 - smoothstep(0.5, 0.64, cover) * cloud_shadow_strength;
+	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME);
 }
 
 void light() {
