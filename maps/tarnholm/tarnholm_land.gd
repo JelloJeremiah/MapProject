@@ -2,45 +2,39 @@ class_name TarnholmLand
 extends MapLand
 ## The south shore of a long mountain lake: a village in a sheltered bay, woods and hills behind it, a headland with a
 ## lighthouse to the east, a marsh to the west and islands to row to. North is out over the water.
+##
+## The story. The road over the pass comes down to the lake at one place where a cart can stand beside a boat, and that is
+## why there is a village. The Elder's family built the pier and dug the well, and still weighs every catch. Eight years ago,
+## one night in autumn, the lighthouse stayed dark and four boats struck the skerries. One man came back. The keeper was sent
+## away; the new one has not missed a night. Nobody says whose turn it was to bring him the oil.
 
 const HALF: float = 258.0 # From the middle to where the map ends.
 const LEVEL: float = -1.0
 const LIGHTHOUSE := Vector2(130.0, -66.0)
 const SHRINE := Vector2(-92.0, -124.0)
+const SQUARE := Vector2(0.0, 42.0)
+const UP_END := Vector2(5.0, 113.0) ## Where the pass road leaves the village.
+const WEST_END := Vector2(-56.0, 82.0)
 const HERMIT := Vector2(56.0, -190.0)
 const LOOKOUT := Vector2(-128.0, 132.0)
 ## Bare rocks in the lake: x, z and radius.
 const SKERRIES: Array[Vector3] = [Vector3(18.0, -104.0, 6.0), Vector3(30.0, -112.0, 3.5), Vector3(-26.0, -186.0, 8.0),
 	Vector3(186.0, -140.0, 9.0), Vector3(172.0, -150.0, 4.5), Vector3(-186.0, -176.0, 11.0), Vector3(96.0, -122.0, 4.0)]
 const NONE: Array[Vector3] = []
-## Every building: its middle, where it faces (0 is south) and its plan. TarnholmMap builds them; the ground is worn below them.
+## Buildings that stand where they must, over the water or far out: middle, where it faces (0 is south) and plan.
+## The village itself is grown in `_grow_village`.
 const HOUSES: Dictionary[String, Array] = {
 	"Net loft": [Vector2(-31.0, 26.0), 0.0, Vector2(8.0, 9.0)],
 	"Boat shed": [Vector2(31.0, 25.5), 0.0, Vector2(9.0, 10.0)],
 	"Smokehouse": [Vector2(-53.0, 31.5), 0.0, Vector2(5.4, 5.6)],
-	"The Silver Pike": [Vector2(-15.0, 53.5), 180.0, Vector2(14.0, 9.6)],
-	"Fishmonger": [Vector2(12.0, 52.0), 180.0, Vector2(8.2, 7.4)],
-	"Red house": [Vector2(25.5, 53.0), 180.0, Vector2(7.2, 8.0)],
-	"Chandler": [Vector2(39.5, 52.0), 180.0, Vector2(8.6, 7.2)],
-	"White cottage": [Vector2(-35.5, 53.0), 180.0, Vector2(7.6, 6.8)],
-	"Blue cottage": [Vector2(-51.0, 51.5), 168.0, Vector2(7.2, 7.8)],
-	"Weaver": [Vector2(-42.0, 82.0), 175.0, Vector2(8.4, 7.0)],
-	"Old captain": [Vector2(-23.0, 85.0), 186.0, Vector2(7.2, 8.2)],
-	"Elder": [Vector2(1.0, 84.0), 180.0, Vector2(10.4, 8.0)],
-	"Green cottage": [Vector2(21.0, 83.0), 172.0, Vector2(7.4, 6.8)],
-	"Ochre cottage": [Vector2(38.0, 80.0), 190.0, Vector2(7.4, 7.6)],
 	"Hermit": [HERMIT + Vector2(2.0, 1.0), 200.0, Vector2(5.6, 5.4)],
 	"Lighthouse": [LIGHTHOUSE, 0.0, Vector2(6.4, 6.4)],
 	"Keeper": [LIGHTHOUSE + Vector2(-2.0, 17.0), 90.0, Vector2(7.0, 6.4)]}
 const PATHS: Array[Array] = [ # Width, then the way.
-	[2.9, Vector2(-66.0, 40.0), Vector2(-44.0, 40.5), Vector2(-20.0, 41.5), Vector2(0.0, 41.0), Vector2(22.0, 41.5), Vector2(46.0, 40.0), Vector2(62.0, 37.0)],
-	[2.8, Vector2(0.0, 41.0), Vector2(-1.0, 55.0), Vector2(0.0, 69.0)],
-	[2.6, Vector2(-58.0, 70.0), Vector2(-40.0, 71.0), Vector2(-20.0, 71.5), Vector2(0.0, 71.0), Vector2(22.0, 70.5), Vector2(42.0, 68.0), Vector2(52.0, 58.0), Vector2(50.0, 41.0)],
-	[2.2, Vector2(-43.0, 41.0), Vector2(-43.5, 56.0), Vector2(-44.0, 70.0)],
 	[1.8, Vector2(62.0, 37.0), Vector2(78.0, 34.0), Vector2(98.0, 26.0), Vector2(112.0, 10.0), Vector2(120.0, -10.0), Vector2(123.0, -32.0), Vector2(125.0, -46.0), Vector2(129.0, -58.0)],
 	[1.8, Vector2(-66.0, 40.0), Vector2(-86.0, 38.0), Vector2(-108.0, 34.0), Vector2(-124.0, 28.0)],
-	[1.7, Vector2(-58.0, 70.0), Vector2(-76.0, 82.0), Vector2(-88.0, 98.0), Vector2(-104.0, 104.0), Vector2(-116.0, 118.0), LOOKOUT],
-	[2.0, Vector2(8.0, 71.0), Vector2(11.0, 92.0), Vector2(4.0, 112.0), Vector2(14.0, 140.0), Vector2(34.0, 166.0), Vector2(40.0, 196.0), Vector2(26.0, 226.0), Vector2(30.0, 252.0)],
+	[1.7, WEST_END, Vector2(-74.0, 88.0), Vector2(-88.0, 98.0), Vector2(-104.0, 104.0), Vector2(-116.0, 118.0), LOOKOUT],
+	[2.0, UP_END, Vector2(14.0, 140.0), Vector2(34.0, 166.0), Vector2(40.0, 196.0), Vector2(26.0, 226.0), Vector2(30.0, 252.0)],
 	[1.5, SHRINE + Vector2(4.0, 30.0), SHRINE + Vector2(8.0, 18.0), SHRINE + Vector2(2.0, 8.0)],
 	[1.4, HERMIT + Vector2(-3.0, 15.0), HERMIT + Vector2(1.0, 6.0)]]
 
@@ -94,11 +88,39 @@ func _init(map_seed: int) -> void:
 				keep_bare(house[0] + (Vector2(x, z) * 0.24 * plan).rotated(-turn), 1.5)
 	for path: Array in PATHS:
 		wear_path(PackedVector2Array(path.slice(1)), path[0])
-	keep_bare(Vector2(0.0, 40.0), 5.2) # The square, where the main pier begins.
+	_grow_village(map_seed)
 	keep_bare(LOOKOUT, 2.6)
 	keep_clear(LOOKOUT, 9.0, 3.0)
 	keep_clear(SHRINE, 13.0, 5.0)
 	keep_clear(LIGHTHOUSE, 15.0, 4.0)
+
+
+## The story in households. Those who came first chose first.
+func _grow_village(map_seed: int) -> void:
+	var town := Settlement.new(self, SQUARE, map_seed + 8)
+	town.bounds = 74.0
+	town.sight = Vector2(0.0, -20.0) # Everybody likes to see who comes in.
+	town.keep_open(SQUARE, 7.0)
+	town.keep_view(SQUARE + Vector2(0.0, 4.0), LIGHTHOUSE, 4.0)
+	town.add_lane("Shore lane west", SQUARE, Vector2(-66.0, 40.0), 2.8)
+	town.add_lane("Shore lane east", SQUARE, Vector2(62.0, 37.0), 2.8)
+	town.add_lane("Pass road", SQUARE, UP_END, 3.0)
+	town.add_lane("Upper lane", Vector2(3.0, 78.0), WEST_END, 2.2)
+	town.add_lane("Hill lane", Vector2(3.0, 78.0), Vector2(47.0, 74.0), 2.2)
+	town.add_lane("Net steps", Vector2(-36.0, 41.0), Vector2(-34.0, 79.0), 1.8)
+	town.want("Elder", "Her family owns the pier and the well and weighs every catch: the largest house, straight above the square", Vector2(14.0, 8.0), {"purpose": "hall", "heart": 1.5, "view": 1.2, "crowd": -0.3})
+	town.want("The Silver Pike", "Carters wait here for boats, and boats for carters. The balcony looks down the pier", Vector2(14.0, 9.6), {"purpose": "inn", "heart": 1.6, "view": 1.0})
+	town.want("Fishmonger", "Buys at the Elder's weight and sells up the pass", Vector2(8.2, 7.4), {"purpose": "shop", "heart": 1.4})
+	town.want("Chandler", "Rope, tar and lamp oil. He says the oil was delivered that night", Vector2(10.6, 7.2), {"purpose": "shop", "heart": 0.7, "on": "Shore lane east"})
+	town.want("Red house", "Builds the boats, and can see the shed from the kitchen", Vector2(9.2, 8.0), {"on": "Shore lane east", "view": 0.6})
+	town.want("White cottage", "Mends nets for everyone who still goes out", Vector2(9.4, 6.8), {"on": "Shore lane west", "view": 0.6})
+	town.want("Blue cottage", "Two sons went out that night. Their mother still lays the table for four", Vector2(7.2, 7.8), {"on": "Shore lane west", "view": 1.0, "crowd": -0.3})
+	town.want("Weaver", "Learned the loom when her husband did not come back. Her door looks at the skerries", Vector2(8.4, 7.0), {"view": 1.2, "on": "Upper lane"})
+	town.want("Green cottage", "Takes fish over the pass and brings back flour, so the cart stands by the road", Vector2(9.8, 6.8), {"on": "Pass road", "high": 0.4})
+	town.want("Ochre cottage", "Six people, one room, and the newest roof in the village", Vector2(7.4, 7.6), {"crowd": 1.2, "heart": 0.5, "on": "Hill lane"})
+	town.want("Old captain", "The man who came back. He built again as far from the water as the village goes", Vector2(9.0, 8.2), {"high": 1.5, "heart": -0.8, "crowd": -0.8, "view": -0.8})
+	town.grow()
+	settlement = town
 
 
 ## 1 on the sides of a square with round corners.
@@ -109,16 +131,17 @@ func edge_distance(x: float, z: float) -> float:
 
 
 func height_at(x: float, z: float) -> float:
-	return _heights.at(x, z) if _heights != null and _heights.covers(x, z) else _shape_at(x, z)
+	var level := _heights.at(x, z) if _heights != null and _heights.covers(x, z) else _shape_at(x, z)
+	return level if settlement == null else settlement.shape(level, x, z)
 
 
 func _shape_at(x: float, z: float) -> float:
 	var spot := Vector2(x, z)
 	var hills := _noise.get_noise_2d(x * 0.33 + 40.0, z * 0.33) * 15.0 + _noise.get_noise_2d(x, z) * 2.2
-	# Flat where the village stands, and rising into the woods behind.
+	# The village climbs from the shore, and the woods go on behind it.
 	var inland := smoothstep(92.0, 250.0, z + 0.1 * absf(x))
 	var tame := 1.0 - smoothstep(64.0, 112.0, maxf(absf(x), z * 0.98))
-	var level := 0.95 + maxf(z - 42.0, 0.0) * 0.035 + _noise.get_noise_2d(x * 0.7, z * 0.7) * 0.5
+	var level := 0.95 + 9.0 * smoothstep(0.0, 1.0, (z - 40.0) / 96.0) + _noise.get_noise_2d(x * 0.7, z * 0.7) * 0.5
 	level += (1.0 - tame) * (maxf(hills * 0.55 + 2.0, -0.4) * smoothstep(-10.0, 60.0, z)) + inland * (24.0 + hills * 0.7)
 	level += 23.0 * _bump(spot, LOOKOUT, 74.0)
 	# The headland climbs toward the lighthouse, and the islands have hills of their own.
@@ -137,6 +160,8 @@ static func _bump(spot: Vector2, middle: Vector2, wide: float) -> float:
 
 ## Trees stand in woods, thicker toward the hills, and leave meadows, the village and the views open.
 func blocks_view(x: float, z: float) -> bool:
+	if settlement != null and settlement.in_view(Vector2(x, z)):
+		return true
 	if Vector2(x, z - 52.0).length() < 72.0:
 		return absf(x) < 54.0 or z < 45.0 or detail_noise(x * 3.0, z * 3.0) < 0.1
 	if z < -20.0: # Islands and headland: a few trees, never at their seaward end.
@@ -152,8 +177,8 @@ func blocks_form(x: float, z: float) -> bool:
 ## Skerries are bare stone.
 func ground_mix(x: float, z: float, upness: float) -> Vector3:
 	var mix := super(x, z, upness)
-	if mix.x > 0.0 and z > 20.0 and absf(x) < 70.0 and z < 76.0: # The village's streets are strewn with gravel.
-		var gravel := mix.x * smoothstep(-0.25, 0.15, detail_noise(x * 4.0, z * 4.0 + 20.0)) * 0.85
+	if mix.x > 0.0 and z > 20.0 and absf(x) < 70.0 and z < 106.0: # The village's streets are strewn with gravel.
+		var gravel := mix.x * smoothstep(-0.25, 0.15, detail_noise(x * 4.0, z * 4.0 + 20.0)) * 0.3
 		mix = Vector3(mix.x - gravel, maxf(mix.y, gravel), mix.z)
 	for rock in (SKERRIES if z < -90.0 else NONE):
 		mix.z = maxf(mix.z, 1.0 - smoothstep(rock.z - 1.0, rock.z + 3.0, Vector2(x - rock.x, z - rock.y).length()))

@@ -1,11 +1,24 @@
 class_name TarnholmMap
 extends GameMap
 ## Tarnholm: a fishing village on a long mountain lake. Boats lie at the piers for anyone who wants to row or sail out to
-## the shrine island, the hermit's islet and the lighthouse on its headland.
+## the shrine island, the hermit's islet and the lighthouse on its headland. Its story is told in tarnholm_land.gd.
 
 const BOATS: Array[PackedScene] = [preload("res://vehicles/boats/rowboat.tscn"), preload("res://vehicles/boats/sailboat.tscn")]
 
+## How much of a plot is left beside the house for what was built onto it later.
+const BESIDE: Dictionary[String, float] = {"Elder": 3.6, "Red house": 2.0, "Green cottage": 2.4, "White cottage": 1.8, "Old captain": 1.8, "Chandler": 2.0}
+## How far a lamp on a lane shines, against other lanterns. Small pools of light with dark between them, and they cost little.
+const STREET_LAMP: float = 0.65
+const WHY: Dictionary[String, String] = {
+	"Net loft": "Nets dry upstairs where the wind goes through, and boats land below",
+	"Boat shed": "Boats are hauled in from the water behind it",
+	"Smokehouse": "Downwind of everybody, at the end of the shore",
+	"Hermit": "He was the keeper that night",
+	"Lighthouse": "It marks the skerries",
+	"Keeper": "The new keeper. His bench faces the lamp, not the lake"}
+
 var _random := RandomNumberGenerator.new()
+var _town: Settlement
 
 
 func _make_land() -> MapLand:
@@ -19,8 +32,12 @@ func _lay_cliffs(_cliffs: MapCliffs) -> void:
 
 func _build_landmarks() -> void:
 	_random.seed = map_seed + 5
+	_town = terrain.settlement
 	_build_waterfront()
 	_build_streets()
+	MapLinks.join_up(self, _town, true)
+	_dress_village()
+	_remember_the_night()
 	_build_piers()
 	_build_square()
 	_build_lighthouse()
@@ -51,8 +68,12 @@ func _stand(model: String, place: Transform3D, tints: Dictionary[String, Color] 
 
 
 func _house(title: String, made: HarborHouse) -> HarborHouse:
+	if title not in TarnholmLand.HOUSES:
+		var plot := _town.plot(title)
+		var beside: float = BESIDE.get(title, 0.0)
+		return buildings.settle(plot, MapBuilding.Style.WOOD, made, Rect2(plot.size * -0.5, plot.size - Vector2(beside, 0.0))) as HarborHouse
 	var plan: Array = TarnholmLand.HOUSES[title]
-	buildings.add(title, plan[0], plan[1], plan[2], MapBuilding.Style.WOOD, made)
+	buildings.add(title, plan[0], plan[1], plan[2], MapBuilding.Style.WOOD, made).why = WHY.get(title, "")
 	return made
 
 
@@ -124,8 +145,7 @@ func _build_waterfront() -> void:
 # --- Along the two streets ---
 
 func _build_streets() -> void:
-	var plan: Array = TarnholmLand.HOUSES["The Silver Pike"]
-	var inn := buildings.add("The Silver Pike", plan[0], plan[1], plan[2], MapBuilding.Style.TIMBER)
+	var inn := buildings.settle(_town.plot("The Silver Pike"), MapBuilding.Style.TIMBER)
 	inn.wall_color = Color("dccfae")
 	inn.beam_color = Color("4c3a2e")
 	inn.roof_color = Color("63463a")
@@ -159,19 +179,19 @@ func _build_streets() -> void:
 
 	var red := _house("Red house", HarborHouse.new(Color("933a2b"), Color("4d4b4a"), 1.8))
 	red.door_color = Color("31504a")
-	red.add_story([_door(0.0), _front(-2.3), _front(2.3), _left(0.0), _right(0.0), _back(-1.6)])
+	red.add_story([_door(0.0), _front(-2.3), _front(2.3), _left(0.0), _back(-1.6)])
 	red.add_chimney(Vector2(2.5, -2.4), Vector2(0.8, 0.7))
 	red.furnish(0, HarborHouse.Room.HOME, Color("3f5a6a"))
 
 	var chandler := _house("Chandler", HarborHouse.new(Color("c0913f"), Color("6a4b3c"), 1.9))
 	chandler.door_color = Color("5a3128")
-	chandler.add_story([_door(0.8), _front(-2.6), _left(0.0), _right(0.0), _back(0.0)])
+	chandler.add_story([_door(0.8), _front(-2.6), _left(0.0), _back(0.0)])
 	chandler.furnish(0, HarborHouse.Room.SHOP)
 
 	var white := _house("White cottage", HarborHouse.new(Color("d9d3c4"), Color("4f5a52"), 1.7))
 	white.trim_color = Color("4d6a72")
 	white.door_color = Color("4d6a72")
-	white.add_story([_door(0.0), _front(-2.5), _front(2.5), _left(0.0), _right(0.4), _back(-0.4)])
+	white.add_story([_door(0.0), _front(-2.5), _front(2.5), _left(0.0), _back(-0.4)])
 	white.add_chimney(Vector2(2.7, -2.3), Vector2(0.8, 0.7))
 	white.furnish(0, HarborHouse.Room.HOME)
 
@@ -179,25 +199,30 @@ func _build_streets() -> void:
 	blue.door_color = Color("a8492f")
 	blue.add_story([_door(-0.6), _front(2.1), _left(0.6), _right(0.8), _back(0.8)])
 	blue.add_chimney(Vector2(2.5, -2.4), Vector2(0.8, 0.7))
-	blue.furnish(0, HarborHouse.Room.HOME, Color("7a6a3a"))
+	blue.wear = 1.6
+	blue.add_lamp(0, Vector2(-0.6, 0.8))
+	blue.add_bed(0, Vector2(-2.6, -2.6), 0.0, Color("7a6a3a"))
+	MapScenes.indoors(blue, MapScenes.Scene.SUPPER, 0, Vector2(-0.6, 0.9))
 
 	var weaver := _house("Weaver", HarborHouse.new(Color("7f8a5e"), Color("5a4a40"), 1.8))
 	weaver.door_color = Color("6a3a44")
 	weaver.add_story([_door(0.0), _front(-2.7), _front(2.7), _left(0.4), _right(0.4), _back(0.6)])
 	weaver.add_chimney(Vector2(3.1, -2.4), Vector2(0.8, 0.7))
-	weaver.furnish(0, HarborHouse.Room.FAMILY, Color("7c4a63"))
+	weaver.add_lamp(0, Vector2(-0.6, 0.6))
+	weaver.add_bed(0, Vector2(-3.2, -2.2), 0.0, Color("7c4a63"))
+	MapScenes.indoors(weaver, MapScenes.Scene.LOOM, 0, Vector2(2.2, 0.9))
 
 	var captain := _house("Old captain", HarborHouse.new(Color("c9c4b4"), Color("53504e"), 1.8))
 	captain.door_color = Color("2f4a5a")
 	captain.cladding = HarborHouse.Cladding.BATTENS
-	captain.add_story([_door(0.0), _front(-2.2), _front(2.2), _left(0.0), _right(0.0)])
+	captain.add_story([_door(0.0), _front(-2.2), _front(2.2), _left(0.0)])
 	captain.add_chimney(Vector2(2.5, -2.6), Vector2(0.8, 0.7))
 	captain.furnish(0, HarborHouse.Room.HOME, Color("2f4a5a"))
 	PropKit.stand(captain, "harbor", "weathervane", Transform3D(Basis(Vector3.UP, 0.7), Vector3(0.0, 3.2 + 7.2 * 0.5 * captain.pitch + 0.3, 2.6)))
 
 	var elder := _house("Elder", HarborHouse.new(Color("8f4a34"), Color("4a4d50"), 2.1))
 	elder.door_color = Color("3c4f40")
-	elder.add_story([_door(0.0), _front(-3.4), _front(3.4), _left(-1.4), _left(1.6), _right(1.6)])
+	elder.add_story([_door(0.0), _front(-3.4), _front(3.4), _left(-1.4), _left(1.6)])
 	elder.add_story([_front(-3.2), _front(0.0), _front(3.2), _left(0.0), _right(0.0), _back(-2.0)], 3.0)
 	elder.add_stairs(0, Vector2(3.6, -3.1), Vector2.LEFT)
 	elder.add_chimney(Vector2(-4.4, -0.2), Vector2(0.8, 1.2))
@@ -205,14 +230,22 @@ func _build_streets() -> void:
 	elder.add_lamp(1, Vector2(1.6, 0.4))
 	elder.add_rug(0, Vector2(-1.8, 1.0), Vector2(2.8, 2.0), Color("6a3438"))
 	elder.add_table(0, Vector2(-1.8, 1.0), 0.0, 2.0)
-	elder.add_shelves(0, Vector2(4.65, 0.4), -90.0, 1.6)
 	elder.add_bed(1, Vector2(4.2, -2.4), 0.0, Color("3f5a4c"))
 	elder.add_bed(1, Vector2(2.8, -2.4), 0.0, Color("6a3438"))
 	elder.add_shelves(1, Vector2(3.4, 3.45), 180.0, 1.6)
 
+	var scales := elder.add_wing(MapBuilding.Wall.RIGHT, 1.2, Vector2(4.2, 3.6)) # Where every catch is weighed.
+	scales.add_story([_front(0.0)])
+	MapScenes.indoors(scales, MapScenes.Scene.COUNTING, 0, Vector2(0.0, 0.3), 180.0)
+	red.add_lean_to(MapBuilding.Wall.RIGHT, 0.0, 5.6, 2.0)
+	white.add_lean_to(MapBuilding.Wall.RIGHT, -0.6, 4.4, 1.8)
+	captain.add_lean_to(MapBuilding.Wall.RIGHT, 0.0, 4.6, 1.8, true)
+	chandler.add_lean_to(MapBuilding.Wall.RIGHT, 0.0, 5.4, 2.0, true)
+
 	var green := _house("Green cottage", HarborHouse.new(Color("4f6b56"), Color("6a4b3c"), 1.7))
 	green.door_color = Color("c08a3a")
-	green.add_story([_door(0.4), _front(-2.3), _left(0.0), _right(0.3), _back(-0.6)])
+	green.add_story([_door(0.4), _front(-2.3), _left(0.0), _back(-0.6)])
+	green.add_lean_to(MapBuilding.Wall.RIGHT, 0.0, 5.0, 2.4) # For the horse.
 	green.add_chimney(Vector2(2.6, -2.3), Vector2(0.8, 0.7))
 	green.furnish(0, HarborHouse.Room.HOME, Color("7f5a30"))
 
@@ -222,20 +255,74 @@ func _build_streets() -> void:
 	ochre.add_story([_door(0.0), _front(-2.3), _front(2.3), _left(0.4), _right(0.8)])
 	ochre.furnish(0, HarborHouse.Room.FAMILY, Color("5a4668"))
 
-	# What stands around the houses.
+
+## Things lie where they are used: nets by the shore, crates by the shops, wood under the eaves.
+func _dress_village() -> void:
 	for thing: Array in [["net_rack", Vector2(-60.0, 45.5), 20.0], ["fish_rack", Vector2(-61.0, 34.0), 80.0], ["fish_rack", Vector2(-64.5, 28.5), 95.0],
-			["handcart", Vector2(6.0, 45.6), 60.0], ["barrel", Vector2(17.6, 47.4), 0.0], ["barrel", Vector2(18.3, 47.7), 0.0],
-			["crate", Vector2(33.4, 47.2), 12.0], ["crate", Vector2(-44.8, 34.6), -20.0], ["fish_crate", Vector2(-45.6, 35.4), 30.0],
-			["bench", Vector2(-9.5, 47.0), 0.0], ["bench", Vector2(-22.6, 47.2), 0.0], ["crab_pot", Vector2(-24.9, 33.4), 15.0],
+			["crate", Vector2(-44.8, 34.6), -20.0], ["fish_crate", Vector2(-45.6, 35.4), 30.0], ["crab_pot", Vector2(-24.9, 33.4), 15.0],
 			["crab_pot", Vector2(-24.8, 34.5), 4.0], ["crab_pot", Vector2(23.0, 33.8), 80.0], ["net_pile", Vector2(-26.0, 36.6), 70.0],
-			["rope_coil", Vector2(23.6, 35.4), 0.0], ["net_rack", Vector2(54.0, 47.5), 95.0], ["net_rack", Vector2(-33.6, 66.4), 8.0],
-			["handcart", Vector2(29.6, 72.6), 200.0], ["barrel", Vector2(-14.2, 80.0), 0.0], ["fish_rack", Vector2(47.0, 74.0), 40.0]]:
+			["rope_coil", Vector2(23.6, 35.4), 0.0]]:
 		_put(thing[0], thing[1], thing[2])
+	for thing: Array in [ # House, what, how far to its side, and from its front wall.
+			["The Silver Pike", "bench", -3.4, 0.7, 180.0], ["The Silver Pike", "barrel", 6.4, 0.6, 0.0], ["Fishmonger", "fish_crate", 3.2, 0.8, 12.0],
+			["Fishmonger", "handcart", -5.6, 0.4, 70.0], ["Chandler", "barrel", -3.6, 0.7, 0.0], ["Chandler", "crate", 3.6, 0.7, 12.0], ["Chandler", "rope_coil", 2.7, 0.8, 0.0],
+			["White cottage", "net_rack", 5.6, 0.2, 90.0], ["Green cottage", "handcart", -5.0, 0.6, 20.0], ["Ochre cottage", "basket", 2.6, 0.7, 0.0],
+			["Elder", "bench", -3.4, 0.7, 180.0], ["Red house", "net_pile", 2.8, 0.8, 30.0]]:
+		var plot := _town.plot(thing[0])
+		var spot := plot.out(Vector2(thing[2], plot.size.y * 0.5 + thing[3]))
+		if _town.from_lanes(spot) > 0.7:
+			_put(thing[1], spot, plot.turn + thing[4])
+	for title: String in ["Green cottage", "Red house", "Ochre cottage"]:
+		var plot := _town.plot(title)
+		MapScenes.play(self, MapScenes.Scene.FIREWOOD, plot.out(Vector2(0.0, -plot.size.y * 0.5 - 0.6)), plot.turn + 180.0)
+	for plot in _town.plots:
+		if not plot.yard.has_area():
+			continue
+		MapLinks.enclose(self, plot, MapLinks.Fence.PALES if plot.title in ["Elder", "White cottage"] else MapLinks.Fence.RAILS)
+		var middle := plot.yard.get_center()
+		if plot.title not in ["Old captain", "The Silver Pike"] and minf(plot.yard.size.x, plot.yard.size.y) > 3.2:
+			MapLinks.garden(self, plot.out(middle), Vector2(minf(plot.yard.size.x - 1.6, 4.5), minf(plot.yard.size.y - 1.6, 3.4)), plot.turn, plot.title.length() % 3 as MapLinks.Crop)
+	MapScenes.play(self, MapScenes.Scene.MENDING_NETS, Vector2(-17.0, 34.4), 180.0)
+	MapScenes.play(self, MapScenes.Scene.QUARREL, Vector2(5.2, 45.0), 200.0) # About the weight.
+	var road := _town.lane("Pass road").points
+	var bar := int(road.size() * 0.72)
+	var along := (road[bar + 1] - road[bar]).normalized()
+	MapScenes.play(self, MapScenes.Scene.TOLL, road[bar], rad_to_deg(atan2(along.x, along.y))) # The Elder takes her share of the road too.
+	var upper := _town.lane("Upper lane").points
+	MapScenes.play(self, MapScenes.Scene.WOODCUTTING, upper[int(upper.size() * 0.6)] + Vector2(0.0, 3.6), 180.0)
 	_put("rowboat", Vector2(47.0, 32.4), 32.0, 0.2, {"PAINT": Color("4f7078")}) # Pulled up on the beach.
 	_stand("rowboat", _on_ground(Vector2(54.0, 34.6), -16.0, 0.58) * Transform3D(Basis(Vector3.BACK, PI), Vector3.ZERO), {"PAINT": Color("9a4a35")}) # Keel up.
-	for lantern: Array in [[Vector2(-28.0, 43.6), 90.0], [Vector2(3.6, 37.2), 0.0], [Vector2(-3.8, 58.0), 90.0], [Vector2(34.0, 43.8), 90.0], [Vector2(-46.0, 68.6), 0.0],
-			[Vector2(13.0, 73.6), 0.0], [Vector2(-68.0, 42.4), 0.0], [Vector2(64.0, 39.6), 0.0], [Vector2(121.5, -30.0), 90.0], [Vector2(104.0, 23.0), 45.0]]:
+	for lane in _town.lanes: # Lamps every fifty steps, always on the side away from the lake.
+		var since := 12.0
+		for index in range(1, lane.points.size()):
+			since += lane.points[index].distance_to(lane.points[index - 1])
+			if since < 42.0:
+				continue
+			var across := (lane.points[index] - lane.points[index - 1]).normalized().orthogonal()
+			across *= signf(across.y) if absf(across.y) > 0.2 else 1.0
+			var spot := lane.points[index] + across * (lane.wide * 0.5 + 0.5)
+			if not _town._in_a_house(spot, 0.8) and _town.from_lanes(spot) > 0.3:
+				var lamp := add_light(MapLights.Kind.LANTERN, spot, rad_to_deg(atan2(-across.x, -across.y)))
+				for light: OmniLight3D in lamp.find_children("*", "OmniLight3D", true, false):
+					light.omni_range *= STREET_LAMP
+				since = 0.0
+	for lantern: Array in [[Vector2(3.6, 37.2), 0.0], [Vector2(121.5, -30.0), 90.0], [Vector2(104.0, 23.0), 45.0]]:
 		add_light(MapLights.Kind.LANTERN, lantern[0], lantern[1])
+
+
+## What eight years have not put away.
+func _remember_the_night() -> void:
+	var stones := TarnholmLand.WEST_END + Vector2(-9.0, -7.0) # Above the shore, their faces to the skerries.
+	MapScenes.play(self, MapScenes.Scene.GRAVES, stones, 160.0)
+	MapScenes.play(self, MapScenes.Scene.GRAVES, stones + Vector2(-4.6, 1.8), 168.0)
+	MapScenes.play(self, MapScenes.Scene.VIGIL, Vector2(4.4, 35.2), 200.0) # By the pier. Somebody still waits.
+	var rock := TarnholmLand.SKERRIES[0]
+	for wreck: Array in [[Vector2(rock.x - 4.6, rock.y + 4.4), 40.0, 62.0, 0.2, Color("5f6a66")], [Vector2(rock.x + 9.4, rock.y - 3.0), 200.0, 148.0, 0.3, Color("6a5148")],
+			[Vector2(97.5, -116.8), 120.0, 80.0, 0.1, Color("66705a")]]:
+		var spot: Vector2 = wreck[0]
+		var level := maxf(terrain.height_at(spot.x, spot.y), TarnholmLand.LEVEL - 0.35)
+		_stand("rowboat", Transform3D(Basis(Vector3.UP, deg_to_rad(wreck[1])) * Basis(Vector3.BACK, deg_to_rad(wreck[2])) * Basis(Vector3.RIGHT, 0.14), Vector3(spot.x, level + wreck[3], spot.y)), {"PAINT": wreck[4]})
+	_put("net_pile", Vector2(rock.x + 1.5, rock.y + 1.0), 30.0)
 
 
 # --- Piers ---
@@ -255,6 +342,7 @@ func _build_piers() -> void:
 		_stand("ladder", main.on_deck(ladder[0], ladder[1], ladder[2]))
 	for spot: Vector2 in [Vector2(44.0, 1.76), Vector2(33.0, -1.76)]:
 		PropKit.stand(self, "harbor", "gull", main.on_deck(spot.x, spot.y, 60.0 * spot.y, 0.78))
+	_stand("basket", main.on_deck(25.0, 1.35)) # At the empty berth: flowers are brought in it.
 	add_sound("sea", Vector3(0.0, -0.5, -8.0), 0.35, 26.0)
 
 
@@ -275,6 +363,7 @@ func _build_square() -> void:
 func _build_lighthouse() -> void:
 	var plan: Array = TarnholmLand.HOUSES["Lighthouse"]
 	var tower := buildings.add("Lighthouse", plan[0], plan[1], plan[2], MapBuilding.Style.STONE, Lighthouse.new()) as Lighthouse
+	tower.why = WHY["Lighthouse"]
 	tower.raise()
 	tower.add_table(4, Vector2(0.0, 1.9), 0.0, 1.5)
 	tower.add_shelves(2, Vector2(0.6, 2.7), 180.0, 1.2)
@@ -341,7 +430,8 @@ func _build_lookout() -> void:
 func _moor_boats() -> void:
 	var paints: Array[Color] = [Color("4f7078"), Color("9a4a35"), Color("6d7d52"), Color("b48a3e"), Color("c9c2ae")]
 	var moored: Array[Array] = [ # Kind, place, turn and paint.
-		[0, Vector2(3.0, 12.0), 0.0], [0, Vector2(-3.0, 5.0), 180.0], [0, Vector2(9.0, 6.2), 90.0], [0, Vector2(-3.0, -10.0), 4.0],
+		# The first berth on the east side stays empty, and everybody knows why.
+		[0, Vector2(-3.0, 5.0), 180.0], [0, Vector2(9.0, 6.2), 90.0], [0, Vector2(-3.0, -10.0), 4.0],
 		[1, Vector2(-11.0, -25.2), 90.0], [1, Vector2(11.0, -25.2), -90.0], [0, Vector2(33.0, 2.0), 2.0], [0, Vector2(-32.9, 4.0), 0.0],
 		[0, TarnholmLand.SHRINE + Vector2(7.0, 42.0), 0.0], [0, TarnholmLand.HERMIT + Vector2(-2.6, 29.0), 0.0], [0, Vector2(-145.0, -29.8), 60.0]]
 	for index in moored.size():
