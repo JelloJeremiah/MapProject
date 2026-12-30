@@ -57,6 +57,38 @@ cloud_shadow_strength={
 "type": "float",
 "value": 0.5
 }
+one_sun={
+"type": "float",
+"value": 0.0
+}
+nearby_area={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+nearby_wall={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+nearby_light={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+nearby_sun={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+nearby_feet={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+land_map={
+"type": "sampler2D",
+"value": ""
+}
+nearby_map={
+"type": "sampler2D",
+"value": ""
+}
 drifting_clouds={
 "type": "float",
 "value": 0.0

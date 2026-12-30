@@ -52,7 +52,11 @@ void fragment() {
 	color *= vec3(1.0 + tone * 0.35, 1.0, 1.0 - tone * 0.4);
 	color *= 1.0 - wetness * 0.3;
 	color = mix(color, SNOW_COLOR, snow_cover * smoothstep(-0.05, 0.45, upward + tone * 0.7));
+	float contact;
+	vec3 bounce;
+	nearby_at(world_position, vec3(0.0, upward, 0.0), contact, bounce);
 	ALBEDO = color;
+	EMISSION = color * bounce * 0.6;
 	NORMAL = normalize(round_normal);
 	ROUGHNESS = 0.0;
 	SPECULAR = 0.0;

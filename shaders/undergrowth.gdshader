@@ -84,7 +84,11 @@ void fragment() {
 	color *= mix(0.72, 1.2, height_share); // Darker down among the stems.
 	color *= 1.0 - wetness * 0.3;
 	color = mix(color, SNOW_COLOR, snow_cover * smoothstep(-0.05, 0.6, upward + tone * 0.6) * mix(0.35, 0.9, height_share));
-	ALBEDO = color;
+	float contact;
+	vec3 bounce;
+	nearby_at(world_position, vec3(0.0, upward, 0.0), contact, bounce);
+	ALBEDO = color * mix(contact, 1.0, height_share);
+	EMISSION = color * bounce * 0.6;
 	NORMAL = normalize(soft_normal);
 	ROUGHNESS = 0.0;
 	SPECULAR = 0.0;

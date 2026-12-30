@@ -16,9 +16,7 @@ extends GameMap
 @export var graphic_birches: Array[Vector3] = [Vector3(-6.9, 33.5, 1.0), Vector3(-8.3, 36.5, 0.82)]
 
 
-func _ready() -> void:
-	super()
-	# Planted last, so nothing else on the map moves for them.
+func _plant_extras() -> void:
 	_plant(graphic_trees, GraphicTree.Species.OAK)
 	_plant(graphic_pines, GraphicTree.Species.PINE)
 	_plant(graphic_spruces, GraphicTree.Species.SPRUCE)

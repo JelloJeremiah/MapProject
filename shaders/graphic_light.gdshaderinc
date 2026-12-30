@@ -3,6 +3,10 @@
 // Sunlit colors are added on top, so the shade keeps its own color under any sky.
 
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/sunlight.gdshaderinc"
+#include "res://shaders/nearby.gdshaderinc"
+
+global uniform float band_softness;
 
 uniform float step_softness : hint_range(0.0, 0.5) = 0.03; // How blurred the edge between two tones is.
 uniform float middle_from : hint_range(-1.0, 1.0) = 0.02; // How far a side must face the sun to leave the shade.
@@ -19,10 +23,15 @@ void light() {
 	float facing = dot(normalize(form_normal), LIGHT) + tone_nudge;
 	float shade = ATTENUATION;
 	if (LIGHT_IS_DIRECTIONAL) {
-		shade = smoothstep(0.2, 0.8, ATTENUATION) * cloud_shade;
+		shade = mix(smoothstep(0.2, 0.8, ATTENUATION), sun_shade(ATTENUATION), one_sun) * cloud_shade;
 	}
 	float middle = smoothstep(middle_from - step_softness, middle_from + step_softness, facing);
 	float bright = smoothstep(bright_from - step_softness, bright_from + step_softness, facing);
+	if (one_sun > 0.0) {
+		vec2 steps = sun_steps(facing - max(middle_from, 0.0) * 0.4, band_softness);
+		middle = mix(middle, steps.x, one_sun);
+		bright = mix(bright, steps.y, one_sun);
+	}
 	// Within a tone the light still grows toward the sun, so round things stay round.
 	vec3 seen = mix(middle_tone, bright_tone, bright) * middle * mix(0.78, 1.12, clamp(facing, 0.0, 1.0));
 	float behind = pow(clamp(dot(-LIGHT, VIEW), 0.0, 1.0), 3.0);

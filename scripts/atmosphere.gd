@@ -200,6 +200,7 @@ func press_grass(place: Vector3, on_ground: bool, delta: float) -> void:
 		_since_step += delta
 		grass_press.w = _pressed_before * exp(-_since_step * 6.0) * cos(_since_step * 13.0)
 	RenderingServer.global_shader_parameter_set(&"grass_press", grass_press)
+	RenderingServer.global_shader_parameter_set(&"nearby_feet", Vector4(place.x, place.y, place.z, clampf(grass_press.w, 0.0, 1.0) if on_ground else 0.0))
 
 
 ## Smears the edges of the picture away from the middle, for great speed. 0 is none.
@@ -255,7 +256,6 @@ func set_quality(level: Quality) -> void:
 	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
 	_fit_resolution()
 	_environment.volumetric_fog_enabled = level != Quality.LOW
-	_environment.ssao_enabled = level == Quality.HIGH
 	_sun.directional_shadow_max_distance = [70.0, 130.0, 160.0][level]
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][level], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([
@@ -290,6 +290,7 @@ func apply() -> void:
 	_mirror_sun.light_energy = _sun.light_energy
 	_mirror_sun.rotation = _sun.rotation
 	RenderingServer.global_shader_parameter_set(&"sun_way", _sun.global_basis.z)
+	_light_nearby()
 	get_tree().call_group(&"mirrors", &"set_mirror", [0.0, 0.35, 0.42][quality], reflections)
 
 	var sky_values: Dictionary[StringName, Variant] = {
@@ -474,6 +475,22 @@ func _light_shade() -> void:
 	for part: Array in [[&"shade_above", above], [&"shade_beside", beside], [&"shade_below", below], [&"shade_sunward", sunward]]:
 		var color: Color = part[1]
 		_sky.set_shader_parameter(part[0], Vector3(color.r, color.g, color.b))
+
+
+## Soft shade in corners and where things touch, and sunlight thrown back by ground and cliffs.
+func _light_nearby() -> void:
+	var share := _place.contact_shadows
+	_environment.ssao_enabled = quality == Quality.HIGH or (quality == Quality.MEDIUM and share > 0.0)
+	_environment.ssao_radius = lerpf(1.2, 0.9, share)
+	_environment.ssao_intensity = lerpf(1.4, 2.4, share)
+	_environment.ssao_light_affect = lerpf(0.1, 0.3, share)
+	_environment.tonemap_agx_white = lerpf(16.29, 5.0, _place.clear_highlights)
+	_environment.tonemap_agx_contrast = lerpf(1.25, 1.35, _place.clear_highlights)
+	var sun := _seen.sun_color.srgb_to_linear() * _seen.sun_energy
+	var way := _sun.global_basis.z
+	RenderingServer.global_shader_parameter_set(&"one_sun", _place.one_sun)
+	RenderingServer.global_shader_parameter_set(&"nearby_light", Vector4(sun.r, sun.g, sun.b, share * 0.6))
+	RenderingServer.global_shader_parameter_set(&"nearby_sun", Vector4(way.x, way.y, way.z, _place.bounced_light * 0.5))
 
 
 ## Color grading: one curve each for red, green and blue, bent by the mood's tints.

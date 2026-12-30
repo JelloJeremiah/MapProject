@@ -35,6 +35,13 @@ void fragment() {
 	middle_tone = mix(middle_color * shaded, SNOW_COLOR * 0.9, snowy);
 	bright_tone = mix(bright_color * shaded, SNOW_COLOR, snowy);
 	ALBEDO = mix(shade_color * shaded, SNOW_COLOR, snowy * 0.85);
+	float contact;
+	vec3 bounce;
+	nearby_at(world_position, normalize((INV_VIEW_MATRIX * vec4(form_normal, 0.0)).xyz), contact, bounce);
+	EMISSION = middle_color * bounce * contact;
+	ALBEDO *= contact;
+	middle_tone *= contact;
+	bright_tone *= contact;
 	NORMAL = normalize(form_normal);
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0;

@@ -22,6 +22,7 @@ var _random := RandomNumberGenerator.new()
 var _trees: Array[Vector3] = [] # x, z and size.
 var _rocks: Array[Vector3] = []
 var _bushes: Array[Vector2] = []
+var _bush_sizes: Array[float] = []
 var _small: Array[MultiMeshInstance3D] = []
 var _places: Dictionary[StringName, Array] = {} # Plant name to an array of [transform, color].
 
@@ -44,6 +45,14 @@ func build(map: GameMap, trees: Array[Vector3], rocks: Array[Vector3]) -> void:
 	_random.seed = map.map_seed + 44
 	_grow_mushrooms()
 	_plant_all()
+
+
+## Where the bushes stand, as x, z and size, for the shade under them.
+func spots() -> Array[Vector3]:
+	var found: Array[Vector3] = []
+	for index in _bushes.size():
+		found.append(Vector3(_bushes[index].x, _bushes[index].y, _bush_sizes[index]))
+	return found
 
 
 ## Shows a share of the small plants, from 0 to 1. Used by the graphics quality setting.
@@ -207,6 +216,7 @@ func _grow_bushes() -> void:
 		for buddy in _random.randi_range(1, 3):
 			if _bush_fits(spot):
 				_bushes.append(spot)
+				_bush_sizes.append(size)
 				var tint := color.lightened(_random.randf() * 0.12).srgb_to_linear()
 				_put(&"Bush_Common_Flowers" if flowering else &"Bush_Common", spot, size, tint, 0.06)
 			spot = _around(spot, 0.8, 1.5)

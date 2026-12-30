@@ -8,6 +8,8 @@
 global uniform float band_softness;
 global uniform float rim_strength;
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/sunlight.gdshaderinc"
+#include "res://shaders/nearby.gdshaderinc"
 
 uniform float translucency = 0.0;
 uniform float rim_amount = 1.0;
@@ -35,6 +37,10 @@ void light() {
 	float first_band = smoothstep(-soft, soft, tone - 0.04);
 	float second_band = smoothstep(-soft, soft, tone - 0.5);
 	float lit = first_band * 0.68 + second_band * 0.32;
+	if (one_sun > 0.0) {
+		vec2 steps = sun_steps(tone, soft);
+		lit = mix(lit, (steps.x * 0.66 + steps.y * 0.34) * sun_growth(facing), one_sun);
+	}
 
 #ifdef HAS_SURFACE
 	// Real materials shade more smoothly, and every bump catches the light.
@@ -45,7 +51,8 @@ void light() {
 
 	float shade = ATTENUATION;
 	if (LIGHT_IS_DIRECTIONAL) {
-		shade = smoothstep(0.1, 0.9, ATTENUATION + band_jitter * 0.5) * cloud_shade;
+		shade = smoothstep(0.1, 0.9, ATTENUATION + band_jitter * 0.5);
+		shade = mix(shade, sun_shade(ATTENUATION + band_jitter * 0.3), one_sun) * cloud_shade;
 	}
 	// Thin things such as leaves and grass glow when the light is behind them.
 	float behind = pow(clamp(dot(-LIGHT, VIEW), 0.0, 1.0), 3.0);

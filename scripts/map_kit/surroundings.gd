@@ -14,6 +14,14 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var sky_light: float = 0.0
 ## The color that sunlit ground throws back up, for `sky_light`: green over grass, sandy over desert.
 @export var ground_light: Color = Color(0.45, 0.5, 0.3)
+## One recipe for sunlight on everything: ground, grass, rocks, trees and painted clothes. At 0 they keep older, separate ones.
+@export_range(0.0, 1.0, 0.05) var one_sun: float = 0.0
+## Soft shade where things touch: under bushes and rocks, around trunks and feet, in corners.
+@export_range(0.0, 1.0, 0.05) var contact_shadows: float = 0.0
+## Sunlight thrown back by the ground onto whatever stands on it, and by sunlit cliffs onto the ground.
+@export_range(0.0, 2.0, 0.05) var bounced_light: float = 0.0
+## Lets sunlit things get truly bright and colorful instead of milky.
+@export_range(0.0, 1.0, 0.05) var clear_highlights: float = 0.0
 ## Light that is always there, whatever the mood, so a cave is dim rather than black.
 @export var own_light: Color = Color(0.35, 0.45, 0.7)
 @export_range(0.0, 2.0) var own_light_strength: float = 0.0

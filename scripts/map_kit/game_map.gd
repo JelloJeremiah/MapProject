@@ -105,6 +105,7 @@ var lights: MapLights
 var windows: MapWindows
 var buildings: MapBuildings
 var _shore := MapShore.new()
+var _nearby := MapNearby.new()
 
 @onready var _spawn: Marker3D = $SpawnPoint
 
@@ -168,6 +169,11 @@ func _ready() -> void:
 	vistas.name = "Vistas"
 	add_child(vistas)
 	vistas.build(self)
+	_plant_extras()
+	if surroundings != null and surroundings.contact_shadows + surroundings.bounced_light > 0.0:
+		_nearby.lay(self, undergrowth.spots())
+	else:
+		MapNearby.clear()
 	_spawn.position.y = terrain.height_at(_spawn.position.x, _spawn.position.z) + 0.1
 
 
@@ -188,6 +194,11 @@ func _lay_cliffs(cliffs: MapCliffs) -> void:
 
 ## Lights, ruins, buildings and anything else that makes the place itself.
 func _build_landmarks() -> void:
+	pass
+
+
+## Trees and other things placed by hand after everything else grew, so nothing moves for them.
+func _plant_extras() -> void:
 	pass
 
 

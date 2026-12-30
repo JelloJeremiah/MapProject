@@ -563,8 +563,13 @@ void fragment() {
 		float slant = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 		shine += water_sheen * shore.y * pow(slant, 4.0) * 0.3 * skin.look.a * (1.0 - smoothstep(50.0, 90.0, distance_to_eye));
 	}
-	ALBEDO = max(color, vec3(0.0));
-	EMISSION = glow_color * glow_energy * mix(glow_up_close, 1.0, smoothstep(3.0, 35.0, distance_to_eye)) + max(shine, vec3(0.0));
+	float contact = 1.0;
+	vec3 bounce = vec3(0.0);
+	if (nearby_area.z > 0.0 && sheltered < 1.0 && distance_to_eye < 160.0) {
+		nearby_at(world_position, world_normal * (FRONT_FACING ? 1.0 : -1.0), contact, bounce);
+	}
+	ALBEDO = max(color, vec3(0.0)) * contact;
+	EMISSION = max(color, vec3(0.0)) * bounce * contact + glow_color * glow_energy * mix(glow_up_close, 1.0, smoothstep(3.0, 35.0, distance_to_eye)) + max(shine, vec3(0.0));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	band_jitter = tone * 0.5 * strokes_here;
