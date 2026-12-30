@@ -362,7 +362,7 @@ func _painted(plant: StringName, big: bool) -> Mesh:
 			continue
 		var settings: Dictionary[StringName, Variant] = {
 			&"plant_height": box.end.y, &"plant_reach": maxf(box.size.x, box.size.z) * 0.35,
-			&"translucency": 0.35, &"rim_amount": 0.0, &"vanish_at": 0.0 if big else SMALL_SIGHT}
+			&"translucency": 0.35, &"rim_amount": 0.0, &"rolling_wind": _map.rolling_wind, &"vanish_at": 0.0 if big else SMALL_SIGHT}
 		match part:
 			"Leaves":
 				settings.merge({&"picture": LEAVES, &"base_color": _map.colors.fern_color, &"recolor": 0.5 if plant == &"Fern_1" else 0.0})

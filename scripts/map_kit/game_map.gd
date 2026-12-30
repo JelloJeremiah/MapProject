@@ -29,6 +29,9 @@ extends Node3D
 ## Graphic grass: a calm carpet in three greens that drift into each other along the wind.
 ## The greens are in `colors`. `grass_type` then changes nothing.
 @export var calm_meadow: bool = false
+## Grass, flowers and undergrowth all bend to the same gusts, which roll over the land in waves.
+## A calm meadow always does this for its grass; the graphic trees do too.
+@export var rolling_wind: bool = false
 ## How thick the grass is. 0 is none, 0.4 is sparse, 1 is a full meadow.
 @export_range(0.0, 2.0, 0.05) var lushness: float = 1.0
 @export_range(0, 400) var bush_count: int = 130
@@ -37,6 +40,18 @@ extends Node3D
 @export_range(0, 2000) var wildflower_count: int = 420
 @export_range(0, 400) var mushroom_count: int = 90
 @export_range(0, 30) var log_count: int = 9
+
+@export_group("Calm meadow")
+## How wide a clump of grass is, in metres. Blades of one clump lean the same way.
+@export_range(0.6, 4.0, 0.1) var clump_width: float = 1.5
+## How much clumps differ in height, shade and direction. 0 is an even lawn.
+@export_range(0.0, 1.0, 0.05) var clumpiness: float = 1.0
+## How much taller and shorter whole areas of grass are.
+@export_range(0.0, 0.7, 0.05) var height_change: float = 0.4
+## How clearly gusts of wind show as waves of light over the field.
+@export_range(0.0, 1.5, 0.05) var wave_strength: float = 1.0
+## Soft shine of the sun along bent blades.
+@export_range(0.0, 2.0, 0.05) var grass_shine: float = 1.0
 
 @export_group("Far scenery")
 ## Flat painted woods across the far land. 0 is none.
@@ -224,6 +239,7 @@ func _build_ground() -> void:
 	if calm_meadow:
 		settings[&"rim_amount"] = 0.0
 		settings.merge(colors.patches())
+		settings[&"wave_strength"] = wave_strength
 	var look := PaintKit.material(PaintKit.CALM_GROUND if calm_meadow else PaintKit.PAINT, settings)
 	var shape := HeightMapShape3D.new()
 	shape.map_width = terrain.size_x + 1

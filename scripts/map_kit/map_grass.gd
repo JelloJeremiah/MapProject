@@ -13,8 +13,8 @@ const GRASS_SHAPES: Dictionary = {
 	Grass.FULL: {blades = 9, stems = 0, low = 0.34, high = 0.62, half = 0.024, droop = 0.7, sway = 1.0},
 	Grass.TALL: {blades = 7, stems = 2, low = 0.5, high = 0.82, half = 0.024, droop = 0.8, sway = 1.4},
 	Grass.WIRY: {blades = 10, stems = 1, low = 0.32, high = 0.6, half = 0.015, droop = 0.45, sway = 0.9},
-	Grass.CARPET: {blades = 12, stems = 0, low = 0.24, high = 0.5, half = 0.02, droop = 0.5, sway = 0.8},
-	Grass.MAT: {blades = 64, stems = 0, low = 0.1, high = 0.25, half = 0.015, droop = 0.5, sway = 0.5},
+	Grass.CARPET: {blades = 12, stems = 0, low = 0.24, high = 0.5, half = 0.018, droop = 0.6, sway = 1.0},
+	Grass.MAT: {blades = 64, stems = 0, low = 0.13, high = 0.32, half = 0.014, droop = 0.6, sway = 0.9},
 }
 const FLOWERS: int = -1
 ## Tufts tried per square metre close to the camera, where a map's `lushness` is 1.
@@ -66,11 +66,13 @@ func build(map: GameMap) -> void:
 		set_process(false)
 		return
 	add_to_group(&"grass")
-	_look = PaintKit.material(PaintKit.GRASS, {&"translucency": 0.3, &"rim_amount": 0.0})
+	_look = PaintKit.material(PaintKit.GRASS, {&"translucency": 0.3, &"rim_amount": 0.0, &"rolling_wind": map.rolling_wind})
 	_flower_look = _look
 	if map.calm_meadow:
 		_look = PaintKit.material(PaintKit.CALM_GRASS, map.colors.patches())
 		_look.set_shader_parameter(&"rim_amount", 0.0)
+		_look.set_shader_parameter(&"wave_strength", map.wave_strength)
+		_look.set_shader_parameter(&"grass_shine", map.grass_shine)
 	_near[FLOWERS] = _flower_mesh()
 	_far[FLOWERS] = _near[FLOWERS]
 	for kind: int in GRASS_SHAPES:
@@ -213,6 +215,7 @@ func _grow(job: Job) -> void:
 	random.seed = hash(Vector3i(job.square.x, job.square.y, _map.map_seed))
 	var plants: Dictionary[int, Array] = {}
 	var corner := Vector2(job.square) * SQUARE
+	var clumps := GrassClumps.new(_map, corner, SQUARE) if _map.calm_meadow else null
 	var tries := 0
 	while tries < DENSITY * _map.lushness * SQUARE * SQUARE:
 		# Grass grows in clumps that share their kind, height and shade, with loose tufts between.
@@ -241,6 +244,13 @@ func _grow(job: Job) -> void:
 			if bloom:
 				color = _map.colors.flower_colors[random.randi() % _map.colors.flower_colors.size()]
 			color = color.srgb_to_linear()
+			if clumps != null and not bloom:
+				clumps.find(spot)
+				turn = Basis(Vector3.UP, -clumps.lean.angle() + random.randf_range(-0.6, 0.6)).scaled(
+						Vector3.ONE * minf(clumps.tall * random.randf_range(0.85, 1.1) * (1.0 - 0.5 * bare), 1.6))
+				slope += Vector3(clumps.tilt.x, 0.0, clumps.tilt.y)
+				bright = clumps.shade
+				color *= Color(clumps.root, clumps.root, clumps.root)
 			job.box = AABB(place, Vector3.ZERO) if plants.is_empty() else job.box.expand(place)
 			# A MultiMesh wants 20 numbers: three rows of the transform, the color and the custom data.
 			plants.get_or_add(FLOWERS if bloom else int(kind), []).append(PackedFloat32Array([
@@ -248,7 +258,7 @@ func _grow(job: Job) -> void:
 				color.r, color.g, color.b, 0.0,
 				slope.x, slope.z, bright * random.randf_range(0.95, 1.05), 1.0 if bloom else float(GRASS_SHAPES[kind].sway)]))
 	if _map.calm_meadow:
-		_lay_mats(job, corner, random, plants)
+		_lay_mats(job, corner, random, plants, clumps)
 	for kind in plants:
 		# In random order, with each tuft knowing its place in line. The last in line shrink away first.
 		var line: Array = plants[kind]
@@ -263,7 +273,7 @@ func _grow(job: Job) -> void:
 
 
 ## Short grass side by side, lying along the slope, so hardly any ground shows.
-func _lay_mats(job: Job, corner: Vector2, random: RandomNumberGenerator, plants: Dictionary[int, Array]) -> void:
+func _lay_mats(job: Job, corner: Vector2, random: RandomNumberGenerator, plants: Dictionary[int, Array], clumps: GrassClumps) -> void:
 	var rows := ceili(SQUARE / MAT_WIDTH)
 	for index in rows * rows:
 		var spot := corner + (Vector2(index % rows, index / rows) + Vector2(random.randf(), random.randf())) * SQUARE / rows
@@ -273,16 +283,18 @@ func _lay_mats(job: Job, corner: Vector2, random: RandomNumberGenerator, plants:
 		var bare := _terrain.bareness(spot)
 		if slope.y < 0.75 or random.randf() < bare:
 			continue
-		var turn := Basis(Vector3.UP, random.randf() * TAU).scaled(Vector3(1.0, random.randf_range(0.8, 1.25) * (1.0 - 0.5 * bare), 1.0))
+		clumps.find(spot)
+		var turn := Basis(Vector3.UP, -clumps.lean.angle() + random.randf_range(-0.5, 0.5)).scaled(
+				Vector3(1.0, minf(clumps.tall * random.randf_range(0.88, 1.15), 1.7) * (1.0 - 0.5 * bare), 1.0))
 		turn.x.y = -(slope.x * turn.x.x + slope.z * turn.x.z) / slope.y
 		turn.z.y = -(slope.x * turn.z.x + slope.z * turn.z.z) / slope.y
 		var place := _terrain.ground(spot) + Vector3.DOWN * 0.02
-		var color := _terrain.color_at(spot.x, spot.y, 0.0, slope.y, _map.colors).srgb_to_linear()
+		var color := _terrain.color_at(spot.x, spot.y, 0.0, slope.y, _map.colors).srgb_to_linear() * Color(clumps.root, clumps.root, clumps.root)
 		job.box = AABB(place, Vector3.ZERO) if plants.is_empty() else job.box.expand(place)
 		plants.get_or_add(int(Grass.MAT), []).append(PackedFloat32Array([
 			turn.x.x, turn.y.x, turn.z.x, place.x, turn.x.y, turn.y.y, turn.z.y, place.y, turn.x.z, turn.y.z, turn.z.z, place.z,
 			color.r, color.g, color.b, 0.0,
-			slope.x, slope.z, random.randf_range(0.86, 1.1), float(GRASS_SHAPES[Grass.MAT].sway)]))
+			slope.x + clumps.tilt.x, slope.z + clumps.tilt.y, clumps.shade * random.randf_range(0.95, 1.05), float(GRASS_SHAPES[Grass.MAT].sway)]))
 
 
 ## Which grass grows here. Kinds change over tens of metres, with ragged borders.
@@ -343,7 +355,7 @@ func _tuft_mesh(shape: Dictionary, detailed: bool) -> ArrayMesh:
 	return tool.commit()
 
 
-## Many short blades spread evenly over a mat, each leaning its own way.
+## Many short blades spread evenly over a mat, combed toward +X.
 func _mat_mesh(detailed: bool) -> ArrayMesh:
 	var shape: Dictionary = GRASS_SHAPES[Grass.MAT]
 	var random := RandomNumberGenerator.new()
@@ -352,7 +364,7 @@ func _mat_mesh(detailed: bool) -> ArrayMesh:
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for blade: int in shape.blades:
 		var root := Vector3.RIGHT.rotated(Vector3.UP, blade * 2.39996) * sqrt((blade + 0.5) / shape.blades) * MAT_WIDTH * 0.78
-		var way := Vector3.RIGHT.rotated(Vector3.UP, random.randf() * TAU)
+		var way := Vector3.RIGHT.rotated(Vector3.UP, random.randf_range(-1.1, 1.1))
 		var side := way.rotated(Vector3.UP, PI * 0.5 + random.randf_range(-0.8, 0.8)) * float(shape.half) * random.randf_range(0.8, 1.3)
 		var tall := random.randf_range(shape.low, shape.high)
 		var tip := root + way * tall * random.randf_range(0.3, 1.0) * float(shape.droop) * 1.4 + Vector3.UP * tall

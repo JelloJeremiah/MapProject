@@ -8,6 +8,7 @@ render_mode cull_disabled;
 
 #include "res://shaders/graphic_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
+#include "res://shaders/wind.gdshaderinc"
 #ifdef CUTAWAY
 #include "res://shaders/cutaway.gdshaderinc"
 #endif
@@ -38,6 +39,9 @@ void vertex() {
 	moved *= open;
 	vec4 place = MODEL_MATRIX * vec4(middle + moved, 1.0);
 	place.xyz += vec3(rock + flutter, flutter, rock * 0.6 - flutter) * wind_strength;
+	// The gust that rolls through the grass pushes the crown too, more at the top.
+	vec2 wind = wind_at(noise, clump.xz, TIME);
+	place.xz += WIND_WAY * (wind.x * 0.2 + (wind.y - 0.5) * 0.12) * clamp(middle.y / crown.y, 0.3, 1.5) * wind_strength;
 	world_position = place.xyz;
 	vec4 seen = VIEW_MATRIX * place;
 	seen.xy += UV2 * open * length(MODEL_MATRIX[1].xyz);

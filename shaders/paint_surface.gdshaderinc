@@ -405,7 +405,9 @@ void fragment() {
 					float tufts = texture(noise, ground * vec2(0.31, 0.19)).r + texture(noise, ground * vec2(0.055, 0.041) + 0.3).r - 1.0;
 					float gust = texture(noise, ground * 0.012 - vec2(TIME * 0.035, TIME * -0.05)).r;
 					color *= 1.0 + tufts * vec3(0.55, 0.5, 0.35) * meadow;
+#ifndef CALM_MEADOW
 					color += color * vec3(0.4, 0.32, 0.08) * smoothstep(0.5, 0.85, gust) * meadow * min(wind_strength, 1.5);
+#endif
 				}
 				skin.tilt *= 0.55;
 			}
@@ -491,7 +493,7 @@ void fragment() {
 		skin.look.a *= 1.0 - 0.3 * gathers;
 	}
 #ifdef CALM_MEADOW
-	color *= mix(vec3(1.0), meadow_tone(noise, world_position.xz, 0.0, TIME) * roots, calm);
+	color *= mix(vec3(1.0), meadow_tone(noise, world_position.xz, 0.0, wind_at(noise, world_position.xz, TIME)) * roots, calm);
 #endif
 	float bare_metal = 0.0;
 	if (real && surface_kind == 8) {

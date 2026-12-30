@@ -3,6 +3,7 @@ render_mode cull_disabled, world_vertex_coords;
 // Bushes, ferns, broad leaves and wildflowers: sways in gusts and leans away from the character.
 // ROUGHNESS 0 tells the outline pass to leave these alone.
 
+#include "res://shaders/wind.gdshaderinc"
 #include "res://shaders/paint_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
 
@@ -18,6 +19,7 @@ uniform float plant_height = 1.0; // Of the model before scaling, in metres.
 uniform float plant_reach = 0.3; // How far it spreads from its root before scaling.
 uniform float give = 1.0; // How easily it sways and leans. Bushes are stiffer than flowers.
 uniform float roundness = 0.35; // 1 shades it as one round mass, 0 as flat leaves facing the sky.
+uniform bool rolling_wind = false; // Bends to the shared gusts of wind.gdshaderinc.
 uniform float vanish_at = 0.0; // Small plants shrink into the ground at this distance. 0 means never.
 
 varying vec3 world_position;
@@ -38,6 +40,10 @@ void vertex() {
 	float gust = textureLod(noise, root.xz * 0.012 - vec2(TIME * 0.035, TIME * -0.05), 0.0).r;
 	float flutter = sin(TIME * 2.6 + VERTEX.x * 2.1 + VERTEX.z * 2.7) * 0.05;
 	vec2 lean = vec2(0.45, 0.8) * ((gust - 0.35) * 0.7 + flutter) * wind_strength;
+	if (rolling_wind) {
+		vec2 wind = wind_at(noise, root.xz, TIME);
+		lean = WIND_WAY * (0.05 + wind.x * 0.28 + (wind.y - 0.5) * 0.3 * (0.3 + wind.x) + flutter * 0.6) * wind_strength;
+	}
 	// Measured from the root, so a whole plant leans one way instead of being pulled apart.
 	vec2 away = root.xz - grass_press.xz;
 	float reach = plant_reach * size;

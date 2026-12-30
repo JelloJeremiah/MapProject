@@ -16,7 +16,10 @@ uniform float glint = 0.0; // Sparkles where ripples catch the light.
 varying float band_jitter;
 varying float cloud_shade;
 #ifdef SHINES_THROUGH
+uniform float grass_shine = 1.0; // Soft shine along bent blades.
 varying float through; // How much sun passes through this spot from behind.
+varying vec3 sheen_normal; // The back of a bent blade, as seen by the camera.
+varying float sheen_here;
 #endif
 #ifdef HAS_SURFACE
 // Real materials set these in fragment(). NORMAL stays smooth, so bumps never draw stray outlines.
@@ -53,7 +56,10 @@ void light() {
 	float behind = pow(clamp(dot(-LIGHT, VIEW), 0.0, 1.0), 3.0);
 	lit += translucency * (0.3 + 1.2 * behind) * (1.0 - lit * 0.6);
 #ifdef SHINES_THROUGH
-	lit += through * behind;
+	// Sunlight that has passed through a blade is warmer and yellower.
+	DIFFUSE_LIGHT += through * behind * vec3(1.3, 1.12, 0.6) * shade * LIGHT_COLOR / PI;
+	float sheen = pow(max(dot(normalize(sheen_normal), normalize(LIGHT + VIEW)), 0.0), 14.0);
+	SPECULAR_LIGHT += sheen * sheen_here * grass_shine * 0.45 * mix(ALBEDO, vec3(1.0), 0.3) * shade * LIGHT_COLOR / PI;
 #endif
 	DIFFUSE_LIGHT += lit * shade * LIGHT_COLOR / PI;
 
