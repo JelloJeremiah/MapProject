@@ -128,16 +128,19 @@ func _place_rocks() -> void:
 	var look := PaintKit.paint(_map.colors.stone_color, PaintKit.Surface.ROCK)
 	look.set_shader_parameter(&"calm_rock", _map.calm_rock)
 	look.set_shader_parameter(&"surface_scale", lerpf(1.0, 1.8, _map.calm_rock))
-	var slabs := SlabRock.rock_look() if _map.slab_rock else null
+	if _map.broken_rock:
+		look = RockForm.look(_map, true)
+		look.set_shader_parameter(&"base_color", _map.colors.cliff_color.lerp(_map.colors.stone_color, 0.35))
 	for index in _map.rock_count:
 		var spot := _open_spot(false)
 		if spot == Vector2.INF:
 			break
 		var size := _random.randf_range(0.4, 1.7)
 		rocks.append(Vector3(spot.x, spot.y, size))
-		if _map.slab_rock:
-			var stone := SlabRock.boulder(_map.colors.stone_color, size, _random, slabs)
-			stone.position = _terrain.ground(spot)
+		if _map.broken_rock:
+			var stone := LedgeDress.boulder(_random.randi(), size * 1.7, look)
+			stone.position = _terrain.ground(spot) - Vector3.UP * 0.16 * size
+			stone.rotation.y = _random.randf() * TAU
 			add_child(stone)
 			continue
 		var points := PackedVector3Array()

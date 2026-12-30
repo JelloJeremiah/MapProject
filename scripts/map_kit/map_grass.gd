@@ -238,7 +238,7 @@ func _grow(job: Job) -> void:
 				continue
 			var slope := _terrain.slope(spot)
 			var bare := _terrain.bareness(spot)
-			if slope.y < 0.75 or random.randf() < bare:
+			if slope.y < _terrain.turf_to - 0.07 or random.randf() < bare:
 				continue
 			var bloom := random.randf() < 0.05 and _terrain.detail_noise(spot.x * 2.0 + 50.0, spot.y * 2.0) > 0.22
 			# The middle of a clump stands tallest and the rest lean away from it.
@@ -265,6 +265,8 @@ func _grow(job: Job) -> void:
 				slope.x, slope.z, bright * random.randf_range(0.95, 1.05), 1.0 if bloom else float(GRASS_SHAPES[kind].sway)]))
 	if _map.calm_meadow:
 		_lay_mats(job, corner, random, plants, clumps)
+	if _terrain.ledges != null:
+		_hang_turf(job, random, plants)
 	for kind in plants:
 		# In random order, with each tuft knowing its place in line. The last in line shrink away first.
 		var line: Array = plants[kind]
@@ -287,7 +289,7 @@ func _lay_mats(job: Job, corner: Vector2, random: RandomNumberGenerator, plants:
 			continue
 		var slope := _terrain.slope(spot)
 		var bare := _terrain.bareness(spot)
-		if slope.y < 0.75 or random.randf() < bare:
+		if slope.y < _terrain.turf_to - 0.07 or random.randf() < bare:
 			continue
 		clumps.find(spot)
 		var turn := Basis(Vector3.UP, -clumps.lean.angle() + random.randf_range(-0.5, 0.5)).scaled(
@@ -301,6 +303,28 @@ func _lay_mats(job: Job, corner: Vector2, random: RandomNumberGenerator, plants:
 			turn.x.x, turn.y.x, turn.z.x, place.x, turn.x.y, turn.y.y, turn.z.y, place.y, turn.x.z, turn.y.z, turn.z.z, place.z,
 			color.r, color.g, color.b, 0.0,
 			slope.x + clumps.tilt.x, slope.z + clumps.tilt.y, clumps.shade * random.randf_range(0.95, 1.05), float(GRASS_SHAPES[Grass.MAT].sway)]))
+
+
+## Grass that leans out over the edge of a ledge, exactly where its turf ends.
+func _hang_turf(job: Job, random: RandomNumberGenerator, plants: Dictionary[int, Array]) -> void:
+	var edges: PackedVector3Array = _terrain.ledges.turf_edges.get(job.square, PackedVector3Array())
+	var kind := Grass.CARPET if _map.calm_meadow else Grass.FULL
+	for tuft in edges.size() * 2: # Four at each place.
+		var index := tuft / 4 * 2
+		var place := edges[index] - edges[index + 1] * random.randf_range(0.0, 0.16) + edges[index + 1].cross(Vector3.UP) * random.randf_range(-0.15, 0.15)
+		var spot := Vector2(place.x, place.z)
+		if random.randf() > _map.lushness * 1.3 or _terrain.is_bare(spot):
+			continue
+		var out := edges[index + 1].rotated(Vector3.UP, random.randf_range(-0.5, 0.5))
+		var down := random.randf_range(0.1, 1.15)
+		var size := random.randf_range(0.6, 1.1)
+		var turn := Basis((out * cos(down) + Vector3.DOWN * sin(down)) * size, (Vector3.UP * cos(down) + out * sin(down)) * size, out.cross(Vector3.UP) * size)
+		var color := _terrain.color_at(spot.x, spot.y, 0.0, 1.0, _map.colors).srgb_to_linear()
+		job.box = AABB(place, Vector3.ZERO) if plants.is_empty() else job.box.expand(place)
+		plants.get_or_add(int(kind), []).append(PackedFloat32Array([
+			turn.x.x, turn.y.x, turn.z.x, place.x, turn.x.y, turn.y.y, turn.z.y, place.y, turn.x.z, turn.y.z, turn.z.z, place.z,
+			color.r, color.g, color.b, 0.0,
+			out.x * 0.3, out.z * 0.3, random.randf_range(0.9, 1.1), float(GRASS_SHAPES[kind].sway)]))
 
 
 ## Which grass grows here. Kinds change over tens of metres, with ragged borders.

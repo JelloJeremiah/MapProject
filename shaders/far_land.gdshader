@@ -16,6 +16,10 @@ uniform vec3 high_color : source_color = vec3(0.6, 0.6, 0.35); // Meadows above 
 uniform vec3 pine_color : source_color = vec3(0.2, 0.4, 0.3);
 uniform vec3 soil_color : source_color = vec3(0.6, 0.5, 0.35);
 uniform vec3 water_color : source_color = vec3(0.3, 0.5, 0.6);
+uniform sampler2DArray crag_form : repeat_enable, filter_linear_mipmap_anisotropic; // The same broken rock as cliffs nearby (cliff.gdshaderinc).
+uniform sampler2DArray crag_lean : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform int crag_kind = 0;
+uniform float crag_dip = 0.17;
 uniform vec2 towns[4];
 uniform bool mirrored = false; // The copy that a lake reflects: its lake beds sink out of the way.
 
@@ -38,6 +42,39 @@ vec2 lean(vec2 at, float size) {
 	return vec2(texture(noise, at * size + vec2(STEP, 0.0)).r - here, texture(noise, at * size + vec2(0.0, STEP)).r - here) / STEP;
 }
 
+// A mountainside broken like rock up close, only as large as houses. `wide` is how many metres one picture covers.
+// xy is the lean toward east and south, z how open the spot is and w its own tone.
+vec4 broken_at(vec3 place, vec2 sides, float wide) {
+	vec4 found = vec4(0.0);
+	for (int side = 0; side < 2; side++) {
+		if (sides[side] > 0.05) {
+			vec2 on = vec2(side == 0 ? place.z : place.x, place.y);
+			on.y += on.x * crag_dip;
+			vec3 spot = vec3(on / vec2(wide, wide * 0.5) + float(side) * 0.37, float(crag_kind));
+			vec4 form = texture(crag_form, spot);
+			vec2 lean_here = texture(crag_lean, spot).rg * 2.0 - 1.0;
+			found += sides[side] * vec4(side == 0 ? vec2(0.0, -lean_here.x) : vec2(-lean_here.x, 0.0), form.b * mix(0.7, 1.0, form.a) - lean_here.y * 0.25, form.g);
+		}
+	}
+	return found;
+}
+
+// Gullies and ribs run straight down a steep side. z above 0 is a rib, and xy is how its flanks lean.
+vec3 gullies_at(vec3 place, vec2 sides, float wander) {
+	vec3 found = vec3(0.0);
+	for (int side = 0; side < 2; side++) {
+		float on = (side == 0 ? place.z : place.x) + wander * 60.0;
+		float next = on + 9.0;
+		float large = texture(noise, vec2(on * 0.0030, place.y * 0.0006 + float(side) * 0.5)).r - 0.5;
+		float small = texture(noise, vec2(on * 0.0105, place.y * 0.0017 + float(side) * 0.3)).r - 0.5;
+		float large_next = texture(noise, vec2(next * 0.0030, place.y * 0.0006 + float(side) * 0.5)).r - 0.5;
+		float small_next = texture(noise, vec2(next * 0.0105, place.y * 0.0017 + float(side) * 0.3)).r - 0.5;
+		float falls = (large + small * 0.5 - large_next - small_next * 0.5) * 6.5;
+		found += sides[side] * vec3(side == 0 ? vec2(0.0, falls) : vec2(falls, 0.0), large + small * 0.5);
+	}
+	return found;
+}
+
 void fragment() {
 	vec2 at = world_position.xz;
 	vec2 there = picture_at(at);
@@ -52,17 +89,31 @@ void fragment() {
 	float hollow = land.z * 2.0 - 1.0;
 	float upness = sqrt(max(1.0 - dot(tilt, tilt), 0.02));
 
+	// On steep land, the shape of the rock itself: ribs and gullies, walls and ledges.
+	float steep = smoothstep(0.93, 0.76, upness);
+	vec3 gully = vec3(0.0);
+	vec4 broken = vec4(0.0, 0.0, 0.5, 0.5);
+	if (steep > 0.0) {
+		vec2 sides = pow(abs(tilt), vec2(3.0)) + 0.0001;
+		sides /= sides.x + sides.y;
+		gully = gullies_at(world_position, sides, fine) * steep;
+		broken = mix(broken, broken_at(world_position, sides, 1250.0) * 0.68 + broken_at(world_position, sides, 390.0) * 0.32, steep);
+	}
+	float rib = gully.z;
+	float ledge = broken.z - 0.5;
+
 	// Rock shows where soil cannot hold. High up, soil is thinner.
-	float bare = smoothstep(0.80, 0.70, upness + fine * 0.16 + small * 0.08 + hollow * 0.05 - smoothstep(250.0, 700.0, height) * 0.09);
+	float bare = smoothstep(0.80, 0.70, upness + fine * 0.16 + small * 0.08 + hollow * 0.05 - rib * 0.22 + ledge * 0.05 - smoothstep(250.0, 700.0, height) * 0.09);
 	// Gullies carry loose stone down below the walls.
-	float scree = smoothstep(0.05, 0.4, hollow + fine * 0.5) * smoothstep(0.93, 0.84, upness) * smoothstep(180.0, 420.0, height);
+	float scree = smoothstep(0.05, 0.4, hollow + fine * 0.5 - rib * 1.6) * smoothstep(0.95, 0.86, upness) * smoothstep(120.0, 330.0, height) * (1.0 - bare * 0.6);
 	// Snow lies above its line, slides off steep rock and stays longest in hollows.
-	float white = smoothstep(-25.0, 45.0, height - snowline + wide * 190.0 + fine * 130.0 + hollow * 170.0 - smoothstep(0.78, 0.55, upness) * 330.0);
+	float white = smoothstep(-25.0, 45.0, height - snowline + wide * 190.0 + fine * 130.0 + hollow * 170.0 - smoothstep(0.78, 0.55, upness) * 330.0 - rib * 420.0 + ledge * 330.0 * bare); // It is caught in cracks and on ledges.
 	white = max(white, snow_cover * smoothstep(0.45, 0.7, upness + fine * 0.2));
 
 	// Bumps finer than the land: strong on rock, faint on meadows, and gone before they could shimmer.
 	float near_enough = 1.0 - smoothstep(2200.0, 4500.0, away);
 	vec2 rough = lean(at, 0.0052) * 0.05 + lean(at, 0.021) * 0.035 * near_enough;
+	tilt += (broken.xy * 0.75 + clamp(gully.xy, vec2(-0.7), vec2(0.7))) * bare * (1.0 - white * 0.4);
 	tilt += rough * mix(0.08, 1.0, bare) * (1.0 - white * 0.6);
 	vec3 normal = normalize(vec3(tilt.x, upness, tilt.y));
 
@@ -70,7 +121,9 @@ void fragment() {
 	meadow = mix(meadow, high_color * (1.0 + fine * 0.3), smoothstep(200.0, 480.0, height + fine * 160.0) * 0.75);
 	// Layers in the rock, bent and broken, and washes of warm and cool.
 	float layers = texture(noise, vec2(0.13, (height + wide * 210.0 + fine * 50.0) * 0.0105)).r - 0.5;
-	vec3 stone = rock_color * (1.0 + layers * 0.55 + small * 0.25) * (1.0 + wide * vec3(0.25, 0.1, -0.1));
+	vec3 stone = rock_color * (1.0 + layers * 0.75 + small * 0.2) * (1.0 + wide * vec3(0.25, 0.1, -0.1));
+	stone *= 1.0 + (broken.w - 0.5) * vec3(0.75, 0.62, 0.48);
+	stone *= mix(vec3(0.56, 0.57, 0.68), vec3(1.22, 1.18, 1.12), smoothstep(0.22, 0.72, broken.z + rib * 0.5));
 	vec3 color = mix(meadow, mix(stone, rock_color, 0.4) * 1.18, scree * 0.8);
 	color = mix(color, stone, bare);
 

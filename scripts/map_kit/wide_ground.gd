@@ -20,7 +20,7 @@ static func build(map: GameMap, look: ShaderMaterial, mirrored: ShaderMaterial =
 	var measure := func(row: int) -> void:
 		var line := PackedFloat32Array()
 		for column in count + 1:
-			line.append(terrain.height_at(column * step - terrain.size_x * 0.5, row * step - terrain.size_z * 0.5))
+			line.append(terrain.under_at(column * step - terrain.size_x * 0.5, row * step - terrain.size_z * 0.5))
 		rows[row] = line
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(measure, count + 1, LandGrid.THREADS, true))
 	for row in rows:
@@ -93,7 +93,7 @@ static func _measure_finely(terrain: MapLand, heights: PackedFloat32Array, count
 	var found := PackedFloat32Array()
 	for row in range(-1, points + 2):
 		for column in range(-1, points + 2):
-			found.append(terrain.height_at(from.x + column / float(terrain.fine), from.y + row / float(terrain.fine)))
+			found.append(terrain.under_at(from.x + column / float(terrain.fine), from.y + row / float(terrain.fine)))
 	for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		if terrain.is_fine(middle + Vector2(side) * CHUNK * terrain.grid):
 			continue
@@ -136,6 +136,7 @@ static func _piece(terrain: MapLand, colors: MapColors, heights: PackedFloat32Ar
 				heights[index - line if row + rim > 0 else index] - heights[index + line if row < count + rim else index]).normalized()
 			var x := column * step + start.x
 			var z := row * step + start.y
+			normal = terrain.facing_at(x, z, normal)
 			points.append(Vector3(x, heights[index], z))
 			normals.append(normal)
 			var tone := terrain.color_at(x, z, heights[index], normal.y, colors).srgb_to_linear()

@@ -11,7 +11,8 @@ const SPOKES: int = 80 # In each slice.
 const RINGS: int = 230
 ## Each kind of forest: from and to how many metres, metres between patches, trees in each, sides of each tree, how much larger they are.
 const FORESTS: Array[Array] = [
-	[90.0, 640.0, 8.5, 1, 7, 1.0],
+	[90.0, 290.0, 8.5, 1, 9, 1.0],
+	[290.0, 640.0, 8.5, 1, 6, 1.0],
 	[640.0, 1500.0, 21.0, 8, 5, 1.12],
 	[1500.0, 3900.0, 38.0, 15, 4, 1.45],
 ]
@@ -101,7 +102,7 @@ func _draw_land(towns: Array[Vector2]) -> void:
 		fields[index] = Vector2(1e6, 1e6)
 	var colors := _map.colors
 	var look := _look(LAND, {&"rock_color": colors.far_mountain_color.lerp(colors.cliff_color, 0.6), &"grass_color": colors.grass_color,
-		&"high_color": colors.grass_color.lerp(colors.dry_grass_color, 0.55), &"water_color": colors.dry_grass_color.lightened(0.12) if _far.dry else Color("4d7fa0"), &"towns": fields,
+		&"high_color": colors.grass_color.lerp(colors.dry_grass_color, 0.55), &"water_color": colors.dry_grass_color.lightened(0.12) if _far.dry else Color("4d7fa0"), &"towns": fields, &"crag_form": RockForm.FORM, &"crag_lean": RockForm.LEAN, &"crag_kind": _map.rock_kind, &"crag_dip": _map.rock_dip,
 		&"soil_color": colors.earth_color.lerp(colors.dry_grass_color, 0.5)})
 	for patch in colors.patches():
 		look.set_shader_parameter(patch, colors.patches()[patch])
@@ -234,8 +235,46 @@ func _patch_mesh(kind: Array, broad: bool) -> ArrayMesh:
 		elif broad:
 			_leafy(tool, foot, size, sides, tone)
 		else:
-			_conifer(tool, foot, size, sides, tone, 3 if count == 1 else (2 if sides > 4 else 1))
+			if count == 1:
+				_spruce(tool, foot, size, sides, tone, 9 if sides > 6 else 5)
+			else:
+				_conifer(tool, foot, size, sides, tone, 2 if sides > 4 else 1)
 	return tool.commit()
+
+
+## A spruce for the near forest: whorls of single boughs that hang and end in points, with sky between them and a trunk below.
+func _spruce(tool: SurfaceTool, foot: Vector3, size: float, boughs: int, tone: float, whorls: int) -> void:
+	var tall := 15.5 * size
+	var turn := _random.randf() * TAU
+	for side in 4: # The trunk, seen only at the foot and through gaps.
+		var a := Vector3.RIGHT.rotated(Vector3.UP, side * TAU / 4.0) * 0.26 * size
+		var b := Vector3.RIGHT.rotated(Vector3.UP, (side + 1) * TAU / 4.0) * 0.26 * size
+		for point: Vector3 in [a, b, Vector3.UP * tall * 0.8]:
+			tool.set_normal((a + b).normalized())
+			tool.set_color(Color(tone, 0.06, 0.0))
+			tool.add_vertex(foot + point)
+	for whorl in whorls:
+		var share := whorl / float(whorls - 1)
+		var from := tall * lerpf(0.20, 0.93, pow(share, 0.92))
+		var reach := lerpf(3.4, 0.55, pow(share, 0.85)) * size * _random.randf_range(0.86, 1.1)
+		var hang := reach * lerpf(0.85, 1.25, share)
+		var count := boughs if share < 0.7 else maxi(boughs - 3, 4)
+		for bough in count:
+			var angle := turn + whorl * 1.9 + (bough + _random.randf_range(-0.25, 0.25)) * TAU / count
+			var out := Vector3.RIGHT.rotated(Vector3.UP, angle)
+			var beside := out.cross(Vector3.UP) * reach * TAU / count * 0.58
+			var long := reach * _random.randf_range(0.78, 1.16)
+			var root := Vector3.UP * (from + hang * 0.55)
+			var tip := out * long + Vector3.UP * (from - hang * _random.randf_range(0.3, 0.6))
+			var middle := out * long * 0.55 + Vector3.UP * (from + hang * 0.10)
+			for side: float in [-1.0, 1.0]:
+				var wing := middle + beside * side - Vector3.UP * hang * 0.34
+				for corner: Array in [[root, 0.0], [wing, side], [middle, 0.0], [middle, 0.0], [wing, side], [tip, 0.0]]:
+					var point: Vector3 = corner[0]
+					tool.set_normal((out + beside.normalized() * float(corner[1]) * 0.7 + Vector3.UP * 0.6).normalized())
+					# The inside of the crown lies in shade, the tips in the light.
+					tool.set_color(Color(tone, clampf(point.y / tall * 0.6 + Vector2(point.x, point.z).length() / (3.6 * size) * 0.45, 0.0, 1.0), 0.0))
+					tool.add_vertex(foot + point)
 
 
 func _conifer(tool: SurfaceTool, foot: Vector3, size: float, sides: int, tone: float, tiers: int) -> void:

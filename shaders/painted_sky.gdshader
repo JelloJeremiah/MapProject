@@ -106,7 +106,6 @@ vec4 heaps(vec3 dir, vec3 sun, float count, float low, float size, float seed, f
 	float knob_x = textureLod(noise, at * 0.55 + large * 0.10 + vec2(STEP, 0.0), 0.0).r - 0.5;
 	float knob_y = textureLod(noise, at * 0.55 + large * 0.10 + vec2(0.0, STEP), 0.0).r - 0.5;
 	float fray = textureLod(noise, at * 1.9 + knob * 0.2, 0.0).r - 0.5;
-	float fine = textureLod(brush, at * 1.7 + knob * 0.15, 0.0).r - 0.5;
 	vec2 bent = vec2(large + knob * 0.35, textureLod(noise, at * 0.19 + seed + 0.4, 0.0).r - 0.5 + knob * 0.35) * size * 0.55;
 	float weight = 0.0;
 	vec3 normal = vec3(0.0);
@@ -149,13 +148,13 @@ vec4 heaps(vec3 dir, vec3 sun, float count, float low, float size, float seed, f
 			}
 		}
 	}
-	thick += (knob * 0.60 + fray * 0.34 + fine * 0.10) * smoothstep(0.0, 0.5, thick) - 0.17;
+	thick += (knob * 0.60 + fray * 0.36) * smoothstep(0.0, 0.5, thick) - 0.17;
 	if (weight <= 0.0 || thick <= 0.0) {
 		return vec4(0.0);
 	}
 	high /= weight;
 	normal = normalize(normal / weight + vec3(0.0, (high - 0.45) * 0.45, 0.1));
-	normal = normalize(normal - vec3(knob_x - knob, knob_y - knob, 0.0) / STEP * 0.034);
+	normal = normalize(normal - vec3(knob_x - knob, knob_y - knob, 0.0) / STEP * 0.024);
 	float toward = max(dot(dir, sun), 0.0);
 	// Tops look up into the light, undersides into the shade below. Tones flow into each other, but light still comes in steps.
 	float facing = dot(normal, light) * 0.62 + normal.y * 0.42 + knob * 0.30 + fray * 0.10;

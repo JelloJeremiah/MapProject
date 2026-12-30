@@ -106,22 +106,24 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 ## How much ivy hangs from the ledges. 0 means none.
 @export_range(0.0, 2.0, 0.05) var hanging_plants: float = 1.0
 
-## Great flat-sided slabs of modeled rock on every cliff and boulder, all leaning one way, instead of one bumpy sheet.
-@export var slab_rock: bool = false
-## How far grass hangs over the edges of cliffs, where `slab_rock` is on. 0 is none.
-@export_range(0.0, 2.0, 0.05) var hanging_grass: float = 1.0
+## Rock that breaks along its layers and joints, from great overhangs down to a fist, with damp streaks, lichen and moss on its ledges.
+## For cliffs, boulders and fallen stones alike.
+@export var broken_rock: bool = false
+## Jointed is hard mountain rock, layered is sandstone in level bands, for dry lands.
+@export var rock_kind: RockForm.Kind = RockForm.Kind.JOINTED
+## How much the layers climb: 0 is level, 0.2 a clear slant. All rock on a map leans the same way.
+@export_range(-0.5, 0.5, 0.01) var rock_dip: float = 0.17
+## Dark streaks where water runs down the rock.
+@export_range(0.0, 1.0, 0.05) var damp_rock: float = 0.5
 
-@export_group("Land forms")
-## Flat-topped rises with steep sides, a ramp up and often a second step as a lookout. They find their own places (see LandForms).
-@export_range(0, 12) var bluff_count: int = 0
-## About how high they are, in metres. Gorges are a little less deep, spires about twice as tall.
-@export_range(2.0, 12.0, 0.5) var bluff_height: float = 4.5
-## Cuts in the land that people walk down into.
-@export_range(0, 6) var gorge_count: int = 0
-## Clusters of tall blades of rock on the map.
-@export_range(0, 30) var spire_count: int = 0
-## The same, larger, on top of the walls that close off the map: they give it a skyline.
-@export_range(0, 60) var crown_count: int = 0
+@export_group("Ledges")
+## Lets hard layers of rock break out of the hills as cliffs about this high, in metres. They follow the slopes by themselves,
+## fade out, and stay off paths, water and villages (see LandLedges). 0 is none. Flat land stays flat.
+@export_range(0.0, 12.0, 0.5) var ledge_height: float = 0.0
+## How much of the slopes that suit them get one.
+@export_range(0.0, 1.0, 0.05) var ledge_share: float = 0.5
+## How many stones have fallen from them.
+@export_range(0.0, 3.0, 0.1) var rubble: float = 1.0
 
 @export_group("Windows")
 ## Share of windows with a lamp inside. Fewer are lit by day, all of them at night.
@@ -179,11 +181,15 @@ func _ready() -> void:
 	if far_land != "":
 		terrain.far_land = FarLand.open(far_land, far_land_turn)
 		terrain.far_radius = FarLand.DRAWN_FROM * 1.06 # The landscape draws itself from there on.
-	if bluff_count + gorge_count + spire_count > 0:
-		terrain.forms = LandForms.new(map_seed, terrain.grid)
-		_shape_forms(terrain.forms)
-		terrain.forms.grow(terrain, Vector2(_spawn.position.x, _spawn.position.z), bluff_count, bluff_height, gorge_count, spire_count)
+	if broken_rock:
+		terrain.turf_to = 0.62
+		terrain.rock_from = 0.50
 	terrain.measure()
+	var ledges := LandLedges.new(map_seed, terrain.grid)
+	_leave_benches(ledges)
+	ledges.grow(terrain, Vector2(_spawn.position.x, _spawn.position.z), ledge_height, ledge_share)
+	if not ledges.lines.is_empty():
+		terrain.ledges = ledges
 	terrain.keep_clear(Vector2(_spawn.position.x, _spawn.position.z), 9.0, 0.0, 5.0, 7.0)
 	_build_ground()
 	_build_lakes()
@@ -235,6 +241,7 @@ func _ready() -> void:
 	foliage.name = "Foliage"
 	add_child(foliage)
 	foliage.build(self)
+	foliage.rocks.append_array(cliffs.fallen)
 	var undergrowth := MapUndergrowth.new()
 	undergrowth.name = "Undergrowth"
 	add_child(undergrowth)
@@ -273,8 +280,8 @@ func _make_land() -> MapLand:
 	return MapLand.new(map_seed)
 
 
-## Bluffs and gorges with a place of their own, before the others find theirs.
-func _shape_forms(_forms: LandForms) -> void:
+## Ledges that people left standing, such as the bench of a quarry (`ledges.add_bench`).
+func _leave_benches(_ledges: LandLedges) -> void:
 	pass
 
 
@@ -362,6 +369,9 @@ func _build_ground() -> void:
 		settings[&"rim_amount"] = 0.0
 		settings.merge(colors.patches())
 		settings[&"wave_strength"] = wave_strength
+		if broken_rock: # Steep bare ground breaks like the cliffs beside it.
+			settings.merge({&"crag_form": RockForm.FORM, &"crag_lean": RockForm.LEAN, &"crag_kind": rock_kind, &"crag_dip": rock_dip,
+				&"crag_loose": true, &"crag_size": RockForm.WALL_SIZE, &"moss_color": colors.moss_color})
 	if sandy_ground:
 		settings.merge({&"surfaces": PaintKit.SURFACES, &"bumps": PaintKit.BUMPS})
 	var look := PaintKit.material(PaintKit.CALM_GROUND if calm_meadow else (SAND_GROUND if sandy_ground else PaintKit.PAINT), settings)
