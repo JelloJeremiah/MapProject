@@ -189,8 +189,15 @@ func _dress_around(heart: Vector2) -> void:
 	for lantern: Vector2 in [heart + Vector2(4.6, -3.4), _town.plot("Reeve").out(Vector2(-0.6, 5.2)), _town.plot("The Low Lantern").out(Vector2(2.4, 5.0)), _town.plot("Toll house").out(Vector2(-2.0, 3.8))]:
 		add_light(MapLights.Kind.LANTERN, lantern, 30.0)
 	var road := _town.lane("Toll road")
-	var bar := road.points[8]
-	var way := road.points[9] - road.points[7]
+	var toll := _town.plot("Toll house")
+	var beside := toll.out(Vector2(-toll.size.x * 0.5 - 2.4, toll.size.y * 0.5 + 1.5)) # Beside the house, never before its door.
+	var at := 1
+	for index in range(1, road.points.size() - 1):
+		var is_dry := terrain.from_water(road.points[index].x, road.points[index].y) > 8.0 # Nor at the end of the bridge.
+		if is_dry and road.points[index].distance_to(beside) < road.points[at].distance_to(beside):
+			at = index
+	var bar := road.points[at]
+	var way := road.points[at + 1] - road.points[at - 1]
 	MapScenes.play(self, MapScenes.Scene.TOLL, bar + way.normalized().orthogonal() * -1.0, rad_to_deg(atan2(-way.x, -way.y)))
 
 

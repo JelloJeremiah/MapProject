@@ -13,6 +13,8 @@ var size_x: int = 160
 var size_z: int = 176
 ## Metres between the points of the drawn ground. 2 or more suits large maps: see WideGround.
 var grid: float = 1.0
+## Points per metre of the drawn ground, where `grid` is 1. A Settlement asks for 2, or lanes and terraces have ragged edges.
+var fine: int = 1
 ## How far the coarse land beyond it reaches. 0 means there is none.
 var far_radius: float = 4200.0
 ## How much dry, yellow grass there is near the middle, against the usual amount.
@@ -47,6 +49,7 @@ var _noise := FastNoiseLite.new() # Bumps, tens of metres wide.
 var _broad := FastNoiseLite.new() # Hills, about a kilometre wide.
 var _peaks := FastNoiseLite.new() # Mountain ridges.
 var _corners: Dictionary[Vector2i, float] = {}
+var _paved: Dictionary[Vector2i, Array] = {} # Pieces of street: two ends and half the width, in the same squares.
 var _bare: Dictionary[Vector2i, PackedVector3Array] = {} # x, z and radius, sorted into squares BARE_CELL wide.
 var _cleared: Array[Array] = [] # Place, and how far each kind of growth stays away.
 
@@ -149,6 +152,7 @@ func fits(spot: Vector2, edge: float, drop: float, water: float) -> bool:
 ## Height of the ground as it is drawn: flat triangles between points measured `grid` metres apart.
 ## Use it for things that must lie exactly on the ground, such as tracks.
 func surface_at(x: float, z: float) -> float:
+	var grid := self.grid if fine == 1 else 1.0 / fine
 	var corner := Vector2i(floori(x / grid), floori(z / grid))
 	var u := x / grid - corner.x
 	var v := z / grid - corner.y
@@ -165,7 +169,8 @@ func _corner(place: Vector2i) -> float:
 	if not _corners.has(place):
 		if _corners.size() > 600:
 			_corners.clear()
-		_corners[place] = height_at(place.x * grid, place.y * grid)
+		var step := grid if fine == 1 else 1.0 / fine
+		_corners[place] = height_at(place.x * step, place.y * step)
 	return _corners[place]
 
 
@@ -270,14 +275,27 @@ func wear_path(points: PackedVector2Array, wide: float) -> void:
 			keep_clear(spot, 2.4, wide * 0.5 + 0.4)
 
 
-## Like `wear_path`, but as wide everywhere: a street.
+## Like `wear_path`, but a street: as wide everywhere, with a clean edge.
 func pave(points: PackedVector2Array, wide: float) -> void:
 	for index in points.size() - 1:
-		var count := maxi(ceili(points[index].distance_to(points[index + 1]) / 0.8), 1)
+		var from := points[index]
+		var to := points[index + 1]
+		var box := Rect2(from, Vector2.ZERO).expand(to).grow(wide * 0.5 + 0.5)
+		for x in range(floori(box.position.x / BARE_CELL), floori(box.end.x / BARE_CELL) + 1):
+			for y in range(floori(box.position.y / BARE_CELL), floori(box.end.y / BARE_CELL) + 1):
+				(_paved.get_or_add(Vector2i(x, y), []) as Array).append([from, to, wide * 0.5])
+		var count := maxi(ceili(from.distance_to(to) / 0.8), 1)
 		for step in count + 1:
-			var spot := points[index].lerp(points[index + 1], step / float(count))
-			keep_bare(spot, wide * 0.5 - 0.35)
-			keep_clear(spot, 2.8, wide * 0.5 + 0.4)
+			keep_clear(from.lerp(to, step / float(count)), 2.8, wide * 0.5 + 0.4)
+
+
+## 1 on a street, 0 beside it.
+func _paved_at(spot: Vector2) -> float:
+	var most := 0.0
+	for street: Array in _paved.get(Vector2i((spot / BARE_CELL).floor()), []):
+		var beyond := Geometry2D.get_closest_point_to_segment(spot, street[0], street[1]).distance_to(spot) - float(street[2])
+		most = maxf(most, 1.0 - smoothstep(-0.1, 0.35, beyond))
+	return most
 
 
 func _bare_near(spot: Vector2) -> PackedVector3Array:
@@ -288,12 +306,12 @@ func is_bare(spot: Vector2) -> bool:
 	for place in _bare_near(spot):
 		if Vector2(place.x, place.y).distance_squared_to(spot) < place.z * place.z:
 			return true
-	return false
+	return _paved_at(spot) > 0.5
 
 
 ## 1 on a place kept bare, melting into the grass around it over a metre or two.
 func bareness(spot: Vector2) -> float:
-	var most := 0.0
+	var most := _paved_at(spot)
 	for place in _bare_near(spot):
 		var beyond := Vector2(place.x, place.y).distance_to(spot) - place.z
 		if beyond < 3.0:
@@ -397,18 +415,20 @@ func mountains(x: float, z: float) -> float:
 
 # --- Meshes ---
 
-## Heights of the detailed ground, row by row, one metre apart.
+## Heights of the detailed ground, row by row, `fine` to the metre.
 func sample_heights() -> PackedFloat32Array:
 	var heights := PackedFloat32Array()
-	for row in size_z + 1:
-		for column in size_x + 1:
-			heights.append(height_at(column - size_x * 0.5, row - size_z * 0.5))
+	for row in size_z * fine + 1:
+		for column in size_x * fine + 1:
+			heights.append(height_at(column / float(fine) - size_x * 0.5, row / float(fine) - size_z * 0.5))
 	return heights
 
 
 func build_near_mesh(heights: PackedFloat32Array, colors_used: MapColors) -> ArrayMesh:
-	var columns := size_x + 1
-	var rows := size_z + 1
+	var wide := size_x * fine
+	var deep := size_z * fine
+	var columns := wide + 1
+	var rows := deep + 1
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -418,17 +438,17 @@ func build_near_mesh(heights: PackedFloat32Array, colors_used: MapColors) -> Arr
 		for column in columns:
 			var index := row * columns + column
 			var left := heights[index - 1 if column > 0 else index]
-			var right := heights[index + 1 if column < size_x else index]
+			var right := heights[index + 1 if column < wide else index]
 			var back := heights[index - columns if row > 0 else index]
-			var front := heights[index + columns if row < size_z else index]
-			var normal := Vector3(left - right, 2.0, back - front).normalized()
-			var x := column - size_x * 0.5
-			var z := row - size_z * 0.5
+			var front := heights[index + columns if row < deep else index]
+			var normal := Vector3(left - right, 2.0 / fine, back - front).normalized()
+			var x := column / float(fine) - size_x * 0.5
+			var z := row / float(fine) - size_z * 0.5
 			points.append(Vector3(x, heights[index], z))
 			normals.append(normal)
 			colors.append(color_at(x, z, heights[index], normal.y, colors_used).srgb_to_linear())
 			mixes.append(ground_mix(x, z, normal.y))
-			if row < size_z and column < size_x:
+			if row < deep and column < wide:
 				indices.append_array([index, index + 1, index + columns])
 				indices.append_array([index + 1, index + columns + 1, index + columns])
 	return _mesh(points, normals, colors, mixes, indices)

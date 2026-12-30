@@ -13,6 +13,7 @@ const WOOD := Color("8b7355")
 var _random := RandomNumberGenerator.new()
 var _map: GameMap
 var _body := StaticBody3D.new()
+var _crest: Callable # How high the ground behind a wall is at a spot, where that is known.
 
 
 static func _begin(map: GameMap, title: String, at: Vector2) -> MapLinks:
@@ -40,11 +41,18 @@ static func stone_wall(map: GameMap, points: PackedVector2Array, high: float = 1
 	return made._finish()
 
 
-## A wall that holds back a slope: from the lower ground on one side up to the higher on the other. `Settlement.terraces`
-## says where a village needs them.
+## A wall that holds back a slope: from the lower ground on one side up to the higher on the other.
 static func retaining_wall(map: GameMap, points: PackedVector2Array) -> MapLinks:
 	var made := _begin(map, "Terrace", points[0])
 	made._lay_wall(points, 0.22, 0.5, map.back_doors, 0.0, true)
+	return made._finish()
+
+
+## The same where a Settlement cut into the hill (`Settlement.terraces`). Its top is one calm line.
+static func hold_back(map: GameMap, wall: SiteWork.Wall) -> MapLinks:
+	var made := _begin(map, "Terrace", wall.points[0])
+	made._crest = wall.crest_at
+	made._lay_wall(wall.points, 0.16, 0.6, map.back_doors, 0.0, true)
 	return made._finish()
 
 
@@ -106,16 +114,20 @@ func _lay_wall(points: PackedVector2Array, high: float, thick: float, gates: Pac
 					var inner := from + way * (minf(1.2, long * 0.5) if along == 0.0 else maxf(long - 1.2, long * 0.5))
 					for out: float in [-reach, reach]:
 						one = maxf(one, _map.terrain.height_at(inner.x + side.x * out, inner.y + side.y * out))
+				if _crest.is_valid():
+					one = _crest.call(spot)
 				tops.append((maxf(one, other) if holds_back else (one + other) * 0.5) + high)
 				foot = minf(foot, minf(one, other))
 			if not is_nan(last_top):
 				tops[0] = last_top
 			last_top = tops[1]
 			if broken > 0.0:
-				var gone := smoothstep(0.75 - broken * 0.7, 1.0, absf(_map.terrain.detail_noise(middle.x * 9.0, middle.y * 9.0 + 300.0)) * 3.0)
-				tops[0] = lerpf(tops[0], foot + 0.15, gone)
-				tops[1] = lerpf(tops[1], foot + 0.15, gone * _random.randf_range(0.6, 1.0))
-				last_top = NAN
+				var whole := tops[1]
+				for end in 2: # It crumbles in long, slow lines, so both ends of a joint agree.
+					var spot := from + way * (a if end == 0 else b)
+					var gone := smoothstep(0.75 - broken * 0.7, 1.0, absf(_map.terrain.detail_noise(spot.x * 3.2, spot.y * 3.2 + 300.0)) * 3.0)
+					tops[end] = lerpf(tops[end], foot + 0.15, gone)
+				last_top = whole
 			var wide := thick # The same all along, or every joint gets an outline.
 			_slab(tool, Vector3(a - (thick * 0.5 if step == 0 else 0.0), foot - 0.45, 0.0), Vector3(b + (thick * 0.5 if step == steps - 1 else 0.0), 0.0, 0.0), tops[0], tops[1], wide, stone)
 			var solid := BoxShape3D.new()
@@ -566,7 +578,7 @@ static func join_up(map: GameMap, town: Settlement, stone_bridges: bool = false)
 	for run in town.climbs():
 		steps(map, run, 1.9)
 	for edge in town.terraces():
-		retaining_wall(map, edge)
+		hold_back(map, edge)
 
 
 ## Closes a household's yard, with a gate at its side. `kind` is a Fence, or -1 for a wall of field stones. On a map with a style,

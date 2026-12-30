@@ -160,12 +160,15 @@ func _is_free(spot: Vector2, reach: float) -> bool:
 	for plot in _town.plots: # The way to a door stays open.
 		if spot.distance_to(plot.out(Vector2(0.0, plot.size.y * 0.5 + 1.2))) < reach + 1.5:
 			return false
+	for one in _map.buildings.all: # Nothing stands in a gateway.
+		if one is ArchHouse and spot.distance_to(Vector2(one.position.x, one.position.z)) < reach + one.size.x * 0.5 + 0.6:
+			return false
 	for told in _town.told:
 		if spot.distance_to(told) < reach + 2.4:
 			return false
 	var level := land.height_at(spot.x, spot.y)
 	for way: Vector2 in [Vector2(reach, 0.0), Vector2(-reach, 0.0), Vector2(0.0, reach), Vector2(0.0, -reach)]:
-		if absf(land.height_at(spot.x + way.x, spot.y + way.y) - level) > 0.3 + reach * 0.25:
+		if absf(land.height_at(spot.x + way.x, spot.y + way.y) - level) > 0.12 + reach * 0.16:
 			return false
 	_town.told.append(spot)
 	return true

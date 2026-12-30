@@ -346,9 +346,13 @@ func _build_ground() -> void:
 		return
 	var heights := terrain.sample_heights()
 	var shape := HeightMapShape3D.new()
-	shape.map_width = terrain.size_x + 1
-	shape.map_depth = terrain.size_z + 1
-	shape.map_data = heights
+	shape.map_width = terrain.size_x * terrain.fine + 1
+	shape.map_depth = terrain.size_z * terrain.fine + 1
+	var measured := heights.duplicate()
+	if terrain.fine > 1: # The shape's points are always a metre apart, so it is measured large and then scaled down.
+		for index in measured.size():
+			measured[index] *= terrain.fine
+	shape.map_data = measured
 	var body := StaticBody3D.new()
 	body.name = "Ground"
 	var near := terrain.build_near_mesh(heights, colors)
@@ -359,7 +363,7 @@ func _build_ground() -> void:
 		var mirrored := PaintKit.add_mesh(body, near, cut)
 		mirrored.layers = WaterMirror.ONLY_REFLECTED
 		mirrored.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	PaintKit.add_shape(body, shape)
+	PaintKit.add_shape(body, shape, Transform3D(Basis.from_scale(Vector3.ONE / terrain.fine), Vector3.ZERO))
 	add_child(body)
 	if terrain.far_radius > 0.0:
 		PaintKit.add_mesh(self, terrain.build_far_mesh(colors), look)

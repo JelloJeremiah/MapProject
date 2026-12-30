@@ -7,11 +7,12 @@ extends RefCounted
 ## A land makes one at the end of `_init`, calls `grow`, and passes its ground through `shape`:
 ## see tests/places/hillfold/hillfold_land.gd.
 
-const CELL: float = 8.0
 const STEEP: float = 0.26 ## Lanes steeper than this get steps.
 const MARGIN: float = 0.45 ## Level ground around a house.
-const MELT: float = 1.1 ## Metres over which that melts into the hill.
-const LANE_MELT: float = 1.6
+const LEDGE: float = 1.1 ## Free ground between a house and the wall that holds back the hill.
+const CUT: float = 0.9 ## Hills cut deeper than this get such a wall, shallower ones a bank.
+const TALLEST: float = 2.3 ## No such wall is higher. The hill behind it is dug off instead.
+const PLINTH: float = 1.2 ## How far a whole house may stand out of the hill on its lower side, on its own base.
 const TOLD: Array[String] = ["heart", "water", "high", "view", "crowd", "lane"]
 
 
@@ -43,6 +44,7 @@ class Plot:
 	var purpose: BuildStyle.Purpose = BuildStyle.Purpose.HOME
 	var beside: String = "" ## The house it shares a wall with.
 	var joined: Array[int] = [] ## Sides that touch a neighbor, as MapBuilding.Wall.
+	var is_dug_in: bool = false ## A wall holds back the hill behind it.
 	var yard := Rect2() ## Free ground behind the house, in the house's own metres (y toward the front). Empty if none.
 
 	## A place in the house's own metres, on the map.
@@ -104,7 +106,8 @@ var _random := RandomNumberGenerator.new()
 var _open: Array[Vector3] = [] # x, z and radius.
 var _views: Array[Array] = [] # From, to, width.
 var _router: Router
-var _shapes: Dictionary[Vector2i, Array] = {} # What changes the ground, by square.
+var _site: SiteWork
+var _tilt: Vector3 # The square: its slope in x and y, and the height of its middle.
 var _is_grown: bool = false
 
 
@@ -158,7 +161,7 @@ func add_lane(title: String, from: Vector2, to: Vector2, wide: float = 2.4) -> L
 			softer.append(points[index].lerp(points[index + 1], 0.75))
 		softer.append(points[-1])
 		points = softer
-	lane.points = _even(points, 1.5)
+	lane.points = _ease(_even(points, 1.5))
 	lanes.append(lane)
 	_router.heights.clear()
 	return lane
@@ -208,6 +211,7 @@ func set_down(title: String, why: String, spot: Vector2, turn: float, size: Vect
 # --- Growing ---
 
 func grow() -> void:
+	_level_square()
 	for index in plots.size():
 		if is_nan(plots[index].wealth):
 			plots[index].wealth = lerpf(0.85, 0.15, index / maxf(plots.size() - 1, 1.0))
@@ -221,55 +225,27 @@ func grow() -> void:
 			_settle(plot)
 			while plot.spot == Vector2.INF and _has_town() and _take_smaller(plot):
 				_settle(plot)
-		plot.level = _level_for(plot)
+		if plot.spot != Vector2.INF:
+			plot.level = _level_for(plot)
 	for index in range(plots.size() - 1, -1, -1):
 		if plots[index].spot == Vector2.INF:
 			push_error("No room for %s; make it smaller, or add a lane" % plots[index].title)
 			plots.remove_at(index)
+	_dig()
+	_is_grown = true
+	land.fine = roundi(1.0 / SiteWork.STEP)
 	for plot in plots:
 		_find_yard(plot)
 	for lane in lanes:
 		_lay(lane)
 	if _is_paved():
 		_pave()
-	for plot in plots:
-		_note(plot, plot.corners(MARGIN + MELT))
-	_is_grown = true
 
 
-## The ground with lanes and level places for houses worked into it. Call it in `height_at`, before walls and drops.
+## The ground with lanes, the square and the places for houses worked into it (see SiteWork). Call it in `height_at`, before
+## walls and drops.
 func shape(level: float, x: float, z: float) -> float:
-	if not _is_grown:
-		return level
-	var here: Array = _shapes.get(Vector2i(floori(x / CELL), floori(z / CELL)), [])
-	if here.is_empty():
-		return level
-	var spot := Vector2(x, z)
-	var most := 0.0
-	var sum := 0.0
-	var share := 0.0
-	var pad := 0.0
-	var pad_level := 0.0
-	for thing: Array in here:
-		if thing.size() == 5: # A piece of lane: two ends, two heights and its width.
-			var way: Vector2 = thing[1] - thing[0]
-			var along := clampf((spot - thing[0]).dot(way) / way.length_squared(), 0.0, 1.0)
-			var away := spot.distance_to(thing[0] + way * along)
-			var pull := 1.0 - smoothstep(thing[4] * 0.5, thing[4] * 0.5 + LANE_MELT, away)
-			if pull > 0.0:
-				most = maxf(most, pull)
-				share += pull * pull
-				sum += lerpf(thing[2], thing[3], along) * pull * pull
-		else:
-			var plot: Plot = thing[0]
-			var beyond := plot.into(spot).abs() - plot.size * 0.5 - Vector2.ONE * MARGIN
-			var pull := 1.0 - smoothstep(0.0, MELT, beyond.max(Vector2.ZERO).length())
-			if pull > pad:
-				pad = pull
-				pad_level = plot.level
-	if share > 0.0:
-		level = lerpf(level, sum / share, most)
-	return lerpf(level, pad_level, pad)
+	return level + _site.moved_at(x, z) if _is_grown else level
 
 
 # --- Asking about it ---
@@ -369,34 +345,9 @@ func climbs() -> Array[PackedVector2Array]:
 	return found
 
 
-## Edges of house plots where the hill stands at least `least` metres higher or lower: lines for retaining walls.
-func terraces(least: float = 0.8) -> Array[PackedVector2Array]:
-	var found: Array[PackedVector2Array] = []
-	for one in plots:
-		var corners := one.corners(MARGIN + MELT * 0.5)
-		for side in 4:
-			if side == 2: # The front stays open for the door.
-				continue
-			var from := corners[side]
-			var to := corners[(side + 1) % 4]
-			var out := (to - from).orthogonal().normalized() * (MELT * 0.5 + 0.5)
-			if (from + out).distance_to(one.spot) < from.distance_to(one.spot):
-				out = -out
-			var run := PackedVector2Array()
-			var steps := maxi(roundi(from.distance_to(to)), 1)
-			for step in steps + 1:
-				var spot := from.lerp(to, step / float(steps))
-				var beyond := land.height_at(spot.x + out.x, spot.y + out.y)
-				var is_free := from_lanes(spot) > 0.5 and not is_wet(spot) and not _in_a_house(spot, 0.3)
-				if is_free and absf(beyond - one.level) > least:
-					run.append(spot)
-				elif run.size() > 0:
-					if run.size() > 2:
-						found.append(run)
-					run = PackedVector2Array()
-			if run.size() > 2:
-				found.append(run)
-	return found
+## The walls that hold back the hill, where it was cut for a house.
+func terraces() -> Array[SiteWork.Wall]:
+	return _site.walls
 
 
 # --- Styles whose houses are whole models ---
@@ -428,21 +379,51 @@ func _take_smaller(one: Plot) -> bool:
 ## The square, and a way from every door to its lane.
 func _pave() -> void:
 	if square > 0.0:
-		land.keep_bare(heart, square + 0.2)
+		land.pave([heart, heart], square * 2.0)
 	for one in plots:
-		var from := one.out(Vector2(0.0, one.size.y * 0.5))
-		var to := from
-		var near := 9.0
-		for lane in lanes:
-			for spot in lane.points:
-				if spot.distance_to(from) < near:
-					near = spot.distance_to(from)
-					to = spot
-		if near < 9.0:
-			land.pave([from, to], 2.4)
+		var way := _way_in(one)
+		if not way.is_empty():
+			land.pave([way[0], way[1]], 2.4)
+
+
+## From the door to the nearest point of a lane, with the lane's height there. Empty if no lane is near.
+func _way_in(one: Plot) -> Array:
+	var from := one.out(Vector2(_door_at(one), one.size.y * 0.5 + 0.3))
+	var near := 9.0
+	var found := []
+	for lane in lanes:
+		for index in lane.points.size():
+			var away := lane.points[index].distance_to(from)
+			if away < near:
+				near = away
+				found = [from, lane.points[index], lane.rises[index], maxf(away - lane.wide * 0.5, 0.0)]
+	return found
+
+
+## Where along its front a house has its door. Only whole models tell.
+func _door_at(one: Plot) -> float:
+	if one.model == "":
+		return 0.0
+	var doors: Array = TownModels.notes(style.town)[one.model].get("doors", [])
+	if doors.is_empty():
+		return 0.0
+	return TownModels.place_of(doors[0].at).origin.x + float(doors[0].size[0]) * 0.5 - TownModels.box_of(style.town, one.model).get_center().x
 
 
 # --- How it works that out ---
+
+## Takes the wriggles out of a course: carts need wide bends. Where it crosses water it stays as it is.
+func _ease(points: PackedVector2Array) -> PackedVector2Array:
+	for turn in 14:
+		var before := points.duplicate()
+		for index in range(1, points.size() - 1):
+			var spot := (before[index - 1] + before[index] * 2.0 + before[index + 1]) * 0.25
+			if land.has_water(spot.y) and land.from_water(spot.x, spot.y) < 6.0:
+				continue
+			if land.edge_distance(spot.x, spot.y) < 0.88 and land.from_drop(spot.x, spot.y) > 3.0:
+				points[index] = spot
+	return _even(points, 1.5)
+
 
 func _even(points: PackedVector2Array, step: float) -> PackedVector2Array:
 	var even := PackedVector2Array([points[0]])
@@ -461,18 +442,129 @@ func _even(points: PackedVector2Array, step: float) -> PackedVector2Array:
 	return even
 
 
+## A lane climbs evenly: humps are dug off and hollows filled. It keeps its height at the water, on the square and where it
+## meets an older lane.
 func _find_rises(lane: Lane) -> void:
 	var raw := PackedFloat32Array()
+	var held := PackedByteArray()
 	for spot in lane.points:
-		raw.append(land.height_at(spot.x, spot.y))
-	lane.rises.clear()
-	for index in raw.size():
-		var sum := 0.0
-		var count := 0
-		for near in range(maxi(index - 2, 0), mini(index + 3, raw.size())):
-			sum += raw[near]
-			count += 1
-		lane.rises.append(sum / count)
+		var height := land.height_at(spot.x, spot.y)
+		var holds := land.has_water(spot.y) and land.from_water(spot.x, spot.y) < 5.0
+		if not holds and spot.distance_to(heart) < square:
+			height = _square_level(spot)
+			holds = true
+		if not holds:
+			for older in lanes:
+				if older == lane:
+					break
+				if from_lane(older, spot) < 0.1:
+					height = _rise_near(older, spot)
+					holds = true
+					break
+		raw.append(height)
+		held.append(1 if holds else 0)
+	lane.rises = raw.duplicate()
+	for turn in 160:
+		for index in range(1, raw.size() - 1):
+			if not held[index]:
+				var even := (lane.rises[index - 1] + lane.rises[index + 1]) * 0.5
+				lane.rises[index] = clampf(lerpf(even, raw[index], 0.015), raw[index] - 1.5, raw[index] + 1.5)
+
+
+func _rise_near(lane: Lane, spot: Vector2) -> float:
+	var near := INF
+	var rise := 0.0
+	for index in lane.points.size() - 1:
+		var foot := Geometry2D.get_closest_point_to_segment(spot, lane.points[index], lane.points[index + 1])
+		if foot.distance_to(spot) < near:
+			near = foot.distance_to(spot)
+			rise = lerpf(lane.rises[index], lane.rises[index + 1], foot.distance_to(lane.points[index]) / lane.points[index].distance_to(lane.points[index + 1]))
+	return rise
+
+
+## A square is a terrace. It keeps a little of the hill's slope, so that rain runs off.
+func _level_square() -> void:
+	if square <= 0.0:
+		return
+	var sum := 0.0
+	var slope := Vector2.ZERO
+	for step in 12:
+		var way := Vector2.from_angle(step * TAU / 12.0)
+		var height := land.height_at(heart.x + way.x * square * 0.8, heart.y + way.y * square * 0.8)
+		sum += height / 12.0
+		slope += way * height / 6.0 / (square * 0.8)
+	slope = (slope * 0.25).limit_length(0.05)
+	_tilt = Vector3(slope.x, slope.y, sum)
+
+
+func _square_level(spot: Vector2) -> float:
+	return _tilt.z + (spot - heart).dot(Vector2(_tilt.x, _tilt.y))
+
+
+# --- Digging ---
+
+## Everything that needs its own ground says so, and then the hill rests.
+func _dig() -> void:
+	var area := Rect2(heart, Vector2.ZERO).grow(maxf(square, 1.0))
+	for lane in lanes:
+		for spot in lane.points:
+			area = area.expand(spot)
+	for one in plots:
+		for corner in one.corners(LEDGE):
+			area = area.expand(corner)
+	_site = SiteWork.new(land, area)
+	if square > 0.0:
+		_site.lay_round(heart, square + 0.6, _square_level)
+	for lane in lanes:
+		for index in lane.points.size() - 1:
+			if not is_wet(lane.points[index]) and not is_wet(lane.points[index + 1]):
+				_site.lay_way(lane.points[index], lane.points[index + 1], lane.rises[index], lane.rises[index + 1], lane.wide + 0.9)
+	for one in plots:
+		var way := _way_in(one)
+		if not way.is_empty(): # Level across, up to the doorstep.
+			var step: Vector2 = one.out(Vector2(_door_at(one), one.size.y * 0.5 + 0.9))
+			_site.lay_way(step, way[1], clampf(one.level, way[2] - 0.1, float(way[2]) + float(way[3]) * 0.16), way[2], 2.6)
+	for one in plots:
+		_site.lay_floor(one, LEDGE - 0.05, one.level, PLINTH if one.model != "" else 0.1)
+	for one in plots:
+		_wall_in(one)
+	_site.rest()
+
+
+## Walls along the back and sides of a house, as far as the hill stands above it.
+func _wall_in(one: Plot) -> void:
+	var half := one.size * 0.5 + Vector2.ONE * LEDGE
+	var corners: Array[Vector2] = [Vector2(-half.x, half.y - LEDGE), Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y - LEDGE)]
+	var spots: Array[Vector2] = []
+	var cuts := PackedFloat32Array()
+	for side in 3:
+		var out: Vector2 = [Vector2.LEFT, Vector2.UP, Vector2.RIGHT][side]
+		var count := ceili(corners[side].distance_to(corners[side + 1]) / SiteWork.STEP)
+		for step in count + (1 if side == 2 else 0):
+			var at := corners[side].lerp(corners[side + 1], step / float(count))
+			var spot := one.out(at)
+			var behind := one.out(at + out * 0.9)
+			var is_free := from_lanes(spot) > 0.7 and not is_wet(spot) and spot.distance_to(heart) > square + 0.8 and land.from_drop(spot.x, spot.y) > 3.0
+			for other in plots:
+				is_free = is_free and (other == one or not Rect2(other.size * -0.5, other.size).grow(0.7).has_point(other.into(spot)))
+			spots.append(at)
+			cuts.append(_site.natural(behind) - one.level if is_free else -INF)
+	var from := -1
+	for index in spots.size() + 1:
+		if index < spots.size() and cuts[index] > 0.3:
+			if from < 0:
+				from = index
+			continue
+		if from >= 0 and index - from > 5 and Array(cuts.slice(from, index)).max() > CUT:
+			var line := PackedVector2Array([one.out(spots[from])])
+			for place in range(from + 1, index - 1):
+				if spots[place].is_equal_approx(corners[1]) or spots[place].is_equal_approx(corners[2]):
+					line.append(one.out(spots[place]))
+			line.append(one.out(spots[index - 1]))
+			_site.part(line, one, LEDGE, one.level + TALLEST)
+			if from <= spots.find(corners[1]) + 2 and index > spots.find(corners[1]) + 4 or from > spots.find(corners[1]) and from < spots.find(corners[2]):
+				one.is_dug_in = true
+		from = -1
 
 
 func _lay(lane: Lane) -> void:
@@ -489,44 +581,28 @@ func _lay(lane: Lane) -> void:
 				else:
 					land.wear_path(run, lane.wide)
 			run = PackedVector2Array()
-		if index > 0 and land.from_water(spot.x, spot.y) > 7.0 and land.from_water(lane.points[index - 1].x, lane.points[index - 1].y) > 7.0:
-			var before := lane.points[index - 1]
-			_note_box([before, spot, lane.rises[index - 1], lane.rises[index], lane.wide], Rect2(before, Vector2.ZERO).expand(spot).grow(lane.wide * 0.5 + LANE_MELT))
 
 
-func _note(plot_here: Plot, corners: PackedVector2Array) -> void:
-	var box := Rect2(corners[0], Vector2.ZERO)
-	for corner in corners:
-		box = box.expand(corner)
-	_note_box([plot_here], box)
 
-
-func _note_box(thing: Array, box: Rect2) -> void:
-	for x in range(floori(box.position.x / CELL), floori(box.end.x / CELL) + 1):
-		for y in range(floori(box.position.y / CELL), floori(box.end.y / CELL) + 1):
-			(_shapes.get_or_add(Vector2i(x, y), []) as Array).append(thing)
-
-
-## The ground floor lies as near to the lane at its door as the hill allows.
+## The ground floor lies where the hill wants it, but never below the lane at its door, nor more than a few steps above.
 func _level_for(one: Plot) -> float:
 	var sum := 0.0
 	for corner in one.corners():
 		sum += land.height_at(corner.x, corner.y) * 0.25
-	var door := one.out(Vector2(0.0, one.size.y * 0.5 + 1.0))
-	var near := INF
-	var lane_level := sum
-	for lane in lanes:
-		for index in lane.points.size():
-			var away := lane.points[index].distance_to(door)
-			if away < minf(near, 6.0):
-				near = away
-				lane_level = lane.rises[index]
-	return clampf(lane_level + 0.05, sum - 1.6, sum + 1.0)
+	var way := _way_in(one)
+	var level := sum
+	if not way.is_empty():
+		level = clampf(sum - 0.2, float(way[2]) + 0.05, float(way[2]) + float(way[3]) * 0.16 + 0.35)
+	if one.wishes.has("beside"): # Neighbors who stand wall to wall share their ground if they can.
+		var host := plot(one.wishes.beside)
+		if host != null and host.spot != Vector2.INF and absf(host.level - level) < 0.6:
+			level = host.level
+	return level
 
 
 ## Nobody is sent away: whoever finds no room where they wished tries again farther from the lane, then at any lane.
 func _settle(one: Plot) -> void:
-	for attempt in 3:
+	for attempt in 5:
 		_seek(one, attempt)
 		if one.spot != Vector2.INF:
 			return
@@ -557,7 +633,7 @@ func _seek(one: Plot, attempt: int) -> void:
 					setback += _random.randf() * 3.0 * attempt
 					var spot := lane.points[index] + out * (lane.wide * 0.5 + setback + one.size.y * 0.5)
 					var turn := rad_to_deg(atan2(-out.x, -out.y)) + _random.randf_range(-6.0, 6.0)
-					tries.append([_worth(one, spot, turn) - setback * 0.05 * float(one.wishes.get("lane", 0.4)), spot, turn, -1])
+					tries.append([_worth(one, spot, turn) - setback * 0.05 * float(one.wishes.get("lane", 0.4)) - _toil(spot, lane.rises[index]), spot, turn, -1])
 	tries.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for place in tries:
 		if place[0] == -INF:
@@ -572,6 +648,12 @@ func _seek(one: Plot, attempt: int) -> void:
 				one.joined.append(5 - int(place[3]))
 			return
 	one.spot = Vector2.INF
+
+
+## What it costs to bring a place to the height of its lane. Nobody builds where the hill has to be moved.
+func _toil(spot: Vector2, rise: float) -> float:
+	var above := land.height_at(spot.x, spot.y) - rise
+	return maxf(above - 1.1, 0.0) * 0.7 + maxf(-above - 0.7, 0.0) * 0.9
 
 
 ## How well a place meets a household's wishes.
@@ -594,7 +676,7 @@ func _worth(one: Plot, spot: Vector2, turn: float) -> float:
 	var fall := 0.0
 	for way: Vector2 in [front, -front, front.orthogonal(), -front.orthogonal()]:
 		fall = maxf(fall, absf(land.height_at(spot.x + way.x * reach, spot.y + way.y * reach) - middle))
-	worth -= maxf(fall - 1.2, 0.0) * 0.6
+	worth -= maxf(fall - 0.8, 0.0) * 0.7
 	var gap := INF
 	for other in plots:
 		if other.spot == Vector2.INF or other == one:
@@ -657,7 +739,8 @@ func _in_a_house(spot: Vector2, more: float) -> bool:
 func _find_yard(one: Plot) -> void:
 	for deep: float in [7.0, 5.0, 3.2]:
 		for wide: float in [one.size.x + 3.0, one.size.x, one.size.x * 0.7]:
-			var area := Rect2(-wide * 0.5, -one.size.y * 0.5 - deep, wide, deep)
+			var behind := LEDGE + 0.5 if one.is_dug_in else 0.0 # On top of the wall.
+			var area := Rect2(-wide * 0.5, -one.size.y * 0.5 - deep - behind, wide, deep)
 			var ground := one.box(area.grow_side(SIDE_BOTTOM, -0.4))
 			if not _is_ground_free(ground):
 				continue
@@ -676,6 +759,6 @@ func _find_yard(one: Plot) -> void:
 				var height := land.height_at(corner.x, corner.y)
 				lowest = minf(lowest, height)
 				highest = maxf(highest, height)
-			if is_free and highest - lowest < 2.6:
+			if is_free and highest - lowest < 2.2:
 				one.yard = area
 				return
