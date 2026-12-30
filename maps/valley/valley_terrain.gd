@@ -94,7 +94,7 @@ func height_at(x: float, z: float) -> float:
 	if drop > 0.0:
 		var lowland := LOWLAND + broad * 26.0 + _noise.get_noise_2d(x * 0.25, z * 0.25) * 6.0
 		level = lerpf(level, lowland, drop)
-	return settle(level, x, z)
+	return break_out(settle(level, x, z), x, z)
 
 
 ## Where the side walls end at the northern drop, all of the ground is rock, or grass from the top would smear down the face.

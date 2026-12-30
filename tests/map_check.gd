@@ -89,6 +89,7 @@ func _check_map(main: Node, title: String) -> void:
 	_check_lights(map, land)
 	_check_ceiling(land)
 	_check_river(land)
+	_check_ledges(map, land)
 	await _check_buildings(main, map, player)
 	await _check_ways(main, map, player)
 	for line in LayoutCheck.problems(LayoutCheck.from_map(map), land.settlement, map.find_children("*", "MapScenes", true, false).size()):
@@ -156,6 +157,38 @@ func _check_river(land: MapLand) -> void:
 
 
 ## Walks through every door and up every staircase.
+## Turf at the edge of a cliff needs ground under it and rock below it, and steep ground needs rock.
+func _check_ledges(map: Node3D, land: MapLand) -> void:
+	if land.ledges == null or not map.get("broken_rock"):
+		return
+	var space := map.get_world_3d().direct_space_state
+	var floating: Array[String] = []
+	var edges := 0
+	for square: Vector2i in land.ledges.turf_edges:
+		var places: PackedVector3Array = land.ledges.turf_edges[square]
+		for index in range(0, places.size(), 2):
+			var place := places[index]
+			var out := places[index + 1]
+			edges += 1
+			var under := PhysicsRayQueryParameters3D.create(place + Vector3.UP * 0.6 - out * 0.3, place - Vector3.UP * 0.5 - out * 0.3)
+			var rock := PhysicsRayQueryParameters3D.create(place + out * 2.5 - Vector3.UP * 0.6, place - out * 1.2 - Vector3.UP * 0.6)
+			rock.hit_from_inside = true
+			if space.intersect_ray(under).is_empty() or space.intersect_ray(rock).is_empty():
+				floating.append("(%.0f, %.0f)" % [place.x, place.z])
+	if edges > 0:
+		_check("no turf hangs in the air (%d of %d)" % [floating.size(), edges], floating.size() <= edges * 0.01, "look at LedgeDress.cover near " + ", ".join(floating.slice(0, 5)))
+	var bare: Array[String] = []
+	var seen := 0
+	for x in range(int(-land.size_x * 0.5), int(land.size_x * 0.5), 3):
+		for z in range(int(-land.size_z * 0.5), int(land.size_z * 0.5), 3):
+			if land.edge_distance(x, z) > 0.85 or land.from_water(x, z) < 6.0 or land.from_drop(x, z) < 6.0 or land.bareness(Vector2(x, z)) > 0.05:
+				continue
+			seen += 1
+			if land.slope(Vector2(x, z)).y < 0.6 and absf(land.ledges.from_rim(Vector2(x, z))) > 3.0:
+				bare.append("(%d, %d)" % [x, z])
+	_check("no steep ground without rock (%d of %d)" % [bare.size(), seen], bare.size() <= maxi(seen / 200, 2), "lower the hills, or set ledge_height, near " + ", ".join(bare.slice(0, 5)))
+
+
 func _check_buildings(main: Node, map: Node3D, player: CharacterBody3D) -> void:
 	var buildings: MapBuildings = map.get("buildings")
 	if buildings == null:

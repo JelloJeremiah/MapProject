@@ -54,7 +54,8 @@ static func out_at(along: float, up: float, kind: Kind, dip: float) -> float:
 	var next := (column + 1) % _columns
 	var over := (first + (row + 1) % _rows) * _columns
 	var here := (first + row) * _columns
-	return lerpf(lerpf(_heights[here + column], _heights[here + next], u), lerpf(_heights[over + column], _heights[over + next], u), v)
+	var heights := _heights # Asked for once: threads that share it would otherwise wait for each other four times.
+	return lerpf(lerpf(heights[here + column], heights[here + next], u), lerpf(heights[over + column], heights[over + next], u), v)
 
 
 ## How much larger the breaks of tall walls and drops are than those of ledges. Small ones would look like bricks there.

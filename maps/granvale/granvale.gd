@@ -121,8 +121,8 @@ func _make_land() -> MapLand:
 
 
 ## The ledge above the water is what the quarry left standing.
-func _shape_forms(forms: LandForms) -> void:
-	forms.add_bluff(GranvaleLand.PUMP_BENCH, 11.0, 4.2, GranvaleLand.PUMP_BENCH + Vector2(20.0, 6.0), 4.6)
+func _leave_benches(ledges: LandLedges) -> void:
+	ledges.add_bench(GranvaleLand.PUMP_BENCH, 11.0, 4.2, GranvaleLand.PUMP_BENCH + Vector2(16.5, 5.0), 4.6)
 
 
 func _build_landmarks() -> void:

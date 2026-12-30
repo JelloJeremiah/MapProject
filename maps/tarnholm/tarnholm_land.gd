@@ -132,6 +132,7 @@ func edge_distance(x: float, z: float) -> float:
 
 func height_at(x: float, z: float) -> float:
 	var level := _heights.at(x, z) if _heights != null and _heights.covers(x, z) else _shape_at(x, z)
+	level = break_out(level, x, z)
 	return level if settlement == null else settlement.shape(level, x, z)
 
 

@@ -416,7 +416,7 @@ func ways(land: MapLand) -> Array[PackedVector3Array]:
 	var result: Array[PackedVector3Array] = []
 	for bench in benches:
 		var way := PackedVector3Array()
-		for away: float in [bench.long + 1.0, bench.long * 0.7, bench.radius * 0.5, 0.0]:
+		for away: float in [bench.long + 1.0, bench.long * 0.7, bench.radius * 0.6]:
 			way.append(land.ground(bench.middle + bench.way * away) + Vector3.UP * 0.1)
 		result.append(way)
 	for line in lines:

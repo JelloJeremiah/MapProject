@@ -177,6 +177,7 @@ func measure() -> void:
 
 func height_at(x: float, z: float) -> float:
 	var level := _heights.at(x, z) if _heights != null and _heights.covers(x, z) else _quarry_at(x, z)
+	level = break_out(level, x, z)
 	return level if settlement == null or x < 74.0 else settlement.shape(level, x, z)
 
 

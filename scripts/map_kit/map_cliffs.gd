@@ -130,29 +130,47 @@ func _face_ledge(line: LandLedges.Line, start: float) -> Face:
 	face.outward = steadied(line.points, line.uphill, 7)
 	for column in face.columns:
 		face.along.append(start if column == 0 else face.along[column - 1] + line.points[column].distance_to(line.points[column - 1]))
-		var spot := line.points[column]
-		var lean := face.outward[column]
-		var along := face.along[column]
-		var top := _terrain.height_at(spot.x + lean.x * 0.45, spot.y + lean.y * 0.45)
-		var foot := minf(_terrain.height_at(spot.x - lean.x * 1.7, spot.y - lean.y * 1.7), _terrain.height_at(spot.x - lean.x * 0.7, spot.y - lean.y * 0.7))
-		var tall := maxf(top - foot, 0.1)
-		var bold := clampf(tall / 4.5, 0.25, 1.0)
-		for row in face.rows:
-			var share := row / float(face.rows - 2)
-			var height := lerpf(foot - 0.55, top - 0.13, minf(share, 1.0))
-			var out := lerpf(0.25 + 0.11 * tall, 0.0, minf(share, 1.0) ** 1.4)
-			out += (RockForm.out_at(along, height, _map.rock_kind, _map.rock_dip) * 0.7 if _map.broken_rock else (_bulge(along * 1.6, height * 1.6, 1.0) - 2.0) * 0.4) * bold
-			out += _wander.get_noise_2d(along * 1.3, (height + along * _map.rock_dip) * 2.2) * 0.75 * bold
-			out = clampf(out, -0.55, 1.9)
-			out = lerpf(out, clampf(out, -0.25, 0.4), smoothstep(0.7, 1.0, share))
-			if share > 1.0:
-				height = top - 0.35
-				out = -1.3
-			face.points.append(Vector3(spot.x - lean.x * out, height, spot.y - lean.y * out))
-			face.uvs.append(Vector2(along, height))
-			face.bulge.append(out)
-			face.cover.append(1.0)
+	_shaped.clear()
+	WorkerThreadPool.wait_for_group_task_completion(
+		WorkerThreadPool.add_group_task(_ledge_column.bind(face), face.columns, LandGrid.THREADS, true))
+	for column in face.columns:
+		var parts: Array = _shaped[column]
+		face.points.append_array(parts[0])
+		face.uvs.append_array(parts[1])
+		face.bulge.append_array(parts[2])
+	face.cover.resize(face.points.size())
+	face.cover.fill(1.0)
 	return face
+
+
+func _ledge_column(column: int, face: Face) -> void:
+	var points := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var bulges := PackedFloat32Array()
+	var spot := face.bases[column]
+	var lean := face.outward[column]
+	var along := face.along[column]
+	var top := _terrain.height_at(spot.x + lean.x * 0.45, spot.y + lean.y * 0.45)
+	var foot := minf(_terrain.height_at(spot.x - lean.x * 1.7, spot.y - lean.y * 1.7), _terrain.height_at(spot.x - lean.x * 0.7, spot.y - lean.y * 0.7))
+	var tall := maxf(top - foot, 0.1)
+	var bold := clampf(tall / 4.5, 0.25, 1.0)
+	for row in face.rows:
+		var share := row / float(face.rows - 2)
+		var height := lerpf(foot - 0.55, top - 0.13, minf(share, 1.0))
+		var out := lerpf(0.25 + 0.11 * tall, 0.0, minf(share, 1.0) ** 1.4)
+		out += (RockForm.out_at(along, height, _map.rock_kind, _map.rock_dip) * 0.7 if _map.broken_rock else (_bulge(along * 1.6, height * 1.6, 1.0) - 2.0) * 0.4) * bold
+		out += _wander.get_noise_2d(along * 1.3, (height + along * _map.rock_dip) * 2.2) * 0.75 * bold
+		out = clampf(out, -0.55, 1.9)
+		out = lerpf(out, clampf(out, -0.25, 0.4), smoothstep(0.7, 1.0, share))
+		if share > 1.0:
+			height = top - 0.35
+			out = -1.3
+		points.append(Vector3(spot.x - lean.x * out, height, spot.y - lean.y * out))
+		uvs.append(Vector2(along, height))
+		bulges.append(out)
+	_lock.lock()
+	_shaped[column] = [points, uvs, bulges]
+	_lock.unlock()
 
 
 ## Evens out which way each column leans. Where an outline wiggles, neighbors would otherwise
@@ -219,6 +237,9 @@ func _shape_column(column: int, face: Face) -> void:
 		heights.append(_terrain.height_at(at.x, at.y))
 		climbed.append(0.0 if step == 0 else climbed[step - 1] + absf(heights[step] - heights[step - 1]) + PROFILE_STEP * 0.3)
 	var step := 0
+	var broken := _map.broken_rock
+	var river := _terrain.river
+	var has_drop := face.is_drop or _terrain.from_drop(0.0, 0.0) != INF
 	for row in face.rows:
 		var goal := climbed[steps] * row / float(face.rows - 1)
 		while step < steps - 1 and climbed[step + 1] < goal:
@@ -226,7 +247,7 @@ func _shape_column(column: int, face: Face) -> void:
 		var share := clampf(inverse_lerp(climbed[step], climbed[step + 1], goal), 0.0, 1.0)
 		var at := base + lean * (face.from + (step + share) * PROFILE_STEP)
 		var height := lerpf(heights[step], heights[step + 1], share)
-		var inside := _terrain.from_drop(at.x, at.y)
+		var inside := _terrain.from_drop(at.x, at.y) if has_drop else INF
 		var cover := 0.0
 		var room := INF # How far the rock may stick out.
 		if face.is_drop:
@@ -235,12 +256,11 @@ func _shape_column(column: int, face: Face) -> void:
 			var wall := _terrain.wall_at(at.x, at.y)
 			var above := wall * _terrain.wall_height
 			cover = smoothstep(0.1, 0.6, above) * smoothstep(0.995, 0.93, wall) * smoothstep(-1.0, 2.0, inside)
-			# Bulge only above people's heads and beyond where they can get.
-			room = maxf(minf((_terrain.edge_distance(at.x, at.y) - REACH) * 40.0, (above - 4.0) * 1.5), 0.2)
-			if _map.broken_rock: # This rock is solid, so it may stand out from the foot up.
+			if broken: # This rock is solid, so it may stand out from the foot up.
 				room = 0.35 + above * 0.55
-		var river := _terrain.river
-		if river != null and not (river.is_spring and at.y > river.starts): # Stay behind the falling water.
+			elif cover > 0.0: # Bulge only above people's heads and beyond where they can get.
+				room = maxf(minf((_terrain.edge_distance(at.x, at.y) - REACH) * 40.0, (above - 4.0) * 1.5), 0.2)
+		if cover > 0.0 and river != null and not (river.is_spring and at.y > river.starts): # Stay behind the falling water.
 			room = minf(room, lerpf(0.25, 6.0, smoothstep(2.6, 7.0, absf(at.x - river.center(at.y)))))
 		var bulge := 0.0
 		if cover > 0.0:
@@ -318,6 +338,8 @@ func _shade(face: Face) -> void:
 func _shade_column(column: int, face: Face) -> void:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var broken := _map.broken_rock
+	var base := Color.WHITE
 	for row in face.rows:
 		var index := column * face.rows + row
 		var side := face.points[mini(column + 1, face.columns - 1) * face.rows + row] - face.points[maxi(column - 1, 0) * face.rows + row]
@@ -333,7 +355,11 @@ func _shade_column(column: int, face: Face) -> void:
 			around += face.bulge[clampi(column + offset.x, 0, face.columns - 1) * face.rows + clampi(row + offset.y, 0, face.rows - 1)] * 0.25
 		var light := clampf(1.0 + (face.bulge[index] - around) * 0.7, 0.55, 1.2)
 		var point := face.points[index]
-		var color := _terrain.color_at(point.x, point.z, point.y, 0.0 if _map.broken_rock else normal.y, _map.colors).srgb_to_linear() * light
+		if not broken:
+			base = _terrain.color_at(point.x, point.z, point.y, normal.y, _map.colors).srgb_to_linear()
+		elif row % 8 == 0: # Its shader adds the tones, so the land's own color is only asked for now and then.
+			base = _terrain.color_at(point.x, point.z, point.y, 0.0, _map.colors).srgb_to_linear()
+		var color := base * light
 		color.a = 1.0
 		colors.append(color)
 	_lock.lock()
