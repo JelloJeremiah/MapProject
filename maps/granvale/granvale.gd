@@ -1,7 +1,7 @@
 class_name GranvaleMap
 extends GameMap
-## Granvale: a town that hides in an old quarry below Oreskos, nailed together over the years from what the
-## city threw away. Every model comes from the Blender scripts in art/models/granvale. Each model file has a
+## Granvale: a town in the quarry Oreskos was cut from, nailed together over the years from what the
+## city threw away. Its story, and what stands in the cuts around it, is in granvale_quarters.gd. Every model comes from the Blender scripts in art/models/granvale. Each model file has a
 ## list beside it (.json) of what belongs to it: walls to bump into, doors, windows, lamps, smoke and small things.
 
 const MODELS: String = "res://maps/granvale/models/"
@@ -20,6 +20,8 @@ const AIRSHIPS: Array[Array] = [[0.5, 300.0, 60.0, 150.0, 1.0, 1.5], [3.4, 400.0
 const SEARCHLIGHTS: Array[Vector3] = [Vector3(-34.0, 84.0, 150.0), Vector3(66.0, 60.0, -10.0), Vector3(-158.0, 96.0, 26.0),
 	Vector3(170.0, 90.0, 34.0), Vector3(-330.0, 80.0, 24.0), Vector3(248.0, 70.0, 56.0)]
 const RAILS: float = 9.42 ## Height of the rails on the bridge.
+const STONE_LINE: float = 11.5 ## Where the old line to the city leaves the quarry.
+const SCRAP_SPEED: float = 36.0
 const BRIDGE_Z: float = -46.0
 const PROP_CELL: float = 32.0 ## Small things this close together are drawn as one.
 const CARRIAGE_SIZE: float = 2.1
@@ -35,6 +37,13 @@ const SHOPS: Array[Array] = [
 	["arms", Vector2(15.0, -12.0), -45.0, Vector2(9.0, 6.0), 3.1],
 	["tram", Vector2(4.8, -26.0), 180.0, Vector2(2.6, 10.6), 5.4],
 ]
+const SHOP_WHY: Dictionary[String, String] = {
+	"garage": "Whatever can still drive is made to, nearest the way out",
+	"workshop": "Keeps the great boiler alive, so it stands beside it",
+	"bar": "The shift used to be paid here",
+	"store": "First door for whoever comes in from the road",
+	"arms": "Faces the bridge. Nobody asks what he keeps under the floor",
+	"tram": "It carried the quarrymen. It stopped on its rails the day the stone did"}
 ## Everything else that stands still: model, place, turn, tilt sideways, sunk into the ground.
 const THINGS: Array[Array] = [
 	["heart", Vector2(0.0, 6.0), 0.0], ["gate", Vector2(0.0, 51.0), 0.0], ["stall", Vector2(11.6, 17.0), -130.0], ["overlook", Vector2(1.5, -93.2), 0.0],
@@ -55,12 +64,12 @@ const THINGS: Array[Array] = [
 	["big_pipe", Vector2(-17.0, -61.0), 12.0], ["big_pipe", Vector2(-24.6, -67.0), 58.0], ["big_pipe_broken", Vector2(-9.6, -72.0), -24.0],
 	["big_pipe_broken", Vector2(-31.0, -58.0), 118.0], ["tank", Vector2(-46.0, -70.0), 30.0], ["tank", Vector2(-41.0, -84.0), 150.0],
 	["flare", Vector2(-56.0, -79.0), 0.0], ["digger", Vector2(39.0, -84.0), -52.0], ["crane", Vector2(-20.0, -83.0), 24.0],
-	["fallen_tower", Vector2(24.0, -58.0), 104.0], ["tank_car", Vector2(11.0, -61.0), 48.0, 84.0, -1.3], ["coach", Vector2(13.0, -87.0), 74.0, -22.0, 0.9],
-	["tank_car", Vector2(49.0, -62.0), 20.0, 0.0, 0.35], ["wreck_car", Vector2(-3.4, -84.0), 40.0], ["wreck_truck", Vector2(6.8, -76.4), 200.0],
-	["wreck_car", Vector2(33.0, -66.0), -60.0, 178.0, -1.3], ["heap_big", Vector2(20.4, -70.6), 0.0], ["heap_big", Vector2(-54.0, -58.0), 90.0],
-	["heap_big", Vector2(53.0, -76.0), 200.0], ["heap_small", Vector2(-3.0, -61.0), 40.0], ["heap_small", Vector2(-30.0, -76.0), 130.0],
+	["fallen_tower", Vector2(20.0, -57.0), 104.0], ["tank_car", Vector2(9.0, -67.2), -24.0, 4.0, 0.0], ["coach", Vector2(24.5, -90.0), 74.0, -22.0, 0.9],
+	["tank_car", Vector2(47.0, -60.0), 20.0, 0.0, 0.35], ["wreck_car", Vector2(-3.4, -84.0), 40.0], ["wreck_truck", Vector2(20.0, -80.0), 200.0],
+	["wreck_car", Vector2(38.4, -66.6), -60.0, 178.0, -1.3], ["heap_big", Vector2(33.0, -64.4), 0.0], ["heap_big", Vector2(-54.0, -58.0), 90.0],
+	["heap_big", Vector2(50.0, -88.0), 200.0], ["heap_small", Vector2(-3.0, -61.0), 40.0], ["heap_small", Vector2(-30.0, -76.0), 130.0],
 	["heap_small", Vector2(43.0, -56.0), 10.0],
-	["pylon", Vector2(-9.0, -91.0), 12.0], ["pylon", Vector2(18.0, -53.4), 12.0], ["pylon", Vector2(-28.0, 61.0), 40.0],
+	["pylon", Vector2(-9.0, -91.0), 12.0], ["pylon", Vector2(18.0, -53.4), 12.0], ["pylon", Vector2(-34.0, 57.4), 40.0],
 ]
 ## Old drums with a fire inside.
 const FIRES: Array[Vector2] = [Vector2(5.4, 23.0), Vector2(29.8, -1.0), Vector2(-7.4, -66.0), Vector2(5.4, -90.6), Vector2(-29.0, -7.0), Vector2(-6.6, -23.0)]
@@ -93,6 +102,10 @@ var _engine_train: Node3D
 var _train_wheels: Array[Node3D] = []
 var _train_at: float = -40.0
 var _train_way: float = 1.0
+var _waited: float = 1.0
+var _far_train: Node3D
+var _scrap_line := Curve3D.new()
+var _tunnel: float = 0.0 # How far along the scrap line the rock ends.
 var _until_train: float = 6.0
 var _city_trains: Array[Dictionary] = []
 var _airships: Array[MeshInstance3D] = []
@@ -107,26 +120,32 @@ func _make_land() -> MapLand:
 	return GranvaleLand.new(map_seed)
 
 
+## The ledge above the water is what the quarry left standing.
+func _shape_forms(forms: LandForms) -> void:
+	forms.add_bluff(GranvaleLand.PUMP_BENCH, 11.0, 4.2, GranvaleLand.PUMP_BENCH + Vector2(20.0, 6.0), 4.6)
+
+
 func _build_landmarks() -> void:
 	_random.seed = map_seed
 	_grunge = PaintKit.bare_material(GRUNGE, {&"rim_amount": 0.3, &"colors": GRUNGE_COLORS, &"bumps": GRUNGE_BUMPS, &"heights": GRUNGE_HEIGHTS,
 			&"shared_surfaces": PaintKit.SURFACES, &"shared_bumps": PaintKit.BUMPS, &"fabrics": PaintKit.FABRICS, &"noise": PaintKit.NOISE})
 	_solids.name = "Solids"
-	for file: String in ["props", "vehicles", "shops", "homes", "bridge", "wreckage", "street", "city"]:
+	for file: String in ["props", "works", "town_cities", "town_street", "vehicles", "shops", "homes", "bridge", "wreckage", "street", "city"]:
 		_open(file)
 	for shop in SHOPS:
 		_open_shop(shop[0], shop[1], shop[2], shop[3], shop[4])
 	for thing in THINGS:
-		_stand(thing[0], thing[1], thing[2], thing[3] if thing.size() > 3 else 0.0, thing[4] if thing.size() > 4 else 0.0)
-	_add_model("street", Transform3D())
-	_add_model("bridge", Transform3D(Basis(), Vector3(0.0, 0.0, BRIDGE_Z)))
+		stand(thing[0], thing[1], thing[2], thing[3] if thing.size() > 3 else 0.0, thing[4] if thing.size() > 4 else 0.0)
+	add_model("street", Transform3D())
+	add_model("bridge", Transform3D(Basis(), Vector3(0.0, 0.0, BRIDGE_Z)))
 	terrain.keep_clear(Vector2(0.0, BRIDGE_Z), 12.0, 3.0)
 	for index in 9: # A line of pipes from the tanks to the far side of the quarry.
 		var spot := Vector2(-49.8 + index * 12.0, -54.6)
-		_add_model("rack", Transform3D(Basis(), Vector3(spot.x, minf(terrain.ground(spot).y, 0.3) - 0.2, spot.y)))
+		add_model("rack", Transform3D(Basis(), Vector3(spot.x, minf(terrain.ground(spot).y, 0.3) - 0.2, spot.y)))
+	GranvaleQuarters.new().build(self)
 	_scatter()
 	for fire in FIRES:
-		_light_drum(fire)
+		light_drum(fire)
 	_draw_props()
 	_build_oreskos()
 	_fill_plain()
@@ -142,6 +161,8 @@ func _process(delta: float) -> void:
 	for wheel in _spinning:
 		wheel.rotate_object_local(Vector3.RIGHT, delta * float(wheel.get_meta(&"speed")))
 	_run_train(delta)
+	if _far_train != null and _engine_train != null:
+		_run_far_train()
 	for train in _city_trains:
 		_run_city_train(train, delta)
 	_fly_airships(delta)
@@ -173,7 +194,8 @@ func _lay_cliffs(cliffs: MapCliffs) -> void:
 # --- Models and what belongs to them ---
 
 func _open(file: String) -> void:
-	var folder := "res://props/towns/" if file == "props" else MODELS # Every town uses those.
+	var folder := "res://props/towns/" if file in ["props", "works", "town_street", "town_cities"] else MODELS # Every town uses those.
+	file = file.trim_prefix("town_")
 	var scene := (load(folder + file + ".glb") as PackedScene).instantiate()
 	for found: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		_meshes[String(found.name)] = found.mesh
@@ -189,11 +211,37 @@ func _place(numbers: Array) -> Transform3D:
 	return Transform3D(Vector3(n[0], n[1], n[2]), Vector3(n[3], n[4], n[5]), Vector3(n[6], n[7], n[8]), Vector3(n[9], n[10], n[11]))
 
 
-func _stand(title: String, spot: Vector2, turn: float, tilt: float = 0.0, sunk: float = 0.0) -> void:
+## Something on the ground. Beyond `reach` metres it is not drawn: use it where rock hides it by then. 0 is always.
+func stand(title: String, spot: Vector2, turn: float, tilt: float = 0.0, sunk: float = 0.0, reach: float = 0.0) -> void:
 	var foot := terrain.ground(spot)
 	var basis_here := Basis(Vector3.UP, deg_to_rad(turn)) * Basis(Vector3.BACK, deg_to_rad(tilt))
-	_add_model(title, Transform3D(basis_here, foot - Vector3.UP * sunk))
+	add_model(title, Transform3D(basis_here, foot - Vector3.UP * sunk), null, reach)
 	_clear_under(title, spot, turn)
+
+
+## A home on its plot in the Shelves, level, its middle in the middle of the plot.
+func stand_home(plot: Settlement.Plot, reach: float) -> void:
+	var box := _meshes[plot.model].get_aabb()
+	var off := Vector2(box.get_center().x, box.get_center().z)
+	var spot := plot.out(-off)
+	add_model(plot.model, Transform3D(Basis(Vector3.UP, deg_to_rad(plot.turn)), Vector3(spot.x, plot.level, spot.y)), null, reach)
+	_clear_under(plot.model, spot, plot.turn)
+
+
+## The same model many times over, drawn at once.
+func draw_many(title: String, places: Array, reach: float) -> void:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = _meshes[title]
+	many.instance_count = places.size()
+	for index in places.size():
+		many.set_instance_transform(index, places[index])
+	var drawn := MultiMeshInstance3D.new()
+	drawn.name = "Many" + title.to_pascal_case()
+	drawn.multimesh = many
+	drawn.material_override = _grunge
+	drawn.visibility_range_end = reach
+	add_child(drawn)
 
 
 func _clear_under(title: String, spot: Vector2, turn: float) -> void:
@@ -211,7 +259,8 @@ func _open_shop(title: String, spot: Vector2, turn: float, size: Vector2, tall: 
 	var shop := GranvaleShop.new()
 	shop.tall = tall
 	buildings.add(title.capitalize(), spot, turn, size, MapBuilding.Style.STONE, shop)
-	_add_model(title, shop.transform, shop)
+	shop.why = SHOP_WHY[title]
+	add_model(title, shop.transform, shop)
 	_clear_under(title, spot, turn)
 
 
@@ -219,18 +268,19 @@ func _draw(mesh: Mesh, look: Material, place: Transform3D, parent: Node3D = self
 	return PaintKit.add_mesh(parent, mesh, look, place)
 
 
-func _add_model(title: String, place: Transform3D, shop: GranvaleShop = null) -> void:
+func add_model(title: String, place: Transform3D, shop: GranvaleShop = null, reach: float = 0.0) -> void:
 	var drawn := _draw(_meshes[title], _grunge, place)
+	drawn.visibility_range_end = reach
 	drawn.name = title.capitalize().replace(" ", "")
 	if title == "coach":
 		drawn.set_instance_shader_parameter(&"carriage", -1.0) # Nobody has lit a lamp in the wrecked one for years.
 	var notes: Dictionary = _notes.get(title, {})
 	for one: Dictionary in notes.get("solids", []):
-		_block(place * _place(one.at), one.size)
+		add_block(place * _place(one.at), one.size)
 	for one: Dictionary in notes.get("puts", []):
-		_add_model(one.kind, place * _place(one.at))
+		add_model(one.kind, place * _place(one.at))
 	for one: Dictionary in notes.get("props", []):
-		_drop(one.kind, place * _place(one.at), Color(one.color as String))
+		drop(one.kind, place * _place(one.at), Color(one.color as String))
 	for one: Dictionary in notes.get("turns", []):
 		var wheel := _draw(_meshes[one.kind], _grunge, place * _place(one.at) * Transform3D(Basis.from_scale(Vector3(1.0, 2.0, 2.0) * float(one.size) if one.kind != "fan" else Vector3.ONE), Vector3.ZERO))
 		wheel.set_meta(&"speed", float(one.speed))
@@ -268,7 +318,7 @@ func _glaze(place: Transform3D, one: Dictionary) -> void:
 
 
 ## Something to bump into.
-func _block(place: Transform3D, size: Array) -> void:
+func add_block(place: Transform3D, size: Array) -> void:
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(maxf(size[0], 0.02), maxf(size[1], 0.02), maxf(size[2], 0.02))
 	PaintKit.add_shape(_solids, shape, place.orthonormalized())
@@ -284,7 +334,7 @@ func _smoke(parent: Node3D, place: Vector3, size: float, reach: float = 170.0) -
 
 # --- Small things, drawn many at a time ---
 
-func _drop(kind: String, place: Transform3D, color: Color = Color("bcbcbc")) -> void:
+func drop(kind: String, place: Transform3D, color: Color = Color("bcbcbc")) -> void:
 	var cell := Vector2i((Vector2(place.origin.x, place.origin.z) / PROP_CELL).floor())
 	var key := "%s %d %d" % [kind, cell.x, cell.y]
 	if not _props.has(key):
@@ -293,7 +343,7 @@ func _drop(kind: String, place: Transform3D, color: Color = Color("bcbcbc")) -> 
 	for one: Dictionary in _notes.get(kind, {}).get("solids", []):
 		var size: Array = one.size
 		var scale_here := place.basis.get_scale().x
-		_block(place * _place(one.at), [size[0] * scale_here, size[1] * scale_here, size[2] * scale_here])
+		add_block(place * _place(one.at), [size[0] * scale_here, size[1] * scale_here, size[2] * scale_here])
 
 
 func _draw_props() -> void:
@@ -348,9 +398,9 @@ func _drop_any(spot: Vector2, paints: Array[Color], kinds: Array) -> void:
 		place = place * Transform3D(Basis(Vector3.BACK, 1.35), Vector3.UP * 0.1) * Transform3D(Basis.from_scale(Vector3.ONE * _random.randf_range(1.0, 3.0)), Vector3.ZERO)
 	elif kind == "drum" and _random.randf() < 0.3:
 		place = place * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.UP * 0.3)
-	_drop(kind, place, paints[_random.randi() % paints.size()] if kind in ["drum", "gas_bottle"] else Color("bcbcbc"))
+	drop(kind, place, paints[_random.randi() % paints.size()] if kind in ["drum", "gas_bottle"] else Color("bcbcbc"))
 	if kind == "crate" and _random.randf() < 0.4:
-		_drop("crate", place * Transform3D(Basis(Vector3.UP, 0.4) * 0.75, Vector3.UP * 0.81))
+		drop("crate", place * Transform3D(Basis(Vector3.UP, 0.4) * 0.75, Vector3.UP * 0.81))
 
 
 ## Whether a small thing here would stay out of shops, doorways and the middle of the street.
@@ -368,13 +418,13 @@ func _is_free(spot: Vector2, in_street: bool = false) -> bool:
 	return true
 
 
-func _light_drum(spot: Vector2) -> void:
+func light_drum(spot: Vector2) -> void:
 	var foot := terrain.ground(spot)
 	terrain.keep_clear(spot, 3.0, 1.0)
 	var drum := _draw(_meshes["drum"], _grunge, Transform3D(Basis(), foot - Vector3.UP * 0.04))
 	drum.name = "FireDrum"
 	add_sound("fire", foot + Vector3.UP * 0.9, 0.85, 15.0)
-	_block(Transform3D(Basis(), foot + Vector3.UP * 0.45), [0.5, 0.9, 0.5])
+	add_block(Transform3D(Basis(), foot + Vector3.UP * 0.45), [0.5, 0.9, 0.5])
 	lights._add_flame(self, foot + Vector3.UP * 0.86, Vector2(0.75, 1.0))
 	lights._add_embers(self, foot + Vector3.UP * 1.0, 18, MapLights.FIRELIGHT, 2.8, 0.2)
 	_halo(foot + Vector3.UP * 1.3, MapLights.FIRELIGHT, 2.0, 0.14)
@@ -439,10 +489,16 @@ func _run_train(delta: float) -> void:
 			_engine_train.show()
 		return
 	_train_at += delta * train_speed
+	for car: Node3D in _engine_train.get_children(): # Inside the rock nobody sees it, but beyond the rock somebody could.
+		if car is MeshInstance3D:
+			car.visible = absf(_train_at + car.position.z) < 74.0
 	_engine_train.transform = Transform3D(Basis(Vector3.UP, PI * 0.5 * _train_way), Vector3(_train_at * _train_way, RAILS + sin(_train_at * 1.7) * 0.012, BRIDGE_Z))
 	if _train_at > 64.0 + 12.0 + train_coaches * 11.8:
 		_engine_train.hide()
 		_until_train = train_wait * randf_range(0.7, 1.4)
+		if _train_way > 0.0 and _far_train != null: # To the city and back.
+			_until_train = maxf(_until_train, _scrap_line.get_baked_length() * 2.0 / SCRAP_SPEED)
+		_waited = _until_train
 
 
 # --- Oreskos ---
@@ -456,20 +512,101 @@ func _in_smog(more: Dictionary[StringName, Variant]) -> Dictionary[StringName, V
 	return more
 
 
-## What people have left on the plain, all the way to the city: a line of pylons, and old works that grow small and pale
-## with distance. They tell the eye how far away the city is.
+## What stands on the plain, in the order it was needed. The stone line runs dead straight from the foot of the Incline to the
+## city, and everything grew beside it: first the yards that waited for stone, then works that burned and baked, then the
+## rows where their workers lived, closer together the nearer the city. They also tell the eye how far away it is.
 func _fill_plain() -> void:
 	var places: Dictionary[String, Array] = {}
-	var turn := atan2(190.0, 1050.0)
-	for index in 10:
-		var share := index / 9.0
-		places.get_or_add("pylon", []).append([Vector2(lerpf(95.0, -190.0, share), lerpf(-210.0, -1330.0, share)), turn, 2.6])
-		places["pylon"].append([Vector2(lerpf(-240.0, -420.0, share), lerpf(-260.0, -1300.0, share)), turn, 2.2])
-	for works in 11:
-		var middle := Vector2(_random.randf_range(130.0, 760.0) * (1.0 if works % 2 == 0 else -1.0), _random.randf_range(-1150.0, -330.0))
-		for piece in _random.randi_range(4, 8):
-			var kind: String = ["tank", "tank", "flare", "crane", "big_pipe", "heap_big", "home_3", "home_4"][_random.randi() % 8]
-			places.get_or_add(kind, []).append([middle + Vector2(_random.randfn(0.0, 42.0), _random.randfn(0.0, 30.0)), _random.randf() * TAU, _random.randf_range(1.5, 2.3)])
+	var put := func(kind: String, spot: Vector2, turned: float, size: float) -> void:
+		places.get_or_add(kind, []).append([spot, turned, size])
+	for index in 34: # The causeway of the stone line. Three stretches were carried off for their brick.
+		if index not in [4, 11, 12]:
+			put.call("line_deck", Vector2(STONE_LINE, -185.0 - index * 40.0), 0.0, 1.0)
+	for index in 12: # Power for the pumps that were to keep the Deep Cut dry. The wires have been dead since.
+		put.call("pylon", Vector2(-58.0 - index * 14.0, -215.0 - index * 98.0), 0.14, 2.4)
+	for index in 9: # The waiting yard: blocks nobody fetched, and the cranes to load them.
+		put.call("stones", Vector2(STONE_LINE + 26.0 + (index % 3) * 13.0, -205.0 - (index / 3) * 12.0), 0.1 * (index % 4), 1.5)
+	for index in 2:
+		put.call("crane", Vector2(STONE_LINE + 18.0, -232.0 - index * 54.0), PI * 0.5, 1.6)
+	for index in 6: # Brickworks, west: they baked the clay the quarry had no use for.
+		put.call("heap_big", Vector2(-70.0 - (index % 2) * 34.0, -400.0 - (index / 2) * 30.0), index * 1.1, 1.7)
+		if index < 4:
+			put.call("flare", Vector2(-44.0, -396.0 - index * 24.0), 0.0, 1.9)
+	for index in 15: # Gasworks, east: tanks in rows, as tanks stand.
+		put.call("tank", Vector2(STONE_LINE + 60.0 + (index % 5) * 30.0, -610.0 - (index / 5) * 32.0), 0.0, 2.2)
+	for index in 10: # Its main runs beside the line, all the way in.
+		put.call("big_pipe", Vector2(STONE_LINE + 22.0, -640.0 - index * 40.0), PI * 0.5, 2.0)
+	for row in 9: # Workers' rows, on both sides of the line, longer toward the city.
+		for side: float in [-1.0, 1.0]:
+			for index in 4 + row:
+				put.call("home_%d" % (3 + (row + index) % 4), Vector2(STONE_LINE + side * (52.0 + index * 23.0), -880.0 - row * 52.0), PI * 0.5 * (1.0 - side), 1.7)
+			if row % 3 == 1:
+				put.call("flare", Vector2(STONE_LINE + side * (70.0 + row * 24.0), -905.0 - row * 52.0), 0.0, 2.6)
+	_draw_places(places)
+	_build_scrap_line()
+	for suburb: Array in [["steam", Vector3(-560.0, 0.0, -1620.0), 0.5, 0.95], ["brass", Vector3(520.0, 0.0, -1660.0), -0.4, 0.9]]:
+		# Below the towers: the smoky quarter that sends the scrap, and the one that pretends not to smell it.
+		var at: Vector3 = suburb[1]
+		var part := _draw(_meshes[suburb[0]], _city_look, Transform3D(Basis(Vector3.UP, suburb[2]) * float(suburb[3]), Vector3(at.x, GranvaleLand.CITY.y, at.z)))
+		part.name = "Quarter" + String(suburb[0]).to_pascal_case()
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## The line that still runs: from the smoky quarter over the plain into the cliff, and through the rock to the bridge.
+func _build_scrap_line() -> void:
+	_scrap_line.bake_interval = 4.0
+	for one: Array in [[Vector3(214.0, RAILS, -88.0), Vector3(0.0, 0.0, -70.0)], [Vector3(250.0, RAILS, -420.0), Vector3(20.0, 0.0, -160.0)],
+			[Vector3(160.0, RAILS, -980.0), Vector3(-70.0, 0.0, -200.0)], [Vector3(-330.0, RAILS, -1560.0), Vector3(-160.0, 0.0, -90.0)]]:
+		_scrap_line.add_point(one[0], -one[1], one[1])
+	var decks: Array[Transform3D] = []
+	var piers: Array[Transform3D] = []
+	var count := int(_scrap_line.get_baked_length() / 40.0)
+	for index in count:
+		var here := _on_scrap_line(index * 40.0 + 20.0)
+		decks.append(here.translated(Vector3.DOWN * 0.35))
+		var foot := _on_scrap_line(index * 40.0 + 40.0)
+		var deep := foot.origin.y - 2.0 - terrain.height_at(foot.origin.x, foot.origin.z) + 3.0
+		if deep > 4.0:
+			piers.append(Transform3D(foot.basis * Basis.from_scale(Vector3(1.0, deep, 1.0)), foot.origin + Vector3.DOWN * 2.0))
+	draw_many("line_deck", decks, 0.0)
+	draw_many("line_pier", piers, 0.0)
+	for step in 40: # The tunnel begins where the cliff does.
+		var mouth := _on_scrap_line(step * 2.0)
+		if terrain.height_at(mouth.origin.x, mouth.origin.z) < RAILS + 8.0:
+			add_model("portal", mouth.translated_local(Vector3(0.0, 0.0, -2.0)).rotated_local(Vector3.UP, PI))
+			_tunnel = step * 2.0 - 6.0
+			break
+	_far_train = Node3D.new()
+	_far_train.name = "FarTrain"
+	add_child(_far_train)
+	for index in 9:
+		var car := _draw(_meshes["loco" if index == 0 else ("tank_car" if index % 3 == 0 else "coach")], _grunge, Transform3D(), _far_train)
+		car.set_meta(&"behind", index * 12.4)
+
+
+func _on_scrap_line(far: float) -> Transform3D:
+	var spot := _scrap_line.sample_baked(far)
+	return Transform3D(Basis.looking_at(_scrap_line.sample_baked(far + 2.0) - _scrap_line.sample_baked(far - 2.0)), spot)
+
+
+## The same train that crosses the pit can be seen on the plain before it comes and after it has gone.
+func _run_far_train() -> void:
+	var is_out := not _engine_train.visible and _train_way > 0.0
+	_far_train.visible = is_out
+	if not is_out:
+		return
+	var coming := _until_train < _waited * 0.5
+	var far := _tunnel + (_until_train if coming else _waited - _until_train) * SCRAP_SPEED
+	for car: MeshInstance3D in _far_train.get_children():
+		var at := far + (1.0 if coming else -1.0) * float(car.get_meta(&"behind"))
+		car.visible = at > _tunnel and at < _scrap_line.get_baked_length() - 4.0
+		if car.visible:
+			car.transform = _on_scrap_line(at)
+			if coming:
+				car.transform = car.transform.rotated_local(Vector3.UP, PI)
+
+
+func _draw_places(places: Dictionary[String, Array]) -> void:
 	for kind in places:
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
@@ -477,7 +614,7 @@ func _fill_plain() -> void:
 		many.instance_count = places[kind].size()
 		for index in places[kind].size():
 			var one: Array = places[kind][index]
-			many.set_instance_transform(index, Transform3D(Basis(Vector3.UP, one[1]) * float(one[2]), terrain.ground(one[0]) + Vector3.DOWN * 0.6))
+			many.set_instance_transform(index, Transform3D(Basis(Vector3.UP, one[1]) * float(one[2]), terrain.ground(one[0]) + Vector3.UP * (1.5 if kind == "line_deck" else -0.6)))
 		var drawn := MultiMeshInstance3D.new()
 		drawn.name = "Plain" + kind.to_pascal_case()
 		drawn.multimesh = many
