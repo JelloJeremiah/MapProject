@@ -42,6 +42,16 @@ extends Resource
 ## Clouds in the sky made of clear, round puffs with bright tops and shaded undersides, like the leaves of graphic trees.
 @export_range(0.0, 1.0, 0.05) var puffy_clouds: float = 0.0
 
+## Single clouds at two heights, from specks at the horizon to great ones overhead. They drift past each other and make the sky deep.
+@export_range(0.0, 1.0, 0.05) var cloud_flocks: float = 0.0
+## Gives the heaped clouds different builds: some rise into towers, some lie flat.
+@export_range(0.0, 1.0, 0.05) var cloud_towers: float = 0.0
+## High, thin clouds drawn out and curled by the wind.
+@export_range(0.0, 1.0, 0.05) var cloud_streaks: float = 0.0
+## Dirty air that hangs over a city or its works, lit from below.
+@export_range(0.0, 1.0, 0.05) var smog: float = 0.0
+@export var smog_color: Color = Color(0.72, 0.48, 0.32)
+
 @export_group("Life")
 @export_range(0.0, 1.0) var birds: float = 1.0
 @export_range(0.0, 1.0) var leaves: float = 1.0

@@ -14,6 +14,12 @@ uniform float cloud_speed = 1.0;
 uniform float stars = 0.0;
 uniform float overcast = 0.0;
 uniform float puffy = 0.0; // 1 has clouds made of clear, round puffs, like the trees' leaves (`puffy_clouds` in Surroundings).
+// Skies with depth (`cloud_flocks`, `cloud_towers`, `cloud_streaks` and `smog` in Surroundings).
+uniform float flocks = 0.0; // Single clouds at two heights, from specks at the horizon to great ones overhead.
+uniform float towers = 0.0; // Share of the heaped clouds that rise into towers. Others then lie flat.
+uniform float streaks = 0.0; // High ice clouds, drawn out and curled by the wind.
+uniform float smog = 0.0; // Dirty air over a city, lit from below.
+uniform vec3 smog_color : source_color = vec3(0.7, 0.45, 0.3);
 uniform float flash = 0.0;
 uniform vec3 flash_direction = vec3(0.0, 0.0, -1.0);
 // What lights the shade from above, from the side and from below (`sky_light` in Surroundings). Nobody sees it as a picture.
@@ -46,6 +52,41 @@ float luck(float seed) {
 	return fract(sin(seed * 127.1) * 43758.5453);
 }
 
+// How thick a flock's clouds are at a place on their ceiling. Below 0 is open sky.
+float flock_at(vec2 at, float limit) {
+	vec2 bend = vec2(textureLod(noise, at * 0.11 + 0.4, 0.0).r, textureLod(noise, at * 0.11 + 0.9, 0.0).r) - 0.5;
+	float body = textureLod(noise, at * vec2(0.13, 0.17) + bend * 0.16, 0.0).r;
+	float knobs = textureLod(noise, at * 0.47 + bend * 0.3, 0.0).r;
+	float rags = textureLod(noise, at * 1.45, 0.0).r;
+	return body * 0.74 + knobs * 0.2 + rags * 0.06 - limit;
+}
+
+// Clouds spread over a flat ceiling, so that they shrink and crowd together toward the horizon: that is what makes a sky look deep.
+vec4 flock(vec3 dir, vec3 sun, float size, vec2 drift_by, float seed) {
+	float up = max(dir.y, 0.0);
+	vec2 over = dir.xz / (up + 0.09);
+	vec2 at = over * size + drift_by + seed;
+	float limit = mix(0.66, 0.5, cloud_cover);
+	float thick = flock_at(at, limit);
+	float solid = smoothstep(0.0, mix(0.03, 0.012, smoothstep(0.1, 0.5, up)), thick);
+	if (solid <= 0.0) {
+		return vec4(0.0);
+	}
+	// What lies above it on the picture, and toward the sun: where that is thinner, light gets in.
+	vec2 higher = -normalize(over + 0.0001);
+	vec2 sunward = sun.xz / max(length(sun.xz), 0.001);
+	float above = flock_at(at + (higher * 0.75 + sunward * 0.45) * 0.42 * mix(1.7, 1.0, up), limit);
+	float facing = (thick - above) * 9.0 - max(thick, 0.0) * 1.6 + 0.12;
+	float middle_step = smoothstep(-0.34, 0.06, facing);
+	float bright_step = smoothstep(0.0, 0.42, facing);
+	vec3 color = mix(cloud_shadow_color, mix(cloud_shadow_color, cloud_light_color, 0.7) * 1.08, middle_step);
+	color = mix(color, cloud_light_color * 1.28, bright_step);
+	float toward = max(dot(dir, sun), 0.0);
+	color += sun_glow_color * (1.0 - smoothstep(0.0, 0.07, thick)) * pow(toward, 4.0) * 1.1 * sun_glow; // Thin edges let the sun through.
+	color = mix(horizon_color, color, smoothstep(0.02, 0.3, up) * 0.85 + 0.1);
+	return vec4(color, solid * smoothstep(0.035, 0.12, up));
+}
+
 // One row of heaped clouds. `count` of them stand around the sky, `low` above the horizon and about `size` wide, in radians.
 // Returns their color, and how solid they are.
 vec4 heaps(vec3 dir, vec3 sun, float count, float low, float size, float seed, float move) {
@@ -70,6 +111,11 @@ vec4 heaps(vec3 dir, vec3 sun, float count, float low, float size, float seed, f
 		float big = size * mix(0.55, 1.15, luck(id + 9.1));
 		float base = low + (luck(id + 5.3) - 0.5) * size * 0.8;
 		vec2 from = vec2((around - middle) * cos(up), up - base);
+		float build = luck(id + 7.7);
+		// Some rise into towers, some lie flat, the rest are heaps.
+		float tall = 1.0 + towers * (build > 0.62 ? 1.25 : (build < 0.3 ? -0.45 : 0.0));
+		from.y /= tall;
+		from.x *= mix(1.0, 1.0 / sqrt(tall) * 1.05, towers) + max(tall - 1.0, 0.0) * 0.35 * smoothstep(0.2, 1.1, from.y / big);
 		if (abs(from.x) > big * 1.7 || from.y < -big * 0.5 || from.y > big * 1.8) {
 			continue;
 		}
@@ -155,7 +201,16 @@ void sky() {
 	wisp = smoothstep(0.62 - cloud_cover * 0.3, 0.85 - cloud_cover * 0.25, wisp);
 	wisp *= smoothstep(0.08, 0.35, up);
 	vec3 wisp_color = mix(cloud_shadow_color, cloud_light_color, 0.45 + 0.55 * toward);
-	color = mix(color, wisp_color, wisp * 0.6);
+	color = mix(color, wisp_color, wisp * 0.6 * (1.0 - streaks));
+	if (streaks > 0.0 && overcast < 0.95) {
+		vec2 high = dir.xz / (up + 0.2) + vec2(drift * 6.0, 0.0);
+		vec2 curl = vec2(textureLod(noise, high * 0.05, 0.0).r, textureLod(noise, high * 0.05 + 0.5, 0.0).r) - 0.5;
+		vec2 along = vec2(high.x * 0.8 + high.y * 0.6, high.y * 0.8 - high.x * 0.6) + curl * 1.5;
+		float veil = textureLod(noise, along * vec2(0.045, 0.2), 0.0).r * 0.65 + textureLod(noise, along * vec2(0.09, 0.75) + 0.3, 0.0).r * 0.35;
+		float ice = smoothstep(0.53, 0.72, veil + cloud_cover * 0.06);
+		ice *= ice * smoothstep(0.1, 0.4, up);
+		color = mix(color, mix(wisp_color, cloud_light_color * 1.15, 0.6), ice * 0.8 * streaks);
+	}
 
 	// Towering banks, lit from the side facing the sun.
 	float around = atan(dir.x, -dir.z) / TAU;
@@ -171,6 +226,14 @@ void sky() {
 	cloud += sun_glow_color * (1.0 - smoothstep(0.0, 0.1, density)) * pow(toward, 5.0) * 0.9 * sun_glow;
 	cloud = mix(horizon_color, cloud, smoothstep(-0.05, 0.16, up));
 	color = mix(color, cloud, body);
+	if (flocks > 0.0 && dir.y > 0.03 && overcast < 0.95) {
+		// The lower ones are larger and drift faster, so the two slide past each other.
+		vec2 wind = vec2(0.8, 0.6) * drift * 26.0;
+		vec4 upper = flock(dir, LIGHT0_DIRECTION, 1.9, wind * 0.55, 3.7);
+		color = mix(color, mix(upper.rgb, color, 0.22), upper.a * 0.85 * flocks);
+		vec4 lower = flock(dir, LIGHT0_DIRECTION, 1.05, wind, 11.3);
+		color = mix(color, lower.rgb, lower.a * flocks);
+	}
 	if (puffy > 0.0 && dir.y > 0.0 && overcast < 0.95) {
 		float move = drift * 1.6;
 		vec4 far = heaps(dir, LIGHT0_DIRECTION, 23.0, 0.15, 0.115, 1.0, move * 0.6);
@@ -189,6 +252,12 @@ void sky() {
 		gray += sun_glow_color * pow(toward, 5.0) * 0.12 * (1.0 - heavy);
 		gray = mix(horizon_color * 0.85, gray, smoothstep(0.0, 0.28, up));
 		color = mix(color, gray, smoothstep(0.0, 0.85, overcast));
+	}
+	if (smog > 0.0) {
+		float fumes = textureLod(noise, vec2(around * 3.0 + drift * 4.0, up * 1.2), 0.0).r;
+		float hang = exp(-up * mix(9.0, 4.0, fumes)) * smog;
+		vec3 lit_smog = smog_color * (0.35 + 0.65 * dot(horizon_color, vec3(0.3, 0.59, 0.11))) + smog_color * min(stars, 1.0) * 0.12;
+		color = mix(color, lit_smog, clamp(hang, 0.0, 0.9));
 	}
 	if (flash > 0.0) {
 		float near_bolt = max(dot(normalize(vec3(dir.x, dir.y * 0.7, dir.z)), flash_direction), 0.0);
