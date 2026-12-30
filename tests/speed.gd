@@ -1,6 +1,6 @@
 extends SceneTree
 ## Measures loading time and frames per second at each graphics quality.
-## Add `-- river` to measure only the river, or `-- map cave moor` for the start of other maps.
+## Add `-- river` to measure only the river, or `-- map granvale valley` for the start of other maps.
 ## Run it on its own: anything else running at the same time skews the numbers.
 
 

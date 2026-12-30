@@ -3,11 +3,12 @@ extends MapLand
 ## A worked-out quarry in red rock, where Granvale hides: the town in the south, the wreck fields in the
 ## north, and then a drop to the plain where Oreskos stands.
 
-const LOWLAND: float = -26.0
+const LOWLAND: float = -30.0
+const PLAIN: float = -36.0 ## Height of the great plain around it all.
 const DROP: float = 98.0 ## Metres north of the middle where the ground falls away.
 ## Where the city stands, seen from the middle of the town.
-const CITY := Vector3(0.0, -18.0, -690.0)
-const CITY_SIZE: float = 1.25
+const CITY := Vector3(0.0, -30.0, -2150.0)
+const CITY_SIZE: float = 2.1
 ## Hollows that melt together into the quarry: x, z, and their reach along each.
 const HOLLOWS: Array[Vector4] = [Vector4(0.0, 12.0, 55.0, 64.0), Vector4(0.0, -76.0, 74.0, 46.0)]
 const TOWN := Rect2(-42.0, -50.0, 84.0, 100.0)
@@ -18,7 +19,8 @@ func _init(map_seed: int) -> void:
 	super(map_seed)
 	size_x = 272
 	size_z = 272
-	grid = CinderWellsLand.STEP
+	grid = 2
+	far_level = PLAIN
 	wall_height = 21.0
 	set_play_area(Rect2(-62.0, -94.0, 124.0, 42.0)) # Bushes and boulders stay out of town.
 
@@ -55,14 +57,7 @@ func height_at(x: float, z: float) -> float:
 	var drop := 1.0 - smoothstep(-10.0, 0.5, from_drop(x, z))
 	if drop > 0.0:
 		level = lerpf(level, LOWLAND + _noise.get_noise_2d(x * 0.2, z * 0.2) * 5.0, drop)
-	if not is_far:
-		return level
-	return level + mountains(x, z) * _city_gap(x, z)
-
-
-## The mountains part to the north, behind the city.
-func _city_gap(x: float, z: float) -> float:
-	return smoothstep(0.35, 0.8, absf(angle_difference(atan2(z, x), -PI * 0.5)))
+	return settle(level, x, z)
 
 
 ## Sand has drifted in where nobody sweeps.

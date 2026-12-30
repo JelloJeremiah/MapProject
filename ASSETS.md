@@ -9,7 +9,7 @@ Every asset from outside this project is listed here with its source and license
 | Universal Animation Library (free Standard version) | Idle, walk, run, jump and more | Quaternius | CC0 1.0 | https://quaternius.itch.io/universal-animation-library |
 | Universal Animation Library 2 (free Standard version) | Sword, shield, lantern and more | Quaternius | CC0 1.0 | https://quaternius.itch.io/universal-animation-library-2 |
 | Stylized Nature MegaKit (free Standard version) | Bushes, ferns, broad leaves, wildflowers, clover and mushrooms | Quaternius | CC0 1.0 | https://quaternius.com |
-| Medieval Village MegaKit (free Standard version) | Old brick corners and door frames, iron fences, crates, a cart, shutters and awnings in the undercity | Quaternius | CC0 1.0 | https://quaternius.com |
+| Medieval Village MegaKit (free Standard version) | Old brick corners and door frames, iron fences, crates, a cart, shutters and awnings (none in the game since the undercity was removed) | Quaternius | CC0 1.0 | https://quaternius.com |
 
 Downloaded 27 December 2026 (the village kit on 28 December). The files are in `assets/quaternius/`, along with the license text from each pack.
 Changes: textures were shrunk, and models use this project's own painted materials.

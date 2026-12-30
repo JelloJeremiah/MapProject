@@ -56,7 +56,11 @@ float height_in(float sheet, vec2 at, vec2 run, vec2 fall) {
 #include "res://shaders/cutaway.gdshaderinc"
 #endif
 
+instance uniform float carriage = 0.0; // Windows of railway coaches: 1 shows a lit compartment, -1 dark and dusty glass.
+
 varying flat int layer;
+varying vec3 own_place;
+varying vec3 own_facing;
 varying vec3 place;
 varying vec3 facing;
 varying vec2 timber_place; // Beams and single boards only (see timber.gdshaderinc).
@@ -64,10 +68,31 @@ varying flat vec2 timber_size;
 
 void vertex() {
 	layer = int(round(UV2.x));
+	own_place = VERTEX;
+	own_facing = NORMAL;
 	timber_place = CUSTOM0.xy;
 	timber_size = CUSTOM0.zw;
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
+
+// What can be seen of a coach's inside: the wall across the aisle, lamps along the ceiling, backs of seats and a few travelers.
+// It lies behind the glass, so it shifts as the coach goes by.
+vec3 compartment(vec3 at, vec3 out_way, vec3 look) {
+	if (abs(out_way.x) < 0.5) {
+		return vec3(0.34, 0.17, 0.07) * smoothstep(2.1, 3.0, at.y); // The end wall, with the light of the lamps above it.
+	}
+	vec3 deep = at + look * (1.3 / max(abs(look.x), 0.25));
+	float lamp = abs(fract(deep.z / 2.2) - 0.5) * 2.2;
+	vec3 light = vec3(1.0, 0.62, 0.3) * (0.16 + 0.5 * exp(-lamp * lamp * 2.2) * smoothstep(1.9, 2.95, deep.y));
+	light += vec3(1.0, 0.78, 0.48) * smoothstep(0.17, 0.07, length(vec2(lamp, deep.y - 2.84))) * 1.1;
+	vec3 seat = at + look * (0.5 / max(abs(look.x), 0.25));
+	float place_here = fract(seat.z / 1.1) - 0.5;
+	float who = fract(sin(floor(seat.z / 1.1) * 78.2 + sign(out_way.x) * 3.1) * 4375.5);
+	float back = smoothstep(0.02, -0.02, max(abs(place_here * 1.1 + 0.3) - 0.09, seat.y - 2.52));
+	float head = who > 0.55 ? smoothstep(0.02, -0.02, length(vec2(place_here * 1.1, seat.y - 2.5)) - 0.13) : 0.0;
+	float body = who > 0.55 ? smoothstep(0.02, -0.02, max(abs(place_here * 1.1) - 0.21 + max(seat.y - 2.2, 0.0) * 0.5, seat.y - 2.38)) : 0.0;
+	return light * (1.0 - 0.85 * max(back, max(head, body)));
 }
 
 void fragment() {
@@ -269,4 +294,11 @@ void fragment() {
 	band_jitter = (fine - 0.5) * 0.35;
 	cloud_shade = cloud_shadow_at(noise, place.xz, TIME) * sun_here * hole_sun;
 	EMISSION = COLOR.rgb * UV2.y * glow * mix(0.55, 1.0, smoothstep(3.0, 14.0, away));
+	if (carriage != 0.0 && UV2.y > 0.1) {
+		EMISSION = carriage > 0.0 ? compartment(own_place, normalize(own_facing), normalize(own_place - (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz)) * glow : vec3(0.0);
+		ALBEDO = mix(vec3(0.035, 0.04, 0.045), dust_color, 0.12 + settled * 0.3 + blotch * 0.1);
+		METALLIC = 0.0;
+		roughness_here = 0.3;
+		ROUGHNESS = 0.3;
+	}
 }

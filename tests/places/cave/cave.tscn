@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/places/cave/cave.gd" id="1"]
+[ext_resource type="Resource" path="res://tests/places/cave/cave_colors.tres" id="2"]
+[ext_resource type="Resource" path="res://surroundings/underground.tres" id="3"]
+
+[node name="Cave" type="Node3D"]
+script = ExtResource("1")
+map_seed = 11
+ground_surface = 2
+colors = ExtResource("2")
+surroundings = ExtResource("3")
+tree_count = 0
+rock_count = 16
+far_tree_count = 0
+lushness = 0.0
+bush_count = 0
+fern_count = 45
+wildflower_count = 0
+mushroom_count = 80
+log_count = 0
+moss_amount = 0.25
+hanging_plants = 0.0
+
+[node name="SpawnPoint" type="Marker3D" parent="."]
+position = Vector3(3, 0, 31)

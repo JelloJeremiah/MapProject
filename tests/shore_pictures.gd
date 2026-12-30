@@ -3,6 +3,7 @@ extends SceneTree
 ## by day, stones, night, snow, and the moor's pool.
 ## Usage: <godot> --path . --quit-after 3000 -s res://tests/shore_pictures.gd
 
+const Places := preload("res://tests/places.gd")
 const TILE := Vector2i(900, 506)
 
 var _sheet := Image.create_empty(TILE.x * 2, TILE.y * 3, false, Image.FORMAT_RGB8)
@@ -17,6 +18,7 @@ func _run() -> void:
 	await process_frame
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
+	Places.open(main)
 	await create_timer(0.3).timeout
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	(main.get_node("Hud") as CanvasLayer).hide()
@@ -39,7 +41,7 @@ func _run() -> void:
 	_look(main, camera, 6.0, 1.6, 1.3)
 	await _shoot(1.0)
 	atmosphere.call("set_weather", 0, true)
-	await main.call("change_map", "Moor")
+	await main.call("change_map", "Open Land")
 	camera.current = true
 	_look(main, camera, 9.0, 2.0, 1.4)
 	await _shoot(1.0)

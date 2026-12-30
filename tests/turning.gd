@@ -2,7 +2,7 @@ extends SceneTree
 ## Turns the camera on the spot and measures how bright the ground at the character's feet is.
 ## Turning must not change the light, so a jump means shadows come and go.
 ## Exit code 0 = steady. The two oddest turns at each end are ignored, since sunbeams and glows can cross the spot.
-## Usage: <godot> --path . -s res://tests/turning.gd -- sunken_grove valley (add 0, 1 or 2 for a quality)
+## Usage: <godot> --path . -s res://tests/turning.gd -- granvale valley (add 0, 1 or 2 for a quality)
 
 const TURNS: int = 24
 ## The biggest change that still counts as steady.

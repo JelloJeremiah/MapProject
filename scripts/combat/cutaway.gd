@@ -10,7 +10,7 @@ const SHADERS: Array[String] = ["res://shaders/paint.gdshader", "res://shaders/f
 	"res://shaders/window_clear.gdshader", "res://shaders/leaves.gdshader", "res://shaders/graphic_leaves.gdshader",
 	"res://shaders/graphic_leaves_cut.gdshader",
 	"res://shaders/graphic_bark.gdshader", "res://shaders/graphic_ground.gdshader", "res://maps/granvale/grunge.gdshader",
-	"res://maps/undercity/scrap.gdshader", "res://maps/cinder_wells/desert_ground.gdshader"]
+	"res://shaders/sand_ground.gdshader"]
 const SWITCH: String = "\n#define CUTAWAY\n"
 
 var _fighters: Array[Vector4] = []

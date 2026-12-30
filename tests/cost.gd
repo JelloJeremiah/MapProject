@@ -1,7 +1,7 @@
 extends SceneTree
 ## Shows what each effect costs, by switching them off one at a time. Run it alone.
 ## Add `-- quality=2 place=river` to choose where, `only=nothing,reflections` for some effects,
-## `map=cave` for another map, or `run` to run about while measuring. `first=msaa,mist` switches those
+## `map=granvale` for another map, or `run` to run about while measuring. `first=msaa,mist` switches those
 ## off for good before anything is measured, to find out which effect makes a graphics card crash.
 ## `msaa=0`, `1` or `2` picks no, 2x or 4x edge smoothing instead of the quality's own.
 ## `switch` changes the quality nine times instead of measuring, which has crashed a Radeon RX 5700 XT.

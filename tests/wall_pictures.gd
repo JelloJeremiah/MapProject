@@ -7,6 +7,7 @@ extends SceneTree
 ##        or for beams, cut ends and frames up close: -- timber
 ##        or for plaster against timber, at corners and with holes: -- plaster
 
+const Places := preload("res://tests/places.gd")
 const TILE := Vector2i(800, 450)
 ## Each view: map, building, where the camera is, what it looks at (both in the building's own places), and the mood.
 const VIEWS: Array[Array] = [
@@ -14,8 +15,6 @@ const VIEWS: Array[Array] = [
 	["Granvale", "Garage", Vector3(7.4, 1.6, 7.2), Vector3(1.0, 1.8, 6.0), 1],
 	["Granvale", "Workshop", Vector3(1.4, 1.7, 7.4), Vector3(1.4, 1.8, 5.0), 1],
 	["Granvale", "Workshop", Vector3(6.4, 5.0, 8.0), Vector3(3.0, 5.0, 5.0), 1],
-	["Undercity", "Stacks", Vector3(3.4, 1.7, 7.2), Vector3(1.6, 1.8, 4.5), 1],
-	["Undercity", "Stacks", Vector3(3.4, 5.0, 7.2), Vector3(1.6, 5.0, 4.5), 1],
 	["Crossroads", "Tower", Vector3(3.4, 1.7, 6.2), Vector3(2.0, 1.8, 3.75), 1],
 	["Crossroads", "Inn", Vector3(5.6, 1.7, 7.6), Vector3(3.6, 1.8, 5.0), 1],
 	# Close-ups, for pictures only.
@@ -23,8 +22,6 @@ const VIEWS: Array[Array] = [
 	["Granvale", "Store", Vector3(5.5, 1.7, 7.0), Vector3(1.5, 1.6, 3.5), 0],
 	["Granvale", "Store", Vector3(7.0, 1.6, 1.6), Vector3(4.0, 1.5, 0.0), 1],
 	["Granvale", "Bar", Vector3(5.0, 1.7, 7.5), Vector3(3.4, 1.6, 4.5), 1],
-	["Undercity", "Stacks", Vector3(3.9, 1.7, 5.7), Vector3(2.6, 0.8, 4.5), 1],
-	["Undercity", "Stacks", Vector3(-1.0, 4.8, 6.0), Vector3(-2.4, 4.8, 4.5), 1],
 	["Crossroads", "Tower", Vector3(2.8, 1.7, 4.8), Vector3(1.6, 1.5, 3.75), 1],
 ]
 
@@ -32,8 +29,6 @@ const VIEWS: Array[Array] = [
 const TIMBER: Array[Array] = [
 	["Granvale", "Workshop", Vector3(-0.5, 1.5, 5.6), Vector3(0.12, 1.4, 5.0), 1],
 	["Granvale", "Workshop", Vector3(1.0, 1.7, 5.9), Vector3(0.1, 1.9, 4.9), 1],
-	["Undercity", "Stacks", Vector3(-1.0, 4.8, 6.0), Vector3(-2.4, 4.8, 4.5), 1],
-	["Undercity", "NoodleBar", Vector3(2.6, 1.7, 5.4), Vector3(0.8, 1.9, 2.6), 1],
 	["Crossroads", "Inn", Vector3(3.4, 2.3, 6.4), Vector3(3.2, 2.95, 5.2), 0],
 	["Crossroads", "Inn", Vector3(4.2, 1.7, 6.4), Vector3(3.4, 3.0, 5.0), 1],
 ]
@@ -44,8 +39,6 @@ const PLASTER: Array[Array] = [
 	["Crossroads", "Inn", Vector3(4.6, 4.9, 7.4), Vector3(3.6, 4.9, 4.7), 0],
 	["Crossroads", "Inn", Vector3(3.4, 4.2, 5.8), Vector3(2.7, 4.1, 4.7), 1],
 	["Crossroads", "Inn", Vector3(-2.0, 1.7, 0.5), Vector3(-5.5, 1.5, 4.2), 0],
-	["Undercity", "Stacks", Vector3(1.2, 1.7, 9.5), Vector3(0.4, 1.8, 4.5), 1],
-	["Undercity", "Stacks", Vector3(2.6, 1.7, 5.9), Vector3(1.4, 1.9, 4.5), 1],
 ]
 
 
@@ -64,6 +57,7 @@ func _run() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
+	Places.open(main)
 	await create_timer(0.3).timeout
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	(main.get_node("Hud") as CanvasLayer).hide()

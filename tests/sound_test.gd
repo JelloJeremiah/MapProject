@@ -4,6 +4,7 @@ extends SceneTree
 ## Parts: steps, maps, things, mix. They can run side by side. Leave out --fixed-fps: sound needs real time.
 ## `mix` prints how loud each kind of place is, in decibels, and `-- mix save` keeps recordings in test_output/sound.
 
+const Places := preload("res://tests/places.gd")
 const ErrorWatch := preload("res://tests/error_watch.gd")
 
 var _failures: int = 0
@@ -23,6 +24,7 @@ func _run() -> void:
 	var words := OS.get_cmdline_user_args()
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(_main)
+	Places.open(_main)
 	await _wait(1.0)
 	_player = _main.get_node("Player")
 	_sound = _main.get_node("Soundscape")
@@ -118,7 +120,7 @@ func _test_things() -> void:
 	_check("a door is heard", _sound.get_child_count() > before)
 	_air.set_weather(0, true)
 	# The motorcycle, through its gears.
-	await _main.call("change_map", "Cinder Wells")
+	await _main.call("change_map", "Riding Ground")
 	var bike := _main.get("_map").find_children("*", "Motorcycle", true, false)[0] as Motorcycle
 	var engine := bike.get_node("Sound") as MotorcycleSound
 	bike.set_physics_process(false)
@@ -154,7 +156,7 @@ func _test_mix() -> void:
 	var spawn := func() -> Vector3: return (_main.get("_map") as GameMap).get_node("SpawnPoint").global_position
 	# What, map, mood, weather, walking.
 	for one: Array in [["morning", "", 1, 0, false], ["walking", "", 1, 0, true], ["night", "", 2, 0, false], ["rain", "", 1, 2, false], ["storm", "", 3, 3, false],
-			["snow", "", 1, 4, false], ["waterfall", "", 1, 0, false], ["cave", "Cave", 1, 0, false], ["undercity", "Undercity", 1, 0, true], ["the waking", "The Waking", 3, 0, false]]:
+			["snow", "", 1, 4, false], ["waterfall", "", 1, 0, false], ["cave", "Cave", 1, 0, false], ["granvale", "Granvale", 1, 0, true]]:
 		if one[1] != "":
 			await _main.call("change_map", one[1])
 		_air.set_mood(one[2], true)

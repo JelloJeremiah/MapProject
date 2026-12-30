@@ -3,6 +3,7 @@ extends SceneTree
 ## valley walls work. Exit code 0 means everything passed.
 ## Add `-- moving`, `-- characters`, `-- weather`, `-- maps`, `-- walls_a` or `-- walls_b` to run one part, so parts can run side by side.
 
+const Places := preload("res://tests/places.gd")
 const ErrorWatch := preload("res://tests/error_watch.gd")
 
 var _failures: int = 0
@@ -17,6 +18,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
+	Places.open(main)
 	var player: CharacterBody3D = main.get_node("Player")
 	await _frames(60)
 	var parts := OS.get_cmdline_user_args()

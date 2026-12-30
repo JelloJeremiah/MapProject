@@ -1,9 +1,8 @@
 class_name GranvaleMap
-extends CinderWellsMap
+extends GameMap
 ## Granvale: a town that hides in an old quarry below Oreskos, nailed together over the years from what the
 ## city threw away. Every model comes from the Blender scripts in art/models/granvale. Each model file has a
 ## list beside it (.json) of what belongs to it: walls to bump into, doors, windows, lamps, smoke and small things.
-## The ground, dust and reflections are borrowed from Cinder Wells.
 
 const MODELS: String = "res://maps/granvale/models/"
 const GRUNGE: Shader = preload("res://maps/granvale/grunge.gdshader")
@@ -12,16 +11,19 @@ const GRUNGE_COLORS: CompressedTexture2DArray = preload("res://maps/granvale/tex
 const GRUNGE_BUMPS: CompressedTexture2DArray = preload("res://maps/granvale/textures/grunge_bumps.jpg")
 const GRUNGE_HEIGHTS: CompressedTexture2DArray = preload("res://maps/granvale/textures/grunge_heights.png")
 const MECHANIC: String = "res://characters/beatrice/beatrice.tscn"
+const SKY_GLOW: Shader = preload("res://maps/granvale/sky_glow.gdshader")
+const MOTORCYCLE: String = "res://vehicles/motorcycle/motorcycle.tscn"
 const BEAM: Shader = preload("res://maps/granvale/beam.gdshader")
 ## Airships: where on its round each one starts, how wide and how far forward the round is, its height, its way and pace, its size.
-const AIRSHIPS: Array[Array] = [[0.5, 300.0, 90.0, 118.0, 1.0, 1.5], [3.4, 340.0, 40.0, 196.0, -0.8, 1.7], [5.0, 240.0, 130.0, 160.0, 1.2, 1.0], [2.0, 380.0, -20.0, 236.0, 0.7, 1.2]]
+const AIRSHIPS: Array[Array] = [[0.5, 300.0, 60.0, 150.0, 1.0, 1.5], [3.4, 400.0, -120.0, 235.0, -0.8, 1.35], [5.0, 260.0, 90.0, 112.0, 1.2, 1.1]]
 ## Where searchlights stand, in the city's own places.
-const SEARCHLIGHTS: Array[Vector3] = [Vector3(-34.0, 84.0, 150.0), Vector3(34.0, 84.0, 150.0), Vector3(-66.0, 60.0, -10.0), Vector3(66.0, 60.0, -10.0), Vector3(-158.0, 96.0, 26.0),
-	Vector3(170.0, 90.0, 34.0), Vector3(-240.0, 66.0, 50.0), Vector3(248.0, 70.0, 56.0), Vector3(-330.0, 80.0, 24.0), Vector3(338.0, 78.0, 30.0)]
+const SEARCHLIGHTS: Array[Vector3] = [Vector3(-34.0, 84.0, 150.0), Vector3(66.0, 60.0, -10.0), Vector3(-158.0, 96.0, 26.0),
+	Vector3(170.0, 90.0, 34.0), Vector3(-330.0, 80.0, 24.0), Vector3(248.0, 70.0, 56.0)]
 const RAILS: float = 9.42 ## Height of the rails on the bridge.
 const BRIDGE_Z: float = -46.0
 const PROP_CELL: float = 32.0 ## Small things this close together are drawn as one.
-const CAR_SIZE: float = 1.7 ## The city's cars are drawn larger than life, or nobody would see them.
+const CARRIAGE_SIZE: float = 2.1
+const CAR_SIZE: float = 1.5 ## The city's cars are drawn larger than life, or nobody would see them.
 const SMALL: Array[String] = ["bottle", "jar", "can", "mug", "toolbox", "bucket", "weeds", "stool", "chair"]
 
 ## Shops people can enter: model, place, the way it faces (0 south, 90 east), width and depth, height.
@@ -71,8 +73,12 @@ const FIRES: Array[Vector2] = [Vector2(5.4, 23.0), Vector2(29.8, -1.0), Vector2(
 @export_range(0.0, 2.0, 0.1) var city_traffic: float = 1.0
 ## Metres a second for the airships over Oreskos.
 @export_range(0.0, 30.0, 0.5) var airship_speed: float = 7.0
-## How much the air between hides the city.
-@export_range(0.0, 0.9, 0.02) var city_haze: float = 0.28
+## Smoke that hangs over Oreskos, on top of the air between. The city's feet stand deepest in it.
+@export_range(0.0, 1.0, 0.02) var city_smog: float = 0.55
+## How bright its lights are.
+@export_range(0.0, 2.0, 0.05) var city_lights: float = 1.0
+## How strongly its searchlights show. They are only lit at night.
+@export_range(0.0, 2.0, 0.05) var searchlights: float = 1.0
 
 var _meshes: Dictionary[String, Mesh] = {}
 var _notes: Dictionary[String, Dictionary] = {}
@@ -92,7 +98,9 @@ var _city_trains: Array[Dictionary] = []
 var _airships: Array[MeshInstance3D] = []
 var _beams: ShaderMaterial
 var _airship_at: float = 0.0
-var _city_glows: Array[ShaderMaterial] = []
+var _searchlights: MultiMeshInstance3D
+var _sky_glow: ShaderMaterial
+var _random := RandomNumberGenerator.new()
 
 
 func _make_land() -> MapLand:
@@ -101,7 +109,7 @@ func _make_land() -> MapLand:
 
 func _build_landmarks() -> void:
 	_random.seed = map_seed
-	_grunge = PaintKit.bare_material(GRUNGE, {&"colors": GRUNGE_COLORS, &"bumps": GRUNGE_BUMPS, &"heights": GRUNGE_HEIGHTS,
+	_grunge = PaintKit.bare_material(GRUNGE, {&"rim_amount": 0.3, &"colors": GRUNGE_COLORS, &"bumps": GRUNGE_BUMPS, &"heights": GRUNGE_HEIGHTS,
 			&"shared_surfaces": PaintKit.SURFACES, &"shared_bumps": PaintKit.BUMPS, &"fabrics": PaintKit.FABRICS, &"noise": PaintKit.NOISE})
 	_solids.name = "Solids"
 	for file: String in ["props", "vehicles", "shops", "homes", "bridge", "wreckage", "street", "city"]:
@@ -121,38 +129,39 @@ func _build_landmarks() -> void:
 		_light_drum(fire)
 	_draw_props()
 	_build_oreskos()
+	_fill_plain()
 	_couple_train()
 	add_child(_solids) # Only now: a body already in the world works itself out anew with every box it gets.
-	_build_dust()
-	_build_probe()
+	add_mirror(Vector2(0.0, 2.0), Vector3(130.0, 40.0, 130.0))
 	_park_motorcycle()
 	_add_mechanic()
 	add_to_group(&"vistas") # So that `set_night` is called.
 
 
 func _process(delta: float) -> void:
-	super(delta)
 	for wheel in _spinning:
 		wheel.rotate_object_local(Vector3.RIGHT, delta * float(wheel.get_meta(&"speed")))
 	_run_train(delta)
 	for train in _city_trains:
 		_run_city_train(train, delta)
 	_fly_airships(delta)
-	if get_world_3d().environment != null and _city_look != null: # The city fades into whatever sky there is.
-		var sky := get_world_3d().environment.fog_light_color
-		_city_look.set_shader_parameter(&"haze", sky)
-		_ship_look.set_shader_parameter(&"haze", sky)
-		_traffic_look.set_shader_parameter(&"haze", sky)
 
 
-## Called by Atmosphere: 1 when the stars are out.
-func set_night(night: float) -> void:
-	_grunge.set_shader_parameter(&"glow", lerpf(1.5, 2.6, night))
-	for look in [_city_look, _ship_look, _traffic_look]:
-		(look as ShaderMaterial).set_shader_parameter(&"night", night)
-	_beams.set_shader_parameter(&"strength", lerpf(0.10, 0.32, night))
-	for glow in _city_glows:
-		glow.set_shader_parameter(&"strength", lerpf(0.03, 0.3, night))
+## Called by Atmosphere: above 0 when the stars are out.
+func set_night(stars: float) -> void:
+	var night := clampf(stars, 0.0, 1.0)
+	_grunge.set_shader_parameter(&"glow", lerpf(0.8, 1.25, night))
+	for look: ShaderMaterial in [_city_look, _ship_look, _traffic_look]:
+		look.set_shader_parameter(&"night", night)
+	_sky_glow.set_shader_parameter(&"strength", 0.16 * night * city_lights)
+	_searchlights.visible = night > 0.5 and searchlights > 0.0
+	_beams.set_shader_parameter(&"strength", 0.06 * searchlights * smoothstep(0.5, 1.0, night))
+
+
+## Called by Atmosphere: the color of the air between here and the city.
+func set_air(color: Color, _thick: float) -> void:
+	for look: ShaderMaterial in [_city_look, _ship_look, _traffic_look]:
+		look.set_shader_parameter(&"air_color", color)
 
 
 ## Cliffs all around, and an unseen fence along the drop.
@@ -212,6 +221,8 @@ func _draw(mesh: Mesh, look: Material, place: Transform3D, parent: Node3D = self
 func _add_model(title: String, place: Transform3D, shop: GranvaleShop = null) -> void:
 	var drawn := _draw(_meshes[title], _grunge, place)
 	drawn.name = title.capitalize().replace(" ", "")
+	if title == "coach":
+		drawn.set_instance_shader_parameter(&"carriage", -1.0) # Nobody has lit a lamp in the wrecked one for years.
 	var notes: Dictionary = _notes.get(title, {})
 	for one: Dictionary in notes.get("solids", []):
 		_block(place * _place(one.at), one.size)
@@ -366,7 +377,7 @@ func _light_drum(spot: Vector2) -> void:
 	lights._add_flame(self, foot + Vector3.UP * 0.86, Vector2(0.75, 1.0))
 	lights._add_embers(self, foot + Vector3.UP * 1.0, 18, MapLights.FIRELIGHT, 2.8, 0.2)
 	_halo(foot + Vector3.UP * 1.3, MapLights.FIRELIGHT, 2.0, 0.14)
-	lights._add_omni(self, foot + Vector3.UP * 1.7, MapLights.FIRELIGHT, 3.2, 12.0, 0.14)
+	lights._add_omni(self, foot + Vector3.UP * 1.7, MapLights.FIRELIGHT, 2.3, 11.0, 0.14)
 
 
 func _park_motorcycle() -> void:
@@ -402,7 +413,9 @@ func _couple_train() -> void:
 	for title in line:
 		var ahead := 5.7 if title == "loco" else 5.7
 		at -= ahead if title != "loco" else 0.0
-		_draw(_meshes[title], _grunge, Transform3D(Basis(), Vector3(0.0, 0.0, at)), _engine_train)
+		var car := _draw(_meshes[title], _grunge, Transform3D(Basis(), Vector3(0.0, 0.0, at)), _engine_train)
+		if title == "coach":
+			car.set_instance_shader_parameter(&"carriage", 1.0)
 		at -= 9.1 if title == "loco" else 6.0
 	var funnel: Dictionary = _notes["loco"].smoke[0]
 	_smoke(_engine_train, _place(funnel.at).origin, 3.2, 300.0)
@@ -433,16 +446,55 @@ func _run_train(delta: float) -> void:
 
 # --- Oreskos ---
 
+func _halo(place: Vector3, color: Color, size: float, strength: float) -> void:
+	lights._add_glow(self, place, color, size, strength)
+
+
+func _in_smog(more: Dictionary[StringName, Variant]) -> Dictionary[StringName, Variant]:
+	more.merge({&"smog": city_smog, &"lights": city_lights, &"ground_level": GranvaleLand.CITY.y})
+	return more
+
+
+## What people have left on the plain, all the way to the city: a line of pylons, and old works that grow small and pale
+## with distance. They tell the eye how far away the city is.
+func _fill_plain() -> void:
+	var places: Dictionary[String, Array] = {}
+	var turn := atan2(190.0, 1050.0)
+	for index in 10:
+		var share := index / 9.0
+		places.get_or_add("pylon", []).append([Vector2(lerpf(95.0, -190.0, share), lerpf(-210.0, -1330.0, share)), turn, 2.6])
+		places["pylon"].append([Vector2(lerpf(-240.0, -420.0, share), lerpf(-260.0, -1300.0, share)), turn, 2.2])
+	for works in 11:
+		var middle := Vector2(_random.randf_range(130.0, 760.0) * (1.0 if works % 2 == 0 else -1.0), _random.randf_range(-1150.0, -330.0))
+		for piece in _random.randi_range(4, 8):
+			var kind: String = ["tank", "tank", "flare", "crane", "big_pipe", "heap_big", "home_3", "home_4"][_random.randi() % 8]
+			places.get_or_add(kind, []).append([middle + Vector2(_random.randfn(0.0, 42.0), _random.randfn(0.0, 30.0)), _random.randf() * TAU, _random.randf_range(1.5, 2.3)])
+	for kind in places:
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = _meshes[kind]
+		many.instance_count = places[kind].size()
+		for index in places[kind].size():
+			var one: Array = places[kind][index]
+			many.set_instance_transform(index, Transform3D(Basis(Vector3.UP, one[1]) * float(one[2]), terrain.ground(one[0]) + Vector3.DOWN * 0.6))
+		var drawn := MultiMeshInstance3D.new()
+		drawn.name = "Plain" + kind.to_pascal_case()
+		drawn.multimesh = many
+		drawn.material_override = _grunge
+		drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(drawn)
+
+
 ## The city across the plain: everything Granvale is not. Its trains and cars never stop.
 func _build_oreskos() -> void:
-	_city_look = PaintKit.bare_material(CITY_LOOK, {&"haze_amount": city_haze})
-	_traffic_look = PaintKit.bare_material(CITY_LOOK, {&"haze_amount": city_haze * 0.7, &"travels": true})
+	_city_look = PaintKit.bare_material(CITY_LOOK, _in_smog({}))
+	_traffic_look = PaintKit.bare_material(CITY_LOOK, _in_smog({&"travels": true}))
 	var city := _draw(_meshes["oreskos"], _city_look, Transform3D(Basis.from_scale(Vector3.ONE * GranvaleLand.CITY_SIZE), GranvaleLand.CITY))
 	city.name = "Oreskos"
 	city.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var notes: Dictionary = _notes["oreskos"]
 	for one: Dictionary in notes.smoke:
-		_smoke(self, _in_city(_place(one.at).origin), one.size, 3000.0)
+		_smoke(self, _in_city(_place(one.at).origin), one.size * 1.7, 6000.0)
 	var starts: Array[Transform3D] = []
 	var rides: Array[Color] = []
 	var rails: Array[PackedVector3Array] = []
@@ -477,14 +529,13 @@ func _build_oreskos() -> void:
 		traffic.multimesh = cars
 		traffic.material_override = _traffic_look
 		traffic.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		traffic.custom_aabb = AABB(GranvaleLand.CITY + Vector3(-1200.0, -20.0, -200.0), Vector3(2400.0, 200.0, 800.0))
+		traffic.custom_aabb = AABB(GranvaleLand.CITY + Vector3(-2700.0, -80.0, -300.0), Vector3(5400.0, 400.0, 1700.0))
 		add_child(traffic)
-	# Golden light hangs over the city at night: the dome, the gate and the golden towers.
-	for light: Array in [[Vector3(0.0, 130.0, -10.0), Color("ffc46a"), 150.0], [Vector3(0.0, 34.0, 175.0), Color("ffb04a"), 90.0], [Vector3(-122.0, 160.0, 0.0), Color("ffd08a"), 90.0],
-			[Vector3(146.0, 145.0, 0.0), Color("ffd08a"), 90.0], [Vector3(-196.0, 90.0, 0.0), Color("5fe0d8"), 80.0], [Vector3(206.0, 90.0, 0.0), Color("ffc46a"), 80.0],
-			[Vector3(-90.0, 45.0, 130.0), Color("ffb85a"), 80.0], [Vector3(95.0, 45.0, 130.0), Color("5fe0d8"), 80.0], [Vector3(250.0, 45.0, 100.0), Color("ffb85a"), 90.0], [Vector3(-280.0, 40.0, 100.0), Color("ffc46a"), 90.0]]:
-		_halo(_in_city(light[0]), light[1], light[2], 0.1)
-		_city_glows.append((get_child(-1) as MeshInstance3D).material_override as ShaderMaterial)
+	# At night the whole city lights the smoke behind it, so its towers stand dark and clear against a soft glow.
+	_sky_glow = PaintKit.bare_material(SKY_GLOW, {})
+	var glow := QuadMesh.new()
+	glow.size = Vector2(4600.0, 1500.0)
+	_draw(glow, _sky_glow, Transform3D(Basis(), GranvaleLand.CITY + Vector3(0.0, 120.0, -520.0))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for index in rails.size() * 2:
 		var line := rails[index / 2].duplicate()
 		if index % 2 == 1:
@@ -493,10 +544,8 @@ func _build_oreskos() -> void:
 		for car in 6:
 			cars.append(_draw(_meshes["city_carriage"], _city_look, Transform3D(), self))
 			cars[-1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_city_trains.append({"line": line, "cars": cars, "at": 250.0 * index, "speed": 30.0 + index * 3.0})
-
-
-	_ship_look = PaintKit.bare_material(CITY_LOOK, {&"haze_amount": city_haze * 0.6, &"floodlit": 0.5})
+		_city_trains.append({"line": line, "cars": cars, "at": 250.0 * index, "speed": 44.0 + index * 4.0})
+	_ship_look = PaintKit.bare_material(CITY_LOOK, _in_smog({&"floodlit": 0.1}))
 	for index in AIRSHIPS.size():
 		var ship := _draw(_meshes["airship"], _ship_look, Transform3D())
 		ship.name = "Airship%d" % (index + 1)
@@ -524,8 +573,8 @@ func _fly_airships(delta: float) -> void:
 ## Searchlights that sweep the sky from rooftops, the gate and the foot of the dome.
 func _light_the_sky() -> void:
 	var cone := CylinderMesh.new()
-	cone.bottom_radius = 2.0
-	cone.top_radius = 26.0
+	cone.bottom_radius = 1.2
+	cone.top_radius = 15.0
 	cone.height = 420.0
 	cone.radial_segments = 20
 	cone.rings = 6
@@ -547,7 +596,9 @@ func _light_the_sky() -> void:
 	drawn.multimesh = many
 	drawn.material_override = _beams
 	drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	drawn.custom_aabb = AABB(GranvaleLand.CITY + Vector3(-900.0, -20.0, -500.0), Vector3(1800.0, 800.0, 1000.0))
+	drawn.hide()
+	_searchlights = drawn
+	drawn.custom_aabb = AABB(GranvaleLand.CITY + Vector3(-1500.0, -40.0, -800.0), Vector3(3000.0, 1500.0, 1700.0))
 	add_child(drawn)
 
 
@@ -574,7 +625,7 @@ func _run_city_train(train: Dictionary, delta: float) -> void:
 		whole += line[index].distance_to(line[index + 1])
 	train.at = fposmod(train.at + train.speed * delta, whole + 420.0) # Now and then the line is empty.
 	for car in 6:
-		var at: float = train.at - car * 20.6 * 1.6
+		var at: float = train.at - car * 20.6 * CARRIAGE_SIZE
 		var drawn: MeshInstance3D = train.cars[car]
 		drawn.visible = at > 0.0 and at < whole
 		if not drawn.visible:
@@ -586,5 +637,5 @@ func _run_city_train(train: Dictionary, delta: float) -> void:
 				continue
 			var ahead := (line[index + 1] - line[index]).normalized()
 			var across := ahead.cross(Vector3.UP).normalized()
-			drawn.global_transform = Transform3D(Basis(ahead, across.cross(ahead), across) * 1.6, line[index] + ahead * at + across * 2.8)
+			drawn.global_transform = Transform3D(Basis(ahead, across.cross(ahead), across) * CARRIAGE_SIZE, line[index] + ahead * at + across * 1.75 * CARRIAGE_SIZE)
 			break

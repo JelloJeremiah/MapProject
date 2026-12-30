@@ -12,7 +12,7 @@ A map is one folder, `maps/<name>/`, built from the shared kit in `scripts/map_k
 ## Steps
 
 1. **Picture it.** From the description decide: open sky or underground, what ends the play area (walls or a drop), water or not, the colors, 5 to 12 lights, and the one sight people will remember. Fill gaps with good taste instead of asking many questions.
-2. **Copy the closest map:** `<godot> --headless --path . -s res://tools/new_map.gd -- <name> from moor` (open sky), `from sunken_grove` (sheltered, walls all around) or `from cave` (underground). Names look like `frozen_lake`.
+2. **Copy the closest example:** `<godot> --headless --path . -s res://tools/new_map.gd -- <name>` (open sky, with the current look switched on), or add `from cave` (underground), `from crossroads` (buildings with several floors), or the name of any map in `maps/`. Names look like `frozen_lake`.
 3. **Shape the land** in `<name>_land.gd`, then lights and landmarks in `<name>.gd`, then colors in `<name>_colors.tres`, then plant counts, `surroundings` and `SpawnPoint` in `<name>.tscn`.
 4. `<godot> --headless --path . --import` and fix any errors.
 5. **Check it:** `<godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- <name>`. Each failure says how to fix it. Repeat until all pass.
@@ -23,7 +23,7 @@ A map is one folder, `maps/<name>/`, built from the shared kit in `scripts/map_k
 ## Rules of the world
 
 - 1 unit is 1 metre. North is -Z, east is +X. The middle of the map is (0, 0), and it must be inside the play area.
-- Play areas are modest, 50 to 120 metres across (`maps/cinder_wells` shows how to go up to 600, by building its own ground in pieces). Vastness comes from far land, haze and sky.
+- Play areas are modest, 50 to 120 metres across (up to about 600: set `grid = 2` in the land and the ground is built in pieces, see `WideGround` and `tests/places/riding_ground`). Vastness comes from far land, haze and sky.
 - A character is 1.8 m tall, jumps 1.3 m and walks 2 m/s. Slopes over 45 degrees stop them.
 
 ## The land: `<name>_land.gd` extends `MapLand`
@@ -71,14 +71,14 @@ Walls and stone floors have their own: `PLASTER`, `CLAY`, `BLOCKS` (cut stone in
 
 Cloth is woven: `PaintKit.fabric(color, PaintKit.Fabric.CANVAS)` for tents, sails and awnings, `WOOL` for blankets and rugs, `LINEN` for sheets and sacks, `SATIN` for banners and fine curtains, also `TWILL` and `KNIT`. Give folds real shape in the mesh; the material brings only threads and their shine.
 
-Wood has a grain. Make beams, posts and single boards with `Timber.mesh(size)` instead of a box or `add_block`: they get cracks, rings on their cut ends and worn corners, and the grain follows their length by itself. Round poles are `Timber.pole(top, bottom, height)`. Give each thing its own wood with `Timber.kind(color, Timber.number_at(place))`, so that a map is not all one brown. For anything that leans, turns or lies down, say which way its length runs: `PaintKit.paint(color, PaintKit.Surface.WOOD, PaintKit.Grain.X)`. `X`, `Y` and `Z` are the thing's own directions, and the pattern then turns with it. The camp in `maps/moor/moor.gd` uses wood, planks, cloth and metal.
+Wood has a grain. Make beams, posts and single boards with `Timber.mesh(size)` instead of a box or `add_block`: they get cracks, rings on their cut ends and worn corners, and the grain follows their length by itself. Round poles are `Timber.pole(top, bottom, height)`. Give each thing its own wood with `Timber.kind(color, Timber.number_at(place))`, so that a map is not all one brown. For anything that leans, turns or lies down, say which way its length runs: `PaintKit.paint(color, PaintKit.Surface.WOOD, PaintKit.Grain.X)`. `X`, `Y` and `Z` are the thing's own directions, and the pattern then turns with it. The camp in `tools/map_template/map_template.gd` uses wood, planks, cloth and metal.
 
-The ground mixes materials by itself: bare earth wherever `keep_bare` is used, melting into the grass, damp soil along the river (or whatever `bank_surface` says, such as `PEBBLES` for a mountain stream), rock where it is steep. To add a path or a muddy spot, override `ground_mix(x, z, upness)` in the land and return earth, river bank and rock, each from 0 to 1. For a desert, copy how `maps/cinder_wells` does wind ripples and cracked clay (`desert_ground.gdshader`, `loose_at`, `clay_at`).
+The ground mixes materials by itself: bare earth wherever `keep_bare` is used, melting into the grass, damp soil along the river (or whatever `bank_surface` says, such as `PEBBLES` for a mountain stream), rock where it is steep. To add a path or a muddy spot, override `ground_mix(x, z, upness)` in the land and return earth, river bank and rock, each from 0 to 1. For a desert, set `sandy_ground` (wind ripples and cracked clay, wherever the land's `loose_at` and `clay_at` say so), `blowing_dust` and `far_land = "badlands"`, as `maps/granvale` does.
 
 Banks, stones and anything else made with `PaintKit` get wet beside the river by themselves, and the water laps against them. Build things right into the water's edge: piers, steps and walls will look soaked at the foot.
 
 ### Buildings people can enter
-Use the kit for these. It makes floors, stairs, railings, beams, roofs, doors that open with E, true windows, a foundation and steps to the ground, and keeps rain and snow out. `maps/crossroads` has a four-floor inn, a stone tower, a cabin and a clay house to copy.
+Use the kit for these. It makes floors, stairs, railings, beams, roofs, doors that open with E, true windows, a foundation and steps to the ground, and keeps rain and snow out. `tests/places/crossroads` has a four-floor inn, a stone tower, a cabin and a clay house to copy.
 
 ```gdscript
 var inn := buildings.add("Inn", Vector2(0.0, -8.0), 0.0, Vector2(13.0, 9.0), MapBuilding.Style.TIMBER)  # middle, turn (0 faces south, 90 east), width and depth
@@ -106,7 +106,7 @@ windows.add_window(place, Vector2(1.1, 1.3), MapWindows.Room.EMPTY, 3.0)        
 windows.add_clear_window(place, Vector2(1.1, 1.3), 0.4)                                 # people can go in: true glass
 ```
 
-Rooms: `HOME`, `STORE`, `WORKSHOP`, `EMPTY`, `ANY`. Frames and sills are included. True glass needs a real hole in the wall, with an unseen block across it so nobody climbs through: see `_wall` in `maps/undercity/undercity_buildings.gd`.
+Rooms: `HOME`, `STORE`, `WORKSHOP`, `EMPTY`, `ANY`. Frames and sills are included. True glass needs a real hole in the wall, with an unseen block across it so nobody climbs through. `MapBuilding` does this for you.
 
 Then make the glass suit the place, in `<name>.tscn`. Snow, frost and raindrops from the weather come by themselves.
 

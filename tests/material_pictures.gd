@@ -1,8 +1,9 @@
 extends SceneTree
 ## Saves one sheet to test_output/small/materials_in_game.jpg: blocks of wood, planks, metal, cloth and bone by day,
-## the same in rain, the camp on the moor, and the ribs of The Waking.
+## the same in rain, and the camp on open land.
 ## Usage: <godot> --path . --quit-after 2500 -s res://tests/material_pictures.gd
 
+const Places := preload("res://tests/places.gd")
 const TILE := Vector2i(900, 506)
 
 var _sheet := Image.create_empty(TILE.x * 2, TILE.y * 2, false, Image.FORMAT_RGB8)
@@ -17,12 +18,13 @@ func _run() -> void:
 	await process_frame
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
+	Places.open(main)
 	await create_timer(0.3).timeout
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	(main.get_node("Hud") as CanvasLayer).hide()
 	var atmosphere: Node = main.get_node("Atmosphere")
 	atmosphere.call("set_quality", 2)
-	await main.call("change_map", "Moor")
+	await main.call("change_map", "Open Land")
 	var map: Node3D = main.get_node("Map")
 	var middle: Vector3 = map.get_node("SpawnPoint").global_position + Vector3.UP * 2.6
 	var looks: Array[ShaderMaterial] = [
@@ -46,11 +48,6 @@ func _run() -> void:
 	atmosphere.call("set_weather", 0, true)
 	var camp: Transform3D = (map.get_node("Camp") as Node3D).global_transform
 	camera.look_at_from_position(camp * Vector3(1.6, 2.0, -4.4), camp * Vector3(0.0, 1.0, 0.2))
-	await _shoot()
-	await main.call("change_map", "The Waking")
-	camera.current = true
-	var start: Vector3 = main.get_node("Map/SpawnPoint").global_position
-	camera.look_at_from_position(start + Vector3(0.0, 1.8, 0.0), start + Vector3(4.0, 2.4, -2.0))
 	await _shoot()
 	DirAccess.make_dir_recursive_absolute("res://test_output/small")
 	_sheet.save_jpg("res://test_output/small/materials_in_game.jpg", 0.9)

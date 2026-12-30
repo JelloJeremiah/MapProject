@@ -2,9 +2,10 @@ extends SceneTree
 ## Buildings on one sheet: outside, each kind of room, a stairwell, a terrace, and rain at a window.
 ## Saves test_output/small/buildings.jpg.
 ## Usage: <godot> --path . --quit-after 6000 -s res://tests/building_pictures.gd
-##        add a map's name for its own views (see TOWNS): -- undercity
-##        and numbers for only some of them: -- undercity 1 4
+##        add a map's name for its own views (see TOWNS): -- granvale
+##        and numbers for only some of them: -- granvale 1 4
 
+const Places := preload("res://tests/places.gd")
 const TILE := Vector2i(640, 360)
 const STORM: int = 3
 const SNOW: int = 4 # Places in Atmosphere.WEATHERS.
@@ -27,22 +28,6 @@ const VIEWS: Array[Array] = [
 
 ## The same for other maps.
 const TOWNS: Dictionary[String, Array] = {
-	"Undercity": [
-		["", Vector3(0.5, 2.2, 38.0), Vector3(8.5, 3.4, 31.5), 0],
-		["", Vector3(1.5, 2.2, -21.0), Vector3(-10.0, 5.0, -31.5), 0],
-		["", Vector3(4.5, 2.2, 5.0), Vector3(-7.0, 3.6, 9.4), 0],
-		["NoodleBar", Vector3(-4.2, 1.9, 6.4), Vector3(-2.0, 1.2, -2.0), 0],
-		["NoodleBar", Vector3(4.4, 1.9, 3.2), Vector3(-3.5, 1.1, -1.5), 0],
-		["NoodleBar", Vector3(0.2, 5.1, 3.2), Vector3(-3.2, 4.2, -3.0), 0],
-		["NoodleBar", Vector3(4.4, 8.4, -3.4), Vector3(-2.0, 7.0, 3.0), 0],
-		["Stacks", Vector3(4.6, 1.9, 3.8), Vector3(-3.0, 1.2, -2.0), 0],
-		["Stacks", Vector3(-1.2, 5.0, -1.0), Vector3(-4.6, 4.0, 3.0), 0],
-		["Stacks", Vector3(3.2, 8.2, 3.8), Vector3(-4.5, 7.0, -1.5), 0],
-		["Stacks", Vector3(4.9, 11.4, -3.8), Vector3(-3.5, 10.2, 1.5), 0],
-		["Pawnshop", Vector3(2.9, 1.9, 3.7), Vector3(-2.2, 1.2, -2.0), 0],
-		["Pawnshop", Vector3(2.6, 5.1, 3.8), Vector3(-2.8, 4.0, -1.8), 0],
-		["Pawnshop", Vector3(-0.4, 8.0, -3.6), Vector3(0.4, 7.2, 4.0), 0],
-	],
 	"Granvale": [ # A fifth number changes the mood from there on.
 		["", Vector3(0.6, 1.9, 58.0), Vector3(0.0, 4.6, 6.0), 0],
 		["", Vector3(3.0, 2.0, 30.0), Vector3(-1.0, 3.4, 6.0), 0],
@@ -77,6 +62,7 @@ func _run() -> void:
 	await process_frame
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
+	Places.open(main)
 	await create_timer(0.3).timeout
 	await main.call("change_map", town)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

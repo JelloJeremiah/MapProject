@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks that maps work: the start is safe, nobody can get out, everything found a place,
 ## lights stand on solid ground and caves have no holes. Each failure says how to fix it.
-## Usage: <godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- moor
+## Usage: <godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- granvale
 ## Name several maps, or none to check them all. Exit code 0 means everything passed.
 
 const ErrorWatch := preload("res://tests/error_watch.gd")

@@ -11,7 +11,7 @@ enum Growth { PLANT, BUSH, LOG, TREE }
 ## Detailed ground, in whole metres, around the middle of the map.
 var size_x: int = 160
 var size_z: int = 176
-## Metres between the points of the drawn ground. Only maps that build their own ground change it.
+## Metres between the points of the drawn ground. 2 or more suits large maps: see WideGround.
 var grid: float = 1.0
 ## How far the coarse land beyond it reaches. 0 means there is none.
 var far_radius: float = 4200.0

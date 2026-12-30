@@ -97,7 +97,7 @@ func _draw_land(towns: Array[Vector2]) -> void:
 		fields[index] = Vector2(1e6, 1e6)
 	var colors := _map.colors
 	var look := _look(LAND, {&"rock_color": colors.far_mountain_color.lerp(colors.cliff_color, 0.6), &"grass_color": colors.grass_color,
-		&"high_color": colors.grass_color.lerp(colors.dry_grass_color, 0.55), &"water_color": Color("4d7fa0"), &"towns": fields,
+		&"high_color": colors.grass_color.lerp(colors.dry_grass_color, 0.55), &"water_color": colors.dry_grass_color.lightened(0.12) if _far.dry else Color("4d7fa0"), &"towns": fields,
 		&"soil_color": colors.earth_color.lerp(colors.dry_grass_color, 0.5)})
 	for patch in colors.patches():
 		look.set_shader_parameter(patch, colors.patches()[patch])

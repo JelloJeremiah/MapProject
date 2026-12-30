@@ -23,6 +23,9 @@ STYLES = {
     # peaks: degrees to the right of the front, metres away, how wide, how strongly it rises. They are the landmarks.
     # gaps: degrees, how wide, how much lower: where the eye can travel on.
     # lakes: degrees, metres away, how wide.
+    # sites (optional): degrees, metres away, how wide: level ground, for a city or a road.
+    # layers (optional): metres between hard beds of rock. The land then weathers into mesas, with walls and flat tops.
+    # dry (optional): rivers are beds of sand.
     "alps": dict(seed=7, tall=1500.0, from_=1750.0, to=3300.0, steep=1.1, hills=0.075, treeline=470.0, snowline=640.0, wooded=0.66,
                  peaks=[(-24, 3000, 520, 2.3), (33, 3500, 600, 1.9), (80, 2900, 480, 1.5), (128, 3200, 560, 1.9), (-85, 3300, 560, 1.7), (-140, 3000, 520, 1.6)],
                  gaps=[(4, 13, 0.6), (105, 12, 0.4), (-115, 14, 0.4)],
@@ -30,6 +33,9 @@ STYLES = {
     "highland": dict(seed=19, tall=560.0, from_=900.0, to=3400.0, steep=0.55, hills=0.3, treeline=240.0, snowline=900.0, wooded=0.34,
                      peaks=[(-38, 2700, 800, 1.3), (22, 3400, 900, 1.6), (95, 3000, 800, 1.2), (170, 3100, 900, 1.3), (-110, 2900, 800, 1.2)],
                      gaps=[(-8, 16, 0.5)], lakes=[(-12, 900, 420), (60, 1500, 300), (-140, 1200, 340)]),
+    "badlands": dict(seed=31, tall=640.0, from_=1500.0, to=3600.0, steep=0.7, hills=0.16, treeline=300.0, snowline=5000.0, wooded=0.0,
+                     peaks=[(-40, 2500, 420, 1.5), (-52, 1500, 230, 0.75), (38, 2300, 380, 1.4), (50, 1350, 210, 0.7), (18, 4300, 700, 1.7), (-17, 4400, 760, 1.9), (90, 2600, 600, 1.3), (-100, 2400, 560, 1.4), (150, 2700, 600, 1.4), (-155, 2300, 520, 1.3)],
+                     gaps=[(0, 24, 0.75)], lakes=[], sites=[(0, 2050, 1150), (0, 900, 800)], layers=95.0, dry=True),
 }
 
 
@@ -230,6 +236,20 @@ def grow(name):
     cell = 2 * REACH / (SIZE - 1)
     height *= style["tall"] / np.quantile(height, 0.9995)
     height = settled(height, hard * style["steep"] * 1.45)
+    if "layers" in style:
+        # Soft rock between hard beds wears back, so slopes turn into walls and benches. Beds dip a little across the land.
+        thick = style["layers"]
+        dip = (noise(random, SIZE, 4, 2) - 0.5) * thick * 1.2
+        bed = np.maximum(height + dip, 0) / thick
+        part = bed - np.floor(bed)
+        benches = (np.floor(bed) + part * 0.2 + smoothstep(0.45, 0.86, part) * 0.8) * thick - dip
+        # Not every bed is equally hard everywhere: some walls crumble into slopes, so no step runs on without end.
+        firm = 0.25 + 0.75 * smoothstep(0.38, 0.6, noise(random, SIZE, 22, 3))
+        height = height + (np.maximum(benches, 0) - height) * smoothstep(thick * 0.35, thick * 0.7, height) * firm
+    for middle, far, wide in style.get("sites", []):
+        px, pz = np.sin(np.radians(middle)) * far, -np.cos(np.radians(middle)) * far
+        level = 1 - smoothstep(wide * 0.75, wide * 1.25, np.hypot(x - px, z - pz) + (noise(random, SIZE, 14, 3) - 0.5) * wide * 0.5)
+        height = height + (6 - height) * level
     # Rivers fill the bottom of their valleys with gravel and soil, wider the more water they carry.
     stream = smoothstep(11.5, 15.0, np.log(water))
     floor = np.clip(blur(stream.astype(np.float32), 45) * 2.2, 0, 1)
@@ -252,7 +272,7 @@ def grow(name):
     likes = damp * 1.0 + hollow * 0.55 + noise(random, SIZE, 15, 2) * 1.7 + noise(random, SIZE, 60, 2) * 0.45
     line = style["treeline"] * (0.78 + 0.44 * noise(random, SIZE, 50, 3)) + hollow * 90
     may = (height > 2.5) & (deep < 0.35) & (height < line) & (slope < 1.05) & (river < 0.3)
-    cover = (likes > np.quantile(likes[may & (away < 4000)], 1 - style["wooded"])) & may
+    cover = (likes > np.quantile(likes[may & (away < 4000)], 1 - style["wooded"])) & may & (style["wooded"] > 0)
     cover = smoothstep(0.35, 0.65, blur(cover.astype(np.float32), 16)) * (height > 1.5) * (river < 0.4)  # No specks, no pinholes.
 
     def byte(field):
@@ -264,7 +284,7 @@ def grow(name):
     with open(os.path.join(folder, "art", "far_land", name + ".far"), "wb") as file:
         file.write(zlib.compress(height.astype("<f2").tobytes() + first.tobytes() + second.tobytes(), 9))
     with open(os.path.join(folder, "art", "far_land", name + ".json"), "w", newline="\n") as file:
-        json.dump({"size": SIZE, "reach": REACH, "treeline": style["treeline"], "snowline": style["snowline"]}, file)
+        json.dump({"size": SIZE, "reach": REACH, "treeline": style["treeline"], "snowline": style["snowline"], "dry": style.get("dry", False)}, file)
     look(name, height, slope_x * upness, slope_z * upness, upness, cover, river, deep, os.path.join(folder, "test_output"))
     print("LAND", name, "done in", round(time.time() - began, 1), "s; forest", round(float(cover[away < 3000].mean()), 2), "lake", round(float((deep > 0.5)[away < 1500].mean()), 2))
 

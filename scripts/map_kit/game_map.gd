@@ -2,7 +2,9 @@ class_name GameMap
 extends Node3D
 ## The base of every map. It asks the map for its land, then builds the ground, river, cliffs,
 ## landmarks and plants from that. To make a new map, extend this and MapLand:
-## see maps/moor for the smallest example.
+## see tools/map_template for the smallest example.
+
+const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 
 ## Change this number for a different arrangement of hills, trees and rocks.
 @export var map_seed: int = 7
@@ -13,6 +15,10 @@ extends Node3D
 @export var ground_surface: PaintKit.Surface = PaintKit.Surface.TURF
 ## What river banks and beds are made of. EARTH is fine soil; PEBBLES and ROCK suit mountain streams.
 @export var bank_surface: PaintKit.Surface = PaintKit.Surface.EARTH
+## Desert floor: wind ripples in loose sand and cracked, dried clay, wherever the land's `loose_at` and `clay_at` say so.
+@export var sandy_ground: bool = false
+## Dust that streaks low over the ground, and a few dust devils. 0 is none.
+@export_range(0.0, 2.0, 0.1) var blowing_dust: float = 0.0
 
 @export_group("Sound")
 ## What footsteps sound like on this map's own ground: a name such as "mud" or "metal". Leave empty to go by what the ground is made of.
@@ -56,7 +62,7 @@ extends Node3D
 @export_range(0.0, 2.0, 0.05) var grass_shine: float = 1.0
 
 @export_group("Far scenery")
-## A grown landscape around the map: a name from art/far_land, such as "alps". Plains, lakes, rivers, mountains and forests
+## A grown landscape around the map: a name from art/far_land: "alps", "highland" or "badlands" (dry, with mesas). Plains, lakes, rivers, mountains and forests
 ## then follow by themselves (see tools/far_land). Empty keeps simple hills, and only then do `far_woods` and `far_peaks` count.
 @export var far_land: String = ""
 ## Turns that landscape around the map, in degrees, to put another side of it in view.
@@ -188,6 +194,11 @@ func _ready() -> void:
 	add_child(vistas)
 	vistas.build(self)
 	_plant_extras()
+	if blowing_dust > 0.0:
+		var dust := BlowingDust.new()
+		dust.name = "BlowingDust"
+		add_child(dust)
+		dust.build(self, blowing_dust)
 	if surroundings != null and surroundings.contact_shadows + surroundings.bounced_light > 0.0:
 		_nearby.lay(self, undergrowth.spots())
 	else:
@@ -248,6 +259,15 @@ func add_sound(sound: String, place: Vector3, loud: float = 1.0, reach: float = 
 	return spot
 
 
+## Something for metal, glass and puddles to reflect, within `size` metres around a place.
+func add_mirror(spot: Vector2, size: Vector3) -> MapMirror:
+	var mirror := MapMirror.new()
+	mirror.position = terrain.ground(spot) + Vector3.UP * 3.0
+	mirror.size = size
+	add_child(mirror)
+	return mirror
+
+
 ## An unseen barrier along a line, so nobody falls off a cliff.
 func add_fence(path: PackedVector2Array) -> void:
 	var fence := StaticBody3D.new()
@@ -264,14 +284,21 @@ func add_fence(path: PackedVector2Array) -> void:
 
 func _build_ground() -> void:
 	_shore.lay(terrain)
-	var heights := terrain.sample_heights()
 	var settings: Dictionary[StringName, Variant] = {
 		&"rim_amount": 0.12, &"surface_kind": ground_surface, &"blends_ground": true, &"earth_color": colors.earth_color, &"bank_kind": bank_surface}
 	if calm_meadow:
 		settings[&"rim_amount"] = 0.0
 		settings.merge(colors.patches())
 		settings[&"wave_strength"] = wave_strength
-	var look := PaintKit.material(PaintKit.CALM_GROUND if calm_meadow else PaintKit.PAINT, settings)
+	if sandy_ground:
+		settings.merge({&"surfaces": PaintKit.SURFACES, &"bumps": PaintKit.BUMPS})
+	var look := PaintKit.material(PaintKit.CALM_GROUND if calm_meadow else (SAND_GROUND if sandy_ground else PaintKit.PAINT), settings)
+	if terrain.grid > 1.0:
+		add_child(WideGround.build(self, look))
+		if terrain.far_radius > 0.0:
+			PaintKit.add_mesh(self, terrain.build_far_mesh(colors), look)
+		return
+	var heights := terrain.sample_heights()
 	var shape := HeightMapShape3D.new()
 	shape.map_width = terrain.size_x + 1
 	shape.map_depth = terrain.size_z + 1

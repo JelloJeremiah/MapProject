@@ -2,9 +2,9 @@ extends SceneTree
 ## Pictures of any map on one sheet, to see at a glance whether it looks right:
 ## from above, from the start in four directions, and beside up to three of its lights.
 ## Saves test_output/small/map_<name>.jpg.
-## Usage: <godot> --path . --quit-after 9000 -s res://tests/map_pictures.gd -- moor
-##        add a mood number 0 to 3 (golden hour, morning, night, dread): -- moor 2
-##        add places to look from as x,z,turn: -- moor 1 at 12,-4,90 -20,3,180
+## Usage: <godot> --path . --quit-after 9000 -s res://tests/map_pictures.gd -- valley
+##        add a mood number 0 to 3 (golden hour, morning, night, dread): -- valley 2
+##        add places to look from as x,z,turn: -- valley 1 at 12,-4,90 -20,3,180
 
 const TILE := Vector2i(640, 360)
 

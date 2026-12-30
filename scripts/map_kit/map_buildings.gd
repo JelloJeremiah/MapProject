@@ -1,7 +1,7 @@
 class_name MapBuildings
 extends Node3D
 ## Every building on a map that people can walk into. Maps add them in `_build_landmarks`:
-## see maps/crossroads for an inn with four floors, a stone tower and a cabin.
+## see tests/places/crossroads for an inn with four floors, a stone tower and a cabin.
 
 var all: Array[MapBuilding] = []
 
@@ -15,7 +15,7 @@ func build(map: GameMap) -> void:
 ## A building with its middle at x and z on the map, and `size` metres wide and deep.
 ## Its FRONT faces south, or is turned by `turn` degrees: 90 east, 180 north, -90 west.
 ## It stands level on uneven ground, with a foundation and steps to its doors.
-## A map with a look of its own can pass its own kind of MapBuilding as `made` (see maps/undercity/scrap_house.gd).
+## A map with a look of its own can pass its own kind of MapBuilding as `made` (see maps/granvale/granvale_shop.gd).
 func add(title: String, spot: Vector2, turn: float, size: Vector2, style: MapBuilding.Style, made: MapBuilding = null) -> MapBuilding:
 	if made == null:
 		made = MapBuilding.new()

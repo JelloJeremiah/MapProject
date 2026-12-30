@@ -16,6 +16,8 @@ var reach: float = 5000.0
 var size: int = 1024
 var treeline: float = 400.0
 var snowline: float = 600.0
+## In dry lands, rivers are beds of sand.
+var dry: bool = false
 ## How far it is turned around the map, as cosine and sine.
 var turn := Vector2(1.0, 0.0)
 var heights_picture: ImageTexture
@@ -50,6 +52,7 @@ func _read(name: String) -> bool:
 	reach = about.reach
 	treeline = about.treeline
 	snowline = about.snowline
+	dry = about.get("dry", false)
 	var points := size * size
 	var data := packed.decompress(points * 10, FileAccess.COMPRESSION_DEFLATE)
 	var picture := Image.create_from_data(size, size, false, Image.FORMAT_RH, data.slice(0, points * 2))

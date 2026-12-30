@@ -1,6 +1,6 @@
 extends SceneTree
 ## Checks that somebody who works on a map (scripts/helper.gd) greets a visitor, goes back to work, and walks to the next station.
-## Usage: <godot> --headless --path . --fixed-fps 60 --quit-after 20000 -s res://tests/helper_test.gd -- undercity Beatrice
+## Usage: <godot> --headless --path . --fixed-fps 60 --quit-after 20000 -s res://tests/helper_test.gd -- granvale Beatrice
 
 
 func _initialize() -> void:

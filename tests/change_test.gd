@@ -2,6 +2,7 @@ extends SceneTree
 ## Changing form and back, also hurried, interrupted and in odd moments. Exit code 0 = pass.
 ## Usage: <godot> --headless --path . --fixed-fps 60 --quit-after 9000 -s res://tests/change_test.gd
 
+const Places := preload("res://tests/places.gd")
 var _failed: int = 0
 
 
@@ -19,6 +20,7 @@ func _run() -> void:
 	await process_frame
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
+	Places.open(main)
 	await _frames(60)
 	var player := main.get_node("Player") as Player
 	var camera := main.get_node("FollowCamera") as FollowCamera
@@ -60,7 +62,7 @@ func _run() -> void:
 	await _frames(90)
 	player.change_form()
 	await _frames(100)
-	await main.call("change_map", "Moor") # Another place, halfway.
+	await main.call("change_map", "Open Land") # Another place, halfway.
 	await _until_done(player)
 	_whole(player, main, "yuna", "Yuna Battle")
 	print("PASSED" if _failed == 0 else "%d FAILED" % _failed)
