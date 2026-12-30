@@ -17,6 +17,8 @@ var grid: float = 1.0
 var far_radius: float = 4200.0
 ## How much dry, yellow grass there is near the middle, against the usual amount.
 var dry_share: float = 1.0
+## Whether the far land rises into mountains of its own. Off where MapMountains stands behind it instead.
+var own_mountains: bool = true
 ## Height of the lakes far below, or NAN for none.
 var lake_level: float = NAN
 ## Height of the walls that close off the map, in metres. 0 means it has none.
@@ -173,7 +175,7 @@ func color_at(x: float, z: float, height: float, upness: float, colors: MapColor
 		# Pebbles and damp earth along the water.
 		var shore := 1.0 - smoothstep(2.4, 3.9, from_water(x, z) + _noise.get_noise_2d(x * 9.0, z * 9.0) * 1.6)
 		color = color.lerp(colors.shore_color, shore * 0.85)
-	if from_middle > 700.0:
+	if from_middle > 700.0 and own_mountains:
 		var far := smoothstep(700.0, 1600.0, from_middle)
 		color = color.lerp(colors.far_mountain_color, far * 0.8)
 		cliff = cliff.lerp(colors.far_mountain_color, far)
@@ -311,6 +313,8 @@ static func smooth_min(a: float, b: float, melt: float) -> float:
 
 ## Height that far mountains add to the land.
 func mountains(x: float, z: float) -> float:
+	if not own_mountains:
+		return 0.0
 	var share := smoothstep(800.0, 2300.0, Vector2(x, z).length())
 	if share <= 0.0:
 		return 0.0

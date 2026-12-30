@@ -30,12 +30,23 @@ func build(map: GameMap) -> void:
 	_grow_woods()
 	_settle()
 	if map.far_peaks > 0.0:
-		_raise_peaks()
+		if map.graphic_mountains:
+			var mountains := MapMountains.new()
+			mountains.name = "Mountains"
+			add_child(mountains)
+			mountains.build(map)
+		else:
+			_raise_peaks()
 
 
 ## Lights the windows, from 0 by day to 1 at night.
 func set_night(night: float) -> void:
 	_look.set_shader_parameter(&"night", night)
+
+
+## The color and thickness of the air. Only graphic mountains need to be told.
+func set_air(_color: Color, _thick: float) -> void:
+	pass
 
 
 # --- Woods ---

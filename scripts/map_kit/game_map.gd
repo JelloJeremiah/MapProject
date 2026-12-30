@@ -64,6 +64,9 @@ extends Node3D
 ## Height of the last ring of peaks behind everything. 0 is none.
 @export_range(0.0, 2.0, 0.05) var far_peaks: float = 1.0
 
+## Mountains with broad, clean faces and layers of haze, instead of the land rising into sharp ridges.
+@export var graphic_mountains: bool = false
+
 @export_group("Cliffs")
 ## 0 is nearly smooth rock, 1 is craggy, 2 is wild.
 @export_range(0.0, 2.0, 0.05) var cliff_ruggedness: float = 1.0
@@ -116,6 +119,7 @@ func _ready() -> void:
 	terrain = _make_land()
 	if calm_meadow:
 		terrain.dry_share = 0.0
+	terrain.own_mountains = not graphic_mountains
 	terrain.keep_clear(Vector2(_spawn.position.x, _spawn.position.z), 9.0, 0.0, 5.0, 7.0)
 	_build_ground()
 	_build_lakes()
