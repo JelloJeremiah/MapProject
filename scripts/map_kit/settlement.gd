@@ -38,6 +38,8 @@ class Plot:
 	var spot := Vector2.INF
 	var turn: float = 0.0 ## Degrees, as for `buildings.add`: 0 faces south, 90 east.
 	var level: float = 0.0
+	var wealth: float = NAN ## From 0 to 1. Unless told, those who settled first have most.
+	var purpose: BuildStyle.Purpose = BuildStyle.Purpose.HOME
 	var beside: String = "" ## The house it shares a wall with.
 	var joined: Array[int] = [] ## Sides that touch a neighbor, as MapBuilding.Wall.
 	var yard := Rect2() ## Free ground behind the house, in the house's own metres (y toward the front). Empty if none.
@@ -164,16 +166,23 @@ func keep_view(from: Vector2, to: Vector2, wide: float = 6.0) -> void:
 
 ## A household. Those named first settle first. Wishes go from -1 (hates it) to 1 (longs for it):
 ## `heart` near the middle, `water` near water, `high` on high ground, `view` looking at `sight`, `crowd` close to others,
-## `lane` right at the lane. `beside`: the title of a house to share a wall with. `on`: the title of its lane.
+## `lane` right at the lane. `wealth` from 0 to 1 and `purpose` ("shop", "inn", "works", "store" or "hall") say what the house looks
+## like in the style of the place. `beside`: the title of a house to share a wall with. `on`: the title of its lane.
 func want(title: String, why: String, size: Vector2, wishes: Dictionary = {}) -> void:
 	for wish: String in wishes:
-		if wish not in TOLD + ["beside", "on"]:
+		if wish not in TOLD + ["beside", "on", "wealth", "purpose"]:
 			push_error("%s wishes for `%s`, which a settlement does not know" % [title, wish])
 	var plot := Plot.new()
 	plot.title = title
 	plot.why = why
 	plot.size = size
 	plot.wishes = wishes
+	plot.wealth = wishes.get("wealth", NAN)
+	var purposes := BuildStyle.Purpose.keys()
+	var purpose := purposes.find(String(wishes.get("purpose", "home")).to_upper())
+	if purpose < 0:
+		push_error("%s has the purpose `%s`; there are: %s" % [title, wishes.purpose, ", ".join(purposes).to_lower()])
+	plot.purpose = maxi(purpose, 0) as BuildStyle.Purpose
 	plots.append(plot)
 
 
@@ -187,6 +196,9 @@ func set_down(title: String, why: String, spot: Vector2, turn: float, size: Vect
 # --- Growing ---
 
 func grow() -> void:
+	for index in plots.size():
+		if is_nan(plots[index].wealth):
+			plots[index].wealth = lerpf(0.85, 0.15, index / maxf(plots.size() - 1, 1.0))
 	for lane in lanes:
 		_find_rises(lane)
 	for plot in plots:

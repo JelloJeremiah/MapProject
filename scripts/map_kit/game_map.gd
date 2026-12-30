@@ -20,6 +20,10 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 ## Dust that streaks low over the ground, and a few dust devils. 0 is none.
 @export_range(0.0, 2.0, 0.1) var blowing_dust: float = 0.0
 
+## How people build here: a file from styles/. Roofs, walls, pipes, lamps, fences and far towns follow it, and `buildings.add_quarter`
+## gives part of the map another. Without one, houses are the plain kit.
+@export var building_style: BuildStyle
+
 @export_group("Sound")
 ## What footsteps sound like on this map's own ground: a name such as "mud" or "metal". Leave empty to go by what the ground is made of.
 @export var own_footing: String = ""

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Opens the game in one of the small rooms from tests/places, to walk around in it. They are not in the Tab menu.
 ## Usage: <godot> --path . -s res://tests/open_place.gd -- hillfold
+##        add the name of a file in styles/ to see the place built that way: -- hillfold steam_slum
 
 const Places := preload("res://tests/places.gd")
 
@@ -24,6 +25,8 @@ func _run() -> void:
 	first.free()
 	var map := (load(Places.ROOMS[title]) as PackedScene).instantiate()
 	map.name = "Map"
+	if OS.get_cmdline_user_args().size() > 1:
+		Places.build_like(self, OS.get_cmdline_user_args()[1])
 	main.add_child(map)
 	main.move_child(map, place)
 	root.add_child(main)

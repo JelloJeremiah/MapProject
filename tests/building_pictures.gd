@@ -4,6 +4,7 @@ extends SceneTree
 ## Usage: <godot> --path . --quit-after 6000 -s res://tests/building_pictures.gd
 ##        add a map's name for its own views (see TOWNS): -- granvale
 ##        and numbers for only some of them: -- granvale 1 4
+##        `crossroads:steam_slum` builds it in another style from styles/ and saves buildings_steam_slum.jpg.
 
 const Places := preload("res://tests/places.gd")
 const TILE := Vector2i(640, 360)
@@ -24,6 +25,10 @@ const VIEWS: Array[Array] = [
 	["Tower", Vector3(-2.8, 11.5, 2.4), Vector3(4.0, 9.6, -3.0), 0],
 	["Inn", Vector3(-1.0, 1.7, 0.6), Vector3(-3.9, 1.5, 6.0), STORM],
 	["Inn", Vector3(2.0, 1.8, 2.0), Vector3(-6.0, 1.0, -3.0), SNOW],
+	["Inn", Vector3(11.5, 2.4, 7.5), Vector3(4.0, 3.6, 2.0), 0],
+	["Inn", Vector3(11.0, 8.0, -9.0), Vector3(2.0, 7.4, -1.0), 0],
+	["Cabin", Vector3(-3.4, 1.8, 5.6), Vector3(0.8, 1.9, 1.0), 0],
+	["Tower", Vector3(6.0, 14.0, 9.0), Vector3(0.0, 9.0, 0.0), 0],
 ]
 
 ## The same for other maps.
@@ -55,7 +60,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var given := OS.get_cmdline_user_args()
-	var town := given[0].capitalize() if given.size() > 0 else "Crossroads"
+	var town := given[0].get_slice(":", 0).capitalize() if given.size() > 0 else "Crossroads"
+	var style := given[0].get_slice(":", 1) if given.size() > 0 and given[0].contains(":") else ""
+	Places.build_like(self, style)
 	var views := TOWNS.get(town, VIEWS) as Array
 	if given.size() > 1:
 		views = Array(given.slice(1)).map(func(number: String) -> Array: return views[int(number) - 1])
@@ -91,8 +98,9 @@ func _run() -> void:
 		picture.resize(TILE.x, TILE.y, Image.INTERPOLATE_LANCZOS)
 		sheet.blit_rect(picture, Rect2i(Vector2i.ZERO, TILE), Vector2i(index % 2 * TILE.x, index / 2 * TILE.y))
 	DirAccess.make_dir_recursive_absolute("res://test_output/small")
-	sheet.save_jpg("res://test_output/small/buildings.jpg", 0.85)
-	print("Saved test_output/small/buildings.jpg")
+	var file := "res://test_output/small/buildings%s.jpg" % ("_" + style if style != "" else "")
+	sheet.save_jpg(file, 0.85)
+	print("Saved ", file)
 	main.queue_free()
 	await process_frame
 	quit()

@@ -6,17 +6,32 @@ extends Node3D
 var all: Array[MapBuilding] = []
 
 var _map: GameMap
+var _quarters: Array[Array] = [] # Middle and reach, and the style there.
 
 
 func build(map: GameMap) -> void:
 	_map = map
 
 
+## Gives everything within `reach` metres of a place another style than the rest of the map: a rich quarter, or a foreign one.
+## Call it before adding the houses there.
+func add_quarter(middle: Vector2, reach: float, style: BuildStyle) -> void:
+	_quarters.append([Vector3(middle.x, middle.y, reach), style])
+
+
+## How people build at a place, or null on a map that has no style.
+func style_at(spot: Vector2) -> BuildStyle:
+	for one in _quarters:
+		if spot.distance_to(Vector2(one[0].x, one[0].y)) < one[0].z:
+			return one[1]
+	return _map.building_style
+
+
 ## A building with its middle at x and z on the map, and `size` metres wide and deep.
 ## Its FRONT faces south, or is turned by `turn` degrees: 90 east, 180 north, -90 west.
 ## It stands level on uneven ground, with a foundation and steps to its doors.
 ## A map with a look of its own can pass its own kind of MapBuilding as `made` (see maps/granvale/granvale_shop.gd).
-func add(title: String, spot: Vector2, turn: float, size: Vector2, style: MapBuilding.Style, made: MapBuilding = null) -> MapBuilding:
+func add(title: String, spot: Vector2, turn: float, size: Vector2, style: MapBuilding.Style = MapBuilding.Style.LOCAL, made: MapBuilding = null) -> MapBuilding:
 	if made == null:
 		made = MapBuilding.new()
 	made.name = title
@@ -29,9 +44,13 @@ func add(title: String, spot: Vector2, turn: float, size: Vector2, style: MapBui
 ## A building on its plot in a Settlement: right place, right size, and grown together with the neighbor it leans on.
 ## `part` is the piece of the plot it fills, in the plot's own metres from its middle (y toward the front), if a wing or
 ## a lean-to is to have the rest.
-func settle(plot: Settlement.Plot, style: MapBuilding.Style, made: MapBuilding = null, part: Rect2 = Rect2()) -> MapBuilding:
+func settle(plot: Settlement.Plot, style: MapBuilding.Style = MapBuilding.Style.LOCAL, made: MapBuilding = null, part: Rect2 = Rect2()) -> MapBuilding:
 	if not part.has_area():
 		part = Rect2(plot.size * -0.5, plot.size)
+	if made == null:
+		made = MapBuilding.new()
+	made.wealth = plot.wealth
+	made.purpose = plot.purpose
 	var house := add(plot.title, plot.out(part.get_center()), plot.turn, part.size, style, made)
 	house.why = plot.why
 	for side in plot.joined:

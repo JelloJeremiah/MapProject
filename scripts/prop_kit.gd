@@ -39,6 +39,18 @@ static func stand(parent: Node3D, from: String, model: String, place: Transform3
 	return drawn
 
 
+## The raw parts of a model, for things that join many models into one mesh (see PartBatch): material names and arrays.
+static func surfaces(from: String, model: String) -> Array:
+	if not _open(from).has(model):
+		push_error("There is no model called %s in props/%s" % [model, from])
+		return []
+	var found := []
+	var kept: Dictionary = _open(from)[model]
+	for part in (kept.parts as PackedStringArray).size():
+		found.append([kept.parts[part], (kept.mesh as ArrayMesh).surface_get_arrays(part)])
+	return found
+
+
 static func add_solids(body: StaticBody3D, from: String, model: String, place: Transform3D) -> void:
 	for box: Array in _open(from)[model].solids:
 		var shape := BoxShape3D.new()
@@ -73,26 +85,42 @@ static func _open(from: String) -> Dictionary:
 
 
 static func _look(title: String, tint: Color) -> Material:
-	var key := title + tint.to_html()
+	return look(title, tint)
+
+
+## The look a material's name stands for. `rust` from 0 to 1 is for the iron and sheets of houses.
+static func look(title: String, tint := Color.WHITE, rust: float = 0.35) -> Material:
+	rust = snappedf(rust, 0.1) if title.begins_with("SHEET") or title.begins_with("IRON") and rust != 0.35 else 0.35
+	var key := title + tint.to_html() + str(rust)
 	if _looks.has(key):
 		return _looks[key]
 	var kind := title.get_slice("_", 0)
 	var way := title.get_slice("_", 1) if title.contains("_") else ""
 	var grain := ["X", "Y", "Z"].find(way) as PaintKit.Grain # -1 is the world's own.
-	var look: ShaderMaterial
+	var made: ShaderMaterial
 	match kind:
-		"WOOD": look = PaintKit.paint(tint, PaintKit.Surface.WOOD, grain)
-		"PLANKS", "PAINT": look = PaintKit.paint(tint, PaintKit.Surface.PLANKS, grain)
-		"BARK": look = PaintKit.paint(tint, PaintKit.Surface.BARK, grain)
-		"STONE": look = PaintKit.paint(tint, PaintKit.Surface.STONE)
-		"IRON": look = PaintKit.metal(tint, 0.35, PaintKit.Grain.Y)
-		"BRASS": look = PaintKit.metal(tint, 0.05, PaintKit.Grain.Y)
-		"CANVAS": look = PaintKit.fabric(tint, PaintKit.Fabric.CANVAS, PaintKit.Grain.X)
-		"WOOL": look = PaintKit.fabric(tint, PaintKit.Fabric.WOOL, PaintKit.Grain.X)
-		"ROPE": look = PaintKit.fabric(tint, PaintKit.Fabric.TWILL, PaintKit.Grain.Y, 1.0)
+		"WOOD": made = PaintKit.paint(tint, PaintKit.Surface.WOOD, grain)
+		"PLANKS", "PAINT": made = PaintKit.paint(tint, PaintKit.Surface.PLANKS, grain)
+		"BARK": made = PaintKit.paint(tint, PaintKit.Surface.BARK, grain)
+		"STONE": made = PaintKit.paint(tint, PaintKit.Surface.STONE)
+		"IRON": made = PaintKit.metal(tint, rust, PaintKit.Grain.Y)
+		"SHEET":
+			made = PaintKit.metal(tint, rust, grain)
+			made.set_shader_parameter(&"rust_runs", 1.0)
+		"SMOOTH":
+			made = PaintKit.paint(tint)
+			made.set_shader_parameter(&"rim_amount", 0.15)
+		"GLASS": made = PaintKit.metal(tint, 0.0, PaintKit.Grain.Y)
+		"TILE": made = PaintKit.paint(tint, PaintKit.Surface.CLAY, PaintKit.Grain.Y)
+		"SLATE": made = PaintKit.paint(tint, PaintKit.Surface.STONE)
+		"REED": made = PaintKit.fabric(tint, PaintKit.Fabric.TWILL, grain, 1.0)
+		"BRASS": made = PaintKit.metal(tint, 0.05, PaintKit.Grain.Y)
+		"CANVAS": made = PaintKit.fabric(tint, PaintKit.Fabric.CANVAS, PaintKit.Grain.X)
+		"WOOL": made = PaintKit.fabric(tint, PaintKit.Fabric.WOOL, PaintKit.Grain.X)
+		"ROPE": made = PaintKit.fabric(tint, PaintKit.Fabric.TWILL, PaintKit.Grain.Y, 1.0)
 		"GLOW":
-			look = PaintKit.glowing(Color("ffb861") if tint == Color.WHITE else tint, 2.4)
-			look.set_shader_parameter(&"glow_up_close", 0.5)
-		_: look = PaintKit.paint(tint)
-	_looks[key] = look
-	return look
+			made = PaintKit.glowing(Color("ffb861") if tint == Color.WHITE else tint, 2.4)
+			made.set_shader_parameter(&"glow_up_close", 0.5)
+		_: made = PaintKit.paint(tint)
+	_looks[key] = made
+	return made

@@ -186,6 +186,9 @@ func _sees(eye: Vector3, target: Vector3) -> bool:
 func _town_mesh() -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if _map.building_style != null and _map.building_style.far_town != BuildStyle.FarTown.OLD:
+		_modern_town(tool, _map.building_style)
+		return tool.commit()
 	var wall := _map.colors.stone_color.lerp(Color("d8c4a0"), 0.55)
 	var roof := Color("94503c").lerp(_map.colors.far_stone_color, 0.2)
 	for row in range(4, -1, -1):
@@ -203,6 +206,31 @@ func _town_mesh() -> ArrayMesh:
 	for x: float in [-68.0, -22.0, 24.0, 68.0]:
 		_tower(tool, Vector3(x - 4.0, 0.0, 8.0), 8.0, 9.0, 6.0, wall.darkened(0.18), roof.darkened(0.1))
 	return tool.commit()
+
+
+## A town of works under tall chimneys, or of smooth towers full of windows.
+func _modern_town(tool: SurfaceTool, style: BuildStyle) -> void:
+	var stacks := style.far_town == BuildStyle.FarTown.STACKS
+	var walls: PackedColorArray = style.wall_colors.get(MapBuilding.Style.IRON, PackedColorArray([style.stone_color]))
+	for row in range(4, -1, -1):
+		var x := -62.0 + row * 9.0
+		while x < 62.0 - row * 9.0:
+			var wide := _random.randf_range(6.0, 13.0)
+			var middle := 1.0 - absf(x) / 70.0
+			var tall := _random.randf_range(6.0, 13.0) if stacks else _random.randf_range(9.0, 20.0) + middle * middle * _random.randf_range(0.0, 48.0)
+			var wall := walls[_random.randi() % walls.size()].lerp(style.stone_color, 0.4).darkened(_random.randf() * 0.2)
+			var at := Vector3(x, row * 5.0, -row * 12.0)
+			_quad(tool, at + Vector3.DOWN * 14.0, Vector3(wide, 0.0, 0.0), Vector3(0.0, tall + 14.0, 0.0), Vector3(0.0, 0.3, 1.0).normalized(), wall, 0.2, 1.0)
+			_quad(tool, at + Vector3(wide * 0.6, tall, -0.5), Vector3(wide * 0.3, 0.0, 0.0), Vector3(0.0, 2.0, 0.0), Vector3(0.0, 0.3, 1.0).normalized(), wall.darkened(0.2), 0.8, 1.0)
+			for story in int(tall / 5.0):
+				for window in 2:
+					if _random.randf() < 0.6:
+						_window(tool, at + Vector3(wide * (0.18 + window * 0.42), story * 5.0 + 1.5, 0.4), 1.6, 1.8)
+			if stacks and _random.randf() < 0.4:
+				var high := tall + _random.randf_range(10.0, 30.0)
+				_quad(tool, at + Vector3(wide * 0.3, tall - 1.0, 0.6), Vector3(2.2, 0.0, 0.0), Vector3(0.0, high - tall, 0.0), Vector3(-0.4, 0.3, 0.9).normalized(), style.stack_color, 0.4, 1.0)
+				_quad(tool, at + Vector3(wide * 0.3 - 0.4, high - 2.4, 0.7), Vector3(3.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.3, 1.0).normalized(), style.stack_color.darkened(0.3), 0.9, 1.0)
+			x += wide * _random.randf_range(0.85, 1.25)
 
 
 ## A keep with towers of different heights on a rocky foot.

@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="BuildStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/map_kit/build_style.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Clean future"
+walls = PackedInt32Array(4)
+instead = Dictionary[int, int]({0: 4, 1: 4, 2: 4, 3: 4})
+wall_colors = Dictionary[int, PackedColorArray]({4: PackedColorArray(0.86, 0.87, 0.86, 1, 0.76, 0.8, 0.82, 1, 0.88, 0.84, 0.77, 1)})
+cladding = PackedInt32Array(7)
+masonry = 13
+stone_color = Color(0.6, 0.63, 0.66, 1)
+frame = 2
+frame_color = Color(0.35, 0.4, 0.45, 1)
+door_colors = PackedColorArray(0.24, 0.42, 0.5, 1, 0.75, 0.42, 0.22, 1, 0.3, 0.34, 0.4, 1)
+door = "door_smooth"
+shutters = false
+roofs = PackedInt32Array(7, 7, 1)
+roof_colors = Dictionary[int, PackedColorArray]({7: PackedColorArray(0.5, 0.56, 0.62, 1, 0.42, 0.47, 0.54, 1), 1: PackedColorArray(0.44, 0.5, 0.56, 1)})
+flat_roofs = 0.65
+steepness = 0.45
+gutters_from = 0.0
+gutter_color = Color(0.62, 0.66, 0.7, 1)
+iron_stacks = true
+stack_color = Color(0.7, 0.73, 0.76, 1)
+hood = "hood_smooth"
+sill = ""
+door_hood = "hood_smooth"
+coping = "ridge_smooth"
+lamp = "lamp_strip"
+lamp_color = Color(0.74, 0.92, 1, 1)
+sign = "sign_glow"
+trim_color = Color(0.8, 0.83, 0.85, 1)
+on_roof = Dictionary[int, PackedStringArray]({0: PackedStringArray("solar", "solar", "dish", "mast"), 3: PackedStringArray("solar", "vent_turbine", "mast"), 5: PackedStringArray("mast", "solar")})
+on_wall = Dictionary[int, PackedStringArray]({0: PackedStringArray("fan_unit", "lamp_strip"), 3: PackedStringArray("fan_unit", "louver", "lamp_strip")})
+amount = 0.7
+rust = 0.0
+patches = 0.12
+fences = PackedInt32Array(4)
+fence_color = Color(0.6, 0.65, 0.7, 1)
+far_town = 2

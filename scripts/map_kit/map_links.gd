@@ -3,7 +3,8 @@ extends Node3D
 ## What ties houses to the ground and to each other: field walls, fences, retaining walls, outdoor steps, bridges,
 ## gardens and washing lines. Call these in a map's `_build_landmarks`. All of them follow the ground by themselves.
 
-enum Fence { RAILS, PALES, WATTLE }
+## SHEETS are old corrugated iron and RAILING is wrought iron, both modeled in props/parts.
+enum Fence { RAILS, PALES, WATTLE, SHEETS, RAILING }
 enum Crop { CABBAGE, BEANS, HERBS, BARE }
 
 const WALL_STEP: float = 0.9
@@ -169,8 +170,46 @@ static func _block(tool: SurfaceTool, place: Transform3D, size: Vector3, color: 
 ## A fence along some points, open for 0.9 m around every place in `gates`.
 static func fence(map: GameMap, points: PackedVector2Array, kind: Fence = Fence.RAILS, gates: PackedVector2Array = [], color: Color = WOOD) -> MapLinks:
 	var made := _begin(map, "Fence", points[0])
+	if kind >= Fence.SHEETS:
+		made._lay_iron(points, kind, gates, color)
+		return made._finish()
 	made._lay_fence(points, kind, gates, Timber.kind(color, Timber.number_at(Vector3(points[0].x, 0.0, points[0].y).round() * 0.13)))
 	return made._finish()
+
+
+func _lay_iron(points: PackedVector2Array, kind: Fence, gates: PackedVector2Array, color: Color) -> void:
+	var batch := PartBatch.new()
+	batch.rust = 0.6 if kind == Fence.SHEETS else 0.25
+	var bay := 0.86 if kind == Fence.SHEETS else 1.0
+	for index in points.size() - 1:
+		var from := points[index]
+		var to := points[index + 1]
+		var count := maxi(roundi(from.distance_to(to) / bay), 1)
+		for step in count:
+			var a := from.lerp(to, step / float(count))
+			var b := from.lerp(to, (step + 1) / float(count))
+			if _near_gate(a.lerp(b, 0.5), gates) or _under_boards(a, b):
+				continue
+			var low := _map.terrain.ground(a)
+			var next := _map.terrain.ground(b)
+			var flat := Vector3(b.x - a.x, 0.0, b.y - a.y).normalized()
+			var turn := Basis(flat, Vector3.UP, flat.cross(Vector3.UP))
+			var tall := 1.05
+			if kind == Fence.RAILING:
+				batch.run("rail_iron", low, next, Vector3.UP, color)
+			else:
+				tall = _random.randf_range(1.5, 1.85)
+				var top := low.lerp(next, 0.5) + Vector3.UP * tall
+				var lean := Basis(turn.z, _random.randf_range(-0.025, 0.025))
+				var tint := color.lightened(_random.randf() * 0.2) if _random.randf() < 0.7 else Color.from_hsv(_random.randf_range(0.02, 0.6), 0.35, 0.5)
+				batch.put("corrugated_free", Transform3D(lean * Basis(turn.x, turn.z, Vector3.DOWN), top + turn.z * (step % 2) * 0.012), tint)
+				if step % 2 == 0:
+					batch.put("fence_post", Transform3D(Basis.from_scale(Vector3(1.0, 0.85, 1.0)), low - turn.z * 0.06), color.darkened(0.3))
+			var solid := BoxShape3D.new()
+			solid.size = Vector3(low.distance_to(next) + 0.02, tall, 0.12)
+			var way := next - low
+			PaintKit.add_shape(_body, solid, Transform3D(turn * Basis(Vector3.BACK, atan2(way.y, Vector2(way.x, way.z).length())), (low + next) * 0.5 + Vector3.UP * tall * 0.5))
+	batch.finish(self, 140.0)
 
 
 func _lay_fence(points: PackedVector2Array, kind: Fence, gates: PackedVector2Array, color: Color) -> void:
@@ -495,7 +534,8 @@ static func join_up(map: GameMap, town: Settlement, stone_bridges: bool = false)
 		retaining_wall(map, edge)
 
 
-## Closes a household's yard, with a gate at its side. `kind` is a Fence, or -1 for a wall of field stones.
+## Closes a household's yard, with a gate at its side. `kind` is a Fence, or -1 for a wall of field stones. On a map with a style,
+## a fence follows the style and the wealth of the household instead.
 static func enclose(map: GameMap, plot: Settlement.Plot, kind: int = Fence.WATTLE) -> void:
 	if not plot.yard.has_area():
 		return
@@ -504,7 +544,11 @@ static func enclose(map: GameMap, plot: Settlement.Plot, kind: int = Fence.WATTL
 	if kind < 0:
 		stone_wall(map, line, 0.95, gate, 0.15)
 	else:
-		fence(map, line, kind as Fence, gate)
+		var style := map.buildings.style_at(plot.spot)
+		if style != null:
+			fence(map, line, BuildStyle.rung(style.fences, plot.wealth, 0.5) as Fence, gate, style.fence_color)
+		else:
+			fence(map, line, kind as Fence, gate)
 	for index in 3:
 		for step in 5:
 			map.terrain.keep_clear(line[index].lerp(line[index + 1], step / 4.0), 2.6, 0.5)

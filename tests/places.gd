@@ -12,6 +12,20 @@ const ROOMS: Dictionary[String, String] = {
 }
 
 
+## From now on, every map that opens is built in another style: the name of a file in styles/, or "" for its own.
+static func build_like(tree: SceneTree, style: String) -> void:
+	for old in tree.node_added.get_connections():
+		if (old.callable as Callable).get_method() == &"_dress":
+			tree.node_added.disconnect(old.callable)
+	if style != "":
+		tree.node_added.connect(_dress.bind(load("res://styles/%s.tres" % style)))
+
+
+static func _dress(node: Node, style: BuildStyle) -> void:
+	if node is GameMap:
+		(node as GameMap).building_style = style
+
+
 ## Lets `change_map` open them. Call it before the first change.
 static func open(main: Node) -> void:
 	if main.is_node_ready():

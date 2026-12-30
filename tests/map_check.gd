@@ -2,6 +2,7 @@ extends SceneTree
 ## Checks that maps work: the start is safe, nobody can get out, everything found a place,
 ## lights stand on solid ground and caves have no holes. Each failure says how to fix it.
 ## Usage: <godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- granvale
+## `hillfold:steam_slum` checks it built in another style from styles/.
 ## Name several maps, or none to check them all. Exit code 0 means everything passed.
 
 const ErrorWatch := preload("res://tests/error_watch.gd")
@@ -26,8 +27,16 @@ func _run() -> void:
 		known.merge(Places.ROOMS) # Test rooms are only checked when asked for.
 	if wanted.is_empty():
 		wanted = known.keys().map(func(title: String) -> String: return title.to_snake_case())
-	for map: String in wanted:
-		print("--- ", map)
+	var last := ""
+	for one: String in wanted:
+		print("--- ", one)
+		var map := one.get_slice(":", 0)
+		if map == last: # The game does not open again what is already open.
+			main.queue_free()
+			await process_frame
+			main = await _start_game()
+		last = map
+		Places.build_like(self, one.get_slice(":", 1) if one.contains(":") else "")
 		if not known.has(map.capitalize()):
 			_check("the map exists", false, "make maps/%s/%s.tscn" % [map, map])
 			continue

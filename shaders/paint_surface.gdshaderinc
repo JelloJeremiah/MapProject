@@ -40,6 +40,7 @@ uniform float relief_scale = 1.0; // How deep hollows look. Above 1, they also g
 // -1 lays the material over the world. 0, 1 or 2 makes it turn with the thing, grain along its own x, y or z.
 uniform int grain_axis = -1;
 uniform float rust = 0.0; // Metal only: how much of it has rusted.
+uniform float rust_runs = 0.0; // 1 has rust run down in soft streaks, as on sheets out in the rain, instead of in patches.
 uniform vec3 mortar_color : source_color = vec3(0.60, 0.56, 0.49);
 uniform sampler2D fit_map : hint_default_white, filter_linear, repeat_disable; // Where plaster meets other things (see wall_fit.gd).
 uniform float plaster_wear = 0.5; // Chips, cracks and dirt on plaster.
@@ -522,6 +523,12 @@ void fragment() {
 	if (real && surface_kind == 8) {
 		// Rust starts in the roughest places and spreads from there.
 		float rusted = smoothstep(-0.2, 0.2, skin.look.g - mix(0.95, 0.15, rust)) * step(0.001, rust);
+		if (rust_runs > 0.0) {
+			float along = world_position.x + world_position.z * 0.37;
+			float streak = texture(noise, vec2(along * 0.31, world_position.y * 0.018)).r * 0.6 + texture(noise, vec2(along * 1.3, world_position.y * 0.05 + 0.3)).r * 0.4;
+			float run = smoothstep(0.0, 0.3, streak - mix(0.72, 0.3, rust)) * (0.55 + 0.45 * skin.look.g);
+			rusted = mix(rusted, run * 0.75, rust_runs);
+		}
 		color = mix(color, rust_color * (0.6 + skin.look.b * 0.8), rusted * 0.9);
 		skin.look.g = mix(skin.look.g * 0.75, 0.95, rusted);
 		bare_metal = 1.0 - rusted;

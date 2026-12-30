@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="BuildStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/map_kit/build_style.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Steam slum"
+walls = PackedInt32Array(4, 4, 0)
+instead = Dictionary[int, int]({0: 4, 2: 4})
+wall_colors = Dictionary[int, PackedColorArray]({4: PackedColorArray(0.6, 0.66, 0.6, 1, 0.72, 0.52, 0.4, 1, 0.54, 0.64, 0.68, 1, 0.78, 0.72, 0.58, 1), 0: PackedColorArray(0.7, 0.64, 0.52, 1, 0.6, 0.56, 0.48, 1), 1: PackedColorArray(0.5, 0.31, 0.24, 1)})
+cladding = PackedInt32Array(0, 0, 6)
+masonry = 15
+stone_color = Color(0.48, 0.31, 0.25, 1)
+frame = 1
+frame_color = Color(0.42, 0.38, 0.36, 1)
+door_colors = PackedColorArray(0.32, 0.4, 0.36, 1, 0.45, 0.25, 0.19, 1, 0.38, 0.33, 0.27, 1)
+door = "door_iron"
+shutters = false
+roofs = PackedInt32Array(0, 0, 0, 6, 3)
+roof_colors = Dictionary[int, PackedColorArray]({0: PackedColorArray(0.5, 0.44, 0.39, 1, 0.46, 0.31, 0.24, 1, 0.52, 0.53, 0.5, 1, 0.33, 0.42, 0.4, 1), 6: PackedColorArray(0.36, 0.35, 0.34, 1, 0.44, 0.34, 0.28, 1), 3: PackedColorArray(0.32, 0.33, 0.36, 1)})
+steepness = 0.6
+gutters_from = 0.35
+gutter_color = Color(0.43, 0.39, 0.35, 1)
+iron_stacks = true
+stack_color = Color(0.36, 0.32, 0.29, 1)
+hood = "hood_metal"
+sill = "sill_metal"
+door_hood = "hood_metal"
+coping = "sill_metal"
+lamp = "lamp_steam"
+lamp_color = Color(1, 0.68, 0.34, 1)
+trim_color = Color(0.46, 0.38, 0.32, 1)
+on_roof = Dictionary[int, PackedStringArray]({0: PackedStringArray("vent_pipe", "vent_pipe", "antenna", "tank"), 1: PackedStringArray("vent_pipe", "antenna"), 2: PackedStringArray("vent_turbine", "vent_pipe", "tank"), 3: PackedStringArray("vent_turbine", "skylight", "vent_pipe", "tank"), 4: PackedStringArray("vent_turbine", "skylight")})
+on_wall = Dictionary[int, PackedStringArray]({0: PackedStringArray("meter_box", "louver"), 2: PackedStringArray("louver", "fan_unit", "meter_box"), 3: PackedStringArray("louver", "gauge", "fan_unit", "meter_box")})
+pipes = 0.9
+pipe_color = Color(0.6, 0.4, 0.25, 1)
+rust = 0.35
+patches = 0.3
+fences = PackedInt32Array(3, 3, 4)
+fence_color = Color(0.44, 0.38, 0.33, 1)
+far_town = 1
