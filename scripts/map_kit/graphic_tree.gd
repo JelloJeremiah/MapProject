@@ -75,8 +75,8 @@ static func tones_for(leaf: Color, species: Species) -> Array:
 	var green := leaf.h > 0.18 and leaf.h < 0.5
 	var own: Array[Color] = [
 		Color.from_hsv(fposmod(leaf.h + (0.03 if not green else -0.05), 1.0), leaf.s * 0.92, minf(leaf.v * 1.22, 1.0)), leaf,
-		Color.from_hsv(fposmod(leaf.h - (0.015 if not green else -0.03), 1.0), minf(leaf.s * (0.82 if green else 1.12), 1.0), minf(leaf.v * (1.12 if green else 1.3), 1.0)),
-		Color.from_hsv(fposmod(leaf.h - (0.035 if not green else -0.06), 1.0), minf(leaf.s * (0.8 if green else 1.1), 1.0), minf(leaf.v * (0.88 if green else 1.08), 1.0))]
+		Color.from_hsv(fposmod(leaf.h - (0.015 if not green else -0.03), 1.0), minf(leaf.s * (0.82 if green else 0.92), 1.0), minf(leaf.v * (1.12 if green else 1.28), 1.0)),
+		Color.from_hsv(fposmod(leaf.h - (0.035 if not green else -0.06), 1.0), minf(leaf.s * (0.8 if green else 0.92), 1.0), minf(leaf.v * (0.88 if green else 1.08), 1.0))]
 	for index in 4:
 		tones[index] = (tones[index] as Color).lerp(own[index], 0.3 if green else 1.0)
 	return tones

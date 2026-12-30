@@ -53,7 +53,7 @@ func build(map: GameMap) -> void:
 	_wander.frequency = 0.05
 	_wander.fractal_octaves = 2
 	_rock = PaintKit.material(PaintKit.PAINT, {
-		&"rim_amount": 0.12, &"crag": 1.0, &"surface_kind": PaintKit.Surface.ROCK, &"moss_color": map.colors.moss_color, &"moss_amount": map.moss_amount})
+		&"rim_amount": 0.12, &"crag": 1.0, &"surface_kind": PaintKit.Surface.ROCK, &"moss_color": map.colors.moss_color, &"moss_amount": map.moss_amount, &"calm_rock": map.calm_rock})
 	_ivy = PaintKit.material(PaintKit.LEAVES, {
 		&"base_color": map.colors.ivy_color, &"translucency": 0.35, &"rim_amount": 0.2})
 
@@ -198,8 +198,9 @@ func _shape_column(column: int, face: Face) -> void:
 func _bulge(along: float, height: float) -> float:
 	var gully := absf(_wander.get_noise_2d(along * 0.55, height * 0.12))
 	var out := 0.7 + minf(gully * 5.0, 1.5)
-	out += _chunks(along + height * 0.22, height, Vector2(6.5, 9.0), 2.5, 1)
-	out += _chunks(along - height * 0.15, height, Vector2(2.6, 3.4), 1.0, 2)
+	var calm := _map.calm_rock # Calm rock splits into larger pieces.
+	out += _chunks(along + height * 0.22, height, Vector2(6.5, 9.0).lerp(Vector2(10.0, 15.0), calm), lerpf(2.5, 3.1, calm), 1)
+	out += _chunks(along - height * 0.15, height, Vector2(2.6, 3.4).lerp(Vector2(4.6, 6.5), calm), 1.0, 2)
 	return clampf(lerpf(1.0, out, _map.cliff_ruggedness), 0.2, 6.0)
 
 

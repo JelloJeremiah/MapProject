@@ -27,6 +27,7 @@ uniform bool strokes_follow_uv = false;
 uniform float sheltered = 0.0; // 1 indoors: stays dry and free of snow. 2 close under a roof: no sun either, which would leak through.
 uniform float snow_catch = 0.0; // Extra snow on things such as pine branches.
 uniform float crag = 0.0; // Cracked, layered, mossy rock. UV must be metres along and up the face.
+uniform float calm_rock = 0.0; // Natural rock only: large, quiet faces, little grain and shallow cracks.
 uniform vec3 moss_color : source_color = vec3(0.4, 0.5, 0.25);
 uniform float moss_amount = 0.5;
 // Real materials, made by tools/material_kit. -1 is plain paint. Otherwise a layer of the two pictures below:
@@ -334,11 +335,12 @@ void fragment() {
 			// Cliffs are too big for one pattern: great split faces first, then the same rock's grain up close.
 			// The great pattern is turned and shifted by noise, so it never visibly repeats.
 			vec3 wander = (texture(noise, world_position.zy * 0.006).rgb - 0.5) * 5.0;
-			skin = skin_at(surface_kind, (world_position + wander.r).zyx * vec3(0.23, 0.17, 0.23), along.zyx * vec3(0.23, 0.17, 0.23), down.zyx * vec3(0.23, 0.17, 0.23), sides.zyx);
+			vec3 great = vec3(0.23, 0.17, 0.23) * mix(1.0, 0.62, calm_rock);
+			skin = skin_at(surface_kind, (world_position + wander.r).zyx * great, along.zyx * great, down.zyx * great, sides.zyx);
 			skin.tilt = skin.tilt.zyx * 1.15;
 			if (distance_to_eye < 60.0) {
 				Skin grain = skin_at(surface_kind, world_position, along, down, sides);
-				float near_by = 1.0 - smoothstep(25.0, 60.0, distance_to_eye);
+				float near_by = (1.0 - smoothstep(25.0, 60.0, distance_to_eye)) * (1.0 - 0.6 * calm_rock);
 				skin.tilt += grain.tilt * 0.45 * near_by;
 				skin.look = mix(skin.look, vec4(skin.look.r, grain.look.g, mix(skin.look.b, grain.look.b, 0.5), skin.look.a * mix(1.0, grain.look.a, 0.5)), near_by);
 			}
@@ -477,6 +479,14 @@ void fragment() {
 		float fade = 1.0 - smoothstep(120.0, 220.0, distance_to_eye);
 		skin.look = mix(vec4(0.5, 1.0, 0.5, 1.0), skin.look, fade);
 		skin.tilt *= fade * surface_depth;
+		if (calm_rock > 0.0) {
+			// Height, tint and hollows are drawn together, so cracks stay but no longer shout.
+			skin.look.rba = mix(skin.look.rba, mix(vec3(0.5, 0.5, 0.94), skin.look.rba, 0.42), calm_rock);
+			skin.tilt *= 1.0 - 0.45 * calm_rock;
+			// Broad washes of warm and cool instead.
+			float wash = texture(noise, vec2(world_position.x + world_position.z, world_position.y * 1.7) * 0.021).r - 0.5;
+			color *= 1.0 + wash * vec3(0.6, 0.48, 0.3) * calm_rock;
+		}
 		float shade_of = skin.look.b - 0.5;
 		if (kind >= 11) {
 			// Broad fading, so that no wall shows its picture repeating.

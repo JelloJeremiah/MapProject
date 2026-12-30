@@ -123,6 +123,8 @@ func _canopy_mesh() -> ArrayMesh:
 
 func _place_rocks() -> void:
 	var look := PaintKit.paint(_map.colors.stone_color, PaintKit.Surface.ROCK)
+	look.set_shader_parameter(&"calm_rock", _map.calm_rock)
+	look.set_shader_parameter(&"surface_scale", lerpf(1.0, 1.8, _map.calm_rock))
 	for index in _map.rock_count:
 		var spot := _open_spot(false)
 		if spot == Vector2.INF:

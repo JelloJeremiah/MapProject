@@ -3,6 +3,7 @@ render_mode cull_disabled;
 // Leaves of the graphic trees: clear balls of foliage, each with its own light and shade, edged with single leaves.
 // Every leaf is a small flat shape that turns to the camera, and takes one tone as a whole. Nothing is see-through.
 // CUSTOM0 is the middle of the leaf's clump and its size. UV2 is where this corner sits around the leaf's middle.
+// UV.x is 1 on petals and 2 on the golden heart of a flower (GraphicPlants).
 // COLOR: a random number, how light the clump is, how closed in the spot is, another random number.
 // ROUGHNESS 0 tells the outline pass to leave these alone.
 
@@ -14,12 +15,15 @@ render_mode cull_disabled;
 #endif
 
 global uniform float wind_strength;
+global uniform vec4 grass_press; // Where feet last touched the ground, and how hard they press.
 
 uniform vec3 bright_color : source_color = vec3(0.62, 0.78, 0.25);
 uniform vec3 middle_color : source_color = vec3(0.33, 0.58, 0.22);
 uniform vec3 shade_color : source_color = vec3(0.13, 0.4, 0.33);
 uniform vec3 deep_color : source_color = vec3(0.07, 0.27, 0.28);
 uniform vec4 crown = vec4(0.0, 5.0, 0.0, 3.0); // Middle of the whole crown, and half its height.
+uniform vec3 blossom_color : source_color = vec3(1.0, 0.95, 0.85);
+uniform float give = 0.0; // Small plants bend away from feet and in gusts: how easily. 0 for trees.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
 varying vec3 world_position;
@@ -42,6 +46,15 @@ void vertex() {
 	// The gust that rolls through the grass pushes the crown too, more at the top.
 	vec2 wind = wind_at(noise, clump.xz, TIME);
 	place.xz += GUST_WAY * (wind.x * 0.13 + (wind.y - 0.5) * 0.05) * clamp(middle.y / crown.y, 0.3, 1.5) * wind_strength;
+	if (give > 0.0) {
+		vec3 root = MODEL_MATRIX[3].xyz;
+		float tall = max(place.y - root.y, 0.0);
+		vec2 away = root.xz - grass_press.xz;
+		float near = (1.0 - smoothstep(0.3, 1.1, length(away))) * (1.0 - smoothstep(0.6, 1.4, abs(root.y - grass_press.y)));
+		vec2 lean = (normalize(away + vec2(0.001)) * near * grass_press.w * 0.8 + GUST_WAY * (wind.x * 0.35 + (wind.y - 0.5) * 0.3) * wind_strength) * give;
+		place.xz += lean * tall;
+		place.y -= dot(lean, lean) * tall * 0.4;
+	}
 	world_position = place.xyz;
 	vec4 seen = VIEW_MATRIX * place;
 	seen.xy += UV2 * open * length(MODEL_MATRIX[1].xyz);
@@ -68,11 +81,20 @@ void fragment() {
 	float sky = (upward * 0.5 + 0.5) * 0.5 + COLOR.b * 0.3 + high * 0.2 + luck * 0.2;
 	float open_air = smoothstep(0.35, 0.85, sky);
 	vec3 dye = vec3(1.0 + clump_tone * 0.22, 1.0 + clump_tone * 0.1, 1.0 - clump_tone * 0.12) * (1.0 + luck * 0.07);
+	vec3 middle_dye = middle_color;
+	vec3 bright_dye = bright_color;
+	vec3 shade_dye = mix(deep_color, shade_color, open_air);
+	if (UV.x > 0.5) {
+		vec3 petal = UV.x > 1.5 ? vec3(0.95, 0.62, 0.12) : blossom_color;
+		middle_dye = petal * 0.8;
+		bright_dye = petal;
+		shade_dye = petal * vec3(0.85, 0.85, 0.95);
+	}
 	float snowy = snow_cover * smoothstep(0.0, 0.25, upward + luck * 0.5);
 	float soaked = 1.0 - wetness * 0.25;
-	middle_tone = mix(middle_color * dye * soaked, SNOW_COLOR * 0.9, snowy);
-	bright_tone = mix(bright_color * dye * soaked, SNOW_COLOR, snowy);
-	ALBEDO = mix(mix(deep_color, shade_color, open_air) * dye * soaked, SNOW_COLOR, snowy * 0.85);
+	middle_tone = mix(middle_dye * dye * soaked, SNOW_COLOR * 0.9, snowy);
+	bright_tone = mix(bright_dye * dye * soaked, SNOW_COLOR, snowy);
+	ALBEDO = mix(shade_dye * dye * soaked, SNOW_COLOR, snowy * 0.85);
 	float contact;
 	vec3 bounce;
 	nearby_at(world_position, normalize((INV_VIEW_MATRIX * vec4(form_normal, 0.0)).xyz), contact, bounce);

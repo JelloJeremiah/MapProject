@@ -66,10 +66,14 @@ extends Node3D
 
 ## Trees with clear balls of leaves and curved trunks (see GraphicTree): oaks, birches, pines and spruces in the map's own colors, and simpler ones far away.
 @export var graphic_trees: bool = false
+## Bushes, ferns and flowers in the same style as those trees.
+@export var graphic_plants: bool = false
 ## Mountains with broad, clean faces and layers of haze, instead of the land rising into sharp ridges.
 @export var graphic_mountains: bool = false
 
 @export_group("Cliffs")
+## Large, calm rock faces with few cracks, for cliffs and boulders. 0 is the busy, detailed rock.
+@export_range(0.0, 1.0, 0.05) var calm_rock: float = 0.0
 ## 0 is nearly smooth rock, 1 is craggy, 2 is wild.
 @export_range(0.0, 2.0, 0.05) var cliff_ruggedness: float = 1.0
 ## How much moss grows on the rock.
