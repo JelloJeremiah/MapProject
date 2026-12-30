@@ -47,6 +47,13 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 @export_range(0, 400) var mushroom_count: int = 90
 @export_range(0, 30) var log_count: int = 9
 
+## Stands of reeds and patches of water lilies in the shallows of a lake.
+@export_range(0, 1500) var reed_count: int = 0
+@export_range(0, 600) var lily_count: int = 0
+## Gulls that wheel over the middle of the map's water or over `gull_haunt`.
+@export_range(0, 24) var gull_count: int = 0
+@export var gull_haunt: Vector3 = Vector3(0.0, 14.0, 0.0)
+
 @export_group("Calm meadow")
 ## How wide a clump of grass is, in metres. Blades of one clump lean the same way.
 @export_range(0.6, 4.0, 0.1) var clump_width: float = 1.5
@@ -62,7 +69,7 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 @export_range(0.0, 2.0, 0.05) var grass_shine: float = 1.0
 
 @export_group("Far scenery")
-## A grown landscape around the map: a name from art/far_land: "alps", "highland" or "badlands" (dry, with mesas). Plains, lakes, rivers, mountains and forests
+## A grown landscape around the map: a name from art/far_land: "alps", "highland", "lakeland" (a long lake to the north) or "badlands" (dry, with mesas). Plains, lakes, rivers, mountains and forests
 ## then follow by themselves (see tools/far_land). Empty keeps simple hills, and only then do `far_woods` and `far_peaks` count.
 @export var far_land: String = ""
 ## Turns that landscape around the map, in degrees, to put another side of it in view.
@@ -140,9 +147,15 @@ func _ready() -> void:
 	if far_land != "":
 		terrain.far_land = FarLand.open(far_land, far_land_turn)
 		terrain.far_radius = FarLand.DRAWN_FROM * 1.06 # The landscape draws itself from there on.
+	terrain.measure()
 	terrain.keep_clear(Vector2(_spawn.position.x, _spawn.position.z), 9.0, 0.0, 5.0, 7.0)
 	_build_ground()
 	_build_lakes()
+	if terrain.lake != null:
+		var lake := MapLake.new()
+		lake.name = "Lake"
+		add_child(lake)
+		lake.build(self)
 	if terrain.river != null:
 		var river := MapRiver.new()
 		river.name = "River"
@@ -189,6 +202,16 @@ func _ready() -> void:
 	undergrowth.name = "Undergrowth"
 	add_child(undergrowth)
 	undergrowth.build(self, foliage.trees, foliage.rocks)
+	if terrain.lake != null and reed_count + lily_count > 0:
+		var shallows := WaterPlants.new()
+		shallows.name = "WaterPlants"
+		add_child(shallows)
+		shallows.build(self)
+	if gull_count > 0:
+		var gulls := Gulls.new()
+		gulls.name = "Gulls"
+		add_child(gulls)
+		gulls.build(gull_count, gull_haunt, map_seed)
 	var vistas := MapVistas.new()
 	vistas.name = "Vistas"
 	add_child(vistas)
@@ -294,9 +317,13 @@ func _build_ground() -> void:
 		settings.merge({&"surfaces": PaintKit.SURFACES, &"bumps": PaintKit.BUMPS})
 	var look := PaintKit.material(PaintKit.CALM_GROUND if calm_meadow else (SAND_GROUND if sandy_ground else PaintKit.PAINT), settings)
 	if terrain.grid > 1.0:
-		add_child(WideGround.build(self, look))
+		var mirrored := _mirrored_ground(settings, terrain.lake.plane()) if terrain.lake != null else null
+		add_child(WideGround.build(self, look, mirrored))
 		if terrain.far_radius > 0.0:
-			PaintKit.add_mesh(self, terrain.build_far_mesh(colors), look)
+			var far := PaintKit.add_mesh(self, terrain.build_far_mesh(colors), look)
+			if mirrored != null:
+				far.layers = WaterMirror.UNREFLECTED
+				WideGround.reflect(self, far.mesh, mirrored)
 		return
 	var heights := terrain.sample_heights()
 	var shape := HeightMapShape3D.new()
@@ -309,9 +336,7 @@ func _build_ground() -> void:
 	PaintKit.add_mesh(body, near, look).layers = WaterMirror.UNREFLECTED
 	if terrain.river != null:
 		# Reflections get their own copy of the ground, cut off at the water.
-		var surface := terrain.river.plane()
-		var cut := PaintKit.material(PaintKit.CALM_GROUND_MIRRORED if calm_meadow else PaintKit.PAINT_MIRRORED, settings)
-		cut.set_shader_parameter(&"water_plane", Vector4(surface.normal.x, surface.normal.y, surface.normal.z, surface.d))
+		var cut := _mirrored_ground(settings, terrain.river.plane())
 		var mirrored := PaintKit.add_mesh(body, near, cut)
 		mirrored.layers = WaterMirror.ONLY_REFLECTED
 		mirrored.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -321,8 +346,14 @@ func _build_ground() -> void:
 		PaintKit.add_mesh(self, terrain.build_far_mesh(colors), look)
 
 
+func _mirrored_ground(settings: Dictionary[StringName, Variant], surface: Plane) -> ShaderMaterial:
+	var cut := PaintKit.material(PaintKit.CALM_GROUND_MIRRORED if calm_meadow else PaintKit.PAINT_MIRRORED, settings)
+	cut.set_shader_parameter(&"water_plane", Vector4(surface.normal.x, surface.normal.y, surface.normal.z, surface.d))
+	return cut
+
+
 func _build_lakes() -> void:
-	if is_nan(terrain.lake_level):
+	if is_nan(terrain.lake_level) or terrain.lake != null: # A lake of the map's own reaches the horizon itself.
 		return
 	var lakes := PlaneMesh.new()
 	lakes.size = Vector2(5000.0, 5000.0)

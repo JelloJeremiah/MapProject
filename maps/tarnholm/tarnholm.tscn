@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://maps/tarnholm/tarnholm.gd" id="1"]
+[ext_resource type="Resource" path="res://maps/tarnholm/tarnholm_colors.tres" id="2"]
+[ext_resource type="Resource" path="res://maps/tarnholm/shore.tres" id="3"]
+
+[node name="Tarnholm" type="Node3D"]
+script = ExtResource("1")
+map_seed = 21
+colors = ExtResource("2")
+surroundings = ExtResource("3")
+bank_surface = 4
+tree_count = 260
+rock_count = 90
+far_tree_count = 700
+calm_meadow = true
+rolling_wind = true
+graphic_trees = true
+graphic_plants = true
+far_land = "lakeland"
+calm_rock = 1.0
+lushness = 1.0
+bush_count = 260
+fern_count = 420
+wildflower_count = 900
+mushroom_count = 60
+log_count = 9
+reed_count = 1100
+lily_count = 190
+gull_count = 9
+gull_haunt = Vector3(4, 15, 2)
+lit_windows = 0.75
+window_dust = 0.12
+
+[node name="SpawnPoint" type="Marker3D" parent="."]
+position = Vector3(1, 0, 47)

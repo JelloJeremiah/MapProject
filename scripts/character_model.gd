@@ -209,6 +209,10 @@ func _make_body() -> Node3D:
 	return body
 
 
+## Whether the body is in deep water. Set it before `animate`.
+var swims: bool = false
+
+
 ## Call every physics frame with the real movement. Walking `backward` plays the steps in reverse.
 func animate(speed: float, on_ground: bool, delta: float, backward: bool = false) -> void:
 	if not _other_files.is_empty():
@@ -216,6 +220,14 @@ func animate(speed: float, on_ground: bool, delta: float, backward: bool = false
 	_pace = lerpf(_pace, speed, 1.0 - exp(-step_response * delta))
 	_landing_left = maxf(_landing_left - delta, 0.0)
 	_jump_left = maxf(_jump_left - delta, 0.0)
+	if swims:
+		_change_state(&"swim")
+		_tree.set(&"parameters/stroke/blend_position", _pace)
+		if _habits != null:
+			_habits.live(&"", delta)
+		return
+	if _state == &"swim":
+		_change_state(&"ground" if on_ground else &"air")
 	if not on_ground:
 		_change_state(&"jump" if _jump_left > 0.0 else &"air")
 	elif _state == &"air" or _state == &"jump":
@@ -528,7 +540,7 @@ func _set_up_animation(body: Node3D) -> void:
 
 	var state := AnimationNodeTransition.new()
 	state.xfade_time = blend_time
-	for input: String in ["ground", "air", "land"] + (["jump"] if own_jumps != null else []):
+	for input: String in ["ground", "air", "land", "swim"] + (["jump"] if own_jumps != null else []):
 		state.add_input(input)
 
 	var graph := AnimationNodeBlendTree.new()
@@ -552,11 +564,18 @@ func _set_up_animation(body: Node3D) -> void:
 		graph.connect_node(&"state", 0, &"moving")
 	graph.connect_node(&"state", 1, &"fall")
 	graph.connect_node(&"state", 2, &"touch_down")
+	var stroke := AnimationNodeBlendSpace1D.new()
+	stroke.min_space = 0.0
+	stroke.max_space = 1.2
+	stroke.add_blend_point(_clip(&"Swim_Idle"), 0.0, -1, &"Float")
+	stroke.add_blend_point(_clip(&"Swim_Fwd"), 1.2, -1, &"Swim")
+	graph.add_node(&"stroke", stroke)
+	graph.connect_node(&"state", 3, &"stroke")
 	if own_jumps != null:
 		player.add_animation_library(&"own_jumps", own_jumps)
 		_jump_clip = _clip(&"own_jumps/" + own_jumps.get_animation_list()[0])
 		graph.add_node(&"own_jump", _jump_clip)
-		graph.connect_node(&"state", 3, &"own_jump")
+		graph.connect_node(&"state", 4, &"own_jump")
 	graph.connect_node(&"output", 0, &"state")
 
 	_tree = AnimationTree.new()

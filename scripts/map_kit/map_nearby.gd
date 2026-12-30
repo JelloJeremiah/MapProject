@@ -31,13 +31,14 @@ func lay(map: GameMap, spots: Array[Vector3]) -> void:
 		_tint = Color(here.r / base.r, here.g / base.g, here.b / base.b)
 	_rows.resize(_land.size_z)
 	_wall_rows.resize(_land.size_z)
-	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_read_row, _land.size_z, -1, true))
-	var land_image := Image.create_empty(_land.size_x, _land.size_z, false, Image.FORMAT_RGBAF)
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_read_row, _land.size_z, LandGrid.THREADS, true))
+	var bytes := PackedByteArray()
 	_image = Image.create_empty(_land.size_x, _land.size_z, false, Image.FORMAT_RGBA8)
 	for row in _land.size_z:
+		bytes.append_array(_rows[row].to_byte_array())
 		for column in _land.size_x:
-			land_image.set_pixel(column, row, _rows[row][column])
 			_image.set_pixel(column, row, _wall_rows[row][column])
+	var land_image := Image.create_from_data(_land.size_x, _land.size_z, false, Image.FORMAT_RGBAF, bytes)
 	_image.resize(_land.size_x * FINE, _land.size_z * FINE, Image.INTERPOLATE_BILINEAR)
 	for shape: CollisionShape3D in map.find_children("*", "CollisionShape3D", true, false):
 		_press(shape)

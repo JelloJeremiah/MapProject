@@ -17,6 +17,7 @@ uniform vec3 pine_color : source_color = vec3(0.2, 0.4, 0.3);
 uniform vec3 soil_color : source_color = vec3(0.6, 0.5, 0.35);
 uniform vec3 water_color : source_color = vec3(0.3, 0.5, 0.6);
 uniform vec2 towns[4];
+uniform bool mirrored = false; // The copy that a lake reflects: its lake beds sink out of the way.
 
 varying vec3 world_position;
 varying float mountain_sun;
@@ -24,7 +25,7 @@ varying float mountain_sun;
 void vertex() {
 	vec3 place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float height = height_there(place.xz);
-	VERTEX.y = base + height;
+	VERTEX.y = base + height - (mirrored && height < 0.0 ? 900.0 : 0.0);
 	world_position = vec3(place.x, height, place.z);
 	mountain_sun = open_to_sun(world_position + vec3(0.0, 4.0, 0.0));
 	NORMAL = vec3(0.0, 1.0, 0.0);

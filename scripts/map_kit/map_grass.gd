@@ -87,7 +87,10 @@ func build(map: GameMap) -> void:
 	# Everything around the start is ready before the map shows.
 	var start := (map.get_node(^"SpawnPoint") as Node3D).position
 	_plan(start, 10000)
-	for job: Job in _jobs.values():
+	var first := _jobs.values()
+	var grow_one := func(index: int) -> void: (first[index] as Job).grow()
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(grow_one, first.size(), LandGrid.THREADS, true))
+	for job: Job in first:
 		_finish(job)
 	_thin(start)
 
@@ -146,7 +149,8 @@ func _plan(eye: Vector3, at_once: int) -> void:
 		job.square = square
 		job.grass = self
 		_jobs[square] = job
-		job.task = WorkerThreadPool.add_task(job.grow, at_once > JOBS_AT_ONCE)
+		if at_once <= JOBS_AT_ONCE: # When a map opens, `build` shares them out itself.
+			job.task = WorkerThreadPool.add_task(job.grow)
 	for square: Vector2i in _squares.keys():
 		if _away(square, here) > limit + SQUARE * 1.5:
 			for patch: MultiMeshInstance3D in _squares[square]:
@@ -187,7 +191,8 @@ func _thin(eye: Vector3) -> void:
 
 
 func _finish(job: Job) -> void:
-	WorkerThreadPool.wait_for_task_completion(job.task)
+	if job.task >= 0:
+		WorkerThreadPool.wait_for_task_completion(job.task)
 	_jobs.erase(job.square)
 	var patches: Array = []
 	for kind in job.plants:

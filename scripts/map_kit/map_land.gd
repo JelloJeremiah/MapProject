@@ -29,16 +29,23 @@ var lake_level: float = NAN
 var wall_height: float = 0.0
 ## The river, or null.
 var river: RiverCourse
+## A lake people can swim and row on, or null. Set `lake_level` to its level too.
+var lake: LakeShape
+## Between these distances from the middle, the map's own land hands over to the `far_land`. Large maps need it farther out.
+var blend_from: float = FarLand.BLEND_FROM
+var blend_to: float = FarLand.BLEND_TO
 ## Where trees and rocks, smaller plants, and grass are tried. x and z.
 var tree_area: Rect2
 var plant_area: Rect2
 var grass_area: Rect2
 
+const BARE_CELL: float = 8.0
+
 var _noise := FastNoiseLite.new() # Bumps, tens of metres wide.
 var _broad := FastNoiseLite.new() # Hills, about a kilometre wide.
 var _peaks := FastNoiseLite.new() # Mountain ridges.
 var _corners: Dictionary[Vector2i, float] = {}
-var _bare: Array[Vector3] = [] # x, z and radius.
+var _bare: Dictionary[Vector2i, PackedVector3Array] = {} # x, z and radius, sorted into squares BARE_CELL wide.
 var _cleared: Array[Array] = [] # Place, and how far each kind of growth stays away.
 
 
@@ -57,6 +64,11 @@ func _init(map_seed: int) -> void:
 
 
 # --- Questions each map answers ---
+
+## Called once before anything is built, when the `far_land` is known. Large maps can work out a LandGrid here.
+func measure() -> void:
+	pass
+
 
 ## Height of the ground.
 func height_at(_x: float, _z: float) -> float:
@@ -105,11 +117,14 @@ func far_tree_spot(random: RandomNumberGenerator) -> Vector2:
 # --- Answers that follow from those ---
 
 func from_water(x: float, z: float) -> float:
-	return INF if river == null else river.distance(x, z)
+	var away := INF if river == null else river.distance(x, z)
+	return away if lake == null else minf(away, maxf(lake.from_shore(x, z) + LakeShape.RIM, 0.0))
 
 
 ## Height of the water nearest to a place. Only asked where `has_water` says there is some.
-func water_level(_x: float, z: float) -> float:
+func water_level(x: float, z: float) -> float:
+	if lake != null and (river == null or lake.from_shore(x, z) + LakeShape.RIM < river.distance(x, z)):
+		return lake.level
 	if river.has_source_fall and z > river.fall_foot + 2.9:
 		return height_at(river.center(z), z) + 0.35 # The brook on the heights.
 	return river.level(z)
@@ -117,11 +132,11 @@ func water_level(_x: float, z: float) -> float:
 
 ## Whether the water reaches this far south or north.
 func has_water(z: float) -> bool:
-	return river != null and z <= (river.brook_from if river.has_source_fall else river.starts) and z >= river.ends
+	return lake != null or river != null and z <= (river.brook_from if river.has_source_fall else river.starts) and z >= river.ends
 
 
 func can_stand(x: float, z: float) -> bool:
-	return edge_distance(x, z) < 0.9 and from_drop(x, z) > 2.5
+	return edge_distance(x, z) < 0.9 and from_drop(x, z) > 2.5 and (lake == null or lake.from_shore(x, z) > -4.0)
 
 
 ## Whether a spot is this far inside the edge, from the cliff and from the middle of the river.
@@ -179,6 +194,8 @@ func color_at(x: float, z: float, height: float, upness: float, colors: MapColor
 		# Pebbles and damp earth along the water.
 		var shore := 1.0 - smoothstep(2.4, 3.9, from_water(x, z) + _noise.get_noise_2d(x * 9.0, z * 9.0) * 1.6)
 		color = color.lerp(colors.shore_color, shore * 0.85)
+	if lake != null and from_middle < blend_to:
+		color = color.lerp(colors.shore_color, _lake_shore(x, z) * 0.9)
 	if from_middle > 700.0:
 		var far := smoothstep(700.0, 1600.0, from_middle)
 		color = color.lerp(colors.far_mountain_color, far * 0.8)
@@ -205,7 +222,14 @@ func ground_mix(x: float, z: float, upness: float) -> Vector3:
 	var pebbles := 0.0
 	if river != null and Vector2(x, z).length() < 110.0:
 		pebbles = 1.0 - smoothstep(2.4, 4.4, from_water(x, z) + _noise.get_noise_2d(x * 9.0, z * 9.0) * 1.6)
+	if lake != null and Vector2(x, z).length() < blend_to:
+		pebbles = maxf(pebbles, _lake_shore(x, z))
 	return Vector3(bare, pebbles, 1.0 - smoothstep(0.66, 0.84, upness))
+
+
+## 1 on the bed and beach of the lake, ending in ragged tongues between the grass.
+func _lake_shore(x: float, z: float) -> float:
+	return 1.0 - smoothstep(0.6, 3.2, lake.from_shore(x, z) + _noise.get_noise_2d(x * 5.0, z * 5.0) * 4.0)
 
 
 # --- Helpers for maps ---
@@ -225,11 +249,31 @@ func keep_clear(place: Vector2, trees: float, plants: float, bushes: float = -1.
 
 ## Keeps grass off a place, such as a fire or a floor.
 func keep_bare(place: Vector2, radius: float) -> void:
-	_bare.append(Vector3(place.x, place.y, radius))
+	var from := ((place - Vector2.ONE * (radius + 3.0)) / BARE_CELL).floor()
+	var to := ((place + Vector2.ONE * (radius + 3.0)) / BARE_CELL).floor()
+	for x in range(int(from.x), int(to.x) + 1):
+		for y in range(int(from.y), int(to.y) + 1):
+			var here := _bare.get(Vector2i(x, y), PackedVector3Array()) as PackedVector3Array
+			here.append(Vector3(place.x, place.y, radius))
+			_bare[Vector2i(x, y)] = here
+
+
+## Wears a path into the ground along some points, `wide` metres across. Call it in `_init`, before the ground is drawn.
+func wear_path(points: PackedVector2Array, wide: float) -> void:
+	for index in points.size() - 1:
+		var count := maxi(ceili(points[index].distance_to(points[index + 1]) / 1.2), 1)
+		for step in count + 1:
+			var spot := points[index].lerp(points[index + 1], step / float(count))
+			keep_bare(spot, wide * (0.5 + 0.22 * _noise.get_noise_2d(spot.x * 3.0, spot.y * 3.0)))
+			keep_clear(spot, 2.4, wide * 0.5 + 0.4)
+
+
+func _bare_near(spot: Vector2) -> PackedVector3Array:
+	return _bare.get(Vector2i((spot / BARE_CELL).floor()), PackedVector3Array())
 
 
 func is_bare(spot: Vector2) -> bool:
-	for place in _bare:
+	for place in _bare_near(spot):
 		if Vector2(place.x, place.y).distance_squared_to(spot) < place.z * place.z:
 			return true
 	return false
@@ -238,7 +282,7 @@ func is_bare(spot: Vector2) -> bool:
 ## 1 on a place kept bare, melting into the grass around it over a metre or two.
 func bareness(spot: Vector2) -> float:
 	var most := 0.0
-	for place in _bare:
+	for place in _bare_near(spot):
 		var beyond := Vector2(place.x, place.y).distance_to(spot) - place.z
 		if beyond < 3.0:
 			beyond += _noise.get_noise_2d(spot.x * 7.0, spot.y * 7.0 + 40.0) * 1.2
@@ -315,15 +359,15 @@ static func smooth_min(a: float, b: float, melt: float) -> float:
 	return minf(a, b) - mix * mix * melt * 0.25
 
 
-## Hands the map's own land over to the grown landscape, between `FarLand.BLEND_FROM` and `BLEND_TO` metres from the middle.
+## Hands the map's own land over to the grown landscape, between `blend_from` and `blend_to` metres from the middle.
 ## Without one, simple mountains rise instead. Every map ends `height_at` with this.
 func settle(level: float, x: float, z: float) -> float:
 	if far_land == null:
 		return level + mountains(x, z)
 	var away := x * x + z * z
-	if away <= FarLand.BLEND_FROM * FarLand.BLEND_FROM:
+	if away <= blend_from * blend_from:
 		return level
-	return lerpf(level, far_base() + far_land.height(x, z), smoothstep(FarLand.BLEND_FROM, FarLand.BLEND_TO, sqrt(away)))
+	return lerpf(level, far_base() + far_land.height(x, z), smoothstep(blend_from, blend_to, sqrt(away)))
 
 
 func far_base() -> float:

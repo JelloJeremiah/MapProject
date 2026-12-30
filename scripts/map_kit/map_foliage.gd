@@ -37,6 +37,8 @@ func _grow_trees() -> void:
 	var looks: Array[ShaderMaterial] = []
 	for color in _map.colors.leaf_colors:
 		looks.append(PaintKit.material(PaintKit.LEAVES, {&"base_color": color, &"translucency": 0.45, &"rim_amount": 0.4}))
+	if _map.graphic_trees and _map.tree_count >= 8:
+		GraphicTree.grow_shapes([_map.map_seed + 700, _map.map_seed + 701, _map.map_seed + 702], shapes)
 	for index in _map.tree_count:
 		var spot := _open_spot(true)
 		if spot == Vector2.INF:

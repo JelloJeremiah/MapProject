@@ -131,7 +131,7 @@ func _shape(face: Face) -> void:
 		face.along.append(0.0 if column == 0 else face.along[column - 1] + face.bases[column].distance_to(face.bases[column - 1]))
 	_shaped.clear()
 	WorkerThreadPool.wait_for_group_task_completion(
-		WorkerThreadPool.add_group_task(_shape_column.bind(face), face.columns, -1, true))
+		WorkerThreadPool.add_group_task(_shape_column.bind(face), face.columns, LandGrid.THREADS, true))
 	for column in face.columns:
 		var parts: Array = _shaped[column]
 		face.points.append_array(parts[0])

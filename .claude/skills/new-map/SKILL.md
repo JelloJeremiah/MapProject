@@ -51,6 +51,15 @@ Tools: `_noise.get_noise_2d(x, z)` gives gentle bumps, about -0.5 to 0.5, tens o
 ### Rivers
 One per map, always flowing from south (high z) to north. Extend `RiverCourse` and override `center(z)`. Set `starts`, `ends`, `banks_end`. Give it a spring (`is_spring`, `pool`, `pool_radius`), or a waterfall (`has_source_fall`, `fall_foot`, `brook_from`, as in `valley_terrain.gd`). Set `has_end_fall` if it leaves over a drop. Pass the ground through `river.carve` before adding walls. No river: leave `river` unset.
 
+### Lakes
+One per map. Copy `maps/tarnholm`: its `Tarn extends LakeShape` answers `shore_at(x, z)`, metres from the shoreline, negative on water. Set `level`, call `measure(reach)` once and put it in `lake`; `height_at` passes the ground through it as `tarnholm_land.gd` does. The land needs `grid = 2`. People swim and boats float by themselves. In the scene, set `reed_count`, `lily_count` and `gull_count`.
+
+- Boats: add `res://vehicles/boats/rowboat.tscn` or `sailboat.tscn` to the map on the water (`_moor` or its like in `tarnholm.gd`).
+- Piers: `MapPier.lay(self, from, to, wide, top, rails)`. Houses in boards or on posts: `HarborHouse`. A lighthouse: `Lighthouse`.
+- Nets, barrels, crates, fish racks and more: `PropKit.names("harbor")` lists them, `PropKit.stand` places them.
+- Paths: `terrain.wear_path(points, wide)`.
+- Check it with `tests/boat_test.gd` and look with `tests/lake_pictures.gd`.
+
 ## Lights and landmarks: `<name>.gd` extends `GameMap`
 
 In `_build_landmarks()`:
@@ -127,7 +136,7 @@ Then make the glass suit the place, in `<name>.tscn`. Snow, frost and raindrops 
 - Sound comes by itself: weather, birds, night, river, falls, fires and footsteps follow the map. To give a place its own voice, set the Sound group of its `surroundings`: `echo` (0 open, 0.3 a street, 0.8 a cave), `insects`, `own_sounds = Dictionary[String, float]({"eerie": 0.4})` with names from `sounds/beds`, and `far_sounds = Array[String](["work/creak"])`. In `_build_landmarks`, `add_sound("current", place, 0.4, 8.0)` makes one spot hum. `own_footing` and `built_footing` on the map say what the ground and its buildings sound like (`mud`, `metal`, `tile`, any name in `sounds/steps`).
 - `map_seed` rearranges everything. For the simple, graphic nature of the valley, set `graphic_trees`, `graphic_plants` and `calm_meadow` to true and `calm_rock` to 1, and give the map a `Surroundings` with the light settings of `surroundings/meadow.tres` (`mist_level` is the height of the ground). `calm_meadow = true` gives graphic grass in three greens that flow along the wind, as in the valley; `grass_type` then does nothing. Its clumps, waves of wind and shine are in the group Calm meadow, and `rolling_wind = true` lets flowers and bushes bend to the same gusts. `grass_type`: leave out for a mixed meadow, 1 for a short lawn, 2 for wild and tall, 3 for dry and wiry. `lushness`: how thick the grass is, 0 for none, 0.4 for sparse, 1 for a full meadow. The size of the map does not matter.
 - Counts for trees, rocks, bushes, ferns, flowers, mushrooms, logs and stalactites. Zero is fine.
-- The best far scenery is a grown landscape: `far_land = "alps"` (high mountains, lakes, forests) or `"highland"` (gentle hills), with `far_tree_count = 0`. Turn it with `far_land_turn` until the view is good. For a land of its own, run `tools/far_land/make_land.py` (its header explains how) with any number, such as `alps=23`, and use `alps_23`.
+- The best far scenery is a grown landscape: `far_land = "alps"` (high mountains, lakes, forests) or `"highland"` (gentle hills) or `"lakeland"` (a long lake among high mountains), with `far_tree_count = 0`. Turn it with `far_land_turn` until the view is good. For a land of its own, run `tools/far_land/make_land.py` (its header explains how) with any number, such as `alps=23`, and use `alps_23`.
 - Simpler far scenery, on maps with land beyond them and no `far_land`: `far_woods` (0 to 2), `far_towns`, `far_castles`, `far_peaks` (0 to 2). They cost very little, so leave them on unless the place should feel empty. Towns go where players can see them. Leave an open side in the map, or nobody will see any of it.
 - `cliff_ruggedness`, `moss_amount`, `hanging_plants`, `river_murk`, `river_ripples`.
 
@@ -141,4 +150,4 @@ Then make the glass suit the place, in `<name>.tscn`. Snow, frost and raindrops 
 
 ## Not possible yet
 
-Ponds to wade in without a river, rivers that run other ways, more than one river, ruined or round buildings from the building kit (build ruins by hand, as in `valley_ruins.gd`), and caves with several levels of ground. Say so, and offer the nearest thing that works. Do not change `scripts/map_kit/` for one map. If the kit truly needs something new, tell the person first, and prove old maps are unchanged with `tests/map_compare.gd`.
+Lakes on maps with `grid = 1`, a lake and a river together, rivers that run other ways, more than one river, ruined or round buildings from the building kit (build ruins by hand, as in `valley_ruins.gd`), and caves with several levels of ground. Say so, and offer the nearest thing that works. Do not change `scripts/map_kit/` for one map. If the kit truly needs something new, tell the person first, and prove old maps are unchanged with `tests/map_compare.gd`.

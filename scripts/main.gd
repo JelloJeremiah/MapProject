@@ -120,6 +120,7 @@ func change_character(title: String) -> void:
 
 func _enter_map() -> void:
 	_atmosphere.enter(_map.surroundings)
+	_player.land = _map.terrain
 	_player.place_at((_map.get_node("SpawnPoint") as Marker3D).global_position)
 	_sound.enter(_map)
 	_dm.enter_map(_map)

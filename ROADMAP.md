@@ -3,7 +3,7 @@
 Read this with `SPEC.md` (the full vision) and `CLAUDE.md` (how the project works).
 Update it at the end of every session: tick what is done, note what the owner said.
 
-## Where we are (28 December 2026)
+## Where we are (30 December 2026)
 - The owner chose to stay with Godot and picked the painterly style.
 - Built: a shared map kit, a valley map with a vast backdrop, a plain test moor, four moods, the Tab look menu, three quality levels, and an animated hooded ranger.
 - The owner wants the world and graphics improved before more character work, and does not want mechanics such as a free camera for now.
@@ -92,6 +92,9 @@ Update it at the end of every session: tick what is done, note what the owner sa
 - Known, not new: Beatrice's jacket trembles 2.6 mm walking and 3.8 mm running in `sway_test.gd -- Beatrice coat`, more than the 1 mm the test allows.
 
 - Zeke, a new player character (29 December 2026, unfinished; shared so that others can work on him, see `art/characters/zeke/README.md`; redone after the owner's remarks. The hair is now about 190 separate strands with a middle part, on a lower skull and with narrower eyes; it is in the game and awaits their test. After another remark (head too small, neck too tall, face plain) the head is 18% larger and sits lower, with eyes and jaw closer to Jericho's; awaits their test. The kit gained `forehead`, `eyes_in`, `head_size`, `head_down`, `head_back` and `face_depth` for this; his face no longer sticks out from the side, and an open collared shirt replaced the turtleneck). Along with it, habits can now take a thing off the back and into the hand (`holds`), which works for anybody.
+- Tarnholm (30 December 2026, awaiting the owner's look, not pushed): the third map, made to test the grown land on something large. A lake among high mountains, 544 m across with its shores, and a fishing village with 17 buildings people can enter, piers, a lighthouse with turning beams at night, islands and a marsh boardwalk. Rowboats and sailboats (E) and swimming are new and work on any map with a lake. All of it is shared kit; see "Lakes" and "Harbors" in `CLAUDE.md`.
+- All maps open about three times faster (30 December 2026): work was spread over too many threads. Speed on the owner's laptop, at the start: Tarnholm 201, 89 and 66 frames per second on Low, Medium and High; the valley 204, 96 and 67.
+- Next for Tarnholm, after the owner's verdict: villagers at work (`helper.gd`), and boats as moving pieces for the DM. A lake together with a river, and lakes on small maps, are not possible yet.
 
 ## Start here in a new chat
 0. Cinnjamin's next steps on `Cinn-Dev`, one at a time: (a) turns: the sides alternate, each choosing who goes next, with one move and one action each, HP seen in the fight, and the six status effects; (b) attacks from the sheet, with weapon ranges, starting with the Thornmaw's Bite; (c) grid rules: difficult ground, walking through allies, climbing by Might; (d) perhaps a guided character builder.

@@ -96,6 +96,8 @@ func _check_lights(map: Node3D, land: MapLand) -> void:
 	for light: Node3D in lights:
 		var x := light.position.x
 		var z := light.position.z
+		if light.name.begins_with("Hanging"):
+			continue # Lamps hang indoors, and a house may stand over the water.
 		if not land.can_stand(x, z) or (land.from_water(x, z) < 2.6 and not light.name.begins_with("Shaft")):
 			stray.append("%s at (%.0f, %.0f)" % [light.name, x, z])
 	_check("lights stand on dry, open ground (%d)" % lights.size(), stray.is_empty(), "move " + ", ".join(stray))

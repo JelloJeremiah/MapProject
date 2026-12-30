@@ -15,6 +15,8 @@ const SHARED: Array[StringName] = [
 ]
 
 var plane: Plane
+## How far off water still mirrors the world, in metres. A lake is seen from much farther than a stream.
+var sight: float = 110.0
 
 var _look: ShaderMaterial
 var _spots: PackedVector3Array # If none of these is in view, there is nothing to draw.
@@ -85,7 +87,7 @@ func _flip(direction: Vector3, up: Vector3) -> Vector3:
 
 func _in_view(eye: Camera3D) -> bool:
 	for spot in _spots:
-		if eye.global_position.distance_squared_to(spot) < 12100.0 and eye.is_position_in_frustum(spot):
+		if eye.global_position.distance_squared_to(spot) < sight * sight and eye.is_position_in_frustum(spot):
 			return true
 	return false
 

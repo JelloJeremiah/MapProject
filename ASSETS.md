@@ -64,5 +64,8 @@ Clothes, armor, pictures and the bones of the cloth were made for this project b
 ## Dice (`dice/`)
 Made for this project by `art/models/dice/build.py`, in Blender.
 
+## Harbor pieces and boats (`props/harbor/`)
+Made for this project by `art/models/harbor/build.py`, in Blender.
+
 ## Methods learned from others
 - Eyes with depth and gliding lights, firmer lines in profile, and laying a render over its drawing: ideas from Anime Pilot by andrewtdiz, MIT license, https://github.com/andrewtdiz/anime-pilot. The code here is our own.

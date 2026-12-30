@@ -24,12 +24,19 @@ STYLES = {
     # gaps: degrees, how wide, how much lower: where the eye can travel on.
     # lakes: degrees, metres away, how wide.
     # sites (optional): degrees, metres away, how wide: level ground, for a city or a road.
+    # shore (optional): metres from the middle kept free of lakes, 330 unless a map brings a lake of its own and wants this one to go on from it.
+    # ragged (optional): how broken the shores of lakes are, 1 unless said.
     # layers (optional): metres between hard beds of rock. The land then weathers into mesas, with walls and flat tops.
     # dry (optional): rivers are beds of sand.
     "alps": dict(seed=7, tall=1500.0, from_=1750.0, to=3300.0, steep=1.1, hills=0.075, treeline=470.0, snowline=640.0, wooded=0.66,
                  peaks=[(-24, 3000, 520, 2.3), (33, 3500, 600, 1.9), (80, 2900, 480, 1.5), (128, 3200, 560, 1.9), (-85, 3300, 560, 1.7), (-140, 3000, 520, 1.6)],
                  gaps=[(4, 13, 0.6), (105, 12, 0.4), (-115, 14, 0.4)],
                  lakes=[(5, 780, 560), (-48, 1150, 360), (150, 1050, 380)]),
+    # One long lake between mountains, with the map on its southern shore.
+    "lakeland": dict(seed=11, tall=1450.0, from_=1250.0, to=2900.0, steep=1.0, hills=0.12, treeline=480.0, snowline=620.0, wooded=0.7,
+                     peaks=[(-34, 2500, 520, 2.2), (30, 2900, 560, 2.1), (-13, 4300, 640, 2.0), (12, 4500, 600, 1.7), (72, 2500, 520, 1.6), (-80, 2700, 520, 1.6), (140, 2700, 560, 1.5), (-145, 2600, 520, 1.6)],
+                     gaps=[(0, 15, 0.85), (105, 13, 0.4), (-112, 13, 0.4)],
+                     lakes=[(0, 640, 760), (-42, 760, 480), (44, 760, 460), (-9, 1400, 620), (5, 2000, 560), (-2, 2600, 520), (5, 3200, 460)], shore=0.0, ragged=0.5),
     "highland": dict(seed=19, tall=560.0, from_=900.0, to=3400.0, steep=0.55, hills=0.3, treeline=240.0, snowline=900.0, wooded=0.34,
                      peaks=[(-38, 2700, 800, 1.3), (22, 3400, 900, 1.6), (95, 3000, 800, 1.2), (170, 3100, 900, 1.3), (-110, 2900, 800, 1.2)],
                      gaps=[(-8, 16, 0.5)], lakes=[(-12, 900, 420), (60, 1500, 300), (-140, 1200, 340)]),
@@ -120,12 +127,12 @@ def rising(style, size):
         lie = random.random() * np.pi
         long, short = dx * np.cos(lie) + dz * np.sin(lie), -dx * np.sin(lie) + dz * np.cos(lie)
         up += strong * np.exp(-(long / wide / 1.25) ** 2 - (short / wide / 0.7) ** 2)
-    shore = (noise(random, size, 18, 4) - 0.5) * 3.4
+    shore = (noise(random, size, 18, 4) - 0.5) * 3.4 * style.get("ragged", 1.0)
     lake = np.zeros((size, size), bool)
     for middle, far, wide in style["lakes"]:
         px, pz = np.sin(np.radians(middle)) * far, -np.cos(np.radians(middle)) * far
         lake |= 1 - np.hypot(x - px, z - pz) / wide + shore > 0.12
-    lake &= away > 330
+    lake &= away > style.get("shore", 330)
     hard = 0.75 + noise(random, size, 40, 3) * 0.55  # Hard rock stands steeper than soft.
     # Foothills lie gentler than the walls of high mountains.
     return up.astype(np.float32), lake, (hard * (0.42 + 0.58 * smoothstep(0.1, 0.75, up))).astype(np.float32)

@@ -3,10 +3,12 @@ extends GraphicTree
 ## Bushes, ferns, broad leaves and flowers in the style of the graphic trees: a few clear shapes, lit the same way.
 ## MapUndergrowth plants them in place of the pack's models when a map has `graphic_plants`.
 
-enum Plant { BUSH, FLOWER_BUSH, FERN, BROAD, DAISY, BELLS }
+enum Plant { BUSH, FLOWER_BUSH, FERN, BROAD, DAISY, BELLS, REEDS, LILY }
 
 ## Sunlit, middle, shade and deepest shade of each, unless the map's own color is used.
 const FERN_TONES: Array = ["93cf58", "559f45", "7dbf62", "4f9458"]
+const REED_TONES: Array = ["c3c566", "8f9f4a", "8aa463", "5f8456"]
+const LILY_TONES: Array = ["8fc860", "4f9a52", "5fa468", "3f8058"]
 const BROAD_TONES: Array = ["a3cf55", "63a344", "88c062", "589a58"]
 
 
@@ -21,6 +23,8 @@ static func shape(plant: Plant, plant_seed: int) -> ArrayMesh:
 		Plant.BROAD: mesh = maker._fronds(6, 0.55, 0.48, 0.15, false)
 		Plant.DAISY: mesh = maker._daisy()
 		Plant.BELLS: mesh = maker._bells()
+		Plant.REEDS: mesh = maker._reeds()
+		Plant.LILY: mesh = maker._lily()
 	maker.free()
 	return mesh
 
@@ -33,13 +37,80 @@ static func look(plant: Plant, leaf: Color, blossom: Color) -> ShaderMaterial:
 			leaf = Color.from_hsv(lerpf(leaf.h, 0.115, 0.5) if leaf.h < 0.5 else leaf.h, leaf.s * 0.62, leaf.v * 0.86)
 		tones = GraphicTree.tones_for(leaf, Species.OAK)
 	else:
-		tones = (FERN_TONES if plant == Plant.FERN else BROAD_TONES).map(func(code: String) -> Color: return Color(code))
+		tones = _tones_of(plant).map(func(code: String) -> Color: return Color(code))
 	for index in [2, 3]: # They stand low, among grass, where less of the sky reaches them.
 		tones[index] = (tones[index] as Color).darkened(0.24)
 	var result := GraphicTree.leaf_look(tones, Vector4(0.0, 0.3, 0.0, 0.6))
 	result.set_shader_parameter(&"blossom_color", blossom)
 	result.set_shader_parameter(&"give", 0.15 if plant <= Plant.FLOWER_BUSH else (0.6 if plant <= Plant.BROAD else 1.0))
 	return GraphicTree.cut(result) if plant <= Plant.FLOWER_BUSH else result
+
+
+static func _tones_of(plant: Plant) -> Array:
+	match plant:
+		Plant.FERN: return FERN_TONES
+		Plant.REEDS: return REED_TONES
+		Plant.LILY: return LILY_TONES
+	return BROAD_TONES
+
+
+## A stand of reeds about a metre across and two tall, a few with dark seed heads. They root under water.
+func _reeds() -> ArrayMesh:
+	var tool := _start_leaves()
+	for blade in 26:
+		var spot := Vector2.from_angle(blade * 2.39996) * sqrt(blade / 26.0) * 0.55
+		var root := Vector3(spot.x, -0.3, spot.y)
+		var lean := Vector3(spot.x, 0.0, spot.y) * _random.randf_range(0.2, 0.7) + Vector3(_random.randf_range(-0.1, 0.1), 0.0, _random.randf_range(-0.1, 0.1))
+		var tall := _random.randf_range(1.1, 2.0)
+		var side := Vector3.RIGHT.rotated(Vector3.UP, _random.randf() * TAU)
+		var color := Color(_random.randf(), _random.randf(), _random.randf_range(0.6, 1.0), _random.randf())
+		var wide := _random.randf_range(0.016, 0.026)
+		var before := root
+		for step in 3:
+			var share := (step + 1) / 3.0
+			var next := root + Vector3.UP * (tall + 0.3) * share + lean * share * share
+			var a := side * wide * (1.0 - step / 3.0 * 0.6)
+			var b := side * wide * (1.0 - share * 0.95)
+			for point: Vector3 in [before - a, before + a, next + b, before - a, next + b, next - b]:
+				tool.set_uv(Vector2.ZERO)
+				_add_corner(tool, Vector4(0.0, 0.5, 0.0, 0.3), point, (Vector3.UP + lean).normalized(), color)
+			before = next
+		if blade % 4 == 0: # A seed head.
+			for turn in 3:
+				var out := Vector3.RIGHT.rotated(Vector3.UP, turn * TAU / 3.0) * 0.022
+				var other := Vector3.RIGHT.rotated(Vector3.UP, (turn + 1) * TAU / 3.0) * 0.022
+				_blossom(tool, [before + out, before + other, before + other + Vector3.UP * 0.2, before + out, before + other + Vector3.UP * 0.2, before + out + Vector3.UP * 0.2],
+					(out + other).normalized(), color, 1.0)
+	return tool.commit()
+
+
+## Round leaves that lie on the water, and one or two open flowers.
+func _lily() -> ArrayMesh:
+	var tool := _start_leaves()
+	for leaf in 7:
+		var spot := Vector2.from_angle(leaf * 2.39996) * sqrt(leaf / 7.0) * 0.8
+		var middle := Vector3(spot.x, 0.02 + leaf * 0.002, spot.y)
+		var size := _random.randf_range(0.17, 0.3)
+		var open := _random.randf() * TAU
+		var color := Color(_random.randf(), _random.randf(), 1.0, _random.randf())
+		for side in 11: # The twelfth slice is missing, as on real ones.
+			var a := Vector3.RIGHT.rotated(Vector3.UP, open + side * TAU / 12.0) * size
+			var b := Vector3.RIGHT.rotated(Vector3.UP, open + (side + 1) * TAU / 12.0) * size
+			for point: Vector3 in [middle, middle + b + Vector3.UP * 0.008, middle + a + Vector3.UP * 0.008]:
+				tool.set_uv(Vector2.ZERO)
+				_add_corner(tool, Vector4(0.0, 0.0, 0.0, 0.3), point, Vector3.UP, color)
+	for flower in _random.randi_range(1, 2):
+		var place := Vector3(_random.randf_range(-0.5, 0.5), 0.04, _random.randf_range(-0.5, 0.5))
+		var color := Color(_random.randf(), _random.randf(), 1.0, _random.randf())
+		for ring in 2:
+			for petal in 8:
+				var way := Vector3.RIGHT.rotated(Vector3.UP, (petal + ring * 0.5) * TAU / 8.0)
+				var across := way.cross(Vector3.UP) * 0.03
+				var tip := place + way * (0.13 - ring * 0.05) + Vector3.UP * (0.06 + ring * 0.06)
+				var half := place.lerp(tip, 0.55)
+				_blossom(tool, [place, half + across, tip, place, tip, half - across], (Vector3.UP + way * 0.4).normalized(), color, 1.0)
+		_blossom(tool, [place + Vector3(0.03, 0.07, 0.0), place + Vector3(-0.02, 0.07, 0.026), place + Vector3(-0.02, 0.07, -0.026)], Vector3.UP, color, 2.0)
+	return tool.commit()
 
 
 func _bush(flowering: bool) -> ArrayMesh:

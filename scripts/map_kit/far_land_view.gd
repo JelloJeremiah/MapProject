@@ -101,6 +101,11 @@ func _draw_land(towns: Array[Vector2]) -> void:
 		&"soil_color": colors.earth_color.lerp(colors.dry_grass_color, 0.5)})
 	for patch in colors.patches():
 		look.set_shader_parameter(patch, colors.patches()[patch])
+	var mirrored: ShaderMaterial = null
+	if _land.lake != null:
+		mirrored = look.duplicate()
+		mirrored.set_shader_parameter(&"mirrored", true)
+		_looks.append(mirrored)
 	for slice in SLICES:
 		var part := MeshInstance3D.new()
 		part.mesh = mesh
@@ -109,6 +114,11 @@ func _draw_land(towns: Array[Vector2]) -> void:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.layers = WaterMirror.UNREFLECTED
 		add_child(part)
+		if _land.lake != null: # A lake mirrors the mountains. What lies under water must not hide them from below.
+			var copy := part.duplicate() as MeshInstance3D
+			copy.material_override = mirrored
+			copy.layers = WaterMirror.ONLY_REFLECTED
+			add_child(copy)
 
 
 # --- Forests ---
@@ -136,12 +146,12 @@ func _grow(kind: Array, towns: Array[Vector2]) -> void:
 			var spot := Vector2(x, z)
 			if towns.any(func(town: Vector2) -> bool: return town.distance_squared_to(spot) < 16900.0):
 				continue
-			var height := _land.height_at(x, z) if away < FarLand.BLEND_TO else base + _far.height(x, z)
+			var height := _land.height_at(x, z) if away < _land.blend_to else base + _far.height(x, z)
 			if height < base + 1.5:
 				continue
 			# Only the detailed ground of the map itself is kept free. Beyond it, forest may stand right below the edge.
 			var on_map := absf(x) < _land.size_x * 0.5 + 6.0 and absf(z) < _land.size_z * 0.5 + 6.0
-			if away < FarLand.BLEND_TO and ((on_map and _land.edge_distance(x, z) < 1.2) or absf(_land.from_drop(x, z)) < 14.0
+			if away < _land.blend_to and ((on_map and _land.edge_distance(x, z) < 1.2) or absf(_land.from_drop(x, z)) < 14.0
 					or absf(_land.height_at(x + 2.0, z) - height) > 2.4):
 				continue
 			# Trees grow lower and thinner at the edge of a forest and toward the treeline.
@@ -173,7 +183,8 @@ func _grow(kind: Array, towns: Array[Vector2]) -> void:
 		trees.multimesh = multimesh
 		trees.material_override = look
 		trees.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		trees.layers = WaterMirror.UNREFLECTED
+		if _land.lake == null:
+			trees.layers = WaterMirror.UNREFLECTED
 		add_child(trees)
 
 

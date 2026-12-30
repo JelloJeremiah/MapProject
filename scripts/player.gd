@@ -18,6 +18,11 @@ signal form_changed(folder: String)
 ## How quickly the character turns to face where it is going.
 @export_range(1.0, 30.0, 0.5) var turn_speed: float = 8.0
 
+@export_group("Swimming")
+## Swimming speed, in metres per second, and the same while holding the run key.
+@export_range(0.5, 5.0, 0.1) var swim_speed: float = 1.3
+@export_range(0.5, 8.0, 0.1) var fast_swim_speed: float = 2.3
+
 @export_group("Jump")
 ## Jump height, in metres.
 @export_range(0.3, 5.0, 0.1) var jump_height: float = 1.3
@@ -40,6 +45,11 @@ const CARRY_TIME: float = 0.35
 ## How far the legs turn away from the aim when walking sideways, in radians.
 const MOST_ASIDE: float = 1.1
 const FALL_LIMIT: float = -30.0
+## How deep a swimmer's feet hang below the water, and from where on somebody swims instead of wading, in metres.
+const FLOAT_DEPTH: float = 1.42
+const SWIM_FROM: float = 1.3
+## How far above the water somebody can pull themselves up: onto a pier, a rock or a quay.
+const CLIMB: float = 1.9
 
 ## Flat direction to move in, with a length from 0 to 1.
 var move_direction: Vector3 = Vector3.ZERO
@@ -51,11 +61,16 @@ var wants_brake: bool = false
 var wants_aim: bool = false
 var aim_point: Vector3 = Vector3.ZERO
 ## What the character is riding, if anything.
-var vehicle: Motorcycle
+var vehicle: Vehicle
+## The map's land, which knows whether there is a lake to swim in.
+var land: MapLand
+var swimming: bool = false
 var spawn_position: Vector3 = Vector3.ZERO
 ## The numbers of the character being played. DmScreen looks after it.
 var sheet := CharacterSheet.new()
 
+var _climbing: float = 0.0 # Seconds left of pulling up out of the water.
+var _until_stroke: float = 0.0
 var _suit: SuitUp # While changing form.
 var _jump_requested_for: float = 0.0
 var _time_since_ground: float = 0.0
@@ -74,6 +89,8 @@ func _ready() -> void:
 func is_grounded() -> bool:
 	if vehicle != null:
 		return vehicle.is_grounded
+	if swimming:
+		return false
 	return is_on_floor() or (_time_since_ground < 0.12 and velocity.y <= 0.5)
 
 
@@ -151,10 +168,12 @@ func interact() -> void:
 
 
 ## The vehicle moves the character from here on, until [method end_ride].
-func begin_ride(what: Motorcycle) -> void:
+func begin_ride(what: Vehicle) -> void:
 	if _suit != null:
 		_suit.finish()
 	vehicle = what
+	swimming = false
+	_model.swims = false
 	_model.aim_gun(false, aim_point)
 	_model.show_gun(false) # Both hands are needed.
 	velocity = Vector3.ZERO
@@ -181,7 +200,7 @@ func rush() -> float:
 
 ## Summons a gun or sends it away.
 func toggle_gun() -> void:
-	if vehicle == null and _suit == null:
+	if vehicle == null and _suit == null and not swimming:
 		_model.show_gun(not _model.gun_out())
 
 
@@ -191,7 +210,7 @@ func switch_gun() -> void:
 
 
 func is_aiming() -> bool:
-	return wants_aim and vehicle == null and _model.has_guns()
+	return wants_aim and vehicle == null and not swimming and _model.has_guns()
 
 
 func running_speed() -> float:
@@ -228,6 +247,10 @@ func _physics_process(delta: float) -> void:
 		wants_aim = false
 		_jump_requested_for = 0.0
 	var on_ground := is_on_floor()
+	_look_for_water(on_ground, delta)
+	if swimming:
+		_swim(delta)
+		return
 	_time_since_ground = 0.0 if on_ground else _time_since_ground + delta
 	if not on_ground:
 		velocity.y -= gravity * delta
@@ -256,6 +279,70 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < FALL_LIMIT:
 		place_at(spawn_position)
 	_animate(delta)
+
+
+## Metres that the feet are below the surface of the lake. Negative above it or without one.
+func _sunk() -> float:
+	if land == null or land.lake == null or land.lake.from_shore(global_position.x, global_position.z) > 3.0:
+		return -INF
+	return land.lake.level - global_position.y
+
+
+func _look_for_water(on_ground: bool, delta: float) -> void:
+	_climbing = maxf(_climbing - delta, 0.0)
+	var sunk := _sunk()
+	var was := swimming
+	if _climbing > 0.0:
+		swimming = false
+	elif swimming:
+		swimming = sunk > SWIM_FROM - 0.14 or (not on_ground and sunk > 0.4)
+	else:
+		swimming = sunk > SWIM_FROM
+	# The swimming moves were made around the surface, so the body lies there while its feet are still far below.
+	_model.position.y = lerpf(_model.position.y, sunk - 0.05 if swimming else 0.0, 1.0 - exp(-9.0 * delta))
+	_model.swims = swimming
+	if swimming and not was:
+		_model.show_gun(false)
+		if velocity.y < -2.0:
+			SoundKit.play("steps/water_run", global_position + Vector3.UP * FLOAT_DEPTH, 2.0, 0.7, 1.0, 5.0)
+	elif was and _climbing <= 0.0:
+		_time_since_ground = 0.0
+
+
+## Floats at the surface and swims along it. Jumping near an edge that is low enough climbs out.
+func _swim(delta: float) -> void:
+	var target := move_direction.limit_length(1.0) * (fast_swim_speed if wants_run else swim_speed)
+	var flat := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, 3.2 * delta)
+	# Whoever dives in goes under for a moment and comes up again.
+	var up := move_toward(velocity.y * (exp(-6.0 * delta) if velocity.y < 0.0 else 1.0), clampf((_sunk() - FLOAT_DEPTH) * 3.0, -1.5, 2.2), 13.0 * delta)
+	velocity = Vector3(flat.x, up, flat.z)
+	if _jump_requested_for > 0.0:
+		_jump_requested_for = 0.0
+		var edge := _edge_ahead()
+		if edge != INF:
+			_climbing = 0.75
+			_time_since_ground = COYOTE_TIME + 1.0
+			var ahead := move_direction.normalized() if move_direction.length_squared() > 0.01 else -_model.global_basis.z
+			velocity = ahead * 2.4 + Vector3.UP * sqrt(2.0 * gravity * (edge - global_position.y + 0.18))
+	move_and_slide()
+	_until_stroke -= delta * (0.4 + flat.length())
+	if flat.length() > 0.4 and _until_stroke <= 0.0:
+		_until_stroke = 1.9
+		SoundKit.play("steps/water_walk", global_position + Vector3.UP * FLOAT_DEPTH, -9.0, 0.8, 1.0, 2.6)
+	_animate(delta)
+
+
+## Height of something to climb onto, right in front of a swimmer, or INF.
+func _edge_ahead() -> float:
+	var ahead := move_direction.normalized() if move_direction.length_squared() > 0.01 else -_model.global_basis.z
+	for out: float in [0.6, 0.95]:
+		var from := global_position + ahead * out
+		from.y = land.lake.level + CLIMB + 0.1
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+			from, from + Vector3.DOWN * (CLIMB + 0.4), collision_mask, [get_rid()]))
+		if not hit.is_empty() and (hit.normal as Vector3).y > 0.7:
+			return (hit.position as Vector3).y
+	return INF
 
 
 ## Sets off forward as well as up: a bit faster than the run-up, and toward where the character wants to go.

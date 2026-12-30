@@ -1,6 +1,6 @@
 # 3D Tabletop
 
-A painterly 3D world to walk around in while your table plays its own tabletop RPG. It has moods, weather, rivers, caves and firelight, and a kit that lets Claude Code build new maps from a description.
+A painterly 3D world to walk around in while your table plays its own tabletop RPG. It has moods, weather, rivers, a lake to row, sail and swim in, caves and firelight, and a kit that lets Claude Code build new maps from a description.
 
 ## Set it up
 

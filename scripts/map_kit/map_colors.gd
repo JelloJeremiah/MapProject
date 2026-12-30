@@ -9,6 +9,8 @@ extends Resource
 ## Bare patches between the grass.
 @export var earth_color: Color = Color("6b5644")
 @export var cliff_color: Color = Color("86706c")
+## Deep water of a lake.
+@export var water_color: Color = Color("1d5c6b")
 
 @export_group("Calm meadow")
 ## The three greens that flow through the grass, on maps with `calm_meadow`. They take the place of the grass colors above.

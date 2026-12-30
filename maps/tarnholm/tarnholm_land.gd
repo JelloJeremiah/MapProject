@@ -1,0 +1,175 @@
+class_name TarnholmLand
+extends MapLand
+## The south shore of a long mountain lake: a village in a sheltered bay, woods and hills behind it, a headland with a
+## lighthouse to the east, a marsh to the west and islands to row to. North is out over the water.
+
+const HALF: float = 258.0 # From the middle to where the map ends.
+const LEVEL: float = -1.0
+const LIGHTHOUSE := Vector2(130.0, -66.0)
+const SHRINE := Vector2(-92.0, -124.0)
+const HERMIT := Vector2(56.0, -190.0)
+const LOOKOUT := Vector2(-128.0, 132.0)
+## Bare rocks in the lake: x, z and radius.
+const SKERRIES: Array[Vector3] = [Vector3(18.0, -104.0, 6.0), Vector3(30.0, -112.0, 3.5), Vector3(-26.0, -186.0, 8.0),
+	Vector3(186.0, -140.0, 9.0), Vector3(172.0, -150.0, 4.5), Vector3(-186.0, -176.0, 11.0), Vector3(96.0, -122.0, 4.0)]
+const NONE: Array[Vector3] = []
+## Every building: its middle, where it faces (0 is south) and its plan. TarnholmMap builds them; the ground is worn below them.
+const HOUSES: Dictionary[String, Array] = {
+	"Net loft": [Vector2(-31.0, 26.0), 0.0, Vector2(8.0, 9.0)],
+	"Boat shed": [Vector2(31.0, 25.5), 0.0, Vector2(9.0, 10.0)],
+	"Smokehouse": [Vector2(-53.0, 31.5), 0.0, Vector2(5.4, 5.6)],
+	"The Silver Pike": [Vector2(-15.0, 53.5), 180.0, Vector2(14.0, 9.6)],
+	"Fishmonger": [Vector2(12.0, 52.0), 180.0, Vector2(8.2, 7.4)],
+	"Red house": [Vector2(25.5, 53.0), 180.0, Vector2(7.2, 8.0)],
+	"Chandler": [Vector2(39.5, 52.0), 180.0, Vector2(8.6, 7.2)],
+	"White cottage": [Vector2(-35.5, 53.0), 180.0, Vector2(7.6, 6.8)],
+	"Blue cottage": [Vector2(-51.0, 51.5), 168.0, Vector2(7.2, 7.8)],
+	"Weaver": [Vector2(-42.0, 82.0), 175.0, Vector2(8.4, 7.0)],
+	"Old captain": [Vector2(-23.0, 85.0), 186.0, Vector2(7.2, 8.2)],
+	"Elder": [Vector2(1.0, 84.0), 180.0, Vector2(10.4, 8.0)],
+	"Green cottage": [Vector2(21.0, 83.0), 172.0, Vector2(7.4, 6.8)],
+	"Ochre cottage": [Vector2(38.0, 80.0), 190.0, Vector2(7.4, 7.6)],
+	"Hermit": [HERMIT + Vector2(2.0, 1.0), 200.0, Vector2(5.6, 5.4)],
+	"Lighthouse": [LIGHTHOUSE, 0.0, Vector2(6.4, 6.4)],
+	"Keeper": [LIGHTHOUSE + Vector2(-2.0, 17.0), 90.0, Vector2(7.0, 6.4)]}
+const PATHS: Array[Array] = [ # Width, then the way.
+	[2.9, Vector2(-66.0, 40.0), Vector2(-44.0, 40.5), Vector2(-20.0, 41.5), Vector2(0.0, 41.0), Vector2(22.0, 41.5), Vector2(46.0, 40.0), Vector2(62.0, 37.0)],
+	[2.8, Vector2(0.0, 41.0), Vector2(-1.0, 55.0), Vector2(0.0, 69.0)],
+	[2.6, Vector2(-58.0, 70.0), Vector2(-40.0, 71.0), Vector2(-20.0, 71.5), Vector2(0.0, 71.0), Vector2(22.0, 70.5), Vector2(42.0, 68.0), Vector2(52.0, 58.0), Vector2(50.0, 41.0)],
+	[2.2, Vector2(-43.0, 41.0), Vector2(-43.5, 56.0), Vector2(-44.0, 70.0)],
+	[1.8, Vector2(62.0, 37.0), Vector2(78.0, 34.0), Vector2(98.0, 26.0), Vector2(112.0, 10.0), Vector2(120.0, -10.0), Vector2(123.0, -32.0), Vector2(125.0, -46.0), Vector2(129.0, -58.0)],
+	[1.8, Vector2(-66.0, 40.0), Vector2(-86.0, 38.0), Vector2(-108.0, 34.0), Vector2(-124.0, 28.0)],
+	[1.7, Vector2(-58.0, 70.0), Vector2(-76.0, 82.0), Vector2(-88.0, 98.0), Vector2(-104.0, 104.0), Vector2(-116.0, 118.0), LOOKOUT],
+	[2.0, Vector2(8.0, 71.0), Vector2(11.0, 92.0), Vector2(4.0, 112.0), Vector2(14.0, 140.0), Vector2(34.0, 166.0), Vector2(40.0, 196.0), Vector2(26.0, 226.0), Vector2(30.0, 252.0)],
+	[1.5, SHRINE + Vector2(4.0, 30.0), SHRINE + Vector2(8.0, 18.0), SHRINE + Vector2(2.0, 8.0)],
+	[1.4, HERMIT + Vector2(-3.0, 15.0), HERMIT + Vector2(1.0, 6.0)]]
+
+
+var _heights: LandGrid
+
+
+class Tarn extends LakeShape:
+	var land: TarnholmLand
+
+	func shore_at(x: float, z: float) -> float:
+		var rough := land.detail_noise(x * 0.8, z * 0.8) * 9.0 + land.detail_noise(x * 2.6 + 90.0, z * 2.6) * 2.4
+		# The bay: the shore steps back at the village and comes forward on both sides of it.
+		var calm := smoothstep(80.0, 46.0, absf(x))
+		var line := lerpf(9.0 + sin(x * 0.021 + 0.6) * 9.0, 28.0, calm)
+		var away := (z - line) + rough * (1.0 - calm * 0.85)
+		# The headland, narrower toward the lighthouse at its tip.
+		away = _join(away, 25.0 - _to_line(Vector2(x, z), Vector2(106.0, 34.0), Vector2(129.0, -62.0)) + rough * 0.6, 14.0)
+		away = _join(away, 30.0 - Vector2(x - SHRINE.x, (z - SHRINE.y) * 1.12).length() + rough * 0.8, 4.0)
+		away = _join(away, 18.0 - Vector2((x - HERMIT.x) * 0.9, z - HERMIT.y).length() + rough * 0.5, 4.0)
+		for rock in SKERRIES:
+			away = maxf(away, rock.z - Vector2(x - rock.x, z - rock.y).length() + rough * 0.35)
+		return away
+
+	static func _join(a: float, b: float, melt: float) -> float:
+		return -MapLand.smooth_min(-a, -b, melt)
+
+	static func _to_line(spot: Vector2, from: Vector2, to: Vector2) -> float:
+		return spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, from, to))
+
+
+func _init(map_seed: int) -> void:
+	super(map_seed)
+	size_x = 544
+	size_z = 544
+	grid = 2
+	lake_level = LEVEL
+	blend_from = 270.0
+	blend_to = 520.0
+	set_play_area(Rect2(-248.0, -215.0, 496.0, 463.0))
+	var tarn := Tarn.new()
+	tarn.land = self
+	tarn.level = LEVEL
+	tarn.measure(size_x * 0.5 + 8.0)
+	lake = tarn
+	for house: Array in HOUSES.values():
+		var turn := deg_to_rad(house[1])
+		var plan: Vector2 = house[2]
+		for x in range(-2, 3):
+			for z in range(-2, 4):
+				keep_bare(house[0] + (Vector2(x, z) * 0.24 * plan).rotated(-turn), 1.5)
+	for path: Array in PATHS:
+		wear_path(PackedVector2Array(path.slice(1)), path[0])
+	keep_bare(Vector2(0.0, 40.0), 5.2) # The square, where the main pier begins.
+	keep_bare(LOOKOUT, 2.6)
+	keep_clear(LOOKOUT, 9.0, 3.0)
+	keep_clear(SHRINE, 13.0, 5.0)
+	keep_clear(LIGHTHOUSE, 15.0, 4.0)
+
+
+## 1 on the sides of a square with round corners.
+func edge_distance(x: float, z: float) -> float:
+	var across := x * x / (HALF * HALF)
+	var along := z * z / (HALF * HALF)
+	return pow(across * across + along * along, 0.25)
+
+
+func height_at(x: float, z: float) -> float:
+	return _heights.at(x, z) if _heights != null and _heights.covers(x, z) else _shape_at(x, z)
+
+
+func _shape_at(x: float, z: float) -> float:
+	var spot := Vector2(x, z)
+	var hills := _noise.get_noise_2d(x * 0.33 + 40.0, z * 0.33) * 15.0 + _noise.get_noise_2d(x, z) * 2.2
+	# Flat where the village stands, and rising into the woods behind.
+	var inland := smoothstep(92.0, 250.0, z + 0.1 * absf(x))
+	var tame := 1.0 - smoothstep(64.0, 112.0, maxf(absf(x), z * 0.98))
+	var level := 0.95 + maxf(z - 42.0, 0.0) * 0.035 + _noise.get_noise_2d(x * 0.7, z * 0.7) * 0.5
+	level += (1.0 - tame) * (maxf(hills * 0.55 + 2.0, -0.4) * smoothstep(-10.0, 60.0, z)) + inland * (24.0 + hills * 0.7)
+	level += 23.0 * _bump(spot, LOOKOUT, 74.0)
+	# The headland climbs toward the lighthouse, and the islands have hills of their own.
+	if z < 26.0:
+		level += 8.5 * (1.0 - smoothstep(6.0, 30.0, Tarn._to_line(spot, Vector2(118.0, -8.0), LIGHTHOUSE))) * smoothstep(26.0, -44.0, z)
+		level += 5.5 * _bump(spot, SHRINE, 30.0) + 2.6 * _bump(spot, HERMIT, 22.0)
+	for rock in (SKERRIES if z < -90.0 else NONE):
+		level += rock.z * 0.32 * _bump(spot, Vector2(rock.x, rock.y), rock.z * 1.3)
+	return settle(lake.carve(level, x, z), x, z)
+
+
+static func _bump(spot: Vector2, middle: Vector2, wide: float) -> float:
+	var share := maxf(1.0 - spot.distance_squared_to(middle) / (wide * wide), 0.0)
+	return share * share * (3.0 - 2.0 * share)
+
+
+## Trees stand in woods, thicker toward the hills, and leave meadows, the village and the views open.
+func blocks_view(x: float, z: float) -> bool:
+	if Vector2(x, z - 52.0).length() < 72.0:
+		return absf(x) < 54.0 or z < 45.0 or detail_noise(x * 3.0, z * 3.0) < 0.1
+	if z < -20.0: # Islands and headland: a few trees, never at their seaward end.
+		return detail_noise(x * 4.0, z * 4.0 + 70.0) < 0.0
+	return detail_noise(x * 0.5 + 300.0, z * 0.5) + smoothstep(100.0, 230.0, z) * 0.34 < 0.06
+
+
+## Skerries are bare stone.
+func ground_mix(x: float, z: float, upness: float) -> Vector3:
+	var mix := super(x, z, upness)
+	if mix.x > 0.0 and z > 20.0 and absf(x) < 70.0 and z < 76.0: # The village's streets are strewn with gravel.
+		var gravel := mix.x * smoothstep(-0.25, 0.15, detail_noise(x * 4.0, z * 4.0 + 20.0)) * 0.85
+		mix = Vector3(mix.x - gravel, maxf(mix.y, gravel), mix.z)
+	for rock in (SKERRIES if z < -90.0 else NONE):
+		mix.z = maxf(mix.z, 1.0 - smoothstep(rock.z - 1.0, rock.z + 3.0, Vector2(x - rock.x, z - rock.y).length()))
+	return mix
+
+
+func is_bare(spot: Vector2) -> bool:
+	for rock in (SKERRIES if spot.y < -90.0 else NONE):
+		if Vector2(rock.x, rock.y).distance_squared_to(spot) < rock.z * rock.z:
+			return true
+	return super(spot)
+
+
+## Spruces fill the slopes beyond the edge of the map.
+func far_tree_spot(random: RandomNumberGenerator) -> Vector2:
+	var spot := Vector2(random.randf_range(-272.0, 272.0), random.randf_range(20.0, 272.0))
+	if edge_distance(spot.x, spot.y) < 0.985 or lake.from_shore(spot.x, spot.y) < 5.0:
+		return Vector2.INF
+	return spot
+
+
+## Called by the map once the far land is known, because the hills run on into it.
+func measure() -> void:
+	_heights = LandGrid.new(_shape_at, size_x * 0.5 + 4.0, 1.0)

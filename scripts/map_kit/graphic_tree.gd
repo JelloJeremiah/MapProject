@@ -53,11 +53,16 @@ func grow(tree_seed: int, size: float = 1.0, species: Species = Species.OAK, ton
 	holder.name = "Tree"
 	holder.scale = Vector3.ONE * size
 	add_child(holder)
-	PaintKit.add_mesh(holder, shape.wood, PaintKit.bare_material(BARK, {
-		&"bright_color": tones[4], &"middle_color": tones[5], &"shade_color": tones[6], &"noise": PaintKit.NOISE,
-		&"surfaces": PaintKit.SURFACES, &"bumps": PaintKit.BUMPS, &"bark_width": BARK_WIDTH[species], &"papery": species == Species.BIRCH}))
-	var look := leaf_look(tones, shape.crown)
-	var near := PaintKit.add_mesh(holder, shape.leaves, cut(look))
+	# Trees of one shape and color share their materials too, so the engine can draw them all at once.
+	var dress := [key, tones.map(func(tone: Color) -> String: return tone.to_html())]
+	if not shapes.has(dress):
+		var plain := leaf_look(tones, shape.crown)
+		shapes[dress] = [PaintKit.bare_material(BARK, {
+			&"bright_color": tones[4], &"middle_color": tones[5], &"shade_color": tones[6], &"noise": PaintKit.NOISE,
+			&"surfaces": PaintKit.SURFACES, &"bumps": PaintKit.BUMPS, &"bark_width": BARK_WIDTH[species], &"papery": species == Species.BIRCH}), plain, cut(plain)]
+	var look: ShaderMaterial = shapes[dress][1]
+	PaintKit.add_mesh(holder, shape.wood, shapes[dress][0])
+	var near := PaintKit.add_mesh(holder, shape.leaves, shapes[dress][2])
 	near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	near.visibility_range_end = PLAIN_FROM
 	near.visibility_range_end_margin = 4.0
@@ -72,6 +77,24 @@ func grow(tree_seed: int, size: float = 1.0, species: Species = Species.OAK, ton
 	solid.radius = (0.42 if species in [Species.OAK, Species.PINE] else 0.26) * size
 	solid.height = 3.0 * size
 	PaintKit.add_shape(self, solid, Transform3D(Basis(), Vector3.UP * 1.4 * size))
+
+
+## Grows every shape a wood will need at once, on several threads, and keeps them in `shapes` for `grow`.
+static func grow_shapes(seeds: Array[int], shapes: Dictionary) -> void:
+	var keys: Array[Vector2i] = []
+	for tree_seed in seeds:
+		for species: Species in Species.values():
+			keys.append(Vector2i(tree_seed, species))
+	var made: Array[Dictionary] = []
+	made.resize(keys.size())
+	var work := func(index: int) -> void:
+		var maker := GraphicTree.new()
+		maker._species = keys[index].y as Species
+		made[index] = maker._shape(keys[index].x)
+		maker.free()
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(work, keys.size(), LandGrid.THREADS, true))
+	for index in keys.size():
+		shapes[keys[index]] = made[index]
 
 
 static func tones_of(species: Species) -> Array:

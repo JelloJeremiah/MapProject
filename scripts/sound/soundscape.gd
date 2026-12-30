@@ -48,6 +48,7 @@ var away: Node3D
 var _beds: Dictionary[String, Bed] = {}
 var _details: Array[Detail] = []
 var _lent: Array[Lent] = []
+var _lapping: AudioStreamPlayer3D # A lake at its shore.
 var _water: Array[AudioStreamPlayer3D] = []
 var _falls: Array[AudioStreamPlayer3D] = []
 var _drift := FastNoiseLite.new()
@@ -113,6 +114,9 @@ func enter(place: GameMap) -> void:
 	for player in _falls:
 		player.queue_free()
 	_falls.clear()
+	if _lapping != null:
+		_lapping.queue_free()
+	_lapping = null if map.terrain.lake == null else _flowing("sea", 7.0, 90.0, _ears_on_shore())
 	var river := map.terrain.river
 	if river != null and river.has_source_fall:
 		_falls.append(_flowing("fall_strong", 5.0, 110.0, Vector3(river.pool.x, river.level(river.pool.y) + 0.5, river.fall_foot)))
@@ -195,6 +199,9 @@ func footing(place: Vector3, body: CollisionObject3D) -> String:
 		var level := river.surface_at(place.x, place.z)
 		if place.y < level - 0.04 and place.y > level - 2.0:
 			return "water"
+	var lake := map.terrain.lake
+	if lake != null and place.y < lake.level - 0.04 and lake.from_shore(place.x, place.z) < 3.0:
+		return "water"
 	var ask := PhysicsRayQueryParameters3D.create(place + Vector3.UP * 0.5, place + Vector3.DOWN * 0.7, 1)
 	if body != null:
 		ask.exclude = [body.get_rid()]
@@ -371,10 +378,30 @@ func _flowing(title: String, size: float, reach: float = WATER_REACH, place: Vec
 	return player
 
 
+## A lake laps at its nearest shore. Far from land it is all around, and quiet.
+func _play_lake(delta: float) -> void:
+	_lapping.position = _lapping.position.lerp(_ears_on_shore(), 1.0 - exp(-1.5 * delta))
+	SoundKit.ease_to(_lapping, 0.42 + 0.14 * _drift.get_noise_2d(_clock * 0.13, 130.0), delta, 1.5)
+
+
+func _ears_on_shore() -> Vector3:
+	var lake := map.terrain.lake
+	var here := _listener.global_position
+	var spot := Vector2(here.x, here.z)
+	for step in 3:
+		var away := lake.from_shore(spot.x, spot.y)
+		var downhill := Vector2(lake.from_shore(spot.x + 1.0, spot.y) - lake.from_shore(spot.x - 1.0, spot.y),
+			lake.from_shore(spot.x, spot.y + 1.0) - lake.from_shore(spot.x, spot.y - 1.0)).normalized()
+		spot -= downhill * away
+	return Vector3(spot.x, lake.level, spot.y)
+
+
 ## The river is heard from its nearest stretch and from a little way up and down it.
 func _play_water(delta: float) -> void:
 	for index in _falls.size():
 		SoundKit.ease_to(_falls[index], 0.9 + 0.1 * _drift.get_noise_2d(_clock * 0.2, 90.0 + index), delta, 2.0)
+	if _lapping != null:
+		_play_lake(delta)
 	var river := map.terrain.river
 	var here := _ears()
 	var middle := 0.0

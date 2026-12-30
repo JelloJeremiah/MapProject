@@ -8,7 +8,7 @@ const CHUNK: int = 34 # Squares along each side of a piece.
 
 
 ## The ground in pieces, so that what is behind the camera is not drawn. Several threads share the work.
-static func build(map: GameMap, look: ShaderMaterial) -> StaticBody3D:
+static func build(map: GameMap, look: ShaderMaterial, mirrored: ShaderMaterial = null) -> StaticBody3D:
 	var terrain := map.terrain
 	var step := int(terrain.grid)
 	var count := terrain.size_x / step
@@ -21,18 +21,20 @@ static func build(map: GameMap, look: ShaderMaterial) -> StaticBody3D:
 		for column in count + 1:
 			line.append(terrain.height_at(column * step - terrain.size_x * 0.5, row * step - terrain.size_z * 0.5))
 		rows[row] = line
-	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(measure, count + 1, -1, true))
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(measure, count + 1, LandGrid.THREADS, true))
 	for row in rows:
 		heights.append_array(row)
 	var meshes: Array[ArrayMesh] = []
 	meshes.resize(pieces * pieces)
 	var shape_piece := func(index: int) -> void:
 		meshes[index] = _piece(terrain, map.colors, heights, count, Vector2i(index % pieces, index / pieces) * CHUNK)
-	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(shape_piece, meshes.size(), -1, true))
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(shape_piece, meshes.size(), LandGrid.THREADS, true))
 	var body := StaticBody3D.new()
 	body.name = "Ground"
 	for mesh in meshes:
 		PaintKit.add_mesh(body, mesh, look).layers = WaterMirror.UNREFLECTED
+		if mirrored != null:
+			reflect(body, mesh, mirrored)
 	# The shape's points are always a metre apart, so it is measured small and then scaled up.
 	var shape := HeightMapShape3D.new()
 	shape.map_width = count + 1
@@ -42,6 +44,13 @@ static func build(map: GameMap, look: ShaderMaterial) -> StaticBody3D:
 	shape.map_data = heights
 	PaintKit.add_shape(body, shape, Transform3D(Basis.from_scale(Vector3.ONE * step), Vector3.ZERO))
 	return body
+
+
+## A copy of the ground that only reflections see, cut off at the water.
+static func reflect(parent: Node3D, mesh: Mesh, mirrored: ShaderMaterial) -> void:
+	var copy := PaintKit.add_mesh(parent, mesh, mirrored)
+	copy.layers = WaterMirror.ONLY_REFLECTED
+	copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func _piece(terrain: MapLand, colors: MapColors, heights: PackedFloat32Array, count: int, corner: Vector2i) -> ArrayMesh:

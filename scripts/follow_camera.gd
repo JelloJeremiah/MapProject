@@ -52,7 +52,7 @@ var _own_turn := Vector2.ZERO # Where the player left the view, to come back to.
 var _was_staged: bool = false
 var _mouse_rest: float = 0.0 # Seconds since the mouse last moved.
 var _view: float = 0.0 # The normal width of the view.
-var _seen: Motorcycle
+var _seen: Vehicle
 var _rush: float = 0.0
 var _aim: float = 0.0 # 0 is the usual view, 1 is over the shoulder.
 var _aside: float = 0.0
@@ -156,7 +156,7 @@ func _ride_along(delta: float) -> float:
 	_mouse_rest += delta
 	var pace := 0.0
 	if _seen != null:
-		pace = clampf(absf(_seen.forward_speed) / _seen.top_speed, 0.0, 1.0)
+		pace = clampf(absf(_seen.forward_speed) / _seen.fastest(), 0.0, 1.0)
 		if _mouse_rest > 1.2 and _seen.forward_speed > 1.5:
 			var swing := 1.0 - exp(-riding_swing * delta * smoothstep(1.5, 6.0, _seen.forward_speed))
 			rotation.y = lerp_angle(rotation.y, _seen.global_rotation.y, swing)
