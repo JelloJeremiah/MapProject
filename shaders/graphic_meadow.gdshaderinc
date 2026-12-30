@@ -27,6 +27,13 @@ vec3 meadow_tone(sampler2D noise_map, vec2 at, float nudge, vec2 wind) {
 	return tone * mix(vec3(1.0), wave, wave_strength);
 }
 
+// Seen from far off, single drifts would be blots. Here one green leans slowly into the next, over hundreds of metres.
+vec3 far_meadow_tone(sampler2D noise_map, vec2 at) {
+	float wide = textureLod(noise_map, at * 0.0011, 1.0).r - 0.5;
+	vec3 tone = mix(deep_patch, middle_patch, smoothstep(-0.16, 0.02, wide));
+	return mix(middle_patch, mix(tone, bright_patch, smoothstep(-0.02, 0.2, wide) * 0.6), 0.55);
+}
+
 // Light reads the land more strongly than it really lies, so gentle hills have a sunny and a shaded side.
 vec3 fuller(vec3 normal) {
 	return normalize(vec3(normal.x * 2.0, normal.y, normal.z * 2.0));

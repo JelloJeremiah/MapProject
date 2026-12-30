@@ -27,16 +27,17 @@ func build(map: GameMap) -> void:
 	add_to_group(&"vistas")
 	_random.seed = map.map_seed + 40
 	_look = PaintKit.material(VISTA, {&"rim_amount": 0.0, &"translucency": 0.15})
+	if _terrain.far_land != null:
+		var view := FarLandView.new()
+		view.name = "FarLand"
+		add_child(view)
+		view.build(map, _settle())
+		view.shade(_look)
+		return
 	_grow_woods()
 	_settle()
 	if map.far_peaks > 0.0:
-		if map.graphic_mountains:
-			var mountains := MapMountains.new()
-			mountains.name = "Mountains"
-			add_child(mountains)
-			mountains.build(map)
-		else:
-			_raise_peaks()
+		_raise_peaks()
 
 
 ## Lights the windows, from 0 by day to 1 at night.
@@ -44,7 +45,7 @@ func set_night(night: float) -> void:
 	_look.set_shader_parameter(&"night", night)
 
 
-## The color and thickness of the air. Only graphic mountains need to be told.
+## The color and thickness of the air. Only a grown landscape needs to be told.
 func set_air(_color: Color, _thick: float) -> void:
 	pass
 
@@ -118,9 +119,11 @@ func _woods_mesh(pointed: bool) -> ArrayMesh:
 # --- Towns and castles ---
 
 ## Puts towns and castles where the most people can see them from the map.
-func _settle() -> void:
+## Returns where they stand.
+func _settle() -> Array[Vector2]:
+	var taken: Array[Vector2] = []
 	if _map.far_towns + _map.far_castles <= 0:
-		return
+		return taken
 	var eyes := _lookouts()
 	var spots: Array[Array] = []
 	for attempt in 110:
@@ -135,7 +138,6 @@ func _settle() -> void:
 			seen += int(_sees(eye, Vector3(spot.x, height + 22.0, spot.y)))
 		if seen > 0:
 			spots.append([spot, height, tilt, float(seen) / eyes.size() - spot.length() / 4000.0])
-	var taken: Array[Vector2] = []
 	for index in _map.far_castles + _map.far_towns:
 		var castle := index < _map.far_castles
 		var best: Array = []
@@ -150,13 +152,14 @@ func _settle() -> void:
 				most = worth
 				best = option
 		if best.is_empty():
-			return
+			return taken
 		taken.append(best[0])
 		var place := Transform3D(_facing(best[0]).scaled(Vector3.ONE * 1.5), Vector3(best[0].x, best[1] - 2.0, best[0].y))
 		var drawn := MeshInstance3D.new()
 		drawn.mesh = _castle_mesh() if castle else _town_mesh()
 		drawn.transform = place
 		_show(drawn)
+	return taken
 
 
 ## A few places on the map where someone may stand and look around.

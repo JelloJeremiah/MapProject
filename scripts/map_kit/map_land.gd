@@ -19,8 +19,10 @@ var far_radius: float = 4200.0
 var dry_share: float = 1.0
 ## The same for the land beyond the map.
 var far_dry_share: float = 1.0
-## Whether the far land rises into mountains of its own. Off where MapMountains stands behind it instead.
-var own_mountains: bool = true
+## The grown landscape around the map, or null for the simple hills of its own.
+var far_land: FarLand
+## Height its plains lie at, on maps without lakes.
+var far_level: float = 0.0
 ## Height of the lakes far below, or NAN for none.
 var lake_level: float = NAN
 ## Height of the walls that close off the map, in metres. 0 means it has none.
@@ -177,7 +179,7 @@ func color_at(x: float, z: float, height: float, upness: float, colors: MapColor
 		# Pebbles and damp earth along the water.
 		var shore := 1.0 - smoothstep(2.4, 3.9, from_water(x, z) + _noise.get_noise_2d(x * 9.0, z * 9.0) * 1.6)
 		color = color.lerp(colors.shore_color, shore * 0.85)
-	if from_middle > 700.0 and own_mountains:
+	if from_middle > 700.0:
 		var far := smoothstep(700.0, 1600.0, from_middle)
 		color = color.lerp(colors.far_mountain_color, far * 0.8)
 		cliff = cliff.lerp(colors.far_mountain_color, far)
@@ -313,10 +315,23 @@ static func smooth_min(a: float, b: float, melt: float) -> float:
 	return minf(a, b) - mix * mix * melt * 0.25
 
 
+## Hands the map's own land over to the grown landscape, between `FarLand.BLEND_FROM` and `BLEND_TO` metres from the middle.
+## Without one, simple mountains rise instead. Every map ends `height_at` with this.
+func settle(level: float, x: float, z: float) -> float:
+	if far_land == null:
+		return level + mountains(x, z)
+	var away := x * x + z * z
+	if away <= FarLand.BLEND_FROM * FarLand.BLEND_FROM:
+		return level
+	return lerpf(level, far_base() + far_land.height(x, z), smoothstep(FarLand.BLEND_FROM, FarLand.BLEND_TO, sqrt(away)))
+
+
+func far_base() -> float:
+	return far_level if is_nan(lake_level) else lake_level
+
+
 ## Height that far mountains add to the land.
 func mountains(x: float, z: float) -> float:
-	if not own_mountains:
-		return 0.0
 	var share := smoothstep(800.0, 2300.0, Vector2(x, z).length())
 	if share <= 0.0:
 		return 0.0
@@ -382,7 +397,10 @@ func build_far_mesh(colors_used: MapColors) -> ArrayMesh:
 			var height := height_at(x, z)
 			var normal := Vector3(
 				height - height_at(x + reach, z), reach, height - height_at(x, z + reach)).normalized()
-			colors.append(color_at(x, z, height, normal.y, colors_used).srgb_to_linear())
+			var color := color_at(x, z, height, normal.y, colors_used)
+			if far_land != null and (absf(x) > size_x * 0.5 or absf(z) > size_z * 0.5):
+				color = color.lerp(colors_used.pine_color.darkened(0.35), far_land.forest(x, z) * 0.9) # Forest floor.
+			colors.append(color.srgb_to_linear())
 			mixes.append(ground_mix(x, z, normal.y))
 			if absf(x) < size_x * 0.5 - 0.5 and absf(z) < size_z * 0.5 - 0.5:
 				height -= 6.0 # Tuck under the detailed ground.

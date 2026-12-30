@@ -56,6 +56,13 @@ extends Node3D
 @export_range(0.0, 2.0, 0.05) var grass_shine: float = 1.0
 
 @export_group("Far scenery")
+## A grown landscape around the map: a name from art/far_land, such as "alps". Plains, lakes, rivers, mountains and forests
+## then follow by themselves (see tools/far_land). Empty keeps simple hills, and only then do `far_woods` and `far_peaks` count.
+@export var far_land: String = ""
+## Turns that landscape around the map, in degrees, to put another side of it in view.
+@export_range(-180.0, 180.0, 1.0) var far_land_turn: float = 0.0
+## How dense its forests are. 0 is none.
+@export_range(0.0, 1.0, 0.05) var far_forests: float = 1.0
 ## Flat painted woods across the far land. 0 is none.
 @export_range(0.0, 2.0, 0.05) var far_woods: float = 1.0
 ## Towns and castles in the distance, set where they can be seen from the map.
@@ -68,8 +75,6 @@ extends Node3D
 @export var graphic_trees: bool = false
 ## Bushes, ferns and flowers in the same style as those trees.
 @export var graphic_plants: bool = false
-## Mountains with broad, clean faces and layers of haze, instead of the land rising into sharp ridges.
-@export var graphic_mountains: bool = false
 
 @export_group("Cliffs")
 ## Large, calm rock faces with few cracks, for cliffs and boulders. 0 is the busy, detailed rock.
@@ -126,7 +131,9 @@ func _ready() -> void:
 	if calm_meadow:
 		terrain.dry_share = 0.0
 		terrain.far_dry_share = 0.3
-	terrain.own_mountains = not graphic_mountains
+	if far_land != "":
+		terrain.far_land = FarLand.open(far_land, far_land_turn)
+		terrain.far_radius = FarLand.DRAWN_FROM * 1.06 # The landscape draws itself from there on.
 	terrain.keep_clear(Vector2(_spawn.position.x, _spawn.position.z), 9.0, 0.0, 5.0, 7.0)
 	_build_ground()
 	_build_lakes()

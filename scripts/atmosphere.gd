@@ -309,7 +309,9 @@ func apply() -> void:
 		_sky.set_shader_parameter(key, sky_values[key])
 
 	get_tree().call_group(&"vistas", &"set_night", _seen.stars)
-	get_tree().call_group(&"vistas", &"set_air", _seen.haze_color.lerp(_seen.sky_middle, 0.6), clampf(0.42 + _seen.haze * mist_amount * 240.0 + _felt.fog_banks * mist_amount * 0.9, 0.0, 1.9))
+	var far_color := _seen.haze_color.lerp(_seen.sky_middle, 0.6)
+	var far_air := clampf(0.42 + _seen.haze * mist_amount * 240.0 + _felt.fog_banks * mist_amount * 0.9, 0.0, 1.9)
+	get_tree().call_group(&"vistas", &"set_air", far_color, far_air)
 	_environment.ambient_light_color = _seen.shadow_tint
 	_light_shade()
 	_environment.ambient_light_energy = _seen.shadow_fill
@@ -320,6 +322,13 @@ func apply() -> void:
 	_environment.tonemap_exposure = _seen.exposure * brightness * lerpf(1.0, 1.07, _place.clear_highlights) * lerpf(1.0, sqrt(_seen.shade_lift), _place.sky_light)
 	_environment.fog_height = lerpf(_place.low_mist_height, _place.low_mist_height_in_fog, _felt.valley_fog)
 	_environment.fog_height_density = lerpf(0.022, 0.05, _felt.valley_fog)
+	_environment.fog_sun_scatter = 0.12
+	if get_tree().has_group(&"far_land"):
+		# Towns, towers and lakes stand in the same air as the grown land around them. The sums are those of `veil` in far_air.gdshaderinc.
+		_environment.fog_light_color = far_color
+		_environment.fog_density = 1.0 / lerpf(8000.0, 2600.0, minf(far_air, 1.0)) + maxf(far_air - 1.0, 0.0) * 0.0016
+		_environment.fog_height_density = 0.0
+		_environment.fog_sun_scatter = 0.0
 	_environment.adjustment_contrast = _seen.contrast
 	_environment.adjustment_saturation = _seen.saturation
 	_environment.glow_intensity = _seen.glow * glow_amount * BLOOM_STRENGTH

@@ -22,7 +22,7 @@ func wall_at(x: float, z: float) -> float:
 func height_at(x: float, z: float) -> float:
 	var level := _noise.get_noise_2d(x, z) * 2.0
 	level += 2.2 * (1.0 - smoothstep(4.0, 14.0, Vector2(x, z + 8.0).length()))
-	return level + wall_at(x, z) * wall_height + mountains(x, z)
+	return settle(level + wall_at(x, z) * wall_height, x, z)
 
 
 ## Keeps the way open from the start to the crystal.

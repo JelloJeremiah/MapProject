@@ -504,7 +504,8 @@ void fragment() {
 	}
 #ifdef CALM_MEADOW
 	vec2 wind = wind_at(noise, world_position.xz, TIME);
-	color *= mix(vec3(1.0), meadow_tone(noise, world_position.xz, 0.0, wind) * roots, calm);
+	vec3 green = mix(meadow_tone(noise, world_position.xz, 0.0, wind), far_meadow_tone(noise, world_position.xz), smoothstep(110.0, 300.0, distance_to_eye));
+	color *= mix(vec3(1.0), green * roots, calm);
 	float farther = smoothstep(38.0, 75.0, distance_to_eye) * calm;
 	if (farther > 0.0) {
 		// Beyond the last blades the ground still looks like clumps of grass: tops in the light, gaps in the shade.

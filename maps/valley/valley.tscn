@@ -10,7 +10,8 @@ calm_meadow = true
 rolling_wind = true
 graphic_trees = true
 graphic_plants = true
-graphic_mountains = true
+far_land = "alps"
+far_tree_count = 0
 calm_rock = 1.0
 
 [node name="SpawnPoint" type="Marker3D" parent="."]

@@ -59,4 +59,4 @@ func height_at(x: float, z: float) -> float:
 	if drop > 0.0:
 		var lowland := LOWLAND + _broad.get_noise_2d(x, z) * 40.0 + _noise.get_noise_2d(x * 0.25, z * 0.25) * 6.0
 		level = lerpf(level, lowland, drop)
-	return level + mountains(x, z)
+	return settle(level, x, z)
