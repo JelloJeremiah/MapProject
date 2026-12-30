@@ -66,6 +66,7 @@ One per map. Copy `maps/tarnholm`: its `Tarn extends LakeShape` answers `shore_a
 - Piers: `MapPier.lay(self, from, to, wide, top, rails)`. Houses in boards or on posts: `HarborHouse`. A lighthouse: `Lighthouse`.
 - Nets, barrels, crates, fish racks and more: `PropKit.names("harbor")` lists them, `PropKit.stand` places them.
 - Paths: `terrain.wear_path(points, wide)`.
+- A pond or flooded pit instead of a lake: set `is_pond = true` on the `LakeShape`, as `maps/granvale` does.
 - Check it with `tests/boat_test.gd` and look with `tests/lake_pictures.gd`.
 
 ## Lights and landmarks: `<name>.gd` extends `GameMap`
