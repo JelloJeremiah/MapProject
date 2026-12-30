@@ -30,6 +30,15 @@ extends Resource
 @export var own_light: Color = Color(0.35, 0.45, 0.7)
 @export_range(0.0, 2.0) var own_light_strength: float = 0.0
 
+@export_group("A look of its own")
+## A sky and light that replace everything `Atmosphere` paints: moods, weather, outlines, bloom and the look sliders do nothing here.
+## For the crud valley, which keeps the look of the first day. Leave empty everywhere else.
+@export var own_environment: Environment
+@export var own_sun_color: Color = Color.WHITE
+@export_range(0.0, 4.0, 0.05) var own_sun_energy: float = 1.0
+@export_range(0.0, 90.0, 1.0) var own_sun_height: float = 45.0
+@export_range(-180.0, 180.0, 1.0) var own_sun_side: float = 0.0
+
 @export_group("Weather")
 ## How far rain, snow, puddles, settled snow and fog banks get in.
 @export_range(0.0, 1.0) var falling: float = 1.0

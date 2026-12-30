@@ -98,6 +98,8 @@ func _check_map(main: Node, title: String) -> void:
 
 
 func _check_growth(map: Node3D) -> void:
+	if not map.has_node("Foliage"): # The crud valley plants its own, without the kit.
+		return
 	for pair: Array in [["trees", "tree_count"], ["rocks", "rock_count"]]:
 		var grown: int = map.get_node("Foliage").get(pair[0]).size()
 		var asked: int = map.get(pair[1])
@@ -108,6 +110,8 @@ func _check_growth(map: Node3D) -> void:
 
 
 func _check_lights(map: Node3D, land: MapLand) -> void:
+	if not map.has_node("Lights"):
+		return
 	var stray: Array[String] = []
 	var lights := map.get_node("Lights").get_children()
 	for light: Node3D in lights:

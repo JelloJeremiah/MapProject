@@ -375,8 +375,19 @@ func apply() -> void:
 		&"rainfall": falling.rain,
 		&"water_sheen": Vector3(sheen.r, sheen.g, sheen.b) * 0.5 * lerpf(0.15, 1.0, _place.daylight),
 	}
+	if _place.own_environment != null:
+		globals[&"cloud_shadow_strength"] = 0.0
 	for key: StringName in globals:
 		RenderingServer.global_shader_parameter_set(key, globals[key])
+	_step_aside(_place.own_environment)
+
+
+## A place with a sky and light of its own gets none of the painting. Without one, everything is as usual.
+func _step_aside(own: Environment) -> void:
+	($WorldEnvironment as WorldEnvironment).environment = own if own != null else _environment
+	($Finish as MeshInstance3D).visible = own == null
+	if own != null:
+		_motes.hide()
 
 
 func save_choices() -> void:
@@ -473,6 +484,12 @@ func _mix_place() -> void:
 	_seen.saturation *= _place.saturation
 	_seen.wind *= _place.wind
 	_seen.fireflies *= _place.fireflies
+	if _place.own_environment != null:
+		_seen.sun_color = _place.own_sun_color
+		_seen.sun_energy = _place.own_sun_energy
+		_seen.sun_height = _place.own_sun_height
+		_seen.sun_side = _place.own_sun_side
+		_seen.stars = 0.0
 
 
 ## Shade is light too: from the sky above, warmer toward the sun, and thrown back by the ground (`sky_light` of the place).
