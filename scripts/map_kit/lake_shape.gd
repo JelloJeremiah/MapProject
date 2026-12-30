@@ -9,6 +9,8 @@ const RIM: float = 2.0
 
 ## Height of the water.
 var level: float = -1.0
+## A pond ends at its own shore: nothing of it is drawn beyond, however low the land there lies. A map with one leaves `lake_level` alone.
+var is_pond: bool = false
 ## Metres over which the land comes down to the water, and how steep its beach is.
 var beach: float = 16.0
 var beach_slope: float = 0.1

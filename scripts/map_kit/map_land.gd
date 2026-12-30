@@ -13,8 +13,10 @@ var size_x: int = 160
 var size_z: int = 176
 ## Metres between the points of the drawn ground. 2 or more suits large maps: see WideGround.
 var grid: float = 1.0
-## Points per metre of the drawn ground, where `grid` is 1. A Settlement asks for 2, or lanes and terraces have ragged edges.
+## Points per metre of the drawn ground. A Settlement asks for 2, or lanes and terraces have ragged edges. Where `grid` is
+## more than 1, only the pieces that touch one of the `fine_areas` are drawn like that.
 var fine: int = 1
+var fine_areas: Array[Rect2] = []
 ## How far the coarse land beyond it reaches. 0 means there is none.
 var far_radius: float = 4200.0
 ## How much dry, yellow grass there is near the middle, against the usual amount.
@@ -51,6 +53,7 @@ var _noise := FastNoiseLite.new() # Bumps, tens of metres wide.
 var _broad := FastNoiseLite.new() # Hills, about a kilometre wide.
 var _peaks := FastNoiseLite.new() # Mountain ridges.
 var _corners: Dictionary[Vector2i, float] = {}
+var _corner_step: float = 0.0
 var _paved: Dictionary[Vector2i, Array] = {} # Pieces of street: two ends and half the width, in the same squares.
 var _bare: Dictionary[Vector2i, PackedVector3Array] = {} # x, z and radius, sorted into squares BARE_CELL wide.
 var _cleared: Array[Array] = [] # Place, and how far each kind of growth stays away.
@@ -160,8 +163,11 @@ func fits(spot: Vector2, edge: float, drop: float, water: float) -> bool:
 ## Height of the ground as it is drawn: flat triangles between points measured `grid` metres apart.
 ## Use it for things that must lie exactly on the ground, such as tracks.
 func surface_at(x: float, z: float) -> float:
-	var grid := self.grid if fine == 1 else 1.0 / fine
+	var grid := self.grid if fine == 1 or (self.grid > 1.0 and not is_fine(Vector2(x, z))) else 1.0 / fine
 	var corner := Vector2i(floori(x / grid), floori(z / grid))
+	if grid != _corner_step:
+		_corners.clear()
+		_corner_step = grid
 	var u := x / grid - corner.x
 	var v := z / grid - corner.y
 	var east := _corner(corner + Vector2i(1, 0))
@@ -177,9 +183,18 @@ func _corner(place: Vector2i) -> float:
 	if not _corners.has(place):
 		if _corners.size() > 600:
 			_corners.clear()
-		var step := grid if fine == 1 else 1.0 / fine
-		_corners[place] = height_at(place.x * step, place.y * step)
+		_corners[place] = height_at(place.x * _corner_step, place.y * _corner_step)
 	return _corners[place]
+
+
+## On ground with `grid` above 1: whether the piece of ground around a spot is one of the finer ones.
+func is_fine(spot: Vector2) -> bool:
+	if fine == 1 or fine_areas.is_empty():
+		return false
+	var long := WideGround.CHUNK * grid
+	var half := Vector2(size_x, size_z) * 0.5
+	var piece := Rect2(((spot + half) / long).floor() * long - half, Vector2.ONE * long)
+	return fine_areas.any(func(area: Rect2) -> bool: return piece.intersects(area))
 
 
 func ground(spot: Vector2) -> Vector3:

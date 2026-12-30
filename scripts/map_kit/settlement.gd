@@ -12,7 +12,7 @@ const MARGIN: float = 0.45 ## Level ground around a house.
 const LEDGE: float = 1.1 ## Free ground between a house and the wall that holds back the hill.
 const CUT: float = 0.9 ## Hills cut deeper than this get such a wall, shallower ones a bank.
 const TALLEST: float = 2.3 ## No such wall is higher. The hill behind it is dug off instead.
-const PLINTH: float = 1.2 ## How far a whole house may stand out of the hill on its lower side, on its own base.
+const PLINTH: float = 1.2 ## How far a whole house may stand out of the hill on its lower side, on its own base. See `plinth`.
 const TOLD: Array[String] = ["heart", "water", "high", "view", "crowd", "lane"]
 
 
@@ -114,6 +114,10 @@ var _is_grown: bool = false
 ## How people build here. GameMap sets it before the land is made, so that plots fit the houses of the style.
 static var style: BuildStyle
 
+## The same for a map with house models of its own (`Plot.model`).
+var plinth: float = PLINTH
+## No plot is found beyond this distance from `heart`, for a village that fills only a corner of a large map.
+var bounds: float = INF
 ## The radius of the open square around `heart`, or 0.
 var square: float = 0.0
 
@@ -234,6 +238,7 @@ func grow() -> void:
 	_dig()
 	_is_grown = true
 	land.fine = roundi(1.0 / SiteWork.STEP)
+	land.fine_areas.append(_site.area())
 	for plot in plots:
 		_find_yard(plot)
 	for lane in lanes:
@@ -402,7 +407,7 @@ func _way_in(one: Plot) -> Array:
 
 ## Where along its front a house has its door. Only whole models tell.
 func _door_at(one: Plot) -> float:
-	if one.model == "":
+	if one.model == "" or not _has_town():
 		return 0.0
 	var doors: Array = TownModels.notes(style.town)[one.model].get("doors", [])
 	if doors.is_empty():
@@ -525,7 +530,7 @@ func _dig() -> void:
 			var step: Vector2 = one.out(Vector2(_door_at(one), one.size.y * 0.5 + 0.9))
 			_site.lay_way(step, way[1], clampf(one.level, way[2] - 0.1, float(way[2]) + float(way[3]) * 0.16), way[2], 2.6)
 	for one in plots:
-		_site.lay_floor(one, LEDGE - 0.05, one.level, PLINTH if one.model != "" else 0.1)
+		_site.lay_floor(one, LEDGE - 0.05, one.level, plinth if one.model != "" else 0.1)
 	for one in plots:
 		_wall_in(one)
 	_site.rest()
@@ -659,7 +664,7 @@ func _toil(spot: Vector2, rise: float) -> float:
 ## How well a place meets a household's wishes.
 func _worth(one: Plot, spot: Vector2, turn: float) -> float:
 	var reach := one.size.length() * 0.5
-	if land.edge_distance(spot.x, spot.y) > 0.84 or land.from_drop(spot.x, spot.y) < reach + 3.0:
+	if spot.distance_to(heart) > bounds or land.edge_distance(spot.x, spot.y) > 0.84 or land.from_drop(spot.x, spot.y) < reach + 3.0:
 		return -INF
 	var water := land.from_water(spot.x, spot.y) if land.has_water(spot.y) else 60.0
 	if water < reach + 3.0:

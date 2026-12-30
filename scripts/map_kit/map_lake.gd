@@ -35,7 +35,7 @@ func build(map: GameMap) -> void:
 			if _land.lake.from_shore(spot.x, spot.y) < PATCH * 0.8:
 				spots.append(Vector3(spot.x, _land.lake.level, spot.y))
 				reaches.append(PATCH * 0.75)
-	for ring: float in [320.0, 600.0, 1100.0, 1900.0, 3400.0]: # The great sheets beyond the map.
+	for ring: float in ([] if _land.lake.is_pond else [320.0, 600.0, 1100.0, 1900.0, 3400.0]): # The great sheets beyond the map.
 		for spoke in 24:
 			var spot := Vector2.from_angle(spoke * TAU / 24.0) * ring
 			if _land.height_at(spot.x, spot.y) < _land.lake.level:
@@ -43,7 +43,7 @@ func build(map: GameMap) -> void:
 				reaches.append(ring * 0.3)
 	var mirror := WaterMirror.new()
 	mirror.name = "Mirror"
-	mirror.sight = SIGHT
+	mirror.sight = 150.0 if _land.lake.is_pond else SIGHT
 	add_child(mirror)
 	mirror.build(_land.lake.plane(), _look, spots, reaches)
 
@@ -64,7 +64,9 @@ func _surface() -> ArrayMesh:
 	var depths := PackedFloat32Array()
 	depths.resize((columns + 1) * (rows + 1))
 	for index in depths.size():
-		depths[index] = level - _land.height_at(index % (columns + 1) * step.x - half.x, index / (columns + 1) * step.y - half.y)
+		var spot := Vector2(index % (columns + 1), index / (columns + 1)) * step - half
+		var is_beyond := _land.lake.is_pond and _land.lake.from_shore(spot.x, spot.y) > STEP * 1.5
+		depths[index] = -9.0 if is_beyond else level - _land.height_at(spot.x, spot.y)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_normal(Vector3.UP)
@@ -77,7 +79,7 @@ func _surface() -> ArrayMesh:
 				continue
 			for corner in corners:
 				_point(tool, Vector2(corner % (columns + 1), corner / (columns + 1)) * step - half, depths[corner], level)
-	for side in 4:
+	for side in (0 if _land.lake.is_pond else 4):
 		var turn := side * PI * 0.5
 		var near: Array[Vector2] = []
 		var far: Array[Vector2] = []

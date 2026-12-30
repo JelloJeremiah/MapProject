@@ -241,6 +241,8 @@ func _add_omni(holder: Node3D, place: Vector3, color: Color, energy: float, reac
 	var light := OmniLight3D.new()
 	light.omni_range = reach
 	light.omni_attenuation = 1.1
+	# A lamp hangs above the ground, so the ground never shades its light, yet drawing it again for each lamp costs a lot.
+	light.shadow_caster_mask = 0xffffffff & ~WaterMirror.UNREFLECTED
 	light.position = place
 	holder.add_child(light)
 	return _keep(light, color, energy, flicker)

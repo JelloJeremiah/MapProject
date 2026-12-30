@@ -69,7 +69,7 @@ func build(map: GameMap) -> void:
 ## The rock covers the land from `from` to `to` metres along `outward`, wherever `wall_at` rises.
 func add_wall(path: PackedVector2Array, outward: PackedVector2Array, from: float = -13.0, to: float = 19.0) -> void:
 	var face := Face.new()
-	face.rows = 120
+	face.rows = 120 if _slabs == null else 56
 	face.from = from
 	face.to = to
 	_add_face(face, path, outward)
@@ -92,7 +92,8 @@ func add_drop(path: PackedVector2Array, inward: PackedVector2Array) -> void:
 ## Rock over all the walls and drops, wherever the land says they are. Suits most maps.
 func add_all() -> void:
 	if _terrain.wall_height > 0.0:
-		var walls := _terrain.trace(_terrain.edge_distance, 1.0, 0.5)
+		# Behind modeled slabs the face is plain, so a few points will do. That is most of the time a large map takes to open.
+		var walls := _terrain.trace(_terrain.edge_distance, 1.0, 0.5 if _slabs == null else 1.1)
 		if walls[0].size() > 1:
 			add_wall(walls[0], steadied(walls[0], walls[1], 10))
 	if _terrain.from_drop(0.0, 0.0) != INF:
@@ -261,25 +262,39 @@ func _chunks(along: float, height: float, size: Vector2, deep: float, kind: int)
 
 
 func _shade(face: Face) -> void:
+	_shaped.clear()
+	WorkerThreadPool.wait_for_group_task_completion(
+		WorkerThreadPool.add_group_task(_shade_column.bind(face), face.columns, LandGrid.THREADS, true))
 	for column in face.columns:
-		for row in face.rows:
-			var index := column * face.rows + row
-			var side := face.points[mini(column + 1, face.columns - 1) * face.rows + row] - face.points[maxi(column - 1, 0) * face.rows + row]
-			var up := face.points[column * face.rows + mini(row + 1, face.rows - 1)] - face.points[column * face.rows + maxi(row - 1, 0)]
-			var normal := side.cross(up).normalized()
-			var lean := face.outward[column]
-			if normal.dot(Vector3(-lean.x, 0.4, -lean.y)) < 0.0:
-				normal = -normal
-			face.normals.append(normal)
-			# Hollows are darker and edges lighter, as if light had trouble reaching in.
-			var around := 0.0
-			for offset: Vector2i in [Vector2i(-2, 0), Vector2i(2, 0), Vector2i(0, -2), Vector2i(0, 2)]:
-				around += face.bulge[clampi(column + offset.x, 0, face.columns - 1) * face.rows + clampi(row + offset.y, 0, face.rows - 1)] * 0.25
-			var light := clampf(1.0 + (face.bulge[index] - around) * 0.7, 0.55, 1.2)
-			var point := face.points[index]
-			var color := _terrain.color_at(point.x, point.z, point.y, normal.y, _map.colors).srgb_to_linear() * light
-			color.a = 1.0
-			face.colors.append(color)
+		var parts: Array = _shaped[column]
+		face.normals.append_array(parts[0])
+		face.colors.append_array(parts[1])
+
+
+func _shade_column(column: int, face: Face) -> void:
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	for row in face.rows:
+		var index := column * face.rows + row
+		var side := face.points[mini(column + 1, face.columns - 1) * face.rows + row] - face.points[maxi(column - 1, 0) * face.rows + row]
+		var up := face.points[column * face.rows + mini(row + 1, face.rows - 1)] - face.points[column * face.rows + maxi(row - 1, 0)]
+		var normal := side.cross(up).normalized()
+		var lean := face.outward[column]
+		if normal.dot(Vector3(-lean.x, 0.4, -lean.y)) < 0.0:
+			normal = -normal
+		normals.append(normal)
+		# Hollows are darker and edges lighter, as if light had trouble reaching in.
+		var around := 0.0
+		for offset: Vector2i in [Vector2i(-2, 0), Vector2i(2, 0), Vector2i(0, -2), Vector2i(0, 2)]:
+			around += face.bulge[clampi(column + offset.x, 0, face.columns - 1) * face.rows + clampi(row + offset.y, 0, face.rows - 1)] * 0.25
+		var light := clampf(1.0 + (face.bulge[index] - around) * 0.7, 0.55, 1.2)
+		var point := face.points[index]
+		var color := _terrain.color_at(point.x, point.z, point.y, normal.y, _map.colors).srgb_to_linear() * light
+		color.a = 1.0
+		colors.append(color)
+	_lock.lock()
+	_shaped[column] = [normals, colors]
+	_lock.unlock()
 
 
 func _add_piece(face: Face, first: int, last: int, look: Material) -> void:

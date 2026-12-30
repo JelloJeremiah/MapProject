@@ -178,7 +178,7 @@ func grow(land: MapLand, start: Vector2, bluffs: int, high: float, gorges: int, 
 		_clear_way(land, best)
 		if best.rims[0] > 7.0 and _random.randf() < 0.75:
 			var step := _bluff(best.middle - best.way * best.rims[0] * 0.34, best.rims[0] * 0.48, best.rise * _random.randf_range(0.55, 0.75), best.way.rotated(_random.randf_range(-0.5, 0.5)), 1.8)
-			if _lead_down(land, step, step.way):
+			if _lead_down(land, step, step.way) and _ends_on(step, best):
 				_keep(step)
 				_clear_way(land, step)
 	for count in gorges:
@@ -257,6 +257,12 @@ func ways(land: MapLand) -> Array[PackedVector3Array]:
 			way.append(land.ground(spot) + Vector3.UP * 0.1)
 		result.append(way)
 	return result
+
+
+## Whether the ramp of a step comes down on top of the bluff below it, not over its edge.
+static func _ends_on(step: Form, below: Form) -> bool:
+	var foot := step.middle + step.way * (step.rim_at(step.way.angle()) + step.rise * RAMP) - below.middle
+	return foot.length() < below.rim_at(foot.angle()) - 1.2
 
 
 ## Turns a bluff's ramp to the side it is easiest to climb from, as near to `toward` as that allows. False if every side is too steep.

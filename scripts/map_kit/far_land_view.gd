@@ -106,7 +106,7 @@ func _draw_land(towns: Array[Vector2]) -> void:
 	for patch in colors.patches():
 		look.set_shader_parameter(patch, colors.patches()[patch])
 	var mirrored: ShaderMaterial = null
-	if _land.lake != null:
+	if _land.lake != null and not _land.lake.is_pond:
 		mirrored = look.duplicate()
 		mirrored.set_shader_parameter(&"mirrored", true)
 		_looks.append(mirrored)
@@ -118,7 +118,7 @@ func _draw_land(towns: Array[Vector2]) -> void:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.layers = WaterMirror.UNREFLECTED
 		add_child(part)
-		if _land.lake != null: # A lake mirrors the mountains. What lies under water must not hide them from below.
+		if mirrored != null: # A lake mirrors the mountains. What lies under water must not hide them from below.
 			var copy := part.duplicate() as MeshInstance3D
 			copy.material_override = mirrored
 			copy.layers = WaterMirror.ONLY_REFLECTED

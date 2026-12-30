@@ -71,6 +71,11 @@ func _init(land: MapLand, area: Rect2) -> void:
 			_near[index] = -INF
 
 
+## The land it covers.
+func area() -> Rect2:
+	return Rect2(Vector2(_corner) * STEP, Vector2(_size - Vector2i.ONE) * STEP)
+
+
 func natural(spot: Vector2) -> float:
 	return _between(_natural, spot)
 
