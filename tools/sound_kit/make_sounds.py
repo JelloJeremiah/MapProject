@@ -415,14 +415,9 @@ def make_gun():
     def poison_shot(): t = T(.9); squelch = slide(noise(len(t)), 420 + 1500 * np.exp(-t * 15) + 260 * np.sin(2 * np.pi * 23 * t), 5) * swell(t, .008, .11); return mix(.9, (norm(squelch), 0, 1), (bubble(150, .22), 0, .9), (bubble(310, .12), .07, .5), (bubbles(.6, 9, (260, 1100)), .06, .5))
     for name, one in dict(fire=fire_shot, earth=earth_shot, ice=ice_shot, air=air_shot, lightning=lightning_shot, light=light_shot, dark=dark_shot, poison=poison_shot).items(): make(name + '_shot', one, 5, -13)
 
-    # On its way. They go round without a seam: noise shaped around the whole loop, and pitches that fit into it.
-    L = int(RATE * 2); lt = np.arange(L) / RATE; wave = lambda hz: np.sin(2 * np.pi * round(hz * 2) / 2 * lt); flutter = lambda lo, hi, much: 1 + much * norm(band(noise(L), lo, hi))
-    loop('fire_flight', norm(band(noise(L), 90, 1100) * flutter(6, 28, .8)) + .35 * norm(band(noise(L), 1800, 6000) * flutter(10, 40, 1)))
-    loop('earth_flight', norm(band(noise(L), 50, 420) * (1 + .7 * wave(9))) + .4 * norm(band(noise(L), 600, 2400) * np.clip(wave(9), 0, 1) ** 3))
-    loop('ice_flight', norm(band(noise(L), 3000, 11000) * flutter(4, 16, .5)) * .7 + .25 * sum(wave(h) for h in (1865, 2793, 4186)) * (1 + .5 * wave(5)), -23)
-    loop('air_flight', norm(band(noise(L), 350, 1500, .3) * (1 + .8 * wave(13))) + .5 * norm(band(noise(L), 1800, 5200) * (1 + .9 * wave(13))))
-    loop('dark_flight', norm(band(sum(wave(41 * k) / k for k in range(1, 9)) * (1 + .6 * wave(3.5)), 25, 500)) + .5 * norm(band(noise(L), 70, 520) * flutter(2, 9, 1)) + .12 * wave(622) * (1 + wave(2)), -17)
-    loop('poison_flight', norm(band(noise(L), 200, 1500) * (1 + .8 * wave(17))) + .4 * norm(band(noise(L), 60, 300)), -22)
+    # On its way: the crack of something faster than sound, and the air closing behind it.
+    def whip(): t = T(.5); return mix(.5, (norm(band(noise(len(t)), 1800, 13000) * np.exp(-t * 210)), 0, 1), (norm(slide(noise(len(t)), 500 + 5200 * np.exp(-t * 17), 3.5) * swell(t, .006, .07)), .004, .7), (norm(sweep(t, 3800, 300, .4) * np.exp(-t * 32)), 0, .3))
+    make('whip', whip, 6, -15)
     simmer = np.zeros(int(RATE * 4)); [place(simmer, bubble(U(170, 900), U(.04, .16)), U(0, 3.8), U(.15, 1)) for _ in range(70)]
     loop('poison_rest', norm(simmer) + .10 * norm(band(noise(len(simmer)), 4200, 12000) * (1 + .5 * norm(band(noise(len(simmer)), 1, 8)))), -24)
 

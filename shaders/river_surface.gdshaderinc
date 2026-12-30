@@ -185,8 +185,11 @@ void fragment() {
 
 	vec3 up = normalize(vec3(-slope.x, 1.0, -slope.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
-	float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float mirror = clamp(0.07 + 0.85 * pow(grazing, 2.6), 0.0, 0.88);
+	// Looking down into it one sees the bed, looking along it the world mirrored, and every angle between is a step between.
+	// Small ripples count only half here, or whole patches would flip from one to the other.
+	vec3 level = normalize(mix((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, NORMAL, 0.5));
+	float grazing = 1.0 - clamp(dot(level, VIEW), 0.0, 1.0);
+	float mirror = 0.04 + 0.84 * grazing * grazing;
 
 	// Look through the surface. Ripples bend the view, more so in deeper water.
 	float surface = -VERTEX.z;

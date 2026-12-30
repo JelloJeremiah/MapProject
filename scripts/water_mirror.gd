@@ -3,6 +3,7 @@ extends SubViewport
 ## Reflections on a flat stretch of water: a second camera, mirrored in the surface,
 ## draws the world above the water into a picture that the water shader lays over itself.
 ## It draws at a lower resolution, skips small things, and rests when no water is in view.
+## Resting must never be seen: it wakes before any water comes into the picture, and fades out with distance.
 
 ## Things on this layer are seen by players but not in reflections.
 const UNREFLECTED: int = 2
@@ -19,17 +20,19 @@ var plane: Plane
 var sight: float = 110.0
 
 var _look: ShaderMaterial
-var _spots: PackedVector3Array # If none of these is in view, there is nothing to draw.
+var _spots: PackedVector3Array # Together these cover all the water. If none is in view, there is nothing to draw.
+var _reaches: PackedFloat32Array # How far the water around each spot belongs to it.
 var _camera := Camera3D.new()
 var _air: Environment
 var _sharpness: float = 0.5
 var _strength: float = 1.0
 
 
-func build(surface: Plane, look: ShaderMaterial, spots: PackedVector3Array) -> void:
+func build(surface: Plane, look: ShaderMaterial, spots: PackedVector3Array, reaches: PackedFloat32Array) -> void:
 	plane = surface
 	_look = look
 	_spots = spots
+	_reaches = reaches
 	use_hdr_2d = true # Keeps bright things bright, as the water needs them.
 	msaa_3d = Viewport.MSAA_DISABLED
 	mesh_lod_threshold = 4.0
@@ -55,9 +58,10 @@ func _process(_delta: float) -> void:
 	if eye == null:
 		return
 	eye.cull_mask &= ~ONLY_REFLECTED
-	var active := _sharpness > 0.0 and _strength > 0.0 and plane.is_point_over(eye.global_position) and _in_view(eye)
+	var near := _nearness(eye.global_position) if _sharpness > 0.0 and _strength > 0.0 and plane.is_point_over(eye.global_position) else 0.0
+	var active := near > 0.0 and _in_view(eye)
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
-	_look.set_shader_parameter(&"reflection_amount", _strength if active else 0.0)
+	_look.set_shader_parameter(&"reflection_amount", _strength * near if active else 0.0)
 	if not active:
 		return
 	var screen := eye.get_viewport().get_visible_rect().size
@@ -85,9 +89,26 @@ func _flip(direction: Vector3, up: Vector3) -> Vector3:
 	return direction - up * 2.0 * direction.dot(up)
 
 
+## 1 near the water, falling to 0 where it is too far off to mirror anything.
+func _nearness(from: Vector3) -> float:
+	var nearest := INF
+	for index in _spots.size():
+		nearest = minf(nearest, from.distance_to(_spots[index]) - _reaches[index])
+	return 1.0 - smoothstep(sight * 0.65, sight, nearest)
+
+
+## Whether any water could be in the picture, or is about to be.
 func _in_view(eye: Camera3D) -> bool:
-	for spot in _spots:
-		if eye.global_position.distance_squared_to(spot) < sight * sight and eye.is_position_in_frustum(spot):
+	var sides := eye.get_frustum()
+	for index in _spots.size():
+		var spot := _spots[index]
+		var spare := _reaches[index] + 1.0 + eye.global_position.distance_to(spot) * 0.08
+		var seen := true
+		for side in sides: # They face outward.
+			if side.distance_to(spot) > spare:
+				seen = false
+				break
+		if seen:
 			return true
 	return false
 

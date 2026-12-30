@@ -7,6 +7,9 @@ const FAR: float = 5000.0
 ## Rows of buoys and the like can lie this far from the middle and still be mirrored.
 const SIGHT: float = 4000.0
 
+## Width of the patches that say whether any of the lake is in view, in metres.
+const PATCH: float = 24.0
+
 var _land: MapLand
 var _look: ShaderMaterial
 
@@ -24,16 +27,25 @@ func build(map: GameMap) -> void:
 	add_child(ripples)
 	ripples.watch(_look, surface_at)
 	var spots := PackedVector3Array()
-	for ring: float in [0.0, 40.0, 90.0, 150.0, 220.0, 320.0, 600.0, 1100.0, 1900.0]:
-		for spoke in (1 if ring == 0.0 else 24):
+	var reaches := PackedFloat32Array()
+	var half := Vector2(_land.size_x, _land.size_z) * 0.5
+	for row in ceili(half.y * 2.0 / PATCH): # Patches without gaps between them, wherever there is any water.
+		for column in ceili(half.x * 2.0 / PATCH):
+			var spot := (Vector2(column, row) + Vector2.ONE * 0.5) * PATCH - half
+			if _land.lake.from_shore(spot.x, spot.y) < PATCH * 0.8:
+				spots.append(Vector3(spot.x, _land.lake.level, spot.y))
+				reaches.append(PATCH * 0.75)
+	for ring: float in [320.0, 600.0, 1100.0, 1900.0, 3400.0]: # The great sheets beyond the map.
+		for spoke in 24:
 			var spot := Vector2.from_angle(spoke * TAU / 24.0) * ring
 			if _land.height_at(spot.x, spot.y) < _land.lake.level:
 				spots.append(Vector3(spot.x, _land.lake.level, spot.y))
+				reaches.append(ring * 0.3)
 	var mirror := WaterMirror.new()
 	mirror.name = "Mirror"
 	mirror.sight = SIGHT
 	add_child(mirror)
-	mirror.build(_land.lake.plane(), _look, spots)
+	mirror.build(_land.lake.plane(), _look, spots, reaches)
 
 
 ## Height of the water here, or WaterRipples.DRY on land.

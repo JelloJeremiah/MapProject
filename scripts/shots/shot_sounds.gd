@@ -3,7 +3,7 @@ extends RefCounted
 ## Every shot is many sounds at once, each with a job. All live in sounds/gun/, several versions of each, made by tools/sound_kit/make_sounds.py.
 ##   At the gun:    hammer (metal snapping shut), blast (the weapon's own bang), thump (weight, felt more than heard),
 ##                  <element>_shot (what is being shot), tail (the echo rolling away outside), then drum and seat (the drum turning and locking).
-##   On its way:    <element>_flight, a loop that flies past.
+##   On its way:    whip, the air cracking behind something faster than sound.
 ##   Where it hits: hit (the blow), on_<material> (what was hit), <element>_hit, then <element>_after (what comes later: rubble, dripping, fizzing).
 ##   Meetings:      steam, conduct, freeze, corrode, rustle, shatter and rubble, when an element does something to what it met.
 
@@ -22,6 +22,7 @@ static func fired(element: ShotElement, mouth: Vector3) -> void:
 	_play("blast", mouth, -1.0, lerpf(1.14, 0.90, clampf(element.kick - 0.5, 0.0, 1.0)))
 	_play("thump", mouth, 1.0 + 3.0 * (element.kick - 1.0))
 	_play(name_ + "_shot", mouth, 1.0)
+	_play("whip", mouth, -4.0, clampf(element.speed / 250.0, 0.85, 1.2) if element.speed > 0.0 else 1.3, 0.0, 14.0)
 	if SoundKit.stage != null and not SoundKit.stage.is_covered(mouth): # Indoors the echo of the room does this.
 		_play("tail", mouth, -6.0, 1.0, 0.05, 14.0)
 	_play("drum", mouth, -10.0, 1.0, 0.24, 2.0)
@@ -33,22 +34,6 @@ static func chosen(element: ShotElement, place: Vector3) -> void:
 	_play("drum", place, -8.0, 1.0, 0.0, 2.0)
 	_play("seat", place, -7.0, 1.0, 0.20, 2.0)
 	_play("gem", place, -12.0, 0.75 + 0.09 * ShotElement.ORDER.find(String(element.key)), 0.16, 2.0)
-
-
-static func flight(element: ShotElement, shot: Node3D) -> AudioStreamPlayer3D:
-	var stream := SoundKit.bed(element.key + "_flight", "gun")
-	if stream == null or SoundKit.stage == null:
-		return null
-	var player := AudioStreamPlayer3D.new()
-	player.stream = stream
-	player.bus = &"World"
-	player.unit_size = 5.0
-	player.max_distance = 90.0
-	player.volume_db = -3.0
-	player.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP
-	shot.add_child(player)
-	player.play(randf() * stream.get_length() * 0.9)
-	return player
 
 
 static func landed(element: ShotElement, place: Vector3, made_of: String) -> void:

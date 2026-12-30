@@ -1,7 +1,7 @@
 class_name ShotElement
 extends Resource
 ## What a gun can shoot: fire, earth, ice, air, lightning, light, dark or poison. Each is a file in elements/, and everything about
-## how it feels is set there. Its looks are effects/gun/<key>_muzzle, _flight and _impact, its sounds sounds/gun/<key>_shot and so on.
+## how it feels is set there. Its looks are effects/gun/<key>_muzzle and _impact, with a streak between them (ShotBolt), its sounds sounds/gun/<key>_shot and so on.
 
 ## Which body flies along inside the effect.
 enum Slug { NONE, ROCK, ICE }
@@ -16,10 +16,20 @@ enum Growth { NONE, ROCKS, CRYSTALS }
 @export_range(0, 5) var crystal: int = 0
 @export_group("Flight")
 ## Metres per second. 0 is there at once, like lightning.
-@export_range(0.0, 120.0, 1.0) var speed: float = 42.0
-## How strongly it is pulled down, in metres per second squared. It is thrown higher to make up for it.
-@export_range(0.0, 20.0, 0.5) var drop: float = 0.0
+## Shots are bullets and lasers: always straight, never slower than about 200.
+@export_range(0.0, 400.0, 5.0) var speed: float = 240.0
 @export var slug: Slug = Slug.NONE
+## Half the thickness of the streak at its tip, in metres.
+@export_range(0.02, 0.5, 0.01) var bolt_width: float = 0.16
+## Length of its hot tip, in metres.
+@export_range(0.5, 20.0, 0.5) var bolt_length: float = 5.0
+## How much of the trail is smoke, dust or fumes. 0 is a clean line of light.
+@export_range(0.0, 1.0, 0.05) var trail_smoke: float = 0.3
+@export var trail_color: Color = Color(0.4, 0.37, 0.36)
+## Seconds the trail hangs in the air.
+@export_range(0.05, 2.0, 0.05) var trail_life: float = 0.5
+## A black middle that swallows light, for dark.
+@export var swallows: bool = false
 @export_group("Weight")
 ## How hard the gun kicks. 1 is a hand cannon.
 @export_range(0.0, 2.0, 0.05) var kick: float = 1.0

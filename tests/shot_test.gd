@@ -7,7 +7,7 @@ extends SceneTree
 ## Without names it does all eight; several can run side by side.
 
 ## When pictures are taken, in frames after the shot (60 a second), and which look at the gun (the rest at the target).
-const MOMENTS: Array[int] = [2, 8, 1, 6, 14, 32, 75, 190]
+const MOMENTS: Array[int] = [2, 4, 1, 6, 14, 32, 75, 190]
 const AT_GUN: int = 2
 
 var _failed: int = 0
@@ -146,7 +146,7 @@ func _meetings() -> void:
 		ShotImpact.strike(_map() as Node3D, element, up)
 	await _frames(60)
 	_check("all of them can hit water", true)
-	for title: String in ["hammer", "blast", "thump", "tail", "drum", "seat", "gem", "hit", "on_body", "on_water", "on_snow", "on_wood", "on_metal", "on_rock", "on_earth",
+	for title: String in ["hammer", "blast", "thump", "whip", "tail", "drum", "seat", "gem", "hit", "on_body", "on_water", "on_snow", "on_wood", "on_metal", "on_rock", "on_earth",
 			"steam", "conduct", "freeze", "corrode", "rustle", "shatter", "rubble"]:
 		_has_versions(title)
 	for key in ShotElement.ORDER:

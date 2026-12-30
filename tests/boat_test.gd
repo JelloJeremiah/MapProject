@@ -95,6 +95,7 @@ func _run() -> void:
 	await _frames(720)
 	_check("a swimmer can walk ashore", not _player.swimming and _player.global_position.y > level)
 	print("Boats and swimming: %s" % ("all good" if _failed == 0 else "%d failed" % _failed))
+	await _mirror()
 	quit(mini(_failed, 1))
 
 
@@ -124,3 +125,29 @@ func _check(what: String, passed: bool) -> void:
 	print("PASS  " if passed else "FAIL  ", what)
 	if not passed:
 		_failed += 1
+
+
+## The mirror must be awake whenever water is in the picture, or reflections snap on and off as one looks around.
+func _mirror() -> void:
+	var mirror := root.find_children("Mirror", "WaterMirror", true, false)[0] as WaterMirror
+	mirror.set_mirror(0.4, 1.0)
+	var lake := SoundKit.stage.map.terrain.lake
+	var eye := Camera3D.new()
+	root.add_child(eye)
+	eye.make_current()
+	var asleep := 0
+	var looked := 0
+	for place: Vector2 in [Vector2(20.0, 20.0), Vector2(96.0, -20.0), Vector2(-60.0, -90.0)]:
+		for turn in 12:
+			for tilt: float in [-85.0, -60.0, -40.0, -20.0, -8.0]:
+				eye.global_position = Vector3(place.x, lake.level + 4.0, place.y)
+				eye.rotation_degrees = Vector3(tilt, turn * 30.0, 0.0)
+				await process_frame
+				await process_frame
+				var way := -eye.global_basis.z
+				var hit := eye.global_position + way * (4.0 / -way.y)
+				if lake.from_shore(hit.x, hit.z) < 0.0:
+					looked += 1
+					asleep += int(mirror.render_target_update_mode != SubViewport.UPDATE_ALWAYS)
+	_check("the mirror is awake in all %d views of water (asleep in %d)" % [looked, asleep], looked > 40 and asleep == 0)
+	eye.queue_free()

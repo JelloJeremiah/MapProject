@@ -28,10 +28,13 @@ static func warm_up(world: Node3D) -> void:
 	for element in ShotElement.all():
 		if element.speed <= 0.0:
 			ShotBeam.draw(world, element, Vector3(0.0, -80.0, 0.0), Vector3(0.0, -80.0, -3.0))
+		else:
+			ShotBolt.draw(world, element, Vector3(0.0, -80.0, 0.0), Vector3.FORWARD).end()
 
 
 static func forget() -> void:
 	_warm = false
+	ShotBolt.forget()
 	_loaded.clear()
 
 
@@ -42,7 +45,7 @@ static func _effect(title: StringName) -> Resource:
 	return _loaded[title]
 
 
-## Starts an effect and forgets about it, or returns it to be moved along and stopped with [method fade].
+## Starts an effect and forgets about it.
 static func play(parent: Node3D, title: StringName, place: Transform3D, size: float = 1.0) -> Node3D:
 	var effect := _effect(title)
 	if effect == null or parent == null or not parent.is_inside_tree():
@@ -54,24 +57,10 @@ static func play(parent: Node3D, title: StringName, place: Transform3D, size: fl
 	emitter.layers = WaterMirror.UNREFLECTED # A mirrored view would draw it a second time, turned to the wrong eye.
 	parent.add_child(emitter)
 	emitter.global_transform = place.scaled_local(Vector3.ONE * size)
-	if not String(title).ends_with("_flight"): # The plugin frees what has ended only while it is drawn. This also catches what is out of sight.
-		var clock := emitter.create_tween()
-		clock.tween_interval(LONGEST)
-		clock.tween_callback(emitter.queue_free)
+	var clock := emitter.create_tween() # The plugin frees what has ended only while it is drawn. This also catches what is out of sight.
+	clock.tween_interval(LONGEST)
+	clock.tween_callback(emitter.queue_free)
 	return emitter
-
-
-## Lets no more of it come, while what is there lives out its time. Then it frees itself.
-static func fade(emitter: Node3D) -> void:
-	if is_instance_valid(emitter) and emitter.is_inside_tree():
-		var holder := emitter.get_parent()
-		while holder is Shot:
-			holder = holder.get_parent()
-		emitter.reparent(holder)
-		emitter.call(&"stop_root")
-		emitter.get_tree().create_timer(4.0).timeout.connect(func() -> void:
-			if is_instance_valid(emitter):
-				emitter.queue_free())
 
 
 ## Stands on a surface: up is away from it. On walls it leans toward the sky, so that things thrown off it come down in front.

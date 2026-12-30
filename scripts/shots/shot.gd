@@ -1,6 +1,6 @@
 class_name Shot
 extends Node3D
-## One shot on its way: it flies, meets something, and lets its element loose there. Lightning and light arrive at once.
+## One shot on its way: it flies straight and as fast as a bullet, meets something, and lets its element loose there. Lightning and light arrive at once.
 ## Nothing here is remembered or random in a way that matters, so a shot can later be sent to other players as who, where from, where to.
 
 const FARTHEST: float = 170.0
@@ -14,9 +14,8 @@ var element: ShotElement
 var _way: Vector3 # Metres per second.
 var _ignored: Array[RID] = []
 var _gone: float = 0.0
-var _effect: Node3D
+var _bolt: ShotBolt
 var _slug: MeshInstance3D
-var _hum: AudioStreamPlayer3D
 var _lamp: OmniLight3D
 
 
@@ -42,8 +41,7 @@ static func fire(what: ShotElement, mouth: Vector3, goal: Vector3, chest: Vector
 		var shot := Shot.new()
 		shot.element = what
 		shot._ignored = ignored
-		var time := minf(mouth.distance_to(goal), 90.0) / what.speed
-		shot._way = ahead * what.speed + Vector3.UP * 0.5 * what.drop * time
+		shot._way = ahead * what.speed
 		world.add_child(shot)
 		shot.global_position = mouth
 		shot._set_off()
@@ -97,7 +95,7 @@ static func _meet_water(map: GameMap, from: Vector3, to: Vector3) -> Dictionary:
 
 func _set_off() -> void:
 	look_at(global_position + _way, _up_for(_way.normalized()))
-	_effect = ShotEffects.play(self, StringName(element.key + "_flight"), global_transform)
+	_bolt = ShotBolt.draw(world_of(self), element, global_position, _way.normalized())
 	_lamp = OmniLight3D.new()
 	_lamp.light_color = element.color
 	_lamp.light_energy = element.brightness * 0.22
@@ -106,13 +104,13 @@ func _set_off() -> void:
 	if element.slug != ShotElement.Slug.NONE:
 		_slug = MeshInstance3D.new()
 		_slug.mesh = ShotRemains.slug(element.slug)
+		_slug.scale = Vector3.ONE * 0.6
 		_slug.layers = WaterMirror.UNREFLECTED
 		add_child(_slug)
-	_hum = ShotSounds.flight(element, self)
 
 
-func _physics_process(delta: float) -> void:
-	_way.y -= element.drop * delta
+## With every picture rather than every step of physics: at this speed each one counts.
+func _process(delta: float) -> void:
 	var from := global_position
 	var to := from + _way * delta
 	var hit := _meet(world_of(self), from, to, _ignored)
@@ -123,13 +121,15 @@ func _physics_process(delta: float) -> void:
 		_end()
 		return
 	global_position = to
-	look_at(to + _way, _up_for(_way.normalized()))
+	_bolt.reach(to)
 	if _slug != null:
-		_slug.rotate_z(delta * (9.0 if element.slug == ShotElement.Slug.ROCK else 16.0))
+		_slug.rotate_z(delta * (25.0 if element.slug == ShotElement.Slug.ROCK else 40.0))
 	if _gone > FARTHEST:
 		_end()
 
 
 func _end() -> void:
-	ShotEffects.fade(_effect)
+	if is_instance_valid(_bolt):
+		_bolt.reach(global_position)
+		_bolt.end()
 	queue_free()

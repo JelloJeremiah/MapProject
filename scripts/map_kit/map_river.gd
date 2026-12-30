@@ -53,7 +53,10 @@ func build(map: GameMap) -> void:
 	var mirror := WaterMirror.new()
 	mirror.name = "Mirror"
 	add_child(mirror)
-	mirror.build(_course.plane(), look, spots)
+	var reaches := PackedFloat32Array()
+	reaches.resize(spots.size())
+	reaches.fill(2.5)
+	mirror.build(_course.plane(), look, spots, reaches)
 
 	if _course.has_end_fall:
 		var end := _course.ends
