@@ -48,6 +48,7 @@ uniform float crumble = 0.0; // Plaster only: how much has fallen off, baring th
 uniform int under_kind = 15; // What that wall is built of.
 uniform vec3 under_color : source_color = vec3(0.50, 0.29, 0.22);
 uniform vec3 rust_color : source_color = vec3(0.42, 0.2, 0.1);
+uniform int bare_kind = 2; // What lies where nothing grows: soil, or the paving of streets.
 uniform int bank_kind = 2; // What river banks and beds are made of.
 #ifdef FABRIC
 uniform int fabric_kind = 0; // The weave: PaintKit.Fabric.
@@ -296,7 +297,7 @@ void fragment() {
 				// Whichever material covers most, going flat where two meet so no seam shows.
 				float most = max(UV.x, max(UV.y, UV2.x));
 				if (most > 0.5) {
-					deep_kind = UV2.x == most ? 0 : (UV.y == most ? bank_kind : 2);
+					deep_kind = UV2.x == most ? 0 : (UV.y == most ? bank_kind : bare_kind);
 				}
 				sure = smoothstep(0.0, 0.3, abs(most - 0.5));
 			}
@@ -416,7 +417,7 @@ void fragment() {
 			}
 			// Taller bits of each material poke through where two meet, instead of fading like mist.
 			vec3 cover = vec3(UV, UV2.x);
-			ivec3 kinds = ivec3(2, bank_kind, 0);
+			ivec3 kinds = ivec3(bare_kind, bank_kind, 0);
 			for (int index = 0; index < 3; index++) {
 				if (cover[index] > 0.01 && kinds[index] != surface_kind) {
 					Skin over = skin_at(kinds[index], place, along, down, sides);

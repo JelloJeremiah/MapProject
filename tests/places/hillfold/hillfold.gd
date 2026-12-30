@@ -171,11 +171,19 @@ func _build_homes() -> void:
 ## The square around the foul well.
 func _dress_square() -> void:
 	var heart := _town.heart
+	if MapStreets.centerpiece(self, heart):
+		terrain.keep_clear(heart, 6.0, 1.8)
+		_dress_around(heart)
+		return
 	PropKit.stand(_solid(), "harbor", "well", Transform3D(Basis(Vector3.UP, 0.4), terrain.ground(heart)), {}, get_child(-1))
 	for turn: float in [0.5, -0.9]: # Nailed shut.
 		PaintKit.add_mesh(self, Timber.mesh(Vector3(1.9, 0.05, 0.22), 0, Color("8b7355")), PaintKit.paint(Color.WHITE, PaintKit.Surface.WOOD),
 				Transform3D(Basis(Vector3.UP, turn), terrain.ground(heart) + Vector3.UP * 0.9))
 	terrain.keep_clear(heart, 6.0, 1.8)
+	_dress_around(heart)
+
+
+func _dress_around(heart: Vector2) -> void:
 	MapScenes.play(self, MapScenes.Scene.QUARREL, heart + Vector2(3.6, 2.6), 200.0)
 	MapScenes.play(self, MapScenes.Scene.SPILLED_MARKET, heart + Vector2(-3.4, -3.6), 40.0)
 	for lantern: Vector2 in [heart + Vector2(4.6, -3.4), _town.plot("Reeve").out(Vector2(-0.6, 5.2)), _town.plot("The Low Lantern").out(Vector2(2.4, 5.0)), _town.plot("Toll house").out(Vector2(-2.0, 3.8))]:

@@ -5,11 +5,11 @@ extends GameMap
 ## list beside it (.json) of what belongs to it: walls to bump into, doors, windows, lamps, smoke and small things.
 
 const MODELS: String = "res://maps/granvale/models/"
-const GRUNGE: Shader = preload("res://maps/granvale/grunge.gdshader")
-const CITY_LOOK: Shader = preload("res://maps/granvale/city.gdshader")
-const GRUNGE_COLORS: CompressedTexture2DArray = preload("res://maps/granvale/textures/grunge_color.jpg")
-const GRUNGE_BUMPS: CompressedTexture2DArray = preload("res://maps/granvale/textures/grunge_bumps.jpg")
-const GRUNGE_HEIGHTS: CompressedTexture2DArray = preload("res://maps/granvale/textures/grunge_heights.png")
+const GRUNGE: Shader = preload("res://shaders/grunge.gdshader")
+const CITY_LOOK: Shader = preload("res://shaders/city.gdshader")
+const GRUNGE_COLORS: CompressedTexture2DArray = preload("res://art/grunge/grunge_color.jpg")
+const GRUNGE_BUMPS: CompressedTexture2DArray = preload("res://art/grunge/grunge_bumps.jpg")
+const GRUNGE_HEIGHTS: CompressedTexture2DArray = preload("res://art/grunge/grunge_heights.png")
 const MECHANIC: String = "res://characters/beatrice/beatrice.tscn"
 const SKY_GLOW: Shader = preload("res://maps/granvale/sky_glow.gdshader")
 const MOTORCYCLE: String = "res://vehicles/motorcycle/motorcycle.tscn"
@@ -173,11 +173,12 @@ func _lay_cliffs(cliffs: MapCliffs) -> void:
 # --- Models and what belongs to them ---
 
 func _open(file: String) -> void:
-	var scene := (load(MODELS + file + ".glb") as PackedScene).instantiate()
+	var folder := "res://props/towns/" if file == "props" else MODELS # Every town uses those.
+	var scene := (load(folder + file + ".glb") as PackedScene).instantiate()
 	for found: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		_meshes[String(found.name)] = found.mesh
 	scene.free()
-	var lists: Dictionary = (load(MODELS + file + ".json") as JSON).data
+	var lists: Dictionary = (load(folder + file + ".json") as JSON).data
 	for title: String in lists:
 		_notes[title] = lists[title]
 

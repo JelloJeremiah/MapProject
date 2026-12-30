@@ -16,6 +16,10 @@ const FORESTS: Array[Array] = [
 	[1500.0, 3900.0, 38.0, 15, 4, 1.45],
 ]
 
+## How far hedgerows reach, and the size of the fields between them.
+const HEDGES_TO: float = 1500.0
+const FIELD := Vector2(74.0, 104.0)
+
 var _map: GameMap
 var _land: MapLand
 var _far: FarLand
@@ -129,6 +133,8 @@ func _grow(kind: Array, towns: Array[Vector2]) -> void:
 	var step: float = kind[2]
 	var near := int(kind[3]) == 1
 	var base := _land.far_base()
+	var has_city := _map.building_style != null and _map.building_style.town != ""
+	var clear := MapVistas.CITY_CLEAR if has_city else 130.0
 	var patches: Dictionary[Vector2i, Array] = {} # Shape and slice of the horizon.
 	var side := ceili(to / step)
 	for row in range(-side, side + 1):
@@ -141,10 +147,11 @@ func _grow(kind: Array, towns: Array[Vector2]) -> void:
 			if away < from or away >= to:
 				continue
 			var cover := _far.forest(x, z)
-			if cover * _map.far_forests < 0.3 + luck * 0.4 or (not near and not _far.is_seen(x, z)):
+			var hedge := _map.open_country > 0.0 and away < HEDGES_TO and _in_hedge(x, z, step * 0.5, luck)
+			if (cover * _map.far_forests < 0.3 + luck * 0.4 and not hedge) or (not near and not _far.is_seen(x, z)):
 				continue
 			var spot := Vector2(x, z)
-			if towns.any(func(town: Vector2) -> bool: return town.distance_squared_to(spot) < 16900.0):
+			if towns.any(func(town: Vector2) -> bool: return (town == towns[0] or not has_city) and town.distance_squared_to(spot) < clear * clear):
 				continue
 			var height := _land.height_at(x, z) if away < _land.blend_to else base + _far.height(x, z)
 			if height < base + 1.5:
@@ -186,6 +193,22 @@ func _grow(kind: Array, towns: Array[Vector2]) -> void:
 		if _land.lake == null:
 			trees.layers = WaterMirror.UNREFLECTED
 		add_child(trees)
+
+
+## Whether a tree of the open country stands here: in a row along the edge of a field, in a copse, or alone.
+func _in_hedge(x: float, z: float, half: float, luck: float) -> bool:
+	var bend := Vector2(_land.detail_noise(x * 0.11, z * 0.11 + 500.0), _land.detail_noise(x * 0.11 + 500.0, z * 0.11)) * 60.0
+	var at := (Vector2(x, z).rotated(0.4) + bend) / FIELD
+	var cell := at.floor()
+	var within := (at - cell) * FIELD
+	# Every edge is there or not as a whole, and has gaps.
+	if within.x < half * 1.4 and fposmod(hash(Vector3(cell.x, cell.y, 1.0)) * 0.001, 1.0) < 0.62 * _map.open_country:
+		return luck < 0.86
+	if within.y < half * 1.4 and fposmod(hash(Vector3(cell.x, cell.y, 2.0)) * 0.001, 1.0) < 0.62 * _map.open_country:
+		return luck < 0.86
+	if _land.detail_noise(x * 0.35 + 90.0, z * 0.35) > 0.62 - _map.open_country * 0.2:
+		return true
+	return luck < 0.012 * _map.open_country
 
 
 ## A patch of forest: many treetops of different heights, close together. One tree near the map.

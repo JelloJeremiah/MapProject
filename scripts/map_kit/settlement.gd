@@ -32,6 +32,7 @@ class Lane:
 ## Where one household lives. `why` says what it adds to the story of the place.
 class Plot:
 	var title: String
+	var model: String = "" ## In a style with a `town`: which of its houses stands here. The plot has its size.
 	var why: String
 	var size: Vector2
 	var wishes: Dictionary
@@ -107,6 +108,15 @@ var _shapes: Dictionary[Vector2i, Array] = {} # What changes the ground, by squa
 var _is_grown: bool = false
 
 
+## How people build here. GameMap sets it before the land is made, so that plots fit the houses of the style.
+static var style: BuildStyle
+
+## The radius of the open square around `heart`, or 0.
+var square: float = 0.0
+
+var _models: Dictionary[String, int] = {}
+
+
 func _init(on: MapLand, middle: Vector2, growth_seed: int) -> void:
 	land = on
 	heart = middle
@@ -157,6 +167,8 @@ func add_lane(title: String, from: Vector2, to: Vector2, wide: float = 2.4) -> L
 ## Ground nobody builds on, such as a square.
 func keep_open(spot: Vector2, radius: float) -> void:
 	_open.append(Vector3(spot.x, spot.y, radius))
+	if spot.distance_to(heart) < 1.0:
+		square = radius
 
 
 ## Keeps a view free of houses: what somebody standing at `from` should see at `to`. Trees ask `in_view`.
@@ -201,9 +213,14 @@ func grow() -> void:
 			plots[index].wealth = lerpf(0.85, 0.15, index / maxf(plots.size() - 1, 1.0))
 	for lane in lanes:
 		_find_rises(lane)
+	if _has_town():
+		for plot in plots:
+			_fit_model(plot, Vector2.ZERO if plot.spot == Vector2.INF else plot.size)
 	for plot in plots:
 		if plot.spot == Vector2.INF:
 			_settle(plot)
+			while plot.spot == Vector2.INF and _has_town() and _take_smaller(plot):
+				_settle(plot)
 		plot.level = _level_for(plot)
 	for index in range(plots.size() - 1, -1, -1):
 		if plots[index].spot == Vector2.INF:
@@ -213,6 +230,8 @@ func grow() -> void:
 		_find_yard(plot)
 	for lane in lanes:
 		_lay(lane)
+	if _is_paved():
+		_pave()
 	for plot in plots:
 		_note(plot, plot.corners(MARGIN + MELT))
 	_is_grown = true
@@ -291,9 +310,15 @@ func near_lane(spot: Vector2, more: float) -> bool:
 func from_lanes(spot: Vector2) -> float:
 	var near := INF
 	for lane in lanes:
-		for index in range(0, lane.points.size() - 1, 2): # Every other point is near enough: they lie 1.5 m apart.
-			var to := lane.points[mini(index + 2, lane.points.size() - 1)]
-			near = minf(near, spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, lane.points[index], to)) - lane.wide * 0.5)
+		near = minf(near, from_lane(lane, spot))
+	return near
+
+
+func from_lane(lane: Lane, spot: Vector2) -> float:
+	var near := INF
+	for index in range(0, lane.points.size() - 1, 2): # Every other point is near enough: they lie 1.5 m apart.
+		var to := lane.points[mini(index + 2, lane.points.size() - 1)]
+		near = minf(near, spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, lane.points[index], to)) - lane.wide * 0.5)
 	return near
 
 
@@ -374,6 +399,49 @@ func terraces(least: float = 0.8) -> Array[PackedVector2Array]:
 	return found
 
 
+# --- Styles whose houses are whole models ---
+
+static func _has_town() -> bool:
+	return style != null and style.town != ""
+
+
+static func _is_paved() -> bool:
+	return style != null and style.paving >= 0
+
+
+## Gives a household the house that suits it, and its plot the size of that house.
+func _fit_model(one: Plot, room: Vector2) -> void:
+	one.model = TownModels.choose(style.town, one.purpose, one.wealth, room, _models, _random.randf())
+	_models[one.model] = _models.get(one.model, 0) + 1
+	one.size = TownModels.box_of(style.town, one.model).size
+
+
+## Whoever finds no room builds smaller. False if there is nothing smaller.
+func _take_smaller(one: Plot) -> bool:
+	var before := one.model
+	var area := one.size.x * one.size.y
+	_models[before] -= 1
+	_fit_model(one, one.size - Vector2.ONE * 0.05)
+	return one.size.x * one.size.y < area - 0.01
+
+
+## The square, and a way from every door to its lane.
+func _pave() -> void:
+	if square > 0.0:
+		land.keep_bare(heart, square + 0.2)
+	for one in plots:
+		var from := one.out(Vector2(0.0, one.size.y * 0.5))
+		var to := from
+		var near := 9.0
+		for lane in lanes:
+			for spot in lane.points:
+				if spot.distance_to(from) < near:
+					near = spot.distance_to(from)
+					to = spot
+		if near < 9.0:
+			land.pave([from, to], 2.4)
+
+
 # --- How it works that out ---
 
 func _even(points: PackedVector2Array, step: float) -> PackedVector2Array:
@@ -416,7 +484,10 @@ func _lay(lane: Lane) -> void:
 			run.append(spot)
 		if is_wet_here or index == lane.points.size() - 1:
 			if run.size() > 1:
-				land.wear_path(run, lane.wide)
+				if _is_paved():
+					land.pave(run, lane.wide)
+				else:
+					land.wear_path(run, lane.wide)
 			run = PackedVector2Array()
 		if index > 0 and land.from_water(spot.x, spot.y) > 7.0 and land.from_water(lane.points[index - 1].x, lane.points[index - 1].y) > 7.0:
 			var before := lane.points[index - 1]
@@ -471,7 +542,7 @@ func _seek(one: Plot, attempt: int) -> void:
 			return
 		for side: float in [-1.0, 1.0]:
 			for back: float in [0.0, 0.5, -0.5]: # Fronts in one row are seldom quite in line.
-				var at := Vector2(side * (host.size.x + one.size.x) * 0.5, (host.size.y - one.size.y) * 0.5 + back)
+				var at := Vector2(side * ((host.size.x + one.size.x) * 0.5 + (0.35 if _has_town() else 0.0)), (host.size.y - one.size.y) * 0.5 + back)
 				var wall := 3 if side > 0.0 else 2 # MapBuilding.Wall.RIGHT or LEFT of the host.
 				tries.append([_worth(one, host.out(at), host.turn) + _random.randf() * 0.3, host.out(at), host.turn, wall])
 	else:
@@ -494,7 +565,7 @@ func _seek(one: Plot, attempt: int) -> void:
 		one.spot = place[1]
 		one.turn = place[2]
 		if _is_free(one):
-			if place[3] >= 0:
+			if place[3] >= 0 and not _has_town(): # Whole models have windows on every side, and only stand close.
 				var host := plot(one.wishes.beside)
 				one.beside = host.title
 				host.joined.append(place[3])

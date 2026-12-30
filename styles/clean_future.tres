@@ -5,6 +5,11 @@
 [resource]
 script = ExtResource("1")
 title = "Clean future"
+town = "future"
+paving = 16
+paving_color = Color(0.78, 0.76, 0.71, 1)
+grime = 0.0
+bare_glass = true
 walls = PackedInt32Array(4)
 instead = Dictionary[int, int]({0: 4, 1: 4, 2: 4, 3: 4})
 wall_colors = Dictionary[int, PackedColorArray]({4: PackedColorArray(0.86, 0.87, 0.86, 1, 0.76, 0.8, 0.82, 1, 0.88, 0.84, 0.77, 1)})
@@ -37,6 +42,6 @@ on_wall = Dictionary[int, PackedStringArray]({0: PackedStringArray("fan_unit", "
 amount = 0.7
 rust = 0.0
 patches = 0.12
-fences = PackedInt32Array(4)
+fences = PackedInt32Array(4, 4, 4)
 fence_color = Color(0.6, 0.65, 0.7, 1)
 far_town = 2

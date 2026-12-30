@@ -47,6 +47,17 @@ func _lay_foundation() -> void:
 	pass
 
 
+## Where houses are whole models and there is an arch among them, the lane runs under that instead.
+func finish() -> void:
+	if kit == null or kit.town == "" or not _map.buildings.town_models().has_piece(kit.town + "_arch"):
+		super()
+		return
+	var arch := kit.town + "_arch"
+	var wide := (way_wide + 1.6) / TownModels.box_of("street", arch).size.x
+	add_child(_body)
+	_map.buildings.town_models().raise("street", arch, Transform3D(Basis.from_scale(Vector3.ONE * maxf(wide, 0.8)), Vector3.ZERO), kit, self, _body, transform)
+
+
 func _raise_story(level: int) -> void:
 	if level > 0:
 		super(level)

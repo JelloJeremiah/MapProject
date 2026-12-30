@@ -17,6 +17,7 @@ rolling_wind = true
 graphic_trees = true
 graphic_plants = true
 far_land = "highland"
+open_country = 0.8
 calm_rock = 1.0
 lushness = 1.0
 bush_count = 50

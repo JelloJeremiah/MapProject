@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://7ife4kqcgw51"
-path="res://.godot/imported/props.glb-bb2281827252662d789292748118249d.scn"
+uid="uid://dufkomrm5amux"
+path="res://.godot/imported/future.glb-ac8ba2dc38e5d59d2698cf405ba1aecb.scn"
 
 [deps]
 
-source_file="res://maps/granvale/models/props.glb"
-dest_files=["res://.godot/imported/props.glb-bb2281827252662d789292748118249d.scn"]
+source_file="res://props/towns/future.glb"
+dest_files=["res://.godot/imported/future.glb-ac8ba2dc38e5d59d2698cf405ba1aecb.scn"]
 
 [params]
 

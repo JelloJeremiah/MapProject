@@ -14,6 +14,18 @@ enum FarTown { OLD, STACKS, TOWERS }
 
 @export var title: String = ""
 
+@export_group("Whole models")
+## A set in props/towns ("steam", "brass" or "future"). Houses, street furniture, bridges and the city on the horizon then come
+## from it, each modeled whole, and streets are paved. Empty: houses are put together by the building kit, as below.
+@export var town: String = ""
+## What streets are paved with: a PaintKit.Surface, or -1 for bare earth.
+@export var paving: int = -1
+@export var paving_color := Color("8a8278")
+## 0 is spotless, 1 sooty, dusty and crumbling.
+@export_range(0.0, 1.0, 0.05) var grime: float = 0.5
+## Large panes set straight into the wall, instead of wooden frames with bars.
+@export var bare_glass: bool = false
+
 @export_group("Walls")
 ## A ladder of MapBuilding.Style for houses that ask for LOCAL.
 @export var walls: PackedInt32Array = [MapBuilding.Style.TIMBER]

@@ -29,6 +29,9 @@ enum Scene {
 	TAPROOM, ## 3.4 x 2.4. A bar with barrels, and somebody leaning on it.
 }
 
+## Scenes that suit any time and place. Where houses are whole models, all others give way to something of that street.
+const ANYWHERE: Array[Scene] = [Scene.QUARREL, Scene.GRAVES, Scene.VIGIL, Scene.MENDING_NETS, Scene.BOAT_REPAIR]
+
 const OAK := Color("7d5f42")
 const PINE := Color("a98a62")
 const IRON := Color("4a4b50")
@@ -56,6 +59,9 @@ static func play(map: GameMap, scene: Scene, spot: Vector2, turn: float = 0.0) -
 	if map.terrain.settlement != null:
 		map.terrain.settlement.told.append(spot)
 	map.add_child(made)
+	if scene not in ANYWHERE and map.buildings != null and map.buildings.has_town(spot):
+		MapStreets.something(map, spot, turn)
+		return made
 	made._arrange(scene)
 	return made
 
@@ -67,6 +73,8 @@ static func indoors(house: MapBuilding, scene: Scene, level: int, at: Vector2, t
 	made._house = house
 	made.transform = house.spot_on(level, at, turn)
 	house._map.add_child(made)
+	if house is ModelHouse: # It has its own furniture.
+		return made
 	made._arrange(scene)
 	return made
 

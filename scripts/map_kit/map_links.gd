@@ -50,6 +50,11 @@ static func retaining_wall(map: GameMap, points: PackedVector2Array) -> MapLinks
 
 func _lay_wall(points: PackedVector2Array, high: float, thick: float, gates: PackedVector2Array, broken: float, holds_back: bool) -> void:
 	var stone := _map.colors.stone_color.lerp(Color("8f887c"), 0.5)
+	var laid := PaintKit.Surface.FIELDSTONE
+	var style := _map.buildings.style_at(points[0]) if _map.buildings != null else null
+	if style != null and style.town != "": # Walls of the same stone as the streets.
+		stone = style.paving_color.darkened(0.1)
+		laid = PaintKit.Surface.BRICK if style.paving == PaintKit.Surface.FIELDSTONE else PaintKit.Surface.BLOCKS
 	for index in points.size() - 1:
 		var from := points[index]
 		var to := points[index + 1]
@@ -126,7 +131,7 @@ func _lay_wall(points: PackedVector2Array, high: float, thick: float, gates: Pac
 						stone.lightened(_random.randf_range(0.0, 0.14)))
 				x += cap
 		if any:
-			PaintKit.add_mesh(self, tool.commit(), PaintKit.paint(Color.WHITE, PaintKit.Surface.FIELDSTONE, PaintKit.Grain.Y), here)
+			PaintKit.add_mesh(self, tool.commit(), PaintKit.paint(Color.WHITE, laid, PaintKit.Grain.Y), here)
 			PaintKit.add_mesh(self, caps.commit(), PaintKit.paint(Color.WHITE, PaintKit.Surface.STONE), here)
 
 
@@ -283,6 +288,8 @@ static func steps(map: GameMap, points: PackedVector2Array, wide: float = 2.0) -
 	made._body.set_meta(&"footing", "rock")
 	var land := map.terrain
 	var stone := map.colors.stone_color.lerp(Color("968e80"), 0.5)
+	if map.buildings != null and map.buildings.has_town(points[0]):
+		stone = map.buildings.style_at(points[0]).paving_color
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for index in points.size() - 1:
@@ -352,7 +359,11 @@ func _span(from: Vector2, to: Vector2, wide: float, of_stone: bool) -> void:
 			var rail := BoxShape3D.new()
 			rail.size = Vector3(piece.length() + 0.06, 1.1, 0.14)
 			PaintKit.add_shape(_body, rail, place * Transform3D(tilt, (line[step] + line[step + 1]) * 0.5 + Vector3(0.0, 0.5, side * (wide * 0.5 - 0.05))))
-	if of_stone:
+	var style := _map.buildings.style_at(from)
+	if style != null and style.town != "" and _map.buildings.town_models().has_piece(style.town + "_span"):
+		_bent_span(place, style, line, long, wide)
+		return
+	if of_stone or (style != null and style.town != ""):
 		_stone_span(place, line, long, wide, land)
 		return
 	var tool := SurfaceTool.new()
@@ -377,6 +388,26 @@ func _span(from: Vector2, to: Vector2, wide: float, of_stone: bool) -> void:
 			var foot := maxf(land.height_at(there.x, there.z) - low.y - 0.4, line[step].y - 5.0) if step % 4 == 0 else line[step].y - 0.3
 			Timber.add_pole(tool, place * Vector3(top.x, foot, top.z), place * top, 0.085, wood.darkened(0.15), 8, 0.07)
 	PaintKit.add_mesh(self, tool.commit(), PaintKit.paint(Color.WHITE, PaintKit.Surface.WOOD))
+
+
+## A modeled bridge, eight metres long as it lies in props/towns, stretched and bent along the way over the water.
+func _bent_span(place: Transform3D, style: BuildStyle, line: PackedVector3Array, long: float, wide: float) -> void:
+	var models := _map.buildings.town_models()
+	var arrays := models.mesh("street", style.town + "_span").surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for index in points.size():
+		var share := clampf(points[index].x / 8.0 + 0.5, 0.0, 1.0) * (line.size() - 1)
+		var step := mini(int(share), line.size() - 2)
+		var on := line[step].lerp(line[step + 1], share - step)
+		points[index] = Vector3(share / (line.size() - 1) * long, on.y + points[index].y, points[index].z * wide / 2.8)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var bent := ArrayMesh.new()
+	var flags := 0
+	for custom in 4:
+		if arrays[Mesh.ARRAY_CUSTOM0 + custom] != null:
+			flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + custom * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+	bent.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+	PaintKit.add_mesh(self, bent, models.look_of(style), place)
 
 
 func _stone_span(place: Transform3D, line: PackedVector3Array, long: float, wide: float, land: MapLand) -> void:
@@ -435,6 +466,9 @@ func _stone_span(place: Transform3D, line: PackedVector3Array, long: float, wide
 ## Beds of dark soil with something growing in rows. `size` is across and along the rows, `turn` in degrees.
 static func garden(map: GameMap, spot: Vector2, size: Vector2, turn: float = 0.0, crop: Crop = Crop.CABBAGE) -> MapLinks:
 	var made := _begin(map, "Garden", spot)
+	if map.buildings.has_town(spot): # Beds of cabbage belong to villages.
+		MapStreets.something(map, spot, turn)
+		return made._finish()
 	made._plant(spot, size, deg_to_rad(turn), crop)
 	return made._finish()
 
@@ -522,6 +556,7 @@ static func washing_line(map: GameMap, from: Vector3, to: Vector3, posts: bool =
 ## Everything a settlement needs between its houses: bridges, steps on steep lanes and walls under terraces.
 ## Call it after the houses are built, so terraces leave room for back doors.
 static func join_up(map: GameMap, town: Settlement, stone_bridges: bool = false) -> void:
+	MapStreets.lay(map, town)
 	for pair in town.crossings():
 		var wide := 2.4
 		for lane in town.lanes:
@@ -541,7 +576,7 @@ static func enclose(map: GameMap, plot: Settlement.Plot, kind: int = Fence.WATTL
 		return
 	var line := plot.yard_line()
 	var gate := PackedVector2Array([line[0].lerp(line[1], 0.35)])
-	if kind < 0:
+	if kind < 0 and not map.buildings.has_town(plot.spot):
 		stone_wall(map, line, 0.95, gate, 0.15)
 	else:
 		var style := map.buildings.style_at(plot.spot)

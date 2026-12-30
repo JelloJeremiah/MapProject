@@ -6,6 +6,7 @@ extends Node3D
 var all: Array[MapBuilding] = []
 
 var _map: GameMap
+var _models: TownModels
 var _quarters: Array[Array] = [] # Middle and reach, and the style there.
 
 
@@ -27,12 +28,28 @@ func style_at(spot: Vector2) -> BuildStyle:
 	return _map.building_style
 
 
+## The whole models of styles that name a `town`.
+func town_models() -> TownModels:
+	if _models == null:
+		_models = TownModels.new()
+		_models.build(_map)
+	return _models
+
+
+## Whether houses at a place are whole models, which bring their own rooms, sheds and furniture.
+func has_town(spot: Vector2) -> bool:
+	var style := style_at(spot)
+	return style != null and style.town != ""
+
+
 ## A building with its middle at x and z on the map, and `size` metres wide and deep.
 ## Its FRONT faces south, or is turned by `turn` degrees: 90 east, 180 north, -90 west.
 ## It stands level on uneven ground, with a foundation and steps to its doors.
 ## A map with a look of its own can pass its own kind of MapBuilding as `made` (see maps/granvale/granvale_shop.gd).
 func add(title: String, spot: Vector2, turn: float, size: Vector2, style: MapBuilding.Style = MapBuilding.Style.LOCAL, made: MapBuilding = null) -> MapBuilding:
-	if made == null:
+	if has_town(spot) and (made == null or made is RuinHouse):
+		made = ModelHouse.new()
+	elif made == null:
 		made = MapBuilding.new()
 	made.name = title
 	made.set_up(_map, spot, deg_to_rad(turn), size, style)
@@ -45,9 +62,13 @@ func add(title: String, spot: Vector2, turn: float, size: Vector2, style: MapBui
 ## `part` is the piece of the plot it fills, in the plot's own metres from its middle (y toward the front), if a wing or
 ## a lean-to is to have the rest.
 func settle(plot: Settlement.Plot, style: MapBuilding.Style = MapBuilding.Style.LOCAL, made: MapBuilding = null, part: Rect2 = Rect2()) -> MapBuilding:
-	if not part.has_area():
+	var whole := has_town(plot.spot) and (made == null or made is RuinHouse)
+	if whole or not part.has_area():
 		part = Rect2(plot.size * -0.5, plot.size)
-	if made == null:
+	if whole:
+		made = ModelHouse.new()
+		(made as ModelHouse).model = plot.model
+	elif made == null:
 		made = MapBuilding.new()
 	made.wealth = plot.wealth
 	made.purpose = plot.purpose
@@ -64,6 +85,9 @@ func settle(plot: Settlement.Plot, style: MapBuilding.Style = MapBuilding.Style.
 func finish() -> bool:
 	for one in all:
 		one.finish()
+	if _models != null:
+		_models.finish()
+		_map.add_child(_models)
 	if all.is_empty():
 		return false
 	add_to_group(&"roofs")

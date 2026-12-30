@@ -2,8 +2,8 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
-uid="uid://3an0564mn3dr"
-path.s3tc="res://.godot/imported/grunge_bumps.jpg-afb195106b76246b0c0c858ccd59c81d.s3tc.ctexarray"
+uid="uid://bqefoa3uxr7md"
+path.s3tc="res://.godot/imported/grunge_color.jpg-aa9a89a2d6decdafb50cea064b222045.s3tc.ctexarray"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://maps/granvale/textures/grunge_bumps.jpg"
-dest_files=["res://.godot/imported/grunge_bumps.jpg-afb195106b76246b0c0c858ccd59c81d.s3tc.ctexarray"]
+source_file="res://art/grunge/grunge_color.jpg"
+dest_files=["res://.godot/imported/grunge_color.jpg-aa9a89a2d6decdafb50cea064b222045.s3tc.ctexarray"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/channel_pack=1
+compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
 slices/horizontal=1

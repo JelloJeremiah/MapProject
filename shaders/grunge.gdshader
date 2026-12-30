@@ -1,11 +1,12 @@
 shader_type spatial;
 render_mode cull_disabled;
-// Everything built in Granvale. Metal, wood, planks, brick, plaster, stone and cloth wear the materials that all maps
-// share (art/materials). Corrugated tin, concrete and glass are not among those, so they have Granvale's own pictures
+// Everything built of whole models: Granvale and the towns in props/towns. Metal, wood, planks, brick, plaster, stone and cloth wear the materials that all maps
+// share (art/materials). Corrugated tin, concrete and glass are not among those, so they have pictures of their own
 // (art/models/granvale/textures.py). COLOR is the tint and, in alpha, how open to the sky a place is.
 // UV2.x picks the material and UV2.y glows. The materials are LOOKS in art/models/granvale/kit.py: 0 plate, 1 corrugated,
 // 2 rust, 3 iron, 4 planks, 5 wood, 6 brick, 7 plaster, 8 stone, 9 concrete, 10 canvas, 11 glass, 12 brass, 13 cut blocks,
-// 14 old plaster with holes, showing the brick behind it.
+// 14 old plaster with holes, showing the brick behind it, 15 slates, 16 copper gone green, 17 smooth white shell, 18 dark
+// glass that mirrors the sky, 19 leaves.
 
 #define HAS_SURFACE
 #define FABRIC
@@ -24,21 +25,23 @@ uniform float plaster_wear = 0.8; // Chips, flakes and dirt on plaster.
 uniform float crumble = 0.42; // How much old plaster has fallen off, baring the brick behind it.
 uniform vec3 bare_tint : source_color = vec3(0.62, 0.55, 0.51); // Of that brick.
 uniform vec3 mortar_color : source_color = vec3(0.62, 0.56, 0.48);
+uniform float soot = 1.0; // How dark corners are with dirt.
+uniform vec3 sky_color : source_color = vec3(0.55, 0.66, 0.78); // What glass mirrors.
 uniform float glow = 1.0; // How bright lamps are; the map turns this up after dark.
 // How metallic each material can be, and whether only its gray parts take the tint.
 const float METAL[15] = {0.45, 0.5, 0.15, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.7, 0.0, 0.0};
 const float PAINTED[15] = {0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 
 // How deep each material's hollows are, in metres.
-const float RELIEF[15] = {0.0, 0.02, 0.0, 0.0, 0.014, 0.005, 0.017, 0.005, 0.03, 0.008, 0.0, 0.0, 0.0, 0.022, 0.005};
+const float RELIEF[20] = {0.0, 0.02, 0.0, 0.0, 0.014, 0.005, 0.017, 0.005, 0.03, 0.008, 0.0, 0.0, 0.0, 0.022, 0.005, 0.0, 0.0, 0.0, 0.0, 0.0};
 // The shared material each one wears (PaintKit.Surface), or -1 for Granvale's own, and the metres before it repeats.
-const int SHARED[15] = {8, -1, 8, 8, 7, 6, 15, 11, 1, -1, 9, -1, 8, 13, 11};
-const float WIDTH[15] = {1.9, 2.0, 1.9, 1.5, 1.5, 0.8, 2.0, 3.0, 2.4, 2.0, 1.3, 2.0, 1.3, 2.0, 3.0};
+const int SHARED[20] = {8, -1, 8, 8, 7, 6, 15, 11, 1, -1, 9, -1, 8, 13, 11, 1, 8, 11, 8, 3};
+const float WIDTH[20] = {1.9, 2.0, 1.9, 1.5, 1.5, 0.8, 2.0, 3.0, 2.4, 2.0, 1.3, 2.0, 1.3, 2.0, 3.0, 2.4, 1.9, 4.0, 3.0, 0.7};
 // Shared materials bring only light and dark. This is the color each has before its tint.
-const vec3 BASE[15] = {vec3(0.386, 0.348, 0.304), vec3(1.0), vec3(0.2, 0.115, 0.07), vec3(0.132, 0.116, 0.103), vec3(0.244, 0.17, 0.112), vec3(0.268, 0.195, 0.135),
+const vec3 BASE[20] = {vec3(0.386, 0.348, 0.304), vec3(1.0), vec3(0.2, 0.115, 0.07), vec3(0.132, 0.116, 0.103), vec3(0.244, 0.17, 0.112), vec3(0.268, 0.195, 0.135),
 	vec3(0.34, 0.165, 0.105), vec3(0.528, 0.457, 0.353), vec3(0.359, 0.296, 0.22), vec3(1.0), vec3(0.471, 0.435, 0.358), vec3(1.0), vec3(0.39, 0.36, 0.31),
-	vec3(0.36, 0.30, 0.225), vec3(0.528, 0.457, 0.353)};
-const float RUST[15] = {0.38, 0.0, 0.72, 0.22, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}; // How much of each metal has rusted.
+	vec3(0.36, 0.30, 0.225), vec3(0.528, 0.457, 0.353), vec3(0.34, 0.34, 0.35), vec3(0.42, 0.42, 0.40), vec3(0.46, 0.455, 0.44), vec3(0.12), vec3(0.42, 0.44, 0.36)};
+const float RUST[20] = {0.38, 0.0, 0.72, 0.22, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}; // How much of each metal has rusted.
 const vec3 RUST_COLOR = vec3(0.147, 0.055, 0.022);
 const float FROM_SHARED = 100.0; // Added to a sheet's number when it is one of the shared ones.
 
@@ -191,6 +194,41 @@ void fragment() {
 			paint *= vec3(1.0) + (look.b - 0.5) * vec3(0.0, 0.35, 0.45) * (kind == 6 ? 1.0 : 0.25); // Dark bricks are redder.
 			mortar = 1.0 - smoothstep(0.22, 0.40, look.r);
 		}
+		if (kind < 15 && soot < 1.0) { // Where things are looked after, metal and stone are nearly even.
+			float even = mix(0.25, 1.0, soot);
+			paint = mix(BASE[kind], paint, even);
+			look.g = mix(0.4, look.g, even);
+			bump.rg = mix(vec2(0.5), bump.rg, mix(0.4, 1.0, soot));
+		}
+		if (kind == 15) { // Slates in rows, every other one shifted. Each is a stone of its own, and lies on the row below it.
+			vec2 rows = on_wall / vec2(0.26, 0.2);
+			rows.x += 0.5 * mod(floor(rows.y), 2.0);
+			vec2 slate = fract(rows);
+			float own = fract(sin(dot(floor(rows), vec2(12.99, 78.23))) * 43758.5453);
+			vec2 blur = max(fwidth(on_wall) / vec2(0.26, 0.2), vec2(0.001));
+			float near = 1.0 - smoothstep(0.25, 0.9, max(blur.x, blur.y)); // Farther off, only their average.
+			float gap = max(1.0 - smoothstep(0.03, 0.05 + blur.x, 0.5 - abs(slate.x - 0.5)), 1.0 - smoothstep(0.05, 0.12 + blur.y, slate.y));
+			paint *= mix(0.86, mix(0.78, 1.2, own) * (1.0 - gap * 0.55), near);
+			bump.b = mix(0.8, 0.5 + own * 0.35, near);
+		} else if (kind == 16) { // Green copper, with darker streaks where the rain runs and brown where hands or feet rub.
+			float runs = texture(noise, on_wall * vec2(1.7, 0.09)).r;
+			paint *= mix(0.78, 1.18, smoothstep(0.3, 0.7, runs));
+			paint = mix(paint, vec3(0.30, 0.19, 0.12), smoothstep(0.62, 0.8, runs * 0.6 + look.b * 0.4) * 0.45);
+			bump = vec3(mix(vec2(0.5), bump.rg, 0.25), 0.6);
+		} else if (kind == 17) { // Cast in one piece: hardly any grain, and fine joints every three metres.
+			paint = mix(BASE[17], paint, 0.18);
+			vec2 off = 0.5 - abs(fract(on_wall / 3.0) - 0.5);
+			vec2 blur = max(fwidth(on_wall) / 3.0, vec2(0.0005));
+			vec2 line = (1.0 - smoothstep(vec2(0.0015), vec2(0.0025) + blur, off)) * clamp(0.004 / blur, 0.0, 1.0);
+			paint *= 1.0 - max(line.x, line.y) * 0.3;
+			bump = vec3(mix(vec2(0.5), bump.rg, 0.08), 0.42);
+		} else if (kind == 18) {
+			paint = BASE[18];
+			bump = vec3(0.5, 0.5, 0.16);
+		} else if (kind == 19) {
+			paint *= mix(0.7, 1.25, texture(noise, on_wall * 2.1).r);
+			bump.b = 1.0;
+		}
 		if (plastered) {
 			float cloud = texture(noise, on_wall * 0.13 + 0.6).r;
 			float grit = texture(noise, on_wall * 2.3 + 0.2).r;
@@ -205,10 +243,10 @@ void fragment() {
 			paint *= mix(vec3(1.0), vec3(0.50, 0.42, 0.33), clamp(dirt * (0.35 + 0.65 * plaster_wear), 0.0, 0.85));
 			paint *= broken ? vec3(0.74, 0.70, 0.66) : vec3(1.0); // The raw side of the plaster.
 		}
-		if (SHARED[kind] == 8) {
+		if (SHARED[kind] == 8 && kind < 15) {
 			// Rust starts in the roughest places, and more of it on some parts of a thing than on others.
 			float spread = texture(noise, vec2(place.x + place.z, place.y) * 0.19).r - 0.5;
-			rusted = smoothstep(-0.2, 0.2, look.g + spread * 0.5 - mix(0.95, 0.15, RUST[kind])) * step(0.001, RUST[kind]) * 0.9;
+			rusted = smoothstep(-0.2, 0.2, look.g + spread * 0.5 - mix(0.95, 0.15, RUST[kind])) * step(0.001, RUST[kind]) * 0.9 * smoothstep(0.0, 0.6, soot);
 			bump.b = mix(look.g * 0.5 + 0.33, 0.95, rusted);
 			bump.rg = mix(vec2(0.5), bump.rg, 0.4); // Old sheets are nearly flat.
 			if (kind == 0) { // Seams, so that large walls are made of sheets a metre wide, every other row shifted.
@@ -259,7 +297,7 @@ void fragment() {
 		color = mix(color, mortar_color * (0.55 + 0.7 * dot(tint, vec3(0.3, 0.59, 0.11))), mortar) * hole_shade;
 	} else {
 		float most = max(paint.r, max(paint.g, paint.b));
-		rusted = smoothstep(0.3, 0.55, (most - min(paint.r, min(paint.g, paint.b))) / max(most, 0.001)) * PAINTED[kind];
+		rusted = smoothstep(0.3, 0.55, (most - min(paint.r, min(paint.g, paint.b))) / max(most, 0.001)) * (kind > 14 ? 0.0 : PAINTED[min(kind, 14)]);
 		paint = mix(paint, vec3(dot(paint, vec3(0.3, 0.55, 0.15))), rusted * 0.12); // Calmer rust than the pictures have.
 		color = paint * mix(COLOR.rgb * 2.0, vec3(0.85), rusted);
 	}
@@ -273,14 +311,14 @@ void fragment() {
 	float settled = dust * smoothstep(0.35, 0.95, up) * smoothstep(0.25, 0.7, blotch * 0.6 + fine * 0.5);
 	settled = max(settled, dust * smoothstep(1.1, 0.0, place.y + blotch * 0.7) * 0.6 * step(-0.3, place.y)); // Kicked up along the foot of walls.
 	color = mix(color, dust_color * (0.6 + fine * 0.6), settled * COLOR.a);
-	color *= mix(vec3(0.5, 0.45, 0.42), vec3(1.0), smoothstep(0.0, 0.8, COLOR.a)); // Soot gathers in corners.
+	color *= mix(mix(vec3(0.84), vec3(0.5, 0.45, 0.42), soot), vec3(1.0), smoothstep(0.0, 0.8, COLOR.a)); // Soot gathers in corners.
 	color *= timber.tint * (1.0 - hollow * 0.4);
 	color *= 1.0 - wetness * 0.35;
 	float snowy = snow_cover * smoothstep(0.35, 0.8, up + (blotch - 0.5) * 0.5) * COLOR.a;
 	ALBEDO = mix(color, SNOW_COLOR, snowy);
 
 	float rough = clamp(bump.b + settled * 0.3 - wetness * 0.35 * max(up, 0.0), 0.15, 1.0);
-	METALLIC = METAL[kind] * (1.0 - rusted) * (1.0 - settled) * smoothstep(0.85, 0.4, rough) * (1.0 - snowy);
+	METALLIC = (kind == 16 ? 0.25 : (kind > 14 ? 0.0 : METAL[min(kind, 14)])) * (1.0 - rusted) * (1.0 - settled) * smoothstep(0.85, 0.4, rough) * (1.0 - snowy);
 	ROUGHNESS = min(rough, 0.72); // 0.75 is taken: it marks characters.
 	SPECULAR = 0.35;
 	AO = COLOR.a * (1.0 - hollow * 0.55) * timber.open;
@@ -294,6 +332,13 @@ void fragment() {
 	band_jitter = (fine - 0.5) * 0.35;
 	cloud_shade = cloud_shadow_at(noise, place.xz, TIME) * sun_here * hole_sun;
 	EMISSION = COLOR.rgb * UV2.y * glow * mix(0.55, 1.0, smoothstep(3.0, 14.0, away));
+	if (kind == 18) { // The sky and the land in the glass, stronger along it than straight on.
+		vec3 back = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, normalize(NORMAL)), 0.0)).xyz;
+		float edge = 0.12 + 0.75 * pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 3.0);
+		float ripple = texture(noise, place.xz * 0.05 + place.yy * 0.09).r - 0.5;
+		vec3 mirrored = mix(vec3(0.10, 0.11, 0.09), sky_color, smoothstep(-0.12, 0.2, back.y + ripple * 0.3)) * mix(0.75, 1.15, smoothstep(0.1, 0.9, back.y));
+		EMISSION += mirrored * edge * (1.0 - snowy) * COLOR.a * dot(sky_color, vec3(0.6));
+	}
 	if (carriage != 0.0 && UV2.y > 0.1) {
 		EMISSION = carriage > 0.0 ? compartment(own_place, normalize(own_facing), normalize(own_place - (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz)) * glow : vec3(0.0);
 		ALBEDO = mix(vec3(0.035, 0.04, 0.045), dust_color, 0.12 + settled * 0.3 + blotch * 0.1);

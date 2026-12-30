@@ -80,6 +80,9 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 @export_range(-180.0, 180.0, 1.0) var far_land_turn: float = 0.0
 ## How dense its forests are. 0 is none.
 @export_range(0.0, 1.0, 0.05) var far_forests: float = 1.0
+## Hedgerows along old fields, copses and single trees on the open land between the forests. Without anything of a known size
+## out there, nobody can tell how far they look. Needs `far_land`.
+@export_range(0.0, 1.0, 0.05) var open_country: float = 0.0
 ## Flat painted woods across the far land. 0 is none.
 @export_range(0.0, 2.0, 0.05) var far_woods: float = 1.0
 ## Towns and castles in the distance, set where they can be seen from the map.
@@ -148,6 +151,7 @@ var _nearby := MapNearby.new()
 func _ready() -> void:
 	if colors == null:
 		colors = MapColors.new()
+	Settlement.style = building_style
 	terrain = _make_land()
 	if calm_meadow:
 		terrain.dry_share = 0.0
@@ -269,6 +273,10 @@ func _plant_extras() -> void:
 func add_light(kind: MapLights.Kind, spot: Vector2, turn: float = 0.0, color: Color = Color.TRANSPARENT) -> Node3D:
 	if color == Color.TRANSPARENT:
 		color = colors.rune_color if kind == MapLights.Kind.CRYSTAL else MapLights.DAYLIGHT
+	if kind == MapLights.Kind.LANTERN and buildings != null and buildings.has_town(spot): # The lamp of the style.
+		var style := buildings.style_at(spot)
+		buildings.town_models().stand_lamp(spot, turn, style)
+		return buildings.town_models()
 	var place := terrain.ground(spot)
 	var roof := terrain.ceiling_at(spot.x, spot.y)
 	terrain.keep_clear(spot, 3.0, 1.3)
@@ -317,6 +325,9 @@ func _build_ground() -> void:
 	_shore.lay(terrain)
 	var settings: Dictionary[StringName, Variant] = {
 		&"rim_amount": 0.12, &"surface_kind": ground_surface, &"blends_ground": true, &"earth_color": colors.earth_color, &"bank_kind": bank_surface}
+	if building_style != null and building_style.paving >= 0:
+		settings[&"bare_kind"] = building_style.paving
+		settings[&"earth_color"] = building_style.paving_color
 	if calm_meadow:
 		settings[&"rim_amount"] = 0.0
 		settings.merge(colors.patches())

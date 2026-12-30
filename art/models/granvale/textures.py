@@ -8,7 +8,7 @@ Taste: things are old, not splattered. Wear starts at edges and seams, stains fa
 close together, and the interest lies in fine detail. The game adds soot, dust and shade on top, so nothing here is very dark."""
 import numpy as np, zlib, struct, sys, os
 RAW = sys.argv[sys.argv.index("--") + 1]; N = 1024; PAD = 128; ONLY_HEIGHTS = sys.argv[-1] == "heights"
-MAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "maps", "granvale", "textures")
+MAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "art", "grunge")
 os.makedirs(RAW, exist_ok=True)
 ORDER = ["plate", "corrugated", "rust", "iron", "planks", "wood", "brick", "plaster", "stone", "concrete", "canvas", "glass"]
 Y, X = np.mgrid[0:N, 0:N].astype(np.float32) / N

@@ -2,8 +2,8 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
-uid="uid://bqefoa3uxr7md"
-path.s3tc="res://.godot/imported/grunge_color.jpg-4b0ee93eef17fb2f637a7b1ade241fea.s3tc.ctexarray"
+uid="uid://bctwmqvdda0b8"
+path.bptc="res://.godot/imported/grunge_heights.png-70f0dd360018f4154e7093e0480514b1.bptc.ctexarray"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,13 +11,13 @@ metadata={
 
 [deps]
 
-source_file="res://maps/granvale/textures/grunge_color.jpg"
-dest_files=["res://.godot/imported/grunge_color.jpg-4b0ee93eef17fb2f637a7b1ade241fea.s3tc.ctexarray"]
+source_file="res://art/grunge/grunge_heights.png"
+dest_files=["res://.godot/imported/grunge_heights.png-70f0dd360018f4154e7093e0480514b1.bptc.ctexarray"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

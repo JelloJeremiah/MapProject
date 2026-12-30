@@ -270,6 +270,16 @@ func wear_path(points: PackedVector2Array, wide: float) -> void:
 			keep_clear(spot, 2.4, wide * 0.5 + 0.4)
 
 
+## Like `wear_path`, but as wide everywhere: a street.
+func pave(points: PackedVector2Array, wide: float) -> void:
+	for index in points.size() - 1:
+		var count := maxi(ceili(points[index].distance_to(points[index + 1]) / 0.8), 1)
+		for step in count + 1:
+			var spot := points[index].lerp(points[index + 1], step / float(count))
+			keep_bare(spot, wide * 0.5 - 0.35)
+			keep_clear(spot, 2.8, wide * 0.5 + 0.4)
+
+
 func _bare_near(spot: Vector2) -> PackedVector3Array:
 	return _bare.get(Vector2i((spot / BARE_CELL).floor()), PackedVector3Array())
 
