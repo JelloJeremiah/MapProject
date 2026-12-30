@@ -39,7 +39,7 @@ static func look(plant: Plant, leaf: Color, blossom: Color) -> ShaderMaterial:
 	var result := GraphicTree.leaf_look(tones, Vector4(0.0, 0.3, 0.0, 0.6))
 	result.set_shader_parameter(&"blossom_color", blossom)
 	result.set_shader_parameter(&"give", 0.15 if plant <= Plant.FLOWER_BUSH else (0.6 if plant <= Plant.BROAD else 1.0))
-	return result
+	return GraphicTree.cut(result) if plant <= Plant.FLOWER_BUSH else result
 
 
 func _bush(flowering: bool) -> ArrayMesh:
@@ -53,35 +53,32 @@ func _bush(flowering: bool) -> ArrayMesh:
 		var clump := _clumps[index]
 		var middle := Vector3(clump.x, clump.y, clump.z)
 		var tone := _random.randf()
-		tool.set_uv(Vector2.ZERO)
-		_add_core(tool, clump, 0.93, tone)
-		var count := int(620.0 * clump.w * clump.w)
+		tool.set_uv(Vector2(-1.0, 0.0))
+		_add_core(tool, clump, 0.84, tone, 0.4)
+		var count := int(170.0 * clump.w * clump.w)
 		for leaf in count:
 			var height := 1.0 - 1.75 * (leaf + 0.5) / count
 			var angle := leaf * 2.39996 + _random.randf_range(-0.35, 0.35)
 			var flat := sqrt(1.0 - height * height)
 			var out := Vector3(cos(angle) * flat, height, sin(angle) * flat)
-			var place := middle + _swell(out, clump) * _random.randf_range(0.93, 1.06)
+			var place := middle + _swell(out, clump) * _random.randf_range(0.9, 1.04)
 			if place.y < 0.02 or _is_buried(place, index):
 				continue
-			var blooms := flowering and _random.randf() < 0.13 and height > -0.2
-			var reach := _random.randf_range(0.06, 0.1)
 			var color := Color(_random.randf(), tone, _openness(place, index), _random.randf())
-			var spin := _random.randf() * TAU
-			var sides := 5 if blooms else 4
-			for side in sides:
-				for corner: Vector2 in [Vector2.ZERO, Vector2.from_angle(spin + side * TAU / sides), Vector2.from_angle(spin + (side + 1) * TAU / sides)]:
-					var from := corner * reach
-					if not blooms: # A pointed leaf.
-						from = Vector2(corner.dot(Vector2.from_angle(spin)) * 1.6, corner.dot(Vector2.from_angle(spin).orthogonal()) * 0.7).rotated(spin) * reach
-					tool.set_normal(out)
-					tool.set_color(color)
-					tool.set_custom(0, Color(clump.x, clump.y, clump.z, clump.w))
-					tool.set_uv(Vector2(1.0 if blooms else 0.0, 0.0))
-					tool.set_uv2(from)
-					tool.add_vertex(place + (out * 0.02 if blooms else Vector3.ZERO))
-					tool.add_index(_corners)
-					_corners += 1
+			_add_spray(tool, clump, place, out, _random.randf_range(0.15, 0.2), SPRAY_AT[Species.BIRCH], color)
+			if flowering and _random.randf() < 0.4 and height > -0.2:
+				var reach := _random.randf_range(0.06, 0.09)
+				var spin := _random.randf() * TAU
+				for side in 5:
+					for corner: Vector2 in [Vector2.ZERO, Vector2.from_angle(spin + side * TAU / 5.0), Vector2.from_angle(spin + (side + 1) * TAU / 5.0)]:
+						tool.set_normal(out)
+						tool.set_color(color)
+						tool.set_custom(0, Color(clump.x, clump.y, clump.z, clump.w))
+						tool.set_uv(Vector2(3.0, 0.0))
+						tool.set_uv2(corner * reach)
+						tool.add_vertex(place + out * 0.05)
+						tool.add_index(_corners)
+						_corners += 1
 	return tool.commit()
 
 

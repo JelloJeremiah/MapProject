@@ -60,3 +60,7 @@ Add `small` for only the preview, `test_output/small/walls_kit.jpg`. It writes t
 Grain must run up and down. Recipes that are easier to write lying down go in `LYING`, which turns them.
 
 Tips: grain finer than about 100 lumps across turns to static. `_bend` stops patterns looking like a grid. Tint is only light and dark, because each map brings its own colors.
+
+## Leaves
+
+`make_leaves.py` draws the leaf sprays of the graphic trees into `art/leaves.png` (a few seconds, command in its header). Import afterward.

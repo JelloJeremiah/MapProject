@@ -13,12 +13,20 @@ const TONES: Dictionary[Species, Array] = {
 	Species.OAK: ["a9c94e", "5f9a3e", "8cbc62", "5c9858", "a9785a", "825843", "8a6458"],
 	Species.PINE: ["8fce5a", "4a9a4c", "74b46c", "468a5a", "b07a56", "8a5a42", "8c6256"],
 	Species.SPRUCE: ["7dba62", "468a56", "80b468", "568c54", "86604e", "664838", "745650"],
-	Species.BIRCH: ["b4d455", "72ab42", "98c464", "68a25a", "b9b2a8", "948c88", "9a9490"],
+	Species.BIRCH: ["b4d455", "72ab42", "98c464", "68a25a", "e2dacb", "b8b0a6", "c0bab8"],
 }
 
 const LEAVES: Shader = preload("res://shaders/graphic_leaves.gdshader")
+const CUT_LEAVES: Shader = preload("res://shaders/graphic_leaves_cut.gdshader")
+const SPRAYS: Texture2D = preload("res://art/leaves.png")
+## Where each species' spray lies in that picture.
+const SPRAY_AT: Dictionary[Species, Vector2] = {Species.OAK: Vector2.ZERO, Species.BIRCH: Vector2(0.5, 0.0), Species.PINE: Vector2(0.0, 0.5), Species.SPRUCE: Vector2(0.5, 0.5)}
+## Metres before each species' bark repeats: small is fine bark, large is coarse.
+const BARK_WIDTH: Dictionary[Species, float] = {Species.OAK: 1.0, Species.PINE: 1.35, Species.SPRUCE: 0.7, Species.BIRCH: 1.0}
 const BARK: Shader = preload("res://shaders/graphic_bark.gdshader")
-## Single leaves on each square metre of a clump.
+## Sprays of leaves on each square metre of a clump, up close.
+const SPRAYS_PER_METRE: float = 8.5
+## Single leaves on each square metre of a clump, farther away.
 const LEAVES_PER_METRE: float = 23.0
 const TRUNK_SIDES: int = 12
 ## Beyond this many metres a tree has fewer, larger leaves.
@@ -46,9 +54,10 @@ func grow(tree_seed: int, size: float = 1.0, species: Species = Species.OAK, ton
 	holder.scale = Vector3.ONE * size
 	add_child(holder)
 	PaintKit.add_mesh(holder, shape.wood, PaintKit.bare_material(BARK, {
-		&"bright_color": tones[4], &"middle_color": tones[5], &"shade_color": tones[6], &"noise": PaintKit.NOISE}))
+		&"bright_color": tones[4], &"middle_color": tones[5], &"shade_color": tones[6], &"noise": PaintKit.NOISE,
+		&"surfaces": PaintKit.SURFACES, &"bumps": PaintKit.BUMPS, &"bark_width": BARK_WIDTH[species], &"papery": species == Species.BIRCH}))
 	var look := leaf_look(tones, shape.crown)
-	var near := PaintKit.add_mesh(holder, shape.leaves, look)
+	var near := PaintKit.add_mesh(holder, shape.leaves, cut(look))
 	near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	near.visibility_range_end = PLAIN_FROM
 	near.visibility_range_end_margin = 4.0
@@ -82,6 +91,14 @@ static func tones_for(leaf: Color, species: Species) -> Array:
 	return tones
 
 
+## The same leaves, cut out of the drawn sprays.
+static func cut(look: ShaderMaterial) -> ShaderMaterial:
+	var result := look.duplicate() as ShaderMaterial
+	result.shader = CUT_LEAVES
+	result.set_shader_parameter(&"sprays", SPRAYS)
+	return result
+
+
 static func leaf_look(tones: Array, crown: Vector4) -> ShaderMaterial:
 	return PaintKit.bare_material(LEAVES, {
 		&"bright_color": tones[0], &"middle_color": tones[1], &"shade_color": tones[2], &"deep_color": tones[3],
@@ -99,7 +116,7 @@ func _shape(tree_seed: int) -> Dictionary:
 		Species.BIRCH: _grow_birch()
 	_wood.index()
 	var conical := species == Species.SPRUCE
-	return {wood = _wood.commit(), leaves = _spruce_mesh(false) if conical else _leaf_mesh(), far_leaves = _spruce_mesh(false) if conical else _leaf_mesh(true),
+	return {wood = _wood.commit(), leaves = _spruce_mesh(false, true) if conical else _spray_mesh(), far_leaves = _spruce_mesh(false) if conical else _leaf_mesh(true),
 		shadow = _spruce_mesh(true) if conical else _shadow_mesh(), crown = _crown()}
 
 
@@ -225,6 +242,7 @@ func _limb(from: Vector3, bend: Vector3, to: Vector3, thick: float, thin: float,
 	var rings := 12 if flares else 7
 	var sides := TRUNK_SIDES if flares else 8
 	var roots := _random.randf() * TAU
+	var repeats := maxi(roundi(PI * (thick + thin) / BARK_WIDTH[_species]), 1)
 	var side := Vector3.RIGHT
 	var tool_from: Array[PackedVector3Array] = []
 	var length := from.distance_to(to)
@@ -251,12 +269,50 @@ func _limb(from: Vector3, bend: Vector3, to: Vector3, thick: float, thin: float,
 				var around := tool_from[r][(c + 1) % sides] - tool_from[r][(c + sides - 1) % sides]
 				var up := tool_from[mini(r + 1, rings)][c] - tool_from[maxi(r - 1, 0)][c]
 				_wood.set_normal(up.cross(around).normalized() * -1.0)
-				_wood.set_uv(Vector2(c / float(sides), stretch + pow(r / float(rings), crowded) * length))
-				_wood.set_color(Color(1.0 - smoothstep(_shaded_from, _shaded_from + 2.0, tool_from[r][c].y), 0.0, 0.0))
+				_wood.set_uv(Vector2(c * repeats / float(sides), stretch + pow(r / float(rings), crowded) * length))
+				_wood.set_color(Color(1.0 - smoothstep(_shaded_from, _shaded_from + 2.0, tool_from[r][c].y), 1.0 - smoothstep(0.0, 1.3, tool_from[r][c].y) if flares else 0.0, 0.0))
 				_wood.add_vertex(tool_from[r][c])
 
 
 # --- Leaves ---
+
+## Clumps covered in cut-out sprays. Between them the dark inside of the clump shows, which gives the crown its depth.
+func _spray_mesh() -> ArrayMesh:
+	var tool := _start_leaves()
+	for index in _clumps.size():
+		var clump := _clumps[index]
+		var middle := Vector3(clump.x, clump.y, clump.z)
+		var tone := _random.randf()
+		tool.set_uv(Vector2(-1.0, 0.0))
+		_add_core(tool, clump, 0.84, tone, 0.3)
+		var count := int(SPRAYS_PER_METRE * 4.0 * PI * clump.w * clump.w * 0.9)
+		for spray in count:
+			var height := 1.0 - 2.0 * (spray + 0.5) / count
+			var angle := spray * 2.39996 + _random.randf_range(-0.35, 0.35)
+			var flat := sqrt(1.0 - height * height)
+			var out := Vector3(cos(angle) * flat, height, sin(angle) * flat)
+			# Now and then a spray sticks out, or crowns look clipped with shears.
+			var place := middle + _swell(out, clump) * (_random.randf_range(0.88, 1.03) + (_random.randf_range(0.05, 0.16) if _random.randf() < 0.22 else 0.0))
+			if not _is_buried(place, index):
+				_add_spray(tool, clump, place, out, _random.randf_range(0.3, 0.42) * lerpf(0.75, 1.1, clump.w / 1.5), SPRAY_AT[_species],
+						Color(_random.randf(), tone, _openness(place, index), _random.randf()))
+	return tool.commit()
+
+
+## One square with a drawn spray on it, always turned to the camera.
+func _add_spray(tool: SurfaceTool, clump: Vector4, place: Vector3, out: Vector3, reach: float, picture: Vector2, color: Color) -> void:
+	var spin := _random.randf() * TAU
+	for corner: Vector2 in [Vector2(-1.0, -1.0), Vector2(1.0, -1.0), Vector2(1.0, 1.0), Vector2(-1.0, 1.0)]:
+		tool.set_normal(out)
+		tool.set_color(color)
+		tool.set_custom(0, Color(clump.x, clump.y, clump.z, clump.w))
+		tool.set_uv(picture + (corner * 0.5 + Vector2(0.5, 0.5)) * 0.5)
+		tool.set_uv2(corner.rotated(spin) * reach)
+		tool.add_vertex(place)
+	for corner: int in [0, 1, 2, 0, 2, 3]:
+		tool.add_index(_corners + corner)
+	_corners += 4
+
 
 ## `plain` has a third of the leaves, each larger.
 func _leaf_mesh(plain: bool = false) -> ArrayMesh:
@@ -329,7 +385,8 @@ func _shadow_mesh() -> ArrayMesh:
 
 
 ## Rows of drooping boughs with ragged edges around a solid cone. Shadows need only the cones.
-func _spruce_mesh(only_shadow: bool) -> ArrayMesh:
+## `cut_out` draws each bough with the picture of one instead.
+func _spruce_mesh(only_shadow: bool, cut_out: bool = false) -> ArrayMesh:
 	var tool := _start_leaves()
 	var tiers := 9
 	for tier in tiers:
@@ -338,6 +395,7 @@ func _spruce_mesh(only_shadow: bool) -> ArrayMesh:
 		var wide := lerpf(2.15, 0.42, pow(share, 0.85))
 		var drop := lerpf(1.55, 1.0, share)
 		var clump := Vector4(0.0, top - drop * 0.6, 0.0, maxf(wide, 0.8))
+		tool.set_uv(Vector2(-1.0, 0.0) if cut_out else Vector2.ZERO)
 		_add_skirt(tool, clump, top, wide * 0.72, drop * 0.8)
 		if only_shadow:
 			continue
@@ -347,7 +405,7 @@ func _spruce_mesh(only_shadow: bool) -> ArrayMesh:
 			for bough in boughs:
 				var angle := (bough + layer * 0.5) * TAU / boughs + tier * 0.7 + _random.randf_range(-0.12, 0.12)
 				var reach := wide * _random.randf_range(0.85, 1.12) * (1.0 - layer * 0.18)
-				_add_bough(tool, clump, top + layer * 0.16, Vector3(cos(angle), 0.0, sin(angle)), reach, drop, reach * PI / boughs * 1.25, tone)
+				(_add_drawn_bough if cut_out else _add_bough).call(tool, clump, top + layer * 0.16, Vector3(cos(angle), 0.0, sin(angle)), reach, drop, reach * PI / boughs * 1.25, tone)
 	return tool.commit()
 
 
@@ -381,6 +439,23 @@ func _add_bough(tool: SurfaceTool, clump: Vector4, top: float, out: Vector3, rea
 				_add_corner(tool, clump, point, normal, color)
 
 
+## The same bough with its twigs and needles cut out of the picture.
+func _add_drawn_bough(tool: SurfaceTool, clump: Vector4, top: float, out: Vector3, reach: float, drop: float, half: float, tone: float) -> void:
+	var steps := 5
+	var across := out.cross(Vector3.UP)
+	var normal := (out + Vector3.UP * 0.55).normalized()
+	var color := Color(_random.randf(), tone, _random.randf_range(0.45, 1.0), _random.randf())
+	var picture := SPRAY_AT[Species.SPRUCE]
+	for step in steps:
+		for side: float in [-1.0, 1.0]:
+			for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+				var share := (step + corner.y) / steps
+				var spine := out * reach * 1.1 * share + Vector3.UP * (top - drop * (1.35 * share - 0.35 * share * share * share))
+				var edge := (across * side + (out * 0.07 - Vector3.UP * 0.2)) * half * 1.35 * corner.x
+				tool.set_uv(picture + Vector2(0.25 + corner.x * side * 0.245, 0.495 - share * 0.49))
+				_add_corner(tool, clump, spine + edge, normal, color)
+
+
 func _mirrored(offset: Vector3, across: Vector3) -> Vector3:
 	return offset - across * offset.dot(across) * 2.0
 
@@ -402,7 +477,7 @@ func _start_leaves() -> SurfaceTool:
 
 
 ## The solid inside of a clump.
-func _add_core(tool: SurfaceTool, clump: Vector4, share: float, tone: float) -> void:
+func _add_core(tool: SurfaceTool, clump: Vector4, share: float, tone: float, open: float = 0.75) -> void:
 	var middle := Vector3(clump.x, clump.y, clump.z)
 	var rows := 9
 	var columns := 16
@@ -410,7 +485,7 @@ func _add_core(tool: SurfaceTool, clump: Vector4, share: float, tone: float) -> 
 		for column in columns + 1:
 			var out := Vector3.UP.rotated(Vector3.RIGHT, row * PI / rows).rotated(Vector3.UP, column % columns * TAU / columns)
 			tool.set_normal(out)
-			tool.set_color(Color(0.5, tone, 0.75, 0.5))
+			tool.set_color(Color(0.5, tone, open, 0.5))
 			tool.set_custom(0, Color(middle.x, middle.y, middle.z, clump.w))
 			tool.set_uv2(Vector2.ZERO)
 			tool.add_vertex(middle + _swell(out, clump) * share)
