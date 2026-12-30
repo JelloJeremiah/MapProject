@@ -86,3 +86,20 @@ func _build_landmarks() -> void:
 	ruins.name = "Ruins"
 	add_child(ruins)
 	ruins.build(terrain as ValleyTerrain, self)
+	_build_keepers_camp()
+
+
+## Across the stream lives the last keeper of the pilgrims' way, beside those who kept it before.
+func _build_keepers_camp() -> void:
+	MapLinks.bridge(self, Vector2(-14.6, -7.0), Vector2(-26.2, -7.0), 2.0)
+	var hut := buildings.add("Keeper's hut", ValleyTerrain.KEEPER, 90.0, Vector2(5.4, 4.6), MapBuilding.Style.STONE)
+	hut.why = "Whoever keeps the way has always lived here: near the water, and just out of the pilgrims' sight"
+	hut.roof_color = Color("5b5a4c")
+	hut.add_story([MapBuilding.door(MapBuilding.Wall.FRONT, 0.6), MapBuilding.window(MapBuilding.Wall.FRONT, -1.4), MapBuilding.window(MapBuilding.Wall.RIGHT)], 2.8)
+	hut.add_chimney(Vector2(-2.0, -1.6), Vector2(0.8, 0.7))
+	hut.add_lamp(0, Vector2(0.2, 0.2))
+	hut.add_bed(0, Vector2(1.7, -1.0), 0.0, Color("5a6a4c"))
+	MapScenes.play(self, MapScenes.Scene.FIREWOOD, ValleyTerrain.KEEPER + Vector2(-0.6, 3.0), 0.0)
+	MapScenes.play(self, MapScenes.Scene.GRAVES, Vector2(-32.0, -34.0), 90.0) # The keepers before.
+	MapLinks.garden(self, Vector2(-34.4, -13.4), Vector2(4.4, 3.0), 0.0, MapLinks.Crop.CABBAGE)
+	MapScenes.play(self, MapScenes.Scene.VIGIL, Vector2(23.4, -50.6), 0.0) # Candles, still, at the end of the way.

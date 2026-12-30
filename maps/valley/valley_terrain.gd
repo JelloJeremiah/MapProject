@@ -4,6 +4,12 @@ extends MapLand
 ## and a cliff over the lowland at the north end.
 
 const LOWLAND: float = -70.0
+## The pilgrims' way: from the pool where they washed, through the ring where they waited for the evening, below the arch
+## and to the cliff, from where one sees the great tower. Nobody has come since it broke. One keeper stayed.
+const PILGRIMS_WAY: Array[Vector2] = [Vector2(-8.5, 47.0), Vector2(0.0, 42.0), Vector2(8.0, 30.0), Vector2(14.0, 20.0), Vector2(12.5, 9.5), Vector2(5.5, 2.0),
+	Vector2(5.5, -8.0), Vector2(7.5, -19.0), Vector2(9.0, -30.0), Vector2(16.0, -37.0), Vector2(20.0, -44.0), Vector2(20.5, -51.0)]
+const KEEPERS_PATH: Array[Vector2] = [Vector2(5.5, -5.0), Vector2(-4.0, -7.5), Vector2(-14.0, -7.0), Vector2(-27.0, -7.0), Vector2(-29.5, -14.0), Vector2(-29.0, -19.0)]
+const KEEPER := Vector2(-33.0, -20.0)
 
 var floor_bumps: float = 1.6
 
@@ -34,6 +40,14 @@ func _init(map_seed: int) -> void:
 	river.ends = river.starts
 	while from_drop(river.center(river.ends), river.ends) > 0.4:
 		river.ends -= 0.1
+
+
+## Paths come last, because people walk around the rocks that were there before them.
+func measure() -> void:
+	super()
+	wear_path(PackedVector2Array(PILGRIMS_WAY), 2.2)
+	wear_path(PackedVector2Array(KEEPERS_PATH), 1.4)
+	keep_clear(KEEPER, 8.0, 4.0)
 
 
 ## 0 at the middle of the meadow, about 1 where the valley walls begin.
