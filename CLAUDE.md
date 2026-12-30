@@ -8,7 +8,7 @@ This is a beautiful visual aid for a TTRPG the table runs itself, more than a ga
 ## Current milestone
 The owner wants work that serves every map, not only the valley, in the order given in `ROADMAP.md`, before more character work.
 
-**Milestone 1: Walk around.** Style chosen by the owner: painterly (soft color bands, thin outlines, brushed surfaces, rich atmosphere). Steps, each tested by the owner before the next:
+**Milestone 1: Walk around.** Style chosen by the owner: painterly (soft color bands, thin outlines, brushed surfaces, rich atmosphere). Steps:
 1. Moving around (done; owner asked for a slower pace)
 2. Beauty test: painterly look, vast scenery, moods, look menu, Low/Medium/High (done; owner approved it and chose to stay with Godot)
 3. The character: Quaternius hooded ranger (built, awaiting the owner's test)
@@ -220,7 +220,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Speed at each quality (run alone): `<godot> --path . --quit-after 20000 -s res://tests/speed.gd` (add `-- river` for only the river, `-- map cave moor` for other maps)
 
 ## Saving context (the owner asked for this)
-- Build one roadmap item at a time, not a whole group, then stop for the owner to test. Suggest a new chat for the next item.
+- Finish what was asked completely, in one go: make the choices, build all of it, test once, then report. Do not stop halfway for approval or leave options open (the owner cannot keep track of them). Commit each piece so it can be undone. Ask only before what cannot be undone or leaves the computer, such as pushing.
 - Check pictures using the small copies in `test_output/small/`. Open a full-size picture only when a detail cannot be judged from the small one.
 - The owner opens the game to judge looks. Do not take pictures unless one is needed to catch something broken, and look at each one as few times as possible.
 - Search first, then read only the files or line ranges needed. Do not print whole folders of code.
