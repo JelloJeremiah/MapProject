@@ -131,6 +131,10 @@ var terrain: MapLand
 var lights: MapLights
 var windows: MapWindows
 var buildings: MapBuildings
+## Walks that must be possible, from one place to another: over bridges, up steps, through arches. tests/map_check.gd tries them.
+var ways: Array[PackedVector3Array] = []
+## Where a boarded way leads from an upper door to a hill. Walls and fences laid afterward leave a gap there.
+var back_doors: PackedVector2Array = []
 var _shore := MapShore.new()
 var _nearby := MapNearby.new()
 

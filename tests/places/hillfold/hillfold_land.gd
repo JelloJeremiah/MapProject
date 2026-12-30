@@ -41,6 +41,7 @@ func _grow_village(map_seed: int) -> void:
 	town.keep_view(SQUARE, HALL, 3.4) # From the square, everybody looks up at the burned hall.
 	town.add_lane("Toll road", Vector2(-46.0, 2.0), SQUARE, 3.0)
 	town.add_lane("Hall way", SQUARE, HALL + Vector2(-8.0, 4.0), 2.6)
+	town.keep_open(town.lanes[-1].points[int(town.lanes[-1].points.size() * 0.8)], 4.4) # The lord's gate.
 	town.add_lane("Stream path", SQUARE, Vector2(-15.0, -34.0), 2.0)
 	town.add_lane("Field way", SQUARE, Vector2(12.0, 42.0), 2.2)
 	town.add_lane("Back lane", Vector2(12.0, 42.0), HALL + Vector2(-6.0, 6.0), 1.8)
@@ -82,7 +83,7 @@ func blocks_view(x: float, z: float) -> bool:
 
 
 func height_at(x: float, z: float) -> float:
-	var level := smoothstep(-16.0, 46.0, x) * 11.0 + _noise.get_noise_2d(x, z) * 2.6
+	var level := smoothstep(-16.0, 44.0, x) * 14.0 + _noise.get_noise_2d(x, z) * 2.6
 	if Vector2(x, z).length() < 90.0:
 		level = river.carve(level, z, river.distance(x, z))
 	if settlement != null:

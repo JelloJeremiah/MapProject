@@ -11,14 +11,21 @@ A map is one folder, `maps/<name>/`, built from the shared kit in `scripts/map_k
 
 ## Steps
 
-1. **Picture it.** From the description decide: open sky or underground, what ends the play area (walls or a drop), water or not, the colors, 5 to 12 lights, and the one sight people will remember. Fill gaps with good taste instead of asking many questions.
-2. **Copy the closest example:** `<godot> --headless --path . -s res://tools/new_map.gd -- <name>` (open sky, with the current look switched on), or add `from cave` (underground), `from crossroads` (buildings with several floors), or the name of any map in `maps/`. Names look like `frozen_lake`.
-3. **Shape the land** in `<name>_land.gd`, then lights and landmarks in `<name>.gd`, then colors in `<name>_colors.tres`, then plant counts, `surroundings` and `SpawnPoint` in `<name>.tscn`.
-4. `<godot> --headless --path . --import` and fix any errors.
-5. **Check it:** `<godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- <name>`. Each failure says how to fix it. Repeat until all pass.
-6. **Look at it:** `<godot> --path . --quit-after 9000 -s res://tests/map_pictures.gd -- <name> 1`, then open `test_output/small/map_<name>.jpg`. The first picture is the plan from above, north up. Moods: 0 golden hour, 1 morning, 2 night, 3 dread. To look from chosen places: `-- <name> 1 at 12,-4,90 -20,3,180` (x, z, turn in degrees; 0 looks north, 90 looks west).
-7. Improve what looks dull or wrong, then repeat 5 and 6. One or two rounds is usually enough.
-8. Tell the person: open the project in Godot, press F5, press Tab, and click the map's name. Say where to walk.
+1. **Find the story first.** Write it at the top of `<name>.gd`, in five short answers. Without it, houses end up in a row, because nothing says why they are where they are.
+   - **Why is this place here?** A bridge, a spring, a mine, a harbor, a shrine. It goes at the heart, and the roads lead to it.
+   - **Who holds power, and who does not?** Power takes the best spot: high, on the square, in view. The poor squeeze in where land is left.
+   - **What went wrong?** One event with a date: a fire, a flood, a debt. It changes at least three places.
+   - **What was everybody just doing?** Three to five small scenes that show it without a word of text (`MapScenes`).
+   - **What does each building do for the story?** One line each. A building without a line does not get built.
+   The best sight should also be the story's: the burned hall above the square, not just a tall tower.
+2. **Picture it.** From the description decide: open sky or underground, what ends the play area (walls or a drop), water or not, the colors, 5 to 12 lights, and the one sight people will remember. Fill gaps with good taste instead of asking many questions.
+3. **Copy the closest example:** `<godot> --headless --path . -s res://tools/new_map.gd -- <name>` (open sky, with the current look switched on), or add `from cave` (underground), `from crossroads` (buildings with several floors), `from hillfold` (a village on a slope that grows from its story: the best start for any settlement), or the name of any map in `maps/`. Names look like `frozen_lake`.
+4. **Shape the land** in `<name>_land.gd`, with its settlement if people live there. **Look at the plan before building any detail:** `<godot> --headless --path . -s res://tests/layout_plan.gd -- <name>` takes 3 seconds, saves `test_output/small/plan_<name>.png` and says in `LOOK` lines what is dull about the layout: houses in rows, equal gaps, all facing one way, all plain boxes. Fix those in the wishes, not by moving single houses. Then lights and landmarks in `<name>.gd`, then colors in `<name>_colors.tres`, then plant counts, `surroundings` and `SpawnPoint` in `<name>.tscn`.
+5. `<godot> --headless --path . --import` and fix any errors.
+6. **Check it:** `<godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- <name>`. Each failure says how to fix it. Repeat until all pass. `LOOK` lines are advice about the layout.
+7. **Look at it:** `<godot> --path . --quit-after 9000 -s res://tests/map_pictures.gd -- <name> 1`, then open `test_output/small/map_<name>.jpg`. The first picture is the plan from above, north up. Moods: 0 golden hour, 1 morning, 2 night, 3 dread. To look from chosen places: `-- <name> 1 at 12,-4,90 -20,3,180` (x, z, turn in degrees; 0 looks north, 90 looks west).
+8. Improve what looks dull or wrong, then repeat 6 and 7. One or two rounds is usually enough.
+9. Tell the person: open the project in Godot, press F5, press Tab, and click the map's name. Say where to walk.
 
 ## Rules of the world
 
@@ -86,6 +93,32 @@ The ground mixes materials by itself: bare earth wherever `keep_bare` is used, m
 
 Banks, stones and anything else made with `PaintKit` get wet beside the river by themselves, and the water laps against them. Build things right into the water's edge: piers, steps and walls will look soaked at the foot.
 
+### Villages and towns
+Never write a list of house positions. Describe the place and let `Settlement` find the spots. `tests/places/hillfold` uses everything below.
+
+In the land's `_init`, after the river or lake:
+
+```gdscript
+var town := Settlement.new(self, SQUARE, map_seed)      # the heart: why the place is here
+town.sight = SQUARE                                      # what a house with the wish `view` looks at
+town.keep_open(SQUARE, 6.5)
+town.keep_view(SQUARE, HALL, 3.4)                        # nobody builds in this line of sight
+town.add_lane("Toll road", Vector2(-46, 2), SQUARE, 3.0) # bends with the slope by itself and crosses water where it is short
+town.set_down("Hall", "Burned two winters ago", HALL, -70.0, Vector2(13, 9))   # only for the one or two places the story fixes
+town.want("Reeve", "Kept the toll, and now keeps it for himself", Vector2(12, 8.6), {"heart": 1.6, "view": 1.0})
+town.want("Clerk", "Counts the reeve's money", Vector2(5.4, 7.6), {"beside": "Reeve"})
+town.grow()
+settlement = town
+```
+
+- Wishes run from -1 (avoids it) to about 1.6 (wants it badly): `heart`, `water`, `high`, `view`, `crowd` (close to others), `lane`. `beside` builds wall to wall with somebody, `on` names a lane. Ask in order of power: whoever comes first gets the better spot.
+- Pass the ground through `settlement.shape(level, x, z)` in `height_at`, as `hillfold_land.gd` does, so houses stand on level ground.
+- In `_build_landmarks()`, `buildings.settle(town.plot("Reeve"), MapBuilding.Style.TIMBER)` builds on a plot: right place, right size, joined to its neighbor. Plots also give `out(place)` (from the plot's own metres to the map), `turn` and `yard`.
+- `MapLinks.join_up(self, town)` lays every bridge, flight of steps and terrace wall the lanes need. Call it after the houses. Also `enclose(self, plot, kind)` for a yard (`Fence.RAILS`, `PALES`, `WATTLE`, or -1 for field stones), `stone_wall`, `retaining_wall`, `fence`, `steps`, `bridge`, `garden` and `washing_line`. A place whose pieces touch looks lived in; one with loose houses on grass does not.
+
+### Small scenes
+`MapScenes.play(self, MapScenes.Scene.GRAVES, Vector2(12, 4), 90.0)` outdoors, `MapScenes.indoors(house, MapScenes.Scene.SUPPER, 0, Vector2(-0.6, -0.8))` on a floor, `MapScenes.beside(self, MapScenes.Scene.FORGE, house.spot_beside(MapBuilding.Wall.RIGHT, 0.6, 1.2))` under a lean-to. The list with sizes is at the top of `map_scenes.gd`. Pick only those the story asks for, three to eight on a map, and put them where people pass. Many have somebody at work in them; for one person alone use `Bystander`, and for a real character who greets people, `Helper`.
+
 ### Buildings people can enter
 Use the kit for these. It makes floors, stairs, railings, beams, roofs, doors that open with E, true windows, a foundation and steps to the ground, and keeps rain and snow out. `tests/places/crossroads` has a four-floor inn, a stone tower, a cabin and a clay house to copy.
 
@@ -101,6 +134,12 @@ inn.add_lamp(0, Vector2(0.0, 1.0))
 - Styles: `TIMBER` (plaster and beams over stone), `STONE`, `WOOD`, `ADOBE`. Set `wall_color`, `roof_color`, `wear` and the other colors on the building. `roof` is `GABLE` (an attic) or `FLAT` (a terrace); stairs from the top story lead up to either. `masonry` is what stone parts are built of (`PaintKit.Surface.FIELDSTONE`, `BLOCKS` or `BRICK`), `chimney` and `chimney_color` do the same for chimneys, and `crumble` (0 to 0.6) lets plaster fall off a `TIMBER` house, baring brick. Plaster chips and gathers dirt around beams, windows and corners by itself; `wear` (0 to 1.3, normally 1) says how much.
 - Plans are metres from the middle of the building: x to the right, y toward the front.
 - A story is 3.2 m tall unless you say so. Its stairs run 1.35 m forward for each metre up (4.3 m), and need 0.8 m free before and after. Put the next flight along another part of the wall. Attic stairs must arrive under the ridge, where there is headroom.
+- Not every house is a box. Mix these, each for a reason:
+  - `add_wing(side, at, plan)` returns a second part standing out from a wall, open to the house. Give the house its ground story first, then add stories to the wing. Equally tall, their roofs grow together.
+  - `add_lean_to(side, at, wide, deep, closed)`: a shed for a forge, firewood or a cow. It answers false where the hill would bury it, so put its scene behind an `if`.
+  - `add_landing(level, side, at)`: a boarded way from an upper door to the hill behind, so a house has a street on two levels. Ask `town.hill_behind(plot)` first; it needs more than about 2.6 m.
+  - `ArchHouse.over(self, title, lane, share, size)`: a gateway over a lane, with rooms above if it has a second story.
+  - `RuinHouse.new(0.5, true)` as the last argument of `settle` or `add`: the same building, broken down (0 to 1) and burned.
 - Also: `gap` (a doorway without a door), `add_balcony` (give that story a door in the same place), `add_chimney`, `add_table`, `add_bed`, `add_shelves`, and `spot_on(level, place)` for your own things.
 - Lamps count toward the 40 lights a map may have. Choose fairly level ground: the foundation evens out the rest.
 - `map_check` walks through every door and up every staircase. `tests/building_pictures.gd` shows how to take pictures indoors.
@@ -150,4 +189,4 @@ Then make the glass suit the place, in `<name>.tscn`. Snow, frost and raindrops 
 
 ## Not possible yet
 
-Lakes on maps with `grid = 1`, a lake and a river together, rivers that run other ways, more than one river, ruined or round buildings from the building kit (build ruins by hand, as in `valley_ruins.gd`), and caves with several levels of ground. Say so, and offer the nearest thing that works. Do not change `scripts/map_kit/` for one map. If the kit truly needs something new, tell the person first, and prove old maps are unchanged with `tests/map_compare.gd`.
+Lakes on maps with `grid = 1`, a lake and a river together, rivers that run other ways, more than one river, round buildings from the building kit, wings over water, and caves with several levels of ground. Say so, and offer the nearest thing that works. Do not change `scripts/map_kit/` for one map. If the kit truly needs something new, tell the person first, and prove old maps are unchanged with `tests/map_compare.gd`.

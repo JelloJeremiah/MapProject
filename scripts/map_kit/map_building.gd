@@ -27,6 +27,7 @@ class Opening:
 	var tall: float
 	var sill: float
 	var is_open: bool
+	var is_indoors: bool = false # Leads into a wing, so it needs no steps.
 
 
 ## How much deeper than usual the hollows of walls and floors look (see shaders/depth.gdshaderinc).
@@ -85,6 +86,10 @@ var _weave: PaintKit.Fabric = PaintKit.Fabric.LINEN # How the next cloth is wove
 var _body := StaticBody3D.new()
 var _fit := WallFit.new() # Where plaster meets timber, windows and corners.
 var _sides_here: Array[WallFit.WallSide] = [] # Of the wall being raised now.
+var _shared: int = -1 # The side a wing has in common with its house. It has no wall of its own there.
+var _lean_tos: Array[Dictionary] = []
+var _landings: Array[Dictionary] = []
+var _wings: Array[MapBuilding] = []
 var _is_attic: bool = false # While building what lies close under a roof.
 
 
@@ -248,6 +253,71 @@ func add_chimney(at: Vector2, plan: Vector2 = Vector2(1.3, 0.7)) -> void:
 	_stairs.append({"chimney": Rect2(at - plan * 0.5, plan)})
 
 
+## Another part of the house, standing out from one of its walls and open to it through a wide doorway. `plan` is its width
+## along that wall and how far it reaches out. Give this house its own ground story first, then call `add_story` on the
+## wing it returns, whose FRONT faces away from this house. If both are equally tall, their roofs grow together.
+func add_wing(side: Wall, at: float, plan: Vector2, way_in: float = 0.0, wide: float = 1.5) -> MapBuilding:
+	if _stories.is_empty():
+		push_error("%s: add its ground story before a wing" % name)
+		return null
+	var wing := _kin()
+	var line := transform * _wall_line(side, 0) * Transform3D(Basis(), Vector3(at, 0.0, plan.y * 0.5 - THICK * 0.5))
+	wing.part_of = self
+	_map.buildings.add("%s wing %d" % [name, _wings.size() + 1], Vector2(line.origin.x, line.origin.z), rad_to_deg(line.basis.get_euler().y), plan, style, wing)
+	var highest := wing.position.y - 0.15
+	if highest > position.y + 0.05:
+		push_error("%s: the hill is %.1f m too high for a wing there; level the ground, or choose another side" % [name, highest - position.y])
+	wing._bottom += wing.position.y - position.y
+	wing.position.y = position.y - 0.004 # So their floors never flicker where they meet.
+	wing._jetty = 0.0
+	wing._shared = Wall.BACK
+	for color: StringName in [&"wall_color", &"stone_color", &"beam_color", &"floor_color", &"inner_color", &"roof_color", &"door_color",
+			&"chimney_color", &"mortar_color", &"masonry", &"chimney", &"crumble", &"bare_color", &"wear", &"pitch", &"roof"]:
+		wing.set(color, get(color))
+	_wings.append(wing)
+	var way := gap(side, at + way_in, wide)
+	way.is_indoors = true
+	_stories[0].append(way)
+	var middle := _wall_line(side, 0) * Transform3D(Basis(), Vector3(at + way_in, 0.1, 0.0))
+	_map.ways.append(PackedVector3Array([transform * (middle * Vector3(0.0, 0.0, 1.1)), transform * (middle * Vector3(0.0, 0.0, -1.1))]))
+	return wing
+
+
+## A shed against a wall, under a roof of its own that slopes away: for firewood, a cow or a stall. `closed` boards up its
+## ends and leaves the front half open. Builds nothing and answers false where the hill would bury it.
+func add_lean_to(side: Wall, at: float, wide: float, deep: float = 2.0, closed: bool = false, tall: float = 2.65) -> bool:
+	var line := transform * _wall_line(side, 0)
+	for along: float in [-wide * 0.5, 0.0, wide * 0.5]:
+		var edge := line * Vector3(at + along, 0.0, deep + 0.3)
+		if _map.terrain.height_at(edge.x, edge.z) - position.y > tall - 0.32 * deep - 1.6:
+			return false # Too low to stand under.
+	_lean_tos.append({"side": side, "at": at, "wide": wide, "deep": deep, "closed": closed, "tall": tall})
+	for x in ceili(wide) + 1:
+		for z in ceili(deep) + 1:
+			var spot := line * Vector3(at - wide * 0.5 + minf(x, wide), 0.0, 0.3 + minf(z, deep))
+			_map.terrain.keep_clear(Vector2(spot.x, spot.z), 3.4, 0.8)
+			_map.terrain.keep_bare(Vector2(spot.x, spot.z), 0.8)
+	return true
+
+
+## A place on the ground under a lean-to or beside a wall, in the world: `along` the wall and `out` from it.
+func spot_beside(side: Wall, along: float, out: float, turn: float = 0.0) -> Transform3D:
+	var place := transform * _wall_line(side, 0) * Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(along, 0.0, THICK * 0.5 + out))
+	place.origin.y = _map.terrain.height_at(place.origin.x, place.origin.z)
+	return place
+
+
+## A small bridge of boards from a door on an upper floor to the hill behind the house, so it has a street on two levels.
+## Give that story a door in the same place, and call `MapLinks.join_up` after it, so no terrace wall stands in the way.
+func add_landing(level: int, side: Wall, at: float = 0.0, wide: float = 1.5) -> void:
+	_landings.append({"level": level, "side": side, "at": at, "wide": wide})
+	for step in 21: # Until a little beyond where the boards meet the hill.
+		var spot := transform * _wall_line(side, level) * Vector3(at, 0.0, step * 0.5)
+		_map.back_doors.append(Vector2(spot.x, spot.z))
+		if _map.terrain.height_at(spot.x, spot.z) > spot.y + 0.3:
+			break
+
+
 # --- Building it ---
 
 ## Called by MapBuildings once the map has said everything it wants.
@@ -268,7 +338,13 @@ func finish() -> void:
 		_build_inner_wall(wall)
 	for balcony in _balconies:
 		_build_balcony(balcony)
-	if roof == Roof.GABLE:
+	for landing in _landings:
+		_build_landing(landing)
+	for shed in _lean_tos:
+		_build_lean_to(shed)
+	if roof == Roof.GABLE and _shared >= 0:
+		_build_wing_roof()
+	elif roof == Roof.GABLE:
 		_build_gable()
 	else:
 		_build_parapet()
@@ -285,7 +361,7 @@ func finish() -> void:
 
 ## Whether nothing has been added to its one box.
 func is_plain() -> bool:
-	return joined.is_empty()
+	return joined.is_empty() and _wings.is_empty() and _lean_tos.is_empty() and _balconies.is_empty() and _landings.is_empty()
 
 
 ## The space rain and snow stay out of: a box one metre across, moved and stretched over the inside.
@@ -302,7 +378,22 @@ func _plan(level: int) -> Vector2:
 
 func _span(level: int) -> float:
 	var plan := _plan(level)
-	return minf(plan.x, plan.y)
+	return plan.y if _ridge_along_x(level) else plan.x
+
+
+## Which way the ridge runs: along the longer side, or from neighbor to neighbor, or straight out for a wing.
+func _ridge_along_x(level: int) -> bool:
+	if _shared >= 0:
+		return false
+	if not joined.is_empty():
+		return Wall.LEFT in joined or Wall.RIGHT in joined
+	var plan := _plan(level)
+	return plan.x >= plan.y
+
+
+## What a wing or neighbor is made as. Other kinds of building give their own.
+func _kin() -> MapBuilding:
+	return MapBuilding.new()
 
 
 func _in_world(at: Vector2, level: int) -> Vector3:
@@ -364,7 +455,7 @@ func _lay_foundation() -> void:
 	_add(Transform3D(Basis(), Vector3(0.0, -0.06, 0.0)), Vector3(plan.x - 0.1, 0.12, plan.y - 0.1), floor_color if boards else stone_color.darkened(0.05),
 			PaintKit.Surface.PLANKS if boards else PaintKit.Surface.FLAGSTONES, 0, true)
 	for opening: Opening in _stories[0]:
-		if opening.hole != Hole.WINDOW:
+		if opening.hole != Hole.WINDOW and not opening.is_indoors:
 			_build_doorstep(opening)
 
 
@@ -392,6 +483,8 @@ func _build_doorstep(opening: Opening) -> void:
 func _raise_story(level: int) -> void:
 	var tall := levels[level + 1] - levels[level]
 	for side: Wall in Wall.values():
+		if side == _shared:
+			continue
 		var openings: Array = _stories[level].filter(func(one: Opening) -> bool: return one.side == side)
 		var line := _wall_line(side, level)
 		var length := _wall_length(side, level)
@@ -733,14 +826,22 @@ func _build_balcony(balcony: Dictionary) -> void:
 func _build_gable() -> void:
 	var level := levels.size() - 1
 	var plan := _plan(level)
-	var span := minf(plan.x, plan.y)
-	var length := maxf(plan.x, plan.y)
+	var span := _span(level)
+	var length := plan.x if _ridge_along_x(level) else plan.y
 	var top := levels[level]
-	var frame := Transform3D(Basis() if plan.x >= plan.y else Basis(Vector3.UP, PI * 0.5), Vector3.UP * top) # The ridge runs along X.
+	var frame := Transform3D(Basis() if _ridge_along_x(level) else Basis(Vector3.UP, PI * 0.5), Vector3.UP * top) # The ridge runs along X.
 	var rise := span * 0.5 * pitch
 	var lean := atan(pitch)
 	var over := 0.45
 	var slope := (span * 0.5 + over) / cos(lean)
+	# How far the roof hangs over at each end: not at all over a neighbor. `long` is its whole length and `off` its middle.
+	var left := 0.0 if Wall.LEFT in joined or Wall.BACK in joined else 1.0
+	var right := 0.0 if Wall.RIGHT in joined or Wall.FRONT in joined else 1.0
+	if not _ridge_along_x(level): # Seen along the ridge, the back is at the right.
+		left = 0.0 if Wall.FRONT in joined else 1.0
+		right = 0.0 if Wall.BACK in joined else 1.0
+	var hang := over * (left + right)
+	var off := (right - left) * over * 0.4
 	var outer := _outside(maxi(level - 1, 1))
 	var inner := _inside()
 	_is_attic = true
@@ -758,21 +859,161 @@ func _build_gable() -> void:
 		var turn := frame.basis * Basis(Vector3.UP, 0.0 if half > 0.0 else PI) * Basis(Vector3.RIGHT, lean)
 		var ridge := frame * Vector3(0.0, rise, 0.0)
 		var sheet := Transform3D(turn, ridge)
-		_put(sheet, Vector3(0.0, 0.03, slope * 0.5), Vector3(length + over * 1.6, 0.06, slope), _beams().lightened(0.05), PaintKit.Surface.PLANKS, 0)
+		_put(sheet, Vector3(off * half, 0.03, slope * 0.5), Vector3(length + hang * 0.8, 0.06, slope), _beams().lightened(0.05), PaintKit.Surface.PLANKS, 0)
 		_put(frame, Vector3(0.0, 0.09, half * (span * 0.5 - THICK * 0.8)), Vector3(length - 0.1, 0.22, THICK * 0.4), _beams(), PaintKit.Surface.WOOD, 0) # Closes the eaves.
-		_solid(sheet * Transform3D(Basis(), Vector3(0.0, 0.12, slope * 0.5)), Vector3(length + over * 1.6, 0.24, slope))
+		_solid(sheet * Transform3D(Basis(), Vector3(off * half, 0.12, slope * 0.5)), Vector3(length + hang * 0.8, 0.24, slope))
 		var rafters := int(length / 1.3)
 		for index in rafters:
 			_put(sheet, Vector3(((index + 0.5) / rafters - 0.5) * (length - THICK * 2.0), -0.05, slope * 0.5 - 0.1), Vector3(0.12, 0.14, slope - 0.5), _beams(), PaintKit.Surface.WOOD, 2)
-		_shingle(sheet, length + over * 1.8, slope)
+		_shingle(sheet * Transform3D(Basis(), Vector3(off * half, 0.0, 0.0)), length + hang * 0.9, slope)
 		for end: float in [-1.0, 1.0]: # Boards along the gable's edge.
+			if (left if end * half < 0.0 else right) == 0.0:
+				continue
 			_put(sheet, Vector3(end * (length * 0.5 + over * 0.82), 0.04, slope * 0.5), Vector3(0.08, 0.24, slope), _beams(), PaintKit.Surface.WOOD, 2, false)
 	_is_attic = false
-	_put(frame, Vector3(0.0, rise + 0.2, 0.0), Vector3(length + over * 1.9, 0.14, 0.26), roof_color.darkened(0.2), PaintKit.Surface.WOOD, 0, false)
+	_put(frame, Vector3(off, rise + 0.2, 0.0), Vector3(length + hang * 0.95, 0.14, 0.26), roof_color.darkened(0.2), PaintKit.Surface.WOOD, 0, false)
 
 
-## Overlapping rows of shingles, each a little different.
-func _shingle(sheet: Transform3D, length: float, slope: float) -> void:
+## A wing's roof runs from its own gable to the house. Against a taller wall it simply stops. Where the eaves are equally
+## high it runs on up the other roof until the two meet, and each row of shingles ends in the valley between them.
+func _build_wing_roof() -> void:
+	var level := levels.size() - 1
+	var span := size.x
+	var length := size.y
+	var frame := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.UP * levels[level]) # X runs toward the house.
+	var house_top: float = part_of.levels[-1]
+	var side := _side_of_house()
+	var is_gable_end := (side == Wall.LEFT or side == Wall.RIGHT) == part_of._ridge_along_x(part_of.levels.size() - 1)
+	var meets := absf(house_top - levels[level]) < 0.4 and not is_gable_end and part_of.roof == Roof.GABLE
+	var steep := pitch
+	if not meets and house_top > levels[level] + 0.5: # It must fit under the eaves of the house.
+		steep = minf(pitch, (house_top - levels[level] - 0.35) / (span * 0.5))
+	var rise := span * 0.5 * steep
+	if meets and rise > part_of._span(part_of.levels.size() - 1) * 0.5 * part_of.pitch + 0.05:
+		push_error("%s is wider than the roof of its house can take; make it narrower" % name)
+	if is_gable_end and absf(house_top - levels[level]) < 0.4 and rise > part_of._span(part_of.levels.size() - 1) * 0.5 * part_of.pitch - 0.2:
+		push_error("%s has a roof as high as its house; make it narrower" % name)
+	var into := rise / part_of.pitch if meets else 0.0
+	var wall_at := length * 0.5 - THICK
+	var over := 0.45
+	var lean := atan(steep)
+	var slope := (span * 0.5 + over) / cos(lean)
+	var front := -length * 0.5
+	var outer := _outside(maxi(level - 1, 1))
+	var inner := _inside()
+	_is_attic = true
+	_prism(frame, front + THICK * 0.25, THICK * 0.5, span, rise, outer[0], outer[1], false)
+	_prism(frame, front + THICK * 0.75, THICK * 0.5, span, rise, inner[0], inner[1], true)
+	for half: float in [-1.0, 1.0]:
+		var turn := frame.basis * Basis(Vector3.UP, 0.0 if half > 0.0 else PI) * Basis(Vector3.RIGHT, lean)
+		var sheet := Transform3D(turn, frame * Vector3(0.0, rise, 0.0))
+		var from := front - over * 0.8
+		_put(sheet, Vector3((from + wall_at) * 0.5 * half, 0.03, slope * 0.5), Vector3(wall_at - from, 0.06, slope), _beams().lightened(0.05), PaintKit.Surface.PLANKS, 0)
+		_solid(sheet * Transform3D(Basis(), Vector3((from + wall_at) * 0.5 * half, 0.12, slope * 0.5)), Vector3(wall_at - from, 0.24, slope))
+		_put(frame, Vector3((front + wall_at) * 0.5, 0.09, half * (span * 0.5 - THICK * 0.8)), Vector3(wall_at - front, 0.22, THICK * 0.4), _beams(), PaintKit.Surface.WOOD, 0)
+		for strip in (8 if into > 0.0 else 0): # Shorter and shorter toward the point where the ridge meets the other roof.
+			var down := slope * (1.0 - strip / 8.0) * (rise / (rise + over * steep))
+			_put(sheet, Vector3((wall_at + into * (strip + 0.5) / 8.0) * half, 0.03, down * 0.5), Vector3(into / 8.0 + 0.01, 0.06, down), _beams().lightened(0.05), PaintKit.Surface.PLANKS, 0)
+		var to := wall_at + into
+		from = front - over * 0.9
+		_shingle(sheet * Transform3D(Basis(), Vector3((from + to) * 0.5 * half, 0.0, 0.0)), to - from, slope, (wall_at - (from + to) * 0.5) * half, into * half)
+		_put(sheet, Vector3((front - over * 0.82) * half, 0.04, slope * 0.5), Vector3(0.08, 0.24, slope), _beams(), PaintKit.Surface.WOOD, 2, false)
+	_is_attic = false
+	var end := wall_at + into
+	var start := front - over * 0.95
+	_put(frame, Vector3((start + end) * 0.5, rise + 0.2, 0.0), Vector3(end - start, 0.14, 0.26), roof_color.darkened(0.2), PaintKit.Surface.WOOD, 0, false)
+
+
+## Which wall of the house a wing stands at.
+func _side_of_house() -> Wall:
+	var out := part_of.transform.basis.inverse() * transform.basis.z
+	if absf(out.x) > absf(out.z):
+		return Wall.RIGHT if out.x > 0.0 else Wall.LEFT
+	return Wall.FRONT if out.z > 0.0 else Wall.BACK
+
+
+func _build_lean_to(shed: Dictionary) -> void:
+	var line := _wall_line(shed.side, 0) * Transform3D(Basis(), Vector3(shed.at, 0.0, THICK * 0.5))
+	var wide: float = shed.wide
+	var deep: float = shed.deep
+	var tall: float = shed.tall
+	if tall > levels[-1] - 0.35:
+		push_error("%s: a lean-to %.1f m tall does not fit under its eaves" % [name, tall])
+	var fall := 0.32
+	var lean := atan(fall)
+	var land := _map.terrain
+	var foot_at := func(x: float, z: float) -> float:
+		var there := transform * line * Vector3(x, 0.0, z)
+		return land.height_at(there.x, there.z) - position.y
+	for index in maxi(roundi(wide / 2.4), 1) + 1:
+		var x := lerpf(-wide * 0.5 + 0.08, wide * 0.5 - 0.08, index / float(maxi(roundi(wide / 2.4), 1)))
+		var foot: float = foot_at.call(x, deep - 0.1) - 0.3
+		var top := tall - fall * deep - 0.12
+		_put(line, Vector3(x, (foot + top) * 0.5, deep - 0.1), Vector3(0.14, top - foot, 0.14), _beams(), PaintKit.Surface.WOOD, 1, false)
+		_solid(line * Transform3D(Basis(), Vector3(x, (foot + top) * 0.5, deep - 0.1)), Vector3(0.15, top - foot, 0.15))
+	_put(line, Vector3(0.0, tall - fall * deep - 0.08, deep - 0.1), Vector3(wide + 0.1, 0.16, 0.14), _beams(), PaintKit.Surface.WOOD, 0, false)
+	_put(line, Vector3(0.0, tall - 0.14, 0.06), Vector3(wide + 0.1, 0.16, 0.12), _beams(), PaintKit.Surface.WOOD, 0, false)
+	var slope := (deep + 0.35) / cos(lean)
+	var sheet := line * Transform3D(Basis(Vector3.RIGHT, lean), Vector3(0.0, tall, 0.0))
+	_put(sheet, Vector3(0.0, 0.0, slope * 0.5), Vector3(wide + 0.35, 0.05, slope), _beams().lightened(0.05), PaintKit.Surface.PLANKS, 0, false)
+	for index in int(wide / 0.9) + 1:
+		_put(sheet, Vector3((index / float(int(wide / 0.9)) - 0.5) * (wide - 0.1), -0.08, slope * 0.5), Vector3(0.09, 0.12, slope - 0.1), _beams(), PaintKit.Surface.WOOD, 2, false)
+	_shingle(sheet * Transform3D(Basis(), Vector3(0.0, -0.03, 0.0)), wide + 0.45, slope)
+	_solid(sheet * Transform3D(Basis(), Vector3(0.0, 0.05, slope * 0.5)), Vector3(wide + 0.35, 0.2, slope))
+	if not shed.closed:
+		return
+	var wood := _wood_like(floor_color, 0.23)
+	for end: float in [-1.0, 1.0]: # Upright boards of no very equal width, cut to the slope.
+		var z := 0.02
+		while z < deep - 0.1:
+			var board := minf(_random.randf_range(0.17, 0.27), deep - 0.05 - z)
+			var foot: float = foot_at.call(end * wide * 0.5, z) - 0.05
+			var top := tall - fall * (z + board) - 0.05
+			_put(line, Vector3(end * (wide * 0.5 - 0.02), (foot + top) * 0.5, z + board * 0.5), Vector3(0.035, top - foot, board - 0.012), wood, PaintKit.Surface.WOOD, 1, false)
+			z += board
+		_solid(line * Transform3D(Basis(), Vector3(end * (wide * 0.5 - 0.02), 0.6, deep * 0.5)), Vector3(0.1, 2.6, deep))
+	var x := -wide * 0.5
+	while x < -0.05: # Half of the front.
+		var board := minf(_random.randf_range(0.17, 0.27), -x)
+		var foot: float = foot_at.call(x, deep) - 0.05
+		var top := tall - fall * deep - 0.16
+		_put(line, Vector3(x + board * 0.5, (foot + top) * 0.5, deep - 0.02), Vector3(board - 0.012, top - foot, 0.035), wood, PaintKit.Surface.WOOD, 1, false)
+		x += board
+	_solid(line * Transform3D(Basis(), Vector3(-wide * 0.25, 0.6, deep - 0.02)), Vector3(wide * 0.5, 2.6, 0.1))
+
+
+func _build_landing(landing: Dictionary) -> void:
+	var line := _wall_line(landing.side, landing.level) * Transform3D(Basis(), Vector3(landing.at, 0.0, THICK * 0.5))
+	var wide: float = landing.wide
+	var ground_at := func(out: float) -> float: # Above or below that floor.
+		var there := transform * line * Vector3(0.0, 0.0, out)
+		return _map.terrain.height_at(there.x, there.z) - (transform * line).origin.y
+	var long := 0.8
+	while long < 9.0 and float(ground_at.call(long)) < -0.55:
+		long += 0.2
+	if long >= 9.0:
+		push_error("%s: no hill within 9 m behind level %d for a landing" % [name, landing.level])
+		return
+	var end := long + 1.3
+	var rise: float = ground_at.call(end)
+	_boards(line, Vector3(0.0, -0.045, long * 0.5), Vector3(wide, 0.07, long), floor_color.lerp(MapPier.WOOD, 0.6), 0, 2, false)
+	_solid(line * Transform3D(Basis(), Vector3(0.0, -0.11, long * 0.5)), Vector3(wide, 0.22, long))
+	var tilt := line * Transform3D(Basis(Vector3.RIGHT, -atan2(rise, end - long)), Vector3(0.0, rise * 0.5 - 0.02, (long + end) * 0.5))
+	var run := Vector2(rise, end - long).length()
+	_boards(tilt, Vector3.ZERO, Vector3(wide, 0.07, run), floor_color.lerp(MapPier.WOOD, 0.6), 0, 2, false)
+	_solid(tilt * Transform3D(Basis(), Vector3(0.0, -0.08, 0.0)), Vector3(wide, 0.22, run + 0.1))
+	for side: float in [-1.0, 1.0]:
+		_put(line, Vector3(side * (wide * 0.5 - 0.1), -0.17, long * 0.5), Vector3(0.13, 0.2, long), _beams(), PaintKit.Surface.WOOD, 2, false)
+		_rail(line * Vector3(side * (wide * 0.5 - 0.05), 0.0, 0.05), line * Vector3(side * (wide * 0.5 - 0.05), 0.0, long), true, false)
+	for step in ceili(end):
+		var spot := transform * line * Vector3(0.0, 0.0, step)
+		_map.terrain.keep_clear(Vector2(spot.x, spot.z), 3.0, 1.0)
+	_map.ways.append(PackedVector3Array([transform * (line * Vector3(0.0, rise + 0.05, end + 0.2)), transform * (line * Vector3(0.0, 0.1, 0.7))]))
+
+
+## Overlapping rows of shingles, each a little different. Beyond `valley` along the ridge, rows end sooner and sooner over
+## `into` metres, where a wing meets another roof.
+func _shingle(sheet: Transform3D, length: float, slope: float, valley: float = 0.0, into: float = 0.0) -> void:
 	var rows := ceili(slope / 0.38)
 	for row in rows:
 		var down := (row + 0.5) * slope / rows
@@ -781,6 +1022,9 @@ func _shingle(sheet: Transform3D, length: float, slope: float) -> void:
 		while x < length * 0.5 - 0.02:
 			var wide := minf(_random.randf_range(0.4, 0.75) * (0.5 if first and row % 2 == 1 else 1.0), length * 0.5 - x)
 			first = false
+			if into != 0.0 and down / slope > 1.12 - maxf((x + wide * 0.5 - valley) / into, 0.12):
+				x += wide
+				continue
 			var tilt := Basis(Vector3.RIGHT, -0.07 + _random.randf_range(-0.012, 0.012))
 			_put(sheet * Transform3D(tilt, Vector3(x + wide * 0.5, 0.1, down)), Vector3.ZERO, Vector3(wide - 0.015, 0.045, slope / rows + 0.12),
 					roof_color.lightened(_random.randf_range(0.0, 0.14)).darkened(_random.randf_range(0.0, 0.16)), PaintKit.Surface.WOOD, 2, false)

@@ -6,6 +6,7 @@ extends SceneTree
 ##        add a mood number 0 to 3 (golden hour, morning, night, dread): -- valley 2
 ##        add places to look from as x,z,turn: -- valley 1 at 12,-4,90 -20,3,180
 
+const Places := preload("res://tests/places.gd")
 const TILE := Vector2i(640, 360)
 
 
@@ -19,6 +20,7 @@ func _run() -> void:
 	var mood := int(given[1]) if given.size() > 1 else 1
 	await process_frame
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	Places.open(main)
 	root.add_child(main)
 	await create_timer(0.3).timeout
 	await main.call("change_map", title.capitalize())

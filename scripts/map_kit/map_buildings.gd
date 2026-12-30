@@ -26,6 +26,21 @@ func add(title: String, spot: Vector2, turn: float, size: Vector2, style: MapBui
 	return made
 
 
+## A building on its plot in a Settlement: right place, right size, and grown together with the neighbor it leans on.
+## `part` is the piece of the plot it fills, in the plot's own metres from its middle (y toward the front), if a wing or
+## a lean-to is to have the rest.
+func settle(plot: Settlement.Plot, style: MapBuilding.Style, made: MapBuilding = null, part: Rect2 = Rect2()) -> MapBuilding:
+	if not part.has_area():
+		part = Rect2(plot.size * -0.5, plot.size)
+	var house := add(plot.title, plot.out(part.get_center()), plot.turn, part.size, style, made)
+	house.why = plot.why
+	for side in plot.joined:
+		house.joined.append(side as MapBuilding.Wall)
+	if not plot.joined.is_empty():
+		house._jetty = 0.0 # Its upper floors would grow into the neighbor.
+	return house
+
+
 ## Called by GameMap once the landmarks are described. False if the map has no buildings.
 func finish() -> bool:
 	for one in all:

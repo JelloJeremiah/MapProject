@@ -1,9 +1,9 @@
 extends SceneTree
 ## Starts a new map by copying a small example and renaming everything in it.
 ## Usage: <godot> --headless --path . -s res://tools/new_map.gd -- frozen_lake
-## Add `from cave` for a place underground, or `from valley` (any map in maps/) to start from a real map.
+## Add `from cave` for a place underground, `from hillfold` for a village that grows from its story, or `from valley` (any map in maps/) to start from a real map.
 
-const EXAMPLES: Dictionary[String, String] = {"map_template": "res://tools/map_template", "cave": "res://tests/places/cave", "crossroads": "res://tests/places/crossroads"}
+const EXAMPLES: Dictionary[String, String] = {"map_template": "res://tools/map_template", "cave": "res://tests/places/cave", "crossroads": "res://tests/places/crossroads", "hillfold": "res://tests/places/hillfold"}
 
 
 func _initialize() -> void:

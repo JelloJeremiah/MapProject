@@ -1,9 +1,10 @@
 extends SceneTree
-## Pictures of a lake map from chosen places, on one sheet (test_output/small/lake.jpg), about 20 seconds.
+## Pictures of a map from chosen places, on one sheet (test_output/small/lake.jpg), about 20 seconds.
 ## Usage: <godot> --path . -s res://tests/lake_pictures.gd -- tarnholm 1 0,3,60,0,2,0 -20,4,-60,0,1,30
 ##        a mood from 0 to 3, then views as the eye's x, y, z and the place it looks at.
 ##        `sail`, `row` or `swim` among them puts the player on or in the water and looks at that instead.
 
+const Places := preload("res://tests/places.gd")
 const TILE := Vector2i(800, 450)
 
 var _main: Node
@@ -22,7 +23,7 @@ func _run() -> void:
 	var place := first.get_index()
 	_main.remove_child(first) # The game would build the valley first, which takes a while.
 	first.free()
-	var map := (load("res://maps/%s/%s.tscn" % [given[0], given[0]]) as PackedScene).instantiate()
+	var map := (load(Places.ROOMS.get(given[0].capitalize(), "res://maps/%s/%s.tscn" % [given[0], given[0]])) as PackedScene).instantiate()
 	map.name = "Map"
 	_main.add_child(map)
 	_main.move_child(map, place)

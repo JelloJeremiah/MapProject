@@ -5,6 +5,7 @@ extends SceneTree
 ## Name several maps, or none to check them all. Exit code 0 means everything passed.
 
 const ErrorWatch := preload("res://tests/error_watch.gd")
+const Places := preload("res://tests/places.gd")
 const RUN_FRAMES: int = 540
 
 var _failures: int = 0
@@ -21,6 +22,8 @@ func _run() -> void:
 	var main := await _start_game()
 	var known: Dictionary = main.call("find_maps")
 	var wanted := Array(OS.get_cmdline_user_args())
+	if not wanted.is_empty():
+		known.merge(Places.ROOMS) # Test rooms are only checked when asked for.
 	if wanted.is_empty():
 		wanted = known.keys().map(func(title: String) -> String: return title.to_snake_case())
 	for map: String in wanted:
@@ -43,6 +46,7 @@ func _run() -> void:
 
 func _start_game() -> Node:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	Places.open(main)
 	root.add_child(main)
 	await _frames(5)
 	_check_errors("the game starts")
@@ -77,6 +81,9 @@ func _check_map(main: Node, title: String) -> void:
 	_check_ceiling(land)
 	_check_river(land)
 	await _check_buildings(main, map, player)
+	await _check_ways(main, map, player)
+	for line in LayoutCheck.problems(LayoutCheck.from_map(map), land.settlement, map.find_children("*", "MapScenes", true, false).size()):
+		print("LOOK  ", line) # Advice, not a failure.
 	await _check_edges(main, player, land, start)
 
 
@@ -164,6 +171,32 @@ func _check_buildings(main: Node, map: Node3D, player: CharacterBody3D) -> void:
 		_check("%s: every staircase can be climbed (%d)" % [one.name, one.climbs.size()], stuck.is_empty(), "clear the stairs from " + ", ".join(stuck))
 	player.set("move_direction", Vector3.ZERO)
 	main.set_physics_process(true)
+
+
+## Over every bridge, up all outdoor steps, through arches and into wings, there and back.
+func _check_ways(main: Node, map: Node3D, player: CharacterBody3D) -> void:
+	var ways: Array[PackedVector3Array] = map.get("ways")
+	if ways.is_empty():
+		return
+	main.set_physics_process(false)
+	var stuck: Array[String] = []
+	for way in ways:
+		var back := way.duplicate()
+		back.reverse()
+		if not await _follow(player, way) or not await _follow(player, back):
+			stuck.append("(%.1f, %.1f, %.1f) to (%.1f, %.1f, %.1f), stopped at %.1v" % [way[0].x, way[0].y, way[0].z, way[-1].x, way[-1].y, way[-1].z, player.global_position])
+	_check("every bridge, step, arch and wing can be walked (%d)" % ways.size(), stuck.is_empty(), "clear the way " + ", ".join(stuck))
+	player.set("move_direction", Vector3.ZERO)
+	main.set_physics_process(true)
+
+
+## Along every point of a way, bends included, without being picked up again.
+func _follow(player: CharacterBody3D, way: PackedVector3Array) -> bool:
+	player.call("place_at", way[0] + Vector3.UP * 0.15)
+	for index in range(1, way.size()):
+		if not await _walk(player, player.global_position, way[index], 60 + int(way[index - 1].distance_to(way[index]) * 45.0)):
+			return false
+	return true
 
 
 func _walk(player: CharacterBody3D, from: Vector3, to: Vector3, most: int) -> bool:

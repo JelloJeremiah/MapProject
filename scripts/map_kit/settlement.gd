@@ -251,6 +251,22 @@ func plot(title: String) -> Plot:
 	return null
 
 
+## How far the ground rises within `reach` metres behind a house: above 2.5 there is room for a back door upstairs
+## (`MapBuilding.add_landing`).
+func hill_behind(one: Plot, reach: float = 6.0) -> float:
+	var spot := one.out(Vector2(0.0, -one.size.y * 0.5 - reach))
+	return land.height_at(spot.x, spot.y) - one.level
+
+
+## The lane of that name.
+func lane(title: String) -> Lane:
+	for one in lanes:
+		if one.title == title:
+			return one
+	push_error("The settlement has no lane called " + title)
+	return null
+
+
 func is_wet(spot: Vector2) -> bool:
 	return land.has_water(spot.y) and land.from_water(spot.x, spot.y) < 3.4
 
@@ -425,9 +441,18 @@ func _level_for(one: Plot) -> float:
 	return clampf(lane_level + 0.05, sum - 1.6, sum + 1.0)
 
 
+## Nobody is sent away: whoever finds no room where they wished tries again farther from the lane, then at any lane.
 func _settle(one: Plot) -> void:
+	for attempt in 3:
+		_seek(one, attempt)
+		if one.spot != Vector2.INF:
+			return
+
+
+func _seek(one: Plot, attempt: int) -> void:
 	var tries: Array[Array] = [] # Score, spot, turn and joined side.
-	if one.wishes.has("beside"):
+	if one.wishes.has("beside") and attempt == 0:
+
 		var host := plot(one.wishes.beside)
 		if host == null or host.spot == Vector2.INF:
 			push_error("%s wants to stand beside %s, which must be named before it" % [one.title, one.wishes.beside])
@@ -439,28 +464,29 @@ func _settle(one: Plot) -> void:
 				tries.append([_worth(one, host.out(at), host.turn) + _random.randf() * 0.3, host.out(at), host.turn, wall])
 	else:
 		for lane in lanes:
-			if one.wishes.get("on", lane.title) != lane.title:
+			if attempt < 2 and one.wishes.get("on", lane.title) != lane.title:
 				continue
 			for index in range(1, lane.points.size() - 1):
 				var along := (lane.points[index + 1] - lane.points[index - 1]).normalized()
 				for side: float in [-1.0, 1.0]:
 					var out := along.orthogonal() * side
 					var setback := _random.randf_range(0.7, 3.4) if one.wishes.get("lane", 0.4) < 0.7 else _random.randf_range(0.6, 1.0)
+					setback += _random.randf() * 3.0 * attempt
 					var spot := lane.points[index] + out * (lane.wide * 0.5 + setback + one.size.y * 0.5)
 					var turn := rad_to_deg(atan2(-out.x, -out.y)) + _random.randf_range(-6.0, 6.0)
 					tries.append([_worth(one, spot, turn) - setback * 0.05 * float(one.wishes.get("lane", 0.4)), spot, turn, -1])
 	tries.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	for attempt in tries:
-		if attempt[0] == -INF:
+	for place in tries:
+		if place[0] == -INF:
 			break
-		one.spot = attempt[1]
-		one.turn = attempt[2]
+		one.spot = place[1]
+		one.turn = place[2]
 		if _is_free(one):
-			if attempt[3] >= 0:
+			if place[3] >= 0:
 				var host := plot(one.wishes.beside)
 				one.beside = host.title
-				host.joined.append(attempt[3])
-				one.joined.append(5 - int(attempt[3]))
+				host.joined.append(place[3])
+				one.joined.append(5 - int(place[3]))
 			return
 	one.spot = Vector2.INF
 
@@ -476,7 +502,7 @@ func _worth(one: Plot, spot: Vector2, turn: float) -> float:
 	var wishes := one.wishes
 	var middle := land.height_at(spot.x, spot.y)
 	var worth := _random.randf() * 0.25
-	worth += float(wishes.get("heart", 0.2)) * (1.0 - spot.distance_to(heart) / 45.0)
+	worth += float(wishes.get("heart", 0.2)) * (1.0 - spot.distance_to(heart) / 26.0)
 	worth += float(wishes.get("water", 0.0)) * (1.0 - minf(water, 40.0) / 20.0)
 	worth += float(wishes.get("high", 0.0)) * (middle - land.height_at(heart.x, heart.y)) / 5.0
 	var front := Vector2(0.0, 1.0).rotated(-deg_to_rad(turn))

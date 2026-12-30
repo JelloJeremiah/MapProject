@@ -3,6 +3,8 @@ extends SceneTree
 ## Add `-- river` to measure only the river, or `-- map granvale valley` for the start of other maps.
 ## Run it on its own: anything else running at the same time skews the numbers.
 
+const Places := preload("res://tests/places.gd")
+
 
 func _initialize() -> void:
 	_run()
@@ -13,6 +15,7 @@ func _run() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var began := Time.get_ticks_msec()
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	Places.open(main)
 	root.add_child(main)
 	print("Loading took %.1f s" % ((Time.get_ticks_msec() - began) / 1000.0))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

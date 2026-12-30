@@ -89,6 +89,13 @@ func furnish(level: int, room: Room, dye: Color = Color("6f3d3a")) -> void:
 
 # --- The outside ---
 
+func _kin() -> MapBuilding:
+	var made := HarborHouse.new(wall_color, roof_color)
+	made.cladding = cladding
+	made.trim_color = trim_color
+	return made
+
+
 func _beams() -> Color:
 	return trim_color if _painting else super()
 
@@ -104,11 +111,12 @@ func _build_gable() -> void:
 	_painting = false
 	# A small window under the ridge. Nobody can get up there.
 	var level := levels.size() - 1
-	var plan := _plan(level)
-	var rise := minf(plan.x, plan.y) * 0.5 * pitch
+	var rise := _span(level) * 0.5 * pitch
 	if rise < 2.4:
 		return
-	for side: Wall in ([Wall.LEFT, Wall.RIGHT] if plan.x >= plan.y else [Wall.FRONT, Wall.BACK]):
+	for side: Wall in ([Wall.LEFT, Wall.RIGHT] if _ridge_along_x(level) else [Wall.FRONT, Wall.BACK]):
+		if side == _shared or side in joined:
+			continue
 		var line := _wall_line(side, level) * Transform3D(Basis(), Vector3(0.0, rise * 0.4, THICK * 0.5 + 0.02))
 		_map.windows.add_window(transform * line, Vector2(0.62, 0.72))
 		_frame(line, Vector2(0.62, 0.72), 0.0)
