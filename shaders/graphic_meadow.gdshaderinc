@@ -22,8 +22,8 @@ vec3 meadow_tone(sampler2D noise_map, vec2 at, float nudge, vec2 wind) {
 	float lie = drift * 0.6 + wide * 0.4 + nudge;
 	vec3 tone = mix(deep_patch, middle_patch, smoothstep(0.4, 0.53, lie));
 	tone = mix(tone, bright_patch, smoothstep(0.5, 0.63, lie));
-	// Bent blades show their pale side, so a gust is a band of light rolling over the field.
-	vec3 wave = mix(vec3(0.9, 0.92, 0.97), vec3(1.36, 1.27, 1.0), wind.x) * (1.0 + (wind.y - 0.5) * 0.9 * wind.x);
+	// Bent blades show their pale side, so a gust is a faint, soft patch of light drifting over the field.
+	vec3 wave = mix(vec3(0.98, 0.985, 0.99), vec3(1.14, 1.11, 1.0), wind.x);
 	return tone * mix(vec3(1.0), wave, wave_strength);
 }
 

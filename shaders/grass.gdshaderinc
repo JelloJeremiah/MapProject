@@ -20,6 +20,7 @@ global uniform float wind_strength;
 global uniform vec4 grass_press; // Where feet last touched the ground, and how hard they press.
 
 uniform float reach = 70.0; // Metres to where the last grass stands.
+uniform float grass_sway = 1.0; // How far gusts bend a calm meadow.
 uniform bool rolling_wind = false; // Bends to the shared gusts of wind.gdshaderinc.
 uniform float share = 1.0; // Less on lower graphics quality.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
@@ -54,14 +55,14 @@ void vertex() {
 	if (rolling_wind) {
 		vec2 wind = wind_at(noise, ground, TIME);
 		gust = wind.x;
-		lean = WIND_WAY * (0.05 + wind.x * 0.3 + (wind.y - 0.5) * 0.4 * (0.3 + wind.x) + flutter * 0.5) * wind_strength * INSTANCE_CUSTOM.a;
+		lean = WIND_WAY * (0.03 + wind.x * 0.12 + (wind.y - 0.5) * 0.1 + flutter * 0.4) * wind_strength * INSTANCE_CUSTOM.a;
 	}
 #ifdef CALM_MEADOW
 	vec2 wind = wind_at(noise, ground, TIME);
 	gust = wind.x;
 	float tall = max(VERTEX.y - stem.y, 0.2 * UV.y + 0.01);
 	// Every blade bends as far as its own length allows, and ripples run through the gust.
-	lean = WIND_WAY * (0.1 + wind.x * 0.72 + (wind.y - 0.5) * 1.6 * (0.25 + wind.x) + flutter * 1.5) * wind_strength * INSTANCE_CUSTOM.a * tall;
+	lean = WIND_WAY * (0.08 + wind.x * 0.34 + (wind.y - 0.5) * 0.35 + flutter) * grass_sway * wind_strength * INSTANCE_CUSTOM.a * tall;
 #endif
 	// Measured from the root, so a whole plant leans one way instead of being pulled apart.
 	vec3 root = MODEL_MATRIX[3].xyz;
@@ -95,7 +96,7 @@ void vertex() {
 #ifdef CALM_MEADOW
 	ground_normal = fuller(ground_normal);
 	// Upright blades face the wind. The more they bend, the more they turn their backs to the sky.
-	vec3 back = ground_normal * (0.7 + wind.x) + vec3(slope.x, 0.0, slope.y) - vec3(WIND_WAY.x, 0.0, WIND_WAY.y) * (0.5 - 0.4 * wind.x);
+	vec3 back = ground_normal * (0.9 + wind.x * 0.3) + vec3(slope.x, 0.0, slope.y) - vec3(WIND_WAY.x, 0.0, WIND_WAY.y) * (0.35 - 0.12 * wind.x);
 	sheen_normal = (VIEW_MATRIX * vec4(normalize(back), 0.0)).xyz;
 #else
 	ground_normal = normalize(ground_normal + normalize(MODEL_MATRIX[0].xyz) * 0.3 * UV.y);
@@ -110,7 +111,7 @@ void fragment() {
 	float own = 1.0 + (UV.x - 0.4) * 0.45 * (1.0 - far_off * 0.7); // Every blade is a little different.
 	color *= patch_tone * mix(vec3(mix(ROOT_SHADE, 0.95, far_off)), vec3(1.24, 1.18, 0.95) * brightness * own, smoothstep(0.0, 0.9, UV.y));
 	through = UV.y * 0.75;
-	sheen_here = UV.y * (0.25 + 0.75 * gust) * mix(1.0, 1.0 - snow_cover, 0.8);
+	sheen_here = UV.y * (0.45 + 0.25 * gust) * mix(1.0, 1.0 - snow_cover, 0.8);
 	AO = mix(mix(0.65, 1.0, UV.y), 1.0, far_off);
 	AO_LIGHT_AFFECT = 0.0;
 #else

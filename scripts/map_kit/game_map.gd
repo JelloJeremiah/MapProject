@@ -48,7 +48,9 @@ extends Node3D
 @export_range(0.0, 1.0, 0.05) var clumpiness: float = 1.0
 ## How much taller and shorter whole areas of grass are.
 @export_range(0.0, 0.7, 0.05) var height_change: float = 0.4
-## How clearly gusts of wind show as waves of light over the field.
+## How far gusts bend the grass. 1 is a gentle breeze, 0 keeps it still.
+@export_range(0.0, 3.0, 0.05) var grass_sway: float = 1.0
+## How clearly gusts of wind show as soft patches of light over the field.
 @export_range(0.0, 1.5, 0.05) var wave_strength: float = 1.0
 ## Soft shine of the sun along bent blades.
 @export_range(0.0, 2.0, 0.05) var grass_shine: float = 1.0

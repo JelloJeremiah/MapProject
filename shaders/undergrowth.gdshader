@@ -42,7 +42,7 @@ void vertex() {
 	vec2 lean = vec2(0.45, 0.8) * ((gust - 0.35) * 0.7 + flutter) * wind_strength;
 	if (rolling_wind) {
 		vec2 wind = wind_at(noise, root.xz, TIME);
-		lean = WIND_WAY * (0.05 + wind.x * 0.28 + (wind.y - 0.5) * 0.3 * (0.3 + wind.x) + flutter * 0.6) * wind_strength;
+		lean = WIND_WAY * (0.03 + wind.x * 0.12 + (wind.y - 0.5) * 0.1 + flutter * 0.5) * wind_strength;
 	}
 	// Measured from the root, so a whole plant leans one way instead of being pulled apart.
 	vec2 away = root.xz - grass_press.xz;

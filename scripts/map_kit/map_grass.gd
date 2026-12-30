@@ -73,6 +73,7 @@ func build(map: GameMap) -> void:
 		_look.set_shader_parameter(&"rim_amount", 0.0)
 		_look.set_shader_parameter(&"wave_strength", map.wave_strength)
 		_look.set_shader_parameter(&"grass_shine", map.grass_shine)
+		_look.set_shader_parameter(&"grass_sway", map.grass_sway)
 	_near[FLOWERS] = _flower_mesh()
 	_far[FLOWERS] = _near[FLOWERS]
 	for kind: int in GRASS_SHAPES:
