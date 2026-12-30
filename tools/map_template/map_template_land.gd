@@ -60,3 +60,8 @@ func height_at(x: float, z: float) -> float:
 		var lowland := LOWLAND + _broad.get_noise_2d(x, z) * 40.0 + _noise.get_noise_2d(x * 0.25, z * 0.25) * 6.0
 		level = lerpf(level, lowland, drop)
 	return settle(level, x, z)
+
+
+## Where bluffs, gorges and spires may not come: near everything `_build_landmarks` puts down, because that comes later.
+func blocks_form(x: float, z: float) -> bool:
+	return Rect2(-6.0, -12.0, 32.0, 36.0).has_point(Vector2(x, z)) or Vector2(x, z).distance_to(Vector2(1.0, -24.0)) < 6.0

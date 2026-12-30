@@ -99,8 +99,17 @@ func ground_mix(x: float, z: float, upness: float) -> Vector3:
 
 ## Keeps a wedge clear from the start toward the sun and the great tower.
 func blocks_view(x: float, z: float) -> bool:
+	for ruin: Vector2 in [Vector2(20.0, 14.0), Vector2(20.0, -44.0)]:
+		if Vector2(x, z).distance_to(ruin) < 15.0:
+			return true
 	var ahead := 40.0 - z
 	return ahead > 0.0 and x > -5.0 - ahead * 0.17 and x < 5.0 + ahead * 0.3
+
+
+## The tower itself stays in sight from the start. On both sides of that line the land may rise.
+func blocks_form(x: float, z: float) -> bool:
+	var ahead := 40.0 - z
+	return ahead > 0.0 and absf(x - ahead * 0.17) < 5.0 + ahead * 0.06
 
 
 ## Forest covers the lowland and the heights around the valley.

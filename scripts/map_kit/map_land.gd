@@ -33,6 +33,8 @@ var wall_height: float = 0.0
 var river: RiverCourse
 ## A lake people can swim and row on, or null. Set `lake_level` to its level too.
 var lake: LakeShape
+## Bluffs, gorges and spires, or null. GameMap grows them. See LandForms.
+var forms: LandForms
 ## The village that grew here, or null. See Settlement.
 var settlement: Settlement
 ## Between these distances from the middle, the map's own land hands over to the `far_land`. Large maps need it farther out.
@@ -107,6 +109,11 @@ func blocks_view(_x: float, _z: float) -> bool:
 	return false
 
 
+## Whether a bluff or a gorge here would be in the way: of a view, or of things the map puts down later.
+func blocks_form(x: float, z: float) -> bool:
+	return blocks_view(x, z)
+
+
 ## A place for one tree of the distant forest, or Vector2.INF if this try did not work out.
 func far_tree_spot(random: RandomNumberGenerator) -> Vector2:
 	var spot := Vector2.from_angle(random.randf() * TAU) * random.randf_range(minf(size_x, size_z) * 0.5, 700.0)
@@ -146,7 +153,8 @@ func can_stand(x: float, z: float) -> bool:
 
 ## Whether a spot is this far inside the edge, from the cliff and from the middle of the river.
 func fits(spot: Vector2, edge: float, drop: float, water: float) -> bool:
-	return edge_distance(spot.x, spot.y) < edge and from_drop(spot.x, spot.y) > drop and from_water(spot.x, spot.y) > water
+	return edge_distance(spot.x, spot.y) < edge and from_drop(spot.x, spot.y) > drop and from_water(spot.x, spot.y) > water \
+			and (forms == null or forms.from_rim(spot) > minf(drop * 0.6, 2.4))
 
 
 ## Height of the ground as it is drawn: flat triangles between points measured `grid` metres apart.
@@ -392,6 +400,8 @@ static func smooth_min(a: float, b: float, melt: float) -> float:
 ## Hands the map's own land over to the grown landscape, between `blend_from` and `blend_to` metres from the middle.
 ## Without one, simple mountains rise instead. Every map ends `height_at` with this.
 func settle(level: float, x: float, z: float) -> float:
+	if forms != null:
+		level = forms.raise(level, x, z)
 	if far_land == null:
 		return level + mountains(x, z)
 	var away := x * x + z * z

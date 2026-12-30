@@ -15,6 +15,12 @@ graphic_plants = true
 far_land = "alps"
 far_tree_count = 0
 calm_rock = 1.0
+slab_rock = true
+bluff_count = 3
+bluff_height = 5.0
+gorge_count = 1
+spire_count = 5
+crown_count = 26
 
 [node name="SpawnPoint" type="Marker3D" parent="."]
 position = Vector3(0, 0, 40)

@@ -106,6 +106,23 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 ## How much ivy hangs from the ledges. 0 means none.
 @export_range(0.0, 2.0, 0.05) var hanging_plants: float = 1.0
 
+## Great flat-sided slabs of modeled rock on every cliff and boulder, all leaning one way, instead of one bumpy sheet.
+@export var slab_rock: bool = false
+## How far grass hangs over the edges of cliffs, where `slab_rock` is on. 0 is none.
+@export_range(0.0, 2.0, 0.05) var hanging_grass: float = 1.0
+
+@export_group("Land forms")
+## Flat-topped rises with steep sides, a ramp up and often a second step as a lookout. They find their own places (see LandForms).
+@export_range(0, 12) var bluff_count: int = 0
+## About how high they are, in metres. Gorges are a little less deep, spires about twice as tall.
+@export_range(2.0, 12.0, 0.5) var bluff_height: float = 4.5
+## Cuts in the land that people walk down into.
+@export_range(0, 6) var gorge_count: int = 0
+## Clusters of tall blades of rock on the map.
+@export_range(0, 30) var spire_count: int = 0
+## The same, larger, on top of the walls that close off the map: they give it a skyline.
+@export_range(0, 60) var crown_count: int = 0
+
 @export_group("Windows")
 ## Share of windows with a lamp inside. Fewer are lit by day, all of them at night.
 @export_range(0.0, 1.0, 0.05) var lit_windows: float = 0.6
@@ -135,6 +152,8 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 @export_range(0.0, 3.0, 0.1) var river_ripples: float = 1.0
 
 var terrain: MapLand
+## The ground's own material, for whatever should melt into it.
+var ground_look: ShaderMaterial
 var lights: MapLights
 var windows: MapWindows
 var buildings: MapBuildings
@@ -160,6 +179,10 @@ func _ready() -> void:
 	if far_land != "":
 		terrain.far_land = FarLand.open(far_land, far_land_turn)
 		terrain.far_radius = FarLand.DRAWN_FROM * 1.06 # The landscape draws itself from there on.
+	if bluff_count + gorge_count + spire_count > 0:
+		terrain.forms = LandForms.new(map_seed, terrain.grid)
+		_shape_forms(terrain.forms)
+		terrain.forms.grow(terrain, Vector2(_spawn.position.x, _spawn.position.z), bluff_count, bluff_height, gorge_count, spire_count)
 	terrain.measure()
 	terrain.keep_clear(Vector2(_spawn.position.x, _spawn.position.z), 9.0, 0.0, 5.0, 7.0)
 	_build_ground()
@@ -179,6 +202,7 @@ func _ready() -> void:
 	add_child(cliffs)
 	cliffs.build(self)
 	_lay_cliffs(cliffs)
+	cliffs.finish()
 	var ceiling: MapCeiling = null
 	if terrain.ceiling_at(0.0, 0.0) != INF:
 		ceiling = MapCeiling.new()
@@ -247,6 +271,11 @@ func _ready() -> void:
 ## The shape of the land. Every map needs this one.
 func _make_land() -> MapLand:
 	return MapLand.new(map_seed)
+
+
+## Bluffs and gorges with a place of their own, before the others find theirs.
+func _shape_forms(_forms: LandForms) -> void:
+	pass
 
 
 ## Rock over the walls and drops. This suits any map whose walls and drops go all the way around
@@ -336,6 +365,7 @@ func _build_ground() -> void:
 	if sandy_ground:
 		settings.merge({&"surfaces": PaintKit.SURFACES, &"bumps": PaintKit.BUMPS})
 	var look := PaintKit.material(PaintKit.CALM_GROUND if calm_meadow else (SAND_GROUND if sandy_ground else PaintKit.PAINT), settings)
+	ground_look = look
 	if terrain.grid > 1.0:
 		var mirrored := _mirrored_ground(settings, terrain.lake.plane()) if terrain.lake != null else null
 		add_child(WideGround.build(self, look, mirrored))

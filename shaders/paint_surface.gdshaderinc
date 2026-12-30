@@ -208,6 +208,7 @@ void fragment() {
 	float calm = (1.0 - smoothstep(0.3, 0.42, other)) * (1.0 - smoothstep(900.0, 1700.0, distance_to_eye));
 	// Under the grass it keeps the moss and soil of the turf, dark as the bottom of real grass. Never plain color.
 	float roots = mix(ROOT_SHADE, 1.0, smoothstep(14.0, 48.0, distance_to_eye));
+	roots = mix(roots, 1.75, UV2.y); // Turf that hangs over a cliff has no blades above it to shade it.
 #endif
 	// Real materials bring their own variety, so only a hint of brushwork stays on them.
 	float strokes_here = brush_strength * (strokes_follow_uv ? 1.0 : (surface_kind >= 0 ? 0.16 : 0.4));

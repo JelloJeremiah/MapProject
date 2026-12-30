@@ -37,6 +37,7 @@ class Face:
 var _terrain: MapLand
 var _map: GameMap
 var _rock: ShaderMaterial
+var _slabs: SlabRock
 var _ivy: ShaderMaterial
 var _random := RandomNumberGenerator.new()
 var _wander := FastNoiseLite.new()
@@ -54,6 +55,11 @@ func build(map: GameMap) -> void:
 	_wander.fractal_octaves = 2
 	_rock = PaintKit.material(PaintKit.PAINT, {
 		&"rim_amount": 0.12, &"crag": 1.0, &"surface_kind": PaintKit.Surface.ROCK, &"moss_color": map.colors.moss_color, &"moss_amount": map.moss_amount, &"calm_rock": map.calm_rock})
+	if map.slab_rock:
+		_slabs = SlabRock.new()
+		_slabs.name = "Slabs"
+		add_child(_slabs)
+		_slabs.build(map)
 	_ivy = PaintKit.material(PaintKit.LEAVES, {
 		&"base_color": map.colors.ivy_color, &"translucency": 0.35, &"rim_amount": 0.2})
 
@@ -79,6 +85,8 @@ func add_drop(path: PackedVector2Array, inward: PackedVector2Array) -> void:
 	face.grain = 1.9
 	face.is_drop = true
 	_add_face(face, path, inward)
+	if _slabs != null:
+		_slabs.hang_over(path, inward)
 
 
 ## Rock over all the walls and drops, wherever the land says they are. Suits most maps.
@@ -91,6 +99,30 @@ func add_all() -> void:
 		var drops := _terrain.trace(_terrain.from_drop, 0.0, 0.9)
 		if drops[0].size() > 1:
 			add_drop(drops[0], steadied(drops[0], drops[1], 6))
+
+
+## Rock on the bluffs, gorges and spires, and a skyline on the walls. GameMap calls it after `_lay_cliffs`.
+func finish() -> void:
+	if _slabs == null:
+		return
+	var forms := _terrain.forms
+	if forms != null:
+		for edge in forms.edges():
+			_slabs.line_edge(edge)
+		for spire in forms.spires:
+			_slabs.stand_spire(Vector2(spire.x, spire.y), spire.z)
+		_map.ways.append_array(forms.ways(_terrain))
+	var stood := 0
+	for attempt in _map.crown_count * 60:
+		if stood >= _map.crown_count:
+			break
+		var spot := Vector2(_random.randf_range(-0.5, 0.5) * _terrain.size_x, _random.randf_range(-0.5, 0.5) * _terrain.size_z)
+		var away := _terrain.edge_distance(spot.x, spot.y)
+		if away < 1.03 or away > 1.3 or _terrain.wall_at(spot.x, spot.y) < 0.86 or _terrain.from_drop(spot.x, spot.y) < 8.0 or _terrain.from_water(spot.x, spot.y) < 14.0:
+			continue
+		_slabs.stand_spire(spot, _random.randf_range(0.45, 1.15) * _terrain.wall_height, false)
+		stood += 1
+	_slabs.finish()
 
 
 ## Evens out which way each column leans. Where an outline wiggles, neighbors would otherwise
@@ -115,11 +147,13 @@ func _add_face(face: Face, path: PackedVector2Array, outward: PackedVector2Array
 	face.closed = path[0] == path[path.size() - 1]
 	_shape(face)
 	_shade(face)
+	if _slabs != null:
+		_slabs.dress(face)
 	var column := 0
 	while column < face.columns - 1:
 		var last := mini(column + PIECE, face.columns - 1)
 		_add_piece(face, column, last, _rock)
-		if not face.is_drop:
+		if not face.is_drop and _slabs == null:
 			_add_plants(face, column, last, _ivy)
 		column = last
 
@@ -201,6 +235,8 @@ func _bulge(along: float, height: float) -> float:
 	var calm := _map.calm_rock # Calm rock splits into larger pieces.
 	out += _chunks(along + height * 0.22, height, Vector2(6.5, 9.0).lerp(Vector2(10.0, 15.0), calm), lerpf(2.5, 3.1, calm), 1)
 	out += _chunks(along - height * 0.15, height, Vector2(2.6, 3.4).lerp(Vector2(4.6, 6.5), calm), 1.0, 2)
+	if _slabs != null: # Only a plain face behind the slabs, for the gaps between them.
+		return 0.4
 	return clampf(lerpf(1.0, out, _map.cliff_ruggedness), 0.2, 6.0)
 
 

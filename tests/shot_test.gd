@@ -138,7 +138,7 @@ func _try(index: int) -> void:
 ## What the elements do to water, metal, wood and people.
 func _meetings() -> void:
 	var up := {&"position": _player.global_position + Vector3(3.0, 0.0, -3.0), &"normal": Vector3.UP, &"collider": null}
-	var tree := _map().find_children("*", "StaticBody3D", true, false).filter(func(body: Node) -> bool: return body.has_meta(&"struck"))
+	var tree := _map().find_children("*", "StaticBody3D", true, false).filter(func(body: Node) -> bool: return body.get_meta(&"struck", "") == "wood")
 	_check("trees are known to be wood", not tree.is_empty() and ShotImpact.material_at({&"collider": tree[0], &"normal": Vector3.RIGHT, &"position": Vector3.ZERO}) == "wood")
 	_check("people are bodies", ShotImpact.material_at({&"collider": _player, &"normal": Vector3.RIGHT, &"position": Vector3.ZERO}) == "body")
 	up[&"water"] = true
