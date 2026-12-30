@@ -42,6 +42,11 @@ const BLOOM_SPREAD: Array[float] = [0.0, 0.5, 0.9, 1.0, 0.8, 0.5, 0.25]
 ## The same where lights are clean: a tight glow only.
 const CLEAN_SPREAD: Array[float] = [0.35, 0.8, 0.7, 0.35, 0.12, 0.0, 0.0]
 const SAVE_PATH: String = "user://look.cfg"
+## Where colors stay pure: how bright a thing must be to turn white, and how much light the picture gets, so that slider 1 looks right.
+const PURE_WHITE: float = 5.0
+const PURE_EXPOSURE: float = 0.8
+## Goes up when the colors of the whole picture are made anew. A brightness saved before that was chosen for another picture, and is forgotten.
+const TONE: int = 2
 
 ## Seconds to change from one mood to another.
 @export_range(0.0, 20.0, 0.5) var mood_change_time: float = 4.0
@@ -319,7 +324,7 @@ func apply() -> void:
 	_environment.fog_density = _seen.haze * mist_amount
 	_environment.volumetric_fog_density = _seen.mist * mist_amount
 	_environment.volumetric_fog_albedo = _seen.haze_color.lerp(Color.WHITE, 0.5)
-	_environment.tonemap_exposure = _seen.exposure * brightness * lerpf(1.0, 1.07, _place.clear_highlights) * lerpf(1.0, sqrt(_seen.shade_lift), _place.sky_light)
+	_environment.tonemap_exposure = _seen.exposure * brightness * lerpf(1.0, 1.07, _place.clear_highlights) * lerpf(1.0, sqrt(_seen.shade_lift), _place.sky_light) * (PURE_EXPOSURE if _place.pure_color else 1.0)
 	_environment.fog_height = lerpf(_place.low_mist_height, _place.low_mist_height_in_fog, _felt.valley_fog)
 	_environment.fog_height_density = lerpf(0.022, 0.05, _felt.valley_fog)
 	_environment.fog_sun_scatter = 0.12
@@ -376,6 +381,7 @@ func apply() -> void:
 func save_choices() -> void:
 	var file := ConfigFile.new()
 	file.set_value("look", "quality", quality)
+	file.set_value("look", "tone", TONE)
 	file.set_value("look", "mood", mood_index)
 	file.set_value("look", "weather", weather_index)
 	for key: StringName in LookPanel.SLIDERS:
@@ -391,7 +397,8 @@ func load_choices() -> void:
 	mood_index = file.get_value("look", "mood", mood_index)
 	weather_index = file.get_value("look", "weather", weather_index)
 	for key: StringName in LookPanel.SLIDERS:
-		set(key, file.get_value("look", key, get(key)))
+		if key != &"brightness" or file.get_value("look", "tone", 1) == TONE:
+			set(key, file.get_value("look", key, get(key)))
 
 
 func _blend(amount: float, from: Mood, to: Mood) -> void:
@@ -500,11 +507,14 @@ func _light_nearby() -> void:
 	_environment.ssao_radius = lerpf(1.2, 0.9, share)
 	_environment.ssao_intensity = lerpf(1.4, 2.4, share)
 	_environment.ssao_light_affect = lerpf(0.1, 0.3, share)
+	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC if _place.pure_color else Environment.TONE_MAPPER_AGX
+	_environment.tonemap_white = PURE_WHITE
 	_environment.tonemap_agx_white = lerpf(16.29, 5.0, _place.clear_highlights)
 	_environment.tonemap_agx_contrast = lerpf(1.25, 1.27, _place.clear_highlights)
 	var sun := _seen.sun_color.srgb_to_linear() * _seen.sun_energy
 	var way := _sun.global_basis.z
 	RenderingServer.global_shader_parameter_set(&"one_sun", _place.one_sun)
+	RenderingServer.global_shader_parameter_set(&"quiet_land", 1.0 if _place.quiet_land else 0.0)
 	RenderingServer.global_shader_parameter_set(&"nearby_light", Vector4(sun.r, sun.g, sun.b, share * 0.6))
 	RenderingServer.global_shader_parameter_set(&"nearby_sun", Vector4(way.x, way.y, way.z, _place.bounced_light * 0.5))
 

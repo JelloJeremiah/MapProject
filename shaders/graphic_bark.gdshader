@@ -5,6 +5,7 @@ shader_type spatial;
 
 #include "res://shaders/graphic_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
+global uniform float quiet_land;
 #ifdef CUTAWAY
 #include "res://shaders/cutaway.gdshaderinc"
 #endif
@@ -79,7 +80,7 @@ void fragment() {
 	middle_tone *= contact;
 	bright_tone *= contact;
 	NORMAL = smooth_normal;
-	ROUGHNESS = 0.9;
+	ROUGHNESS = quiet_land > 0.5 ? 0.0 : 0.9;
 	SPECULAR = 0.0;
 	AO = mix(0.5, 1.0, COLOR.r) * mix(0.75, 1.0, upward * 0.5 + 0.5);
 	AO_LIGHT_AFFECT = 0.0;

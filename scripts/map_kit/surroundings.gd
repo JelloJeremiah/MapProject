@@ -22,6 +22,10 @@ extends Resource
 @export_range(0.0, 2.0, 0.05) var bounced_light: float = 0.0
 ## Lets sunlit things get truly bright and colorful instead of milky.
 @export_range(0.0, 1.0, 0.05) var clear_highlights: float = 0.0
+## Keeps bright colors pure, instead of letting them fade toward gray as film does. The moods are tuned for this.
+@export var pure_color: bool = false
+## No drawn outlines on rock, soil and trunks: only people, animals and things people made keep theirs.
+@export var quiet_land: bool = false
 ## Light that is always there, whatever the mood, so a cave is dim rather than black.
 @export var own_light: Color = Color(0.35, 0.45, 0.7)
 @export_range(0.0, 2.0) var own_light_strength: float = 0.0

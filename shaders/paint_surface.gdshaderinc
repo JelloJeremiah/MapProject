@@ -13,6 +13,7 @@
 
 global uniform float brush_strength;
 global uniform vec3 water_sheen;
+global uniform float quiet_land; // 1 where rock, soil and trunks get no outlines (`quiet_land` in Surroundings).
 
 uniform vec3 base_color : source_color = vec3(1.0);
 uniform vec3 glow_color : source_color = vec3(0.0);
@@ -601,7 +602,8 @@ void fragment() {
 	}
 	ALBEDO = max(color, vec3(0.0)) * contact;
 	EMISSION = max(color, vec3(0.0)) * bounce * contact + glow_color * glow_energy * mix(glow_up_close, 1.0, smoothstep(3.0, 35.0, distance_to_eye)) + max(shine, vec3(0.0));
-	ROUGHNESS = 1.0;
+	bool land = blends_ground || surface_kind == 0 || (surface_kind >= 2 && surface_kind <= 5);
+	ROUGHNESS = land && quiet_land > 0.5 ? 0.0 : 1.0; // 0 tells finish.gdshader to draw no lines.
 	SPECULAR = 0.0;
 	band_jitter = tone * 0.5 * strokes_here;
 	realness = real ? 1.0 : 0.0;
@@ -616,11 +618,11 @@ void fragment() {
 	}
 #ifdef CALM_MEADOW
 	// Hills are lit as fully as the grass on them, and the bumps of the turf lie on top of that.
-	vec3 land = normalize(mix(outward, fuller(outward), calm));
-	NORMAL = normalize((VIEW_MATRIX * vec4(land, 0.0)).xyz);
-	bumpy_normal = real ? normalize((VIEW_MATRIX * vec4(normalize(land + skin.tilt), 0.0)).xyz) : NORMAL;
+	vec3 slopes = normalize(mix(outward, fuller(outward), calm));
+	NORMAL = normalize((VIEW_MATRIX * vec4(slopes, 0.0)).xyz);
+	bumpy_normal = real ? normalize((VIEW_MATRIX * vec4(normalize(slopes + skin.tilt), 0.0)).xyz) : NORMAL;
 	AO = mix(AO, AO * mix(0.8, 1.0, roots), calm);
-	ROUGHNESS = calm > 0.5 ? 0.0 : 1.0; // No outlines around every blade standing in front of it.
+	ROUGHNESS = calm > 0.5 ? 0.0 : ROUGHNESS; // No outlines around every blade standing in front of it.
 #endif
 	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME) * step(sheltered, 1.5) * sun_here * hole_sun;
 }

@@ -4,6 +4,10 @@
 
 [resource]
 script = ExtResource("1")
+plan = 0.6
+plan_main = Color(0.78, 0.52, 0.28, 1)
+plan_accent = Color(0.2, 0.72, 0.68, 1)
+plan_rock = Color(0.74, 0.4, 0.3, 1)
 shore_color = Color(0.56, 0.45, 0.36, 1)
 grass_color = Color(0.6, 0.43, 0.31, 1)
 dry_grass_color = Color(0.68, 0.53, 0.39, 1)

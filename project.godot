@@ -75,6 +75,10 @@ one_sun={
 "type": "float",
 "value": 0.0
 }
+quiet_land={
+"type": "float",
+"value": 0.0
+}
 nearby_area={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

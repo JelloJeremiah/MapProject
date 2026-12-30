@@ -2,9 +2,11 @@
 
 [ext_resource type="Script" path="res://maps/valley/valley.gd" id="1"]
 [ext_resource type="Resource" path="res://surroundings/meadow.tres" id="sky"]
+[ext_resource type="Resource" path="res://maps/valley/valley_colors.tres" id="colors"]
 
 [node name="Valley" type="Node3D"]
 script = ExtResource("1")
+colors = ExtResource("colors")
 surroundings = ExtResource("sky")
 calm_meadow = true
 rolling_wind = true

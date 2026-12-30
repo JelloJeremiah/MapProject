@@ -151,6 +151,7 @@ var _nearby := MapNearby.new()
 func _ready() -> void:
 	if colors == null:
 		colors = MapColors.new()
+	colors = colors.planned()
 	Settlement.style = building_style
 	terrain = _make_land()
 	if calm_meadow:
