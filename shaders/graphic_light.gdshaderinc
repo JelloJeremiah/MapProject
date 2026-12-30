@@ -24,12 +24,14 @@ void light() {
 	float facing = dot(normalize(form_normal), LIGHT) + tone_nudge;
 	float shade = ATTENUATION;
 	if (LIGHT_IS_DIRECTIONAL) {
-		shade = smoothstep(0.35, 0.65, ATTENUATION) * cloud_shade;
+		shade = smoothstep(0.2, 0.8, ATTENUATION) * cloud_shade;
 	}
 	float middle = smoothstep(middle_from - step_softness, middle_from + step_softness, facing);
 	float bright = smoothstep(bright_from - step_softness, bright_from + step_softness, facing);
-	vec3 seen = mix(middle_tone, bright_tone, bright) * middle;
+	// Within a tone the light still grows toward the sun, so round things stay round.
+	vec3 seen = mix(middle_tone, bright_tone, bright) * middle * mix(0.78, 1.12, clamp(facing, 0.0, 1.0));
 	float behind = pow(clamp(dot(-LIGHT, VIEW), 0.0, 1.0), 3.0);
-	seen += bright_tone * see_through * behind * (1.0 - middle);
+	// Only the edges nearest the sun glow. All around, it would draw a ring on every clump.
+	seen += bright_tone * see_through * behind * smoothstep(0.0, 0.5, facing);
 	SPECULAR_LIGHT += seen * shade * LIGHT_COLOR / PI;
 }

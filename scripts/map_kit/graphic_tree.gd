@@ -19,7 +19,7 @@ const TONES: Dictionary[Species, Array] = {
 const LEAVES: Shader = preload("res://shaders/graphic_leaves.gdshader")
 const BARK: Shader = preload("res://shaders/graphic_bark.gdshader")
 ## Single leaves on each square metre of a clump.
-const LEAVES_PER_METRE: float = 19.0
+const LEAVES_PER_METRE: float = 23.0
 const TRUNK_SIDES: int = 12
 
 var _random := RandomNumberGenerator.new()
@@ -50,7 +50,7 @@ func grow(tree_seed: int, size: float = 1.0, species: Species = Species.OAK) -> 
 		&"bright_color": tones[4], &"middle_color": tones[5], &"shade_color": tones[6], &"noise": PaintKit.NOISE}))
 	var look := PaintKit.bare_material(LEAVES, {
 		&"bright_color": tones[0], &"middle_color": tones[1], &"shade_color": tones[2], &"deep_color": tones[3],
-		&"noise": PaintKit.NOISE, &"see_through": 0.3, &"middle_from": -0.08})
+		&"noise": PaintKit.NOISE, &"see_through": 0.3, &"middle_from": 0.3, &"bright_from": 0.68, &"step_softness": 0.16, &"crown": _crown()})
 	PaintKit.add_mesh(holder, _spruce_mesh(false) if species == Species.SPRUCE else _leaf_mesh(), look).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Shadows come from slightly smaller, plain balls, so leaves never speckle each other with shade.
 	PaintKit.add_mesh(holder, _spruce_mesh(true) if species == Species.SPRUCE else _shadow_mesh(), look).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -218,8 +218,9 @@ func _leaf_mesh() -> ArrayMesh:
 					var wide := way.orthogonal() * reach * 0.24
 					outline.append_array([wide, -wide, way * reach * (3.3 - absf(blade - 3) * 0.3)])
 			else:
-				for corner in 6:
-					outline.append(Vector2.from_angle(spin + corner * TAU / 6.0) * reach)
+				# A leaf with two pointed ends.
+				for corner: Vector2 in [Vector2(-1.55, 0.0), Vector2(-0.6, 0.66), Vector2(0.55, 0.62), Vector2(1.55, 0.0), Vector2(0.55, -0.62), Vector2(-0.6, -0.66)]:
+					outline.append(corner.rotated(spin) * reach * 0.9)
 			for corner in outline:
 				tool.set_normal(out)
 				tool.set_color(color)
@@ -236,6 +237,18 @@ func _leaf_mesh() -> ArrayMesh:
 					tool.add_index(_corners + corner + 2)
 			_corners += outline.size()
 	return tool.commit()
+
+
+## The middle of the whole crown and half its height, for the light.
+func _crown() -> Vector4:
+	if _species == Species.SPRUCE:
+		return Vector4(0.0, 3.6, 0.0, 5.0)
+	var box := AABB(Vector3(_clumps[0].x, _clumps[0].y, _clumps[0].z), Vector3.ZERO)
+	for clump in _clumps:
+		var middle := Vector3(clump.x, clump.y, clump.z)
+		box = box.expand(middle + Vector3.ONE * clump.w * 0.8).expand(middle - Vector3.ONE * clump.w * 0.8)
+	var heart := box.get_center() - Vector3.UP * box.size.y * 0.12
+	return Vector4(heart.x, heart.y, heart.z, box.size.y * 0.5)
 
 
 func _shadow_mesh() -> ArrayMesh:

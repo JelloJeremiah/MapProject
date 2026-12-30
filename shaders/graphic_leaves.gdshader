@@ -18,10 +18,12 @@ uniform vec3 bright_color : source_color = vec3(0.62, 0.78, 0.25);
 uniform vec3 middle_color : source_color = vec3(0.33, 0.58, 0.22);
 uniform vec3 shade_color : source_color = vec3(0.13, 0.4, 0.33);
 uniform vec3 deep_color : source_color = vec3(0.07, 0.27, 0.28);
+uniform vec4 crown = vec4(0.0, 5.0, 0.0, 3.0); // Middle of the whole crown, and half its height.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
 varying vec3 world_position;
 varying float upward;
+varying float high; // From the foot of the crown, 0, to its top, 1.
 
 void vertex() {
 	vec3 middle = CUSTOM0.xyz;
@@ -39,8 +41,13 @@ void vertex() {
 	world_position = place.xyz;
 	vec4 seen = VIEW_MATRIX * place;
 	seen.xy += UV2 * open * length(MODEL_MATRIX[1].xyz);
-	upward = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
-	form_normal = MODELVIEW_NORMAL_MATRIX * NORMAL;
+	// Light falls on the crown as one big shape first, and on each clump second. Clumps lit only by
+	// themselves look like a row of targets.
+	vec3 from_crown = middle + moved - crown.xyz;
+	vec3 form = normalize(normalize(NORMAL) * 0.6 + normalize(from_crown + vec3(0.0, 0.001, 0.0)) * 0.55);
+	high = clamp(from_crown.y / crown.w * 0.5 + 0.5, 0.0, 1.0);
+	upward = normalize(MODEL_NORMAL_MATRIX * form).y;
+	form_normal = MODELVIEW_NORMAL_MATRIX * form;
 	// Godot turns VERTEX by MODELVIEW_MATRIX afterward.
 	VERTEX = (inverse(MODELVIEW_MATRIX) * seen).xyz;
 }
@@ -53,8 +60,9 @@ void fragment() {
 #endif
 	float luck = COLOR.r - 0.5;
 	float clump_tone = COLOR.g - 0.5;
-	// Under the clump and between clumps the shade is deepest.
-	float open_air = step(0.84, upward * 0.35 + 0.35 + COLOR.b * 0.45 + luck * 0.16);
+	// Shade is light from the sky: most on top of the crown, least underneath and between clumps.
+	float sky = (upward * 0.5 + 0.5) * 0.5 + COLOR.b * 0.3 + high * 0.2 + luck * 0.2;
+	float open_air = smoothstep(0.35, 0.85, sky);
 	vec3 dye = vec3(1.0 + clump_tone * 0.22, 1.0 + clump_tone * 0.1, 1.0 - clump_tone * 0.12) * (1.0 + luck * 0.07);
 	float snowy = snow_cover * smoothstep(0.0, 0.25, upward + luck * 0.5);
 	float soaked = 1.0 - wetness * 0.25;
@@ -64,6 +72,8 @@ void fragment() {
 	NORMAL = normalize(form_normal);
 	ROUGHNESS = 0.0;
 	SPECULAR = 0.0;
-	tone_nudge = luck * 0.3 - (1.0 - COLOR.b) * 0.25;
+	AO = mix(0.42, 1.0, open_air);
+	AO_LIGHT_AFFECT = 0.0;
+	tone_nudge = luck * 0.3 - (1.0 - COLOR.b) * 0.35;
 	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME);
 }

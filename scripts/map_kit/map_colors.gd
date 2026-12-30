@@ -11,10 +11,10 @@ extends Resource
 @export var cliff_color: Color = Color("86706c")
 
 @export_group("Calm meadow")
-## The three greens of the patches, on maps with `calm_meadow`. They take the place of the grass colors above.
-@export var bright_patch_color: Color = Color("9cc24e")
+## The three greens that flow through the grass, on maps with `calm_meadow`. They take the place of the grass colors above.
+@export var bright_patch_color: Color = Color("94bb4c")
 @export var middle_patch_color: Color = Color("6fae4a")
-@export var deep_patch_color: Color = Color("529c56")
+@export var deep_patch_color: Color = Color("4f924e")
 
 @export_group("Plants")
 @export var moss_color: Color = Color("6b8040")

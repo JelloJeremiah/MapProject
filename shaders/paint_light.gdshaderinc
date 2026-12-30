@@ -15,6 +15,9 @@ uniform float glint = 0.0; // Sparkles where ripples catch the light.
 
 varying float band_jitter;
 varying float cloud_shade;
+#ifdef SHINES_THROUGH
+varying float through; // How much sun passes through this spot from behind.
+#endif
 #ifdef HAS_SURFACE
 // Real materials set these in fragment(). NORMAL stays smooth, so bumps never draw stray outlines.
 varying vec3 bumpy_normal;
@@ -49,6 +52,9 @@ void light() {
 	// Thin things such as leaves and grass glow when the light is behind them.
 	float behind = pow(clamp(dot(-LIGHT, VIEW), 0.0, 1.0), 3.0);
 	lit += translucency * (0.3 + 1.2 * behind) * (1.0 - lit * 0.6);
+#ifdef SHINES_THROUGH
+	lit += through * behind;
+#endif
 	DIFFUSE_LIGHT += lit * shade * LIGHT_COLOR / PI;
 
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);

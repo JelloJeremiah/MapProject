@@ -38,6 +38,8 @@ void fragment() {
 	NORMAL = normalize(form_normal);
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0;
+	AO = mix(0.5, 1.0, COLOR.r) * mix(0.75, 1.0, upward * 0.5 + 0.5);
+	AO_LIGHT_AFFECT = 0.0;
 	tone_nudge = stroke * 0.9;
 	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME);
 }

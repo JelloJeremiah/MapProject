@@ -26,8 +26,8 @@ extends Node3D
 @export_range(0, 6000) var far_tree_count: int = 2600
 ## Lawn is short all over. Meadow mixes short, full, tall and dry grass. Wild is taller, Dry is thin and wiry.
 @export var grass_type: MapGrass.Meadow = MapGrass.Meadow.MEADOW
-## Graphic grass: a carpet in broad patches of plain color, where blades show only at the edges of a patch.
-## The patches have their own colors in `colors`. `grass_type` then changes nothing.
+## Graphic grass: a calm carpet in three greens that drift into each other along the wind.
+## The greens are in `colors`. `grass_type` then changes nothing.
 @export var calm_meadow: bool = false
 ## How thick the grass is. 0 is none, 0.4 is sparse, 1 is a full meadow.
 @export_range(0.0, 2.0, 0.05) var lushness: float = 1.0

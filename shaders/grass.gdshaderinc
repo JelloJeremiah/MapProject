@@ -6,6 +6,9 @@
 // UV.y runs from root to tip. UV.x is 1 on seed heads.
 // ROUGHNESS 0 tells the outline pass to leave these alone.
 
+#ifdef CALM_MEADOW
+#define SHINES_THROUGH
+#endif
 #include "res://shaders/paint_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
 #ifdef CALM_MEADOW
@@ -62,13 +65,13 @@ void vertex() {
 	world_position = VERTEX;
 	brightness = INSTANCE_CUSTOM.b;
 #ifdef CALM_MEADOW
-	patch_tone = meadow_tone(noise, stem.xz, 0.002, TIME);
+	patch_tone = meadow_tone(noise, stem.xz, TIME);
 #endif
 	vec2 slope = INSTANCE_CUSTOM.rg;
 	// Leaning a little outward rounds each clump, more so toward the tips.
 	ground_normal = vec3(slope.x, sqrt(max(1.0 - dot(slope, slope), 0.0)), slope.y);
 #ifdef CALM_MEADOW
-	ground_normal = normalize(ground_normal);
+	ground_normal = fuller(ground_normal);
 #else
 	ground_normal = normalize(ground_normal + normalize(MODEL_MATRIX[0].xyz) * 0.3 * UV.y);
 #endif
@@ -77,7 +80,12 @@ void vertex() {
 void fragment() {
 	vec3 color = COLOR.rgb;
 #ifdef CALM_MEADOW
-	color *= patch_tone * mix(1.0, 1.0 + (brightness - 1.0) * 0.8 + 0.08, UV.y);
+	// Roots are the ground's own color. Tips are warmer and lighter, and let the sun through.
+	float far_off = smoothstep(25.0, 65.0, length(VERTEX));
+	color *= patch_tone * mix(vec3(1.0), vec3(1.26, 1.2, 0.95) * brightness, UV.y * UV.y * (1.0 - far_off * 0.6));
+	through = UV.y * 0.55;
+	AO = mix(mix(ROOT_SHADE, 1.0, UV.y), 1.0, far_off);
+	AO_LIGHT_AFFECT = 0.0;
 #else
 	float up_blade = smoothstep(0.0, 0.95, UV.y);
 	color *= mix(vec3(0.78), vec3(1.34, 1.3, 1.02) * brightness, up_blade);

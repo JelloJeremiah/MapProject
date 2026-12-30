@@ -202,8 +202,7 @@ void fragment() {
 	// 1 where only meadow shows. Earth, banks and rock keep their real materials, with a ragged edge between.
 	float other = max(UV.x, max(UV.y, UV2.x)) + (texture(noise, world_position.xz * 0.4).r - 0.5) * 0.5;
 	float calm = (1.0 - smoothstep(0.3, 0.42, other)) * (1.0 - smoothstep(110.0, 210.0, distance_to_eye));
-	float edge = max(fwidth(texture(noise, world_position.xz * 0.026).r), 0.002);
-	vec3 calm_color = color * meadow_tone(noise, world_position.xz, edge, TIME);
+	vec3 calm_color = color * meadow_tone(noise, world_position.xz, TIME);
 #endif
 	// Real materials bring their own variety, so only a hint of brushwork stays on them.
 	float strokes_here = brush_strength * (strokes_follow_uv ? 1.0 : (surface_kind >= 0 ? 0.16 : 0.4));
@@ -582,7 +581,9 @@ void fragment() {
 	// Lit exactly as the grass is.
 	realness *= 1.0 - calm;
 	band_jitter *= 1.0 - calm;
-	AO = mix(AO, 1.0, calm);
+	AO = mix(AO, mix(ROOT_SHADE, 1.0, smoothstep(25.0, 65.0, distance_to_eye)), calm);
+	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(fuller(world_normal), 0.0)).xyz, calm));
+	ROUGHNESS = calm > 0.5 ? 0.0 : 1.0; // No outlines around every blade standing in front of it.
 #endif
 	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME) * step(sheltered, 1.5) * sun_here * hole_sun;
 }
