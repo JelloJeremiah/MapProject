@@ -13,7 +13,7 @@ uniform float cloud_cover = 0.5;
 uniform float cloud_speed = 1.0;
 uniform float stars = 0.0;
 uniform float overcast = 0.0;
-uniform float puffy = 0.0; // 1 has clouds made of clear, round puffs, like the trees' leaves (`puffy_clouds` in Surroundings).
+uniform float puffy = 0.0; // 1 has heaped clouds with soft, swelling tops (`puffy_clouds` in Surroundings).
 // Skies with depth (`cloud_flocks`, `cloud_towers`, `cloud_streaks` and `smog` in Surroundings).
 uniform float flocks = 0.0; // Single clouds at two heights, from specks at the horizon to great ones overhead.
 uniform float towers = 0.0; // Share of the heaped clouds that rise into towers. Others then lie flat.
@@ -68,7 +68,7 @@ vec4 flock(vec3 dir, vec3 sun, float size, vec2 drift_by, float seed) {
 	vec2 at = over * size + drift_by + seed;
 	float limit = mix(0.66, 0.5, cloud_cover);
 	float thick = flock_at(at, limit);
-	float solid = smoothstep(0.0, mix(0.03, 0.012, smoothstep(0.1, 0.5, up)), thick);
+	float solid = smoothstep(0.0, mix(0.07, 0.10, smoothstep(0.1, 0.5, up)), thick); // Edges thin out softly.
 	if (solid <= 0.0) {
 		return vec4(0.0);
 	}
@@ -77,8 +77,9 @@ vec4 flock(vec3 dir, vec3 sun, float size, vec2 drift_by, float seed) {
 	vec2 sunward = sun.xz / max(length(sun.xz), 0.001);
 	float above = flock_at(at + (higher * 0.75 + sunward * 0.45) * 0.42 * mix(1.7, 1.0, up), limit);
 	float facing = (thick - above) * 9.0 - max(thick, 0.0) * 1.6 + 0.12;
-	float middle_step = smoothstep(-0.34, 0.06, facing);
-	float bright_step = smoothstep(0.0, 0.42, facing);
+	facing += (textureLod(noise, at * 0.95 + 0.2, 0.0).r - 0.5) * 0.55; // Swellings within the cloud.
+	float middle_step = smoothstep(-0.55, 0.15, facing);
+	float bright_step = smoothstep(0.0, 0.62, facing);
 	vec3 color = mix(cloud_shadow_color, mix(cloud_shadow_color, cloud_light_color, 0.7) * 1.08, middle_step);
 	color = mix(color, cloud_light_color * 1.28, bright_step);
 	float toward = max(dot(dir, sun), 0.0);
@@ -88,6 +89,7 @@ vec4 flock(vec3 dir, vec3 sun, float size, vec2 drift_by, float seed) {
 }
 
 // One row of heaped clouds. `count` of them stand around the sky, `low` above the horizon and about `size` wide, in radians.
+// Each is one body: its swellings melt into each other, smaller ones grow on the large, and it frays where the wind takes it.
 // Returns their color, and how solid they are.
 vec4 heaps(vec3 dir, vec3 sun, float count, float low, float size, float seed, float move) {
 	float around = atan(dir.x, -dir.z) + move;
@@ -96,12 +98,20 @@ vec4 heaps(vec3 dir, vec3 sun, float count, float low, float size, float seed, f
 	float cell = floor(around / width);
 	vec3 right = normalize(vec3(-dir.z, 0.0, dir.x));
 	vec3 light = vec3(dot(sun, right), dot(sun, cross(right, dir)), -dot(sun, dir));
-	float wobble = textureLod(noise, vec2(around, up) * 1.3 / size * 0.12, 0.0).r - 0.5;
-	float ragged = textureLod(noise, vec2(around, up) * 0.62 / size, 0.0).r - 0.5;
-	float nearest = -1.0;
-	vec3 normal = vec3(0.0, 1.0, 0.0);
-	float solid = 0.0;
-	float body_high = 0.0;
+	// Three sizes of swelling, from a third of the cloud down to its frayed edge.
+	vec2 at = vec2(around * cos(up), up) / size;
+	const float STEP = 0.012;
+	float large = textureLod(noise, at * 0.16 + seed, 0.0).r - 0.5;
+	float knob = textureLod(noise, at * 0.55 + large * 0.10, 0.0).r - 0.5;
+	float knob_x = textureLod(noise, at * 0.55 + large * 0.10 + vec2(STEP, 0.0), 0.0).r - 0.5;
+	float knob_y = textureLod(noise, at * 0.55 + large * 0.10 + vec2(0.0, STEP), 0.0).r - 0.5;
+	float fray = textureLod(noise, at * 1.9 + knob * 0.2, 0.0).r - 0.5;
+	float fine = textureLod(brush, at * 1.7 + knob * 0.15, 0.0).r - 0.5;
+	vec2 bent = vec2(large + knob * 0.35, textureLod(noise, at * 0.19 + seed + 0.4, 0.0).r - 0.5 + knob * 0.35) * size * 0.55;
+	float weight = 0.0;
+	vec3 normal = vec3(0.0);
+	float thick = 0.0;
+	float high = 0.0;
 	for (int offset = -1; offset <= 1; offset++) {
 		float id = mod(cell + float(offset), count) + seed;
 		if (luck(id + 3.7) > mix(0.2, 1.0, cloud_cover)) {
@@ -110,50 +120,55 @@ vec4 heaps(vec3 dir, vec3 sun, float count, float low, float size, float seed, f
 		float middle = (cell + float(offset) + 0.5 + (luck(id) - 0.5) * 0.7) * width;
 		float big = size * mix(0.55, 1.15, luck(id + 9.1));
 		float base = low + (luck(id + 5.3) - 0.5) * size * 0.8;
-		vec2 from = vec2((around - middle) * cos(up), up - base);
+		vec2 from = vec2((around - middle) * cos(up), up - base) + bent;
 		float build = luck(id + 7.7);
 		// Some rise into towers, some lie flat, the rest are heaps.
 		float tall = 1.0 + towers * (build > 0.62 ? 1.25 : (build < 0.3 ? -0.45 : 0.0));
 		from.y /= tall;
 		from.x *= mix(1.0, 1.0 / sqrt(tall) * 1.05, towers) + max(tall - 1.0, 0.0) * 0.35 * smoothstep(0.2, 1.1, from.y / big);
-		if (abs(from.x) > big * 1.7 || from.y < -big * 0.5 || from.y > big * 1.8) {
+		if (abs(from.x) > big * 1.9 || from.y < -big * 0.7 || from.y > big * 2.0) {
 			continue;
 		}
-		for (int puff = 0; puff < 11; puff++) {
+		// Below, a cloud ends level, where the air is just warm enough, and trails off.
+		float floor_here = smoothstep(-0.10, 0.22, from.y / big + knob * 0.35);
+		for (int puff = 0; puff < 9; puff++) {
 			float own = luck(id * 3.1 + float(puff) * 1.7);
 			float other = luck(id * 1.9 + float(puff) * 2.3 + 0.5);
-			// Large puffs in the middle, smaller ones toward the ends, some heaped on top.
-			float place = (float(puff) / 10.0 * 2.0 - 1.0) * 1.05;
-			float round_size = big * mix(0.5, 0.2, abs(place)) * mix(0.75, 1.2, own);
-			float height = round_size * 0.55 + (1.0 - place * place) * big * other * 0.75;
-			vec2 away = from - vec2(place * big + (other - 0.5) * big * 0.2, height);
-			float reach = length(away) / round_size + wobble * 0.55 + ragged * 0.28;
-			if (reach < 1.0) {
-				float deep = sqrt(1.0 - reach * reach);
-				float front = deep * round_size + (own - 0.5) * big * 0.25 - height * 0.12;
-				if (front > nearest || solid == 0.0) {
-					nearest = front;
-					normal = normalize(vec3(away / round_size, deep) + vec3(from.x / big * 0.4, (from.y / big - 0.45) * 0.7, 0.2) * 0.6);
-				}
-				solid = max(solid, smoothstep(1.0, 0.965, reach) * smoothstep(-0.05, 0.06, from.y / big + ragged * 0.2));
-				body_high = max(body_high, clamp(from.y / big, 0.0, 1.0));
+			// Large swellings in the middle, smaller ones toward the ends, some heaped on top.
+			float place = (float(puff) / 8.0 * 2.0 - 1.0) * 1.02;
+			float round_size = big * mix(0.62, 0.30, abs(place)) * mix(0.8, 1.2, own);
+			float height = round_size * 0.42 + (1.0 - place * place) * big * other * 0.72;
+			vec2 away = (from - vec2(place * big + (other - 0.5) * big * 0.2, height)) / round_size;
+			float inside = 1.0 - dot(away, away);
+			if (inside > -0.5) {
+				float share = exp(inside * 3.2 + (own - 0.5) * 1.4) - 0.2;
+				weight += share;
+				normal += share * vec3(away, sqrt(max(inside, 0.0)) + 0.15);
+				thick += max(inside + 0.25, 0.0) * floor_here * mix(0.55, 1.0, own);
+				high += share * clamp(from.y / big, 0.0, 1.3);
 			}
 		}
 	}
-	if (solid <= 0.0) {
+	thick += (knob * 0.60 + fray * 0.34 + fine * 0.10) * smoothstep(0.0, 0.5, thick) - 0.17;
+	if (weight <= 0.0 || thick <= 0.0) {
 		return vec4(0.0);
 	}
+	high /= weight;
+	normal = normalize(normal / weight + vec3(0.0, (high - 0.45) * 0.45, 0.1));
+	normal = normalize(normal - vec3(knob_x - knob, knob_y - knob, 0.0) / STEP * 0.034);
 	float toward = max(dot(dir, sun), 0.0);
-	// Tops look up into the light, undersides into the shade below, with soft steps between three tones.
-	float facing = dot(normal, light) * 0.62 + normal.y * 0.42 + ragged * 0.12;
-	float middle_step = smoothstep(-0.08, 0.16, facing);
-	float bright_step = smoothstep(0.26, 0.5, facing);
-	vec3 color = mix(cloud_shadow_color * mix(0.92, 1.05, body_high), mix(cloud_shadow_color, cloud_light_color, 0.62) * 1.06, middle_step);
-	color = mix(color, cloud_light_color * 1.32, bright_step);
-	color *= 0.93 + 0.14 * smoothstep(-0.7, 0.3, facing); // Puffs keep their round form in the shade too.
-	color += sun_glow_color * pow(toward, 5.0) * (1.0 - smoothstep(0.0, 0.5, normal.z)) * 0.8 * sun_glow;
+	// Tops look up into the light, undersides into the shade below. Tones flow into each other, but light still comes in steps.
+	float facing = dot(normal, light) * 0.62 + normal.y * 0.42 + knob * 0.30 + fray * 0.10;
+	float middle_step = smoothstep(-0.20, 0.24, facing);
+	float bright_step = smoothstep(0.20, 0.58, facing);
+	vec3 color = mix(cloud_shadow_color * mix(0.90, 1.06, clamp(high, 0.0, 1.0)), mix(cloud_shadow_color, cloud_light_color, 0.62) * 1.06, middle_step);
+	color = mix(color, cloud_light_color * 1.30, bright_step);
+	color *= 0.94 + 0.14 * smoothstep(-0.7, 0.3, facing);
+	float edge = 1.0 - smoothstep(0.0, 0.45, thick);
+	color = mix(color, mix(color, cloud_light_color * 1.1, 0.35), edge * middle_step); // Thin edges are full of light.
+	color += sun_glow_color * pow(toward, 5.0) * edge * 0.8 * sun_glow;
 	color = mix(horizon_color, color, smoothstep(-0.02, 0.24, up) * 0.75 + 0.2);
-	return vec4(color, solid);
+	return vec4(color, smoothstep(0.0, mix(0.30, 0.12, clamp(high, 0.0, 1.0)), thick));
 }
 
 void sky() {
