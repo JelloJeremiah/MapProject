@@ -83,6 +83,20 @@ func height_at(x: float, z: float) -> float:
 	return level + mountains(x, z)
 
 
+## Where the side walls end at the northern drop, all of the ground is rock, or grass from the top would smear down the face.
+func _at_wall_end(x: float, z: float) -> bool:
+	var drop := from_drop(x, z)
+	return drop < 45.0 and drop > -45.0 and wall_at(x, z) > 0.12
+
+
+func color_at(x: float, z: float, height: float, upness: float, colors: MapColors) -> Color:
+	return super(x, z, height, 0.0 if _at_wall_end(x, z) else upness, colors)
+
+
+func ground_mix(x: float, z: float, upness: float) -> Vector3:
+	return super(x, z, 0.0 if _at_wall_end(x, z) else upness)
+
+
 ## Keeps a wedge clear from the start toward the sun and the great tower.
 func blocks_view(x: float, z: float) -> bool:
 	var ahead := 40.0 - z

@@ -15,6 +15,12 @@ uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
 uniform vec3 ray_color = vec3(1.0, 0.8, 0.5);
 uniform float ray_strength = 0.0;
 uniform int ray_steps = 20;
+uniform float mist = 0.0; // Thin layers of mist that lie on the land, one behind the other (`layered_mist` in Surroundings).
+uniform vec3 mist_color : source_color = vec3(0.7, 0.75, 0.8);
+uniform float mist_level = 0.0; // Height of the ground they lie on.
+uniform float mist_depth = 0.0; // Foggy weather: 1 has deeper sheets that start nearer.
+uniform float soft_rays = 0.0; // 1 has fewer, wider rays that melt into the air.
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform float rush = 0.0; // How strongly the edges streak past at great speed.
 
 void vertex() {
@@ -74,6 +80,24 @@ float light_shafts(sampler2D depths, vec2 uv, vec2 sun, vec2 pixel) {
 	return total / weights;
 }
 
+// How much mist lies between the eye and this place. Three sheets hang at growing distances, so hills and trees
+// stand in front of each other like cut paper. Their upper edges roll and drift slowly.
+float mist_before(vec3 place, vec3 eye, float away) {
+	const float FROM[3] = {26.0, 85.0, 260.0};
+	const float THICK[3] = {3.0, 9.0, 34.0};
+	const float SHARE[3] = {0.38, 0.45, 0.4};
+	const float WAVE[3] = {26.0, 18.0, 7.0}; // Rolls are smaller for the far sheets, or their upper edge would be one straight line.
+	float clear = 1.0;
+	for (int sheet = 0; sheet < 3; sheet++) {
+		vec2 at = (eye.xz + (place.xz - eye.xz) * min(FROM[sheet] * 1.4 / max(away, 1.0), 1.0)) / (THICK[sheet] * WAVE[sheet]);
+		float roll = textureLod(noise, at + TIME * 0.0016 * float(sheet + 1), 0.0).r;
+		float top = mist_level + THICK[sheet] * (roll * 2.4 - 0.55 + mist_depth);
+		float inside = 1.0 - smoothstep(top - THICK[sheet], top + THICK[sheet] * (0.6 + 0.9 * float(sheet)) + away * 0.07, place.y);
+		clear *= 1.0 - smoothstep(FROM[sheet] * (1.0 - 0.6 * mist_depth), FROM[sheet] * 2.0, away) * inside * SHARE[sheet] * mist;
+	}
+	return 1.0 - clear;
+}
+
 void fragment() {
 	vec2 texel = 1.0 / VIEWPORT_SIZE;
 	vec3 color = textureLod(picture, SCREEN_UV, 0.0).rgb;
@@ -115,13 +139,19 @@ void fragment() {
 			float open_air = light_shafts(depth_map, SCREEN_UV, sun_uv, FRAGCOORD.xy);
 			// The sky is already bright, so shafts mostly show in front of the land.
 			float in_front = textureLod(depth_map, SCREEN_UV, 0.0).r > 0.0000001 ? 1.0 : 0.25;
-			shafts = ray_color * smoothstep(0.12, 0.95, open_air) * reach * in_front * ray_strength;
+			float seen = mix(smoothstep(0.12, 0.95, open_air), open_air * open_air * 0.8, soft_rays);
+			shafts = ray_color * seen * reach * in_front * ray_strength;
 		}
 	}
 
 	vec2 step_size = texel * max(VIEWPORT_SIZE.y / 1080.0, 1.0);
 	vec4 surface = textureLod(normal_map, SCREEN_UV, 0.0);
 	float here = distance_at(SCREEN_UV, INV_PROJECTION_MATRIX);
+	if (mist > 0.0 && here < 5900.0) {
+		vec4 seen_at = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_map, SCREEN_UV, 0.0).r, 1.0);
+		vec3 place = (INV_VIEW_MATRIX * vec4(seen_at.xyz / seen_at.w, 1.0)).xyz;
+		color = mix(color, mist_color, mist_before(place, CAMERA_POSITION_WORLD, length(place - CAMERA_POSITION_WORLD)));
+	}
 	float depth_edge = 0.0;
 	float normal_edge = 0.0;
 	float drawable = step(0.5, surface.a);

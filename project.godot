@@ -57,6 +57,10 @@ cloud_shadow_strength={
 "type": "float",
 "value": 0.5
 }
+clean_lights={
+"type": "float",
+"value": 0.0
+}
 one_sun={
 "type": "float",
 "value": 0.0

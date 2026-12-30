@@ -67,6 +67,12 @@ extends Resource
 @export_range(0.0, 1.0) var air_color_share: float = 0.0
 ## Multiplies the mist close by, which makes light beams and torch glow visible.
 @export_range(0.0, 10.0) var mist: float = 1.0
+## Mist that lies on the land in thin sheets, one behind the other, instead of a fog that fills the whole air.
+@export_range(0.0, 1.0, 0.05) var layered_mist: float = 0.0
+## Height of the ground those sheets lie on.
+@export var mist_level: float = 0.0
+## Far lights are small, clear points instead of wide smudges.
+@export_range(0.0, 1.0, 0.05) var clean_lights: float = 0.0
 ## Height under which a sea of mist gathers, in clear weather and in thick fog.
 @export var low_mist_height: float = -48.0
 @export var low_mist_height_in_fog: float = -20.0

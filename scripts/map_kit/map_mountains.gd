@@ -94,9 +94,9 @@ func _peak(tool: SurfaceTool, foot: Vector3, tall: float, wide: float, depth: fl
 		var height := pow(1.0 - away, 1.35)
 		if away > 0.0 and away < 1.0:
 			# Knobs and saddles, larger lower down.
-			var rough := lerpf(0.12, 0.42, away)
+			var rough := lerpf(0.1, 0.3, away)
 			height *= (1.0 + rough if knot % 2 == 0 else 1.0 - rough) * _random.randf_range(0.85, 1.15)
-		crest.append(foot + along * at * wide + seen * sin(at * 4.0 + phase) * wander + Vector3.UP * minf(height, 1.0) * tall)
+		crest.append(foot + along * at * wide + seen * sin(at * 4.0 + phase) * wander + Vector3.UP * minf(height, 1.0 - away * 0.9) * tall)
 	for side: float in [1.0, -1.0]:
 		var lines: Array[PackedVector3Array] = []
 		for knot in knots:
@@ -104,7 +104,8 @@ func _peak(tool: SurfaceTool, foot: Vector3, tall: float, wide: float, depth: fl
 			var top := crest[knot]
 			var height := top.y - foot.y
 			var reach := (height * _random.randf_range(0.95, 1.3) + wide * 0.12) * (1.0 if spur else 0.86)
-			var way := (seen * side).rotated(Vector3.UP, _random.randf_range(-0.3, 0.3))
+			# Spurs fan out from the middle, so a mountain always grows wider toward its foot.
+			var way := (seen * side + along * (knot / float(knots - 1) * 2.0 - 1.0) * 0.9).normalized().rotated(Vector3.UP, _random.randf_range(-0.16, 0.16))
 			var line := PackedVector3Array()
 			for step in steps + 1:
 				var share := step / float(steps)

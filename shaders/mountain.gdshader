@@ -49,6 +49,6 @@ void fragment() {
 	SPECULAR = 0.0;
 	// Haze in layers: each range lies deeper in it, and it is thickest at the foot.
 	float low = 1.0 - smoothstep(0.0, 420.0, metres);
-	float veil = 1.0 - (1.0 - air * mix(0.22, 1.0, COLOR.a)) * (1.0 - low * air * 0.8);
+	float veil = 1.0 - (1.0 - min(air, 1.0) * mix(0.22 + max(air - 1.0, 0.0) * 0.7, 1.0, COLOR.a)) * (1.0 - low * min(air, 1.2) * 0.8);
 	FOG = vec4(air_color, clamp(veil, 0.0, 0.97));
 }

@@ -39,6 +39,8 @@ const WET_GRADE: Array[Color] = [Color(0.48, 0.5, 0.54), Color(0.48, 0.5, 0.52),
 ## How far light spreads around glowing things, from a tight halo to a wide haze.
 const BLOOM_STRENGTH: float = 2.0
 const BLOOM_SPREAD: Array[float] = [0.0, 0.5, 0.9, 1.0, 0.8, 0.5, 0.25]
+## The same where lights are clean: a tight glow only.
+const CLEAN_SPREAD: Array[float] = [0.35, 0.8, 0.7, 0.35, 0.12, 0.0, 0.0]
 const SAVE_PATH: String = "user://look.cfg"
 
 ## Seconds to change from one mood to another.
@@ -64,6 +66,8 @@ const SAVE_PATH: String = "user://look.cfg"
 ## Bright edges on things lit from behind.
 @export_range(0.0, 3.0, 0.1) var rim_light: float = 1.2
 @export_range(0.0, 3.0, 0.1) var mist_amount: float = 1.0
+## How strongly shafts of sunlight show.
+@export_range(0.0, 3.0, 0.1) var sun_rays: float = 1.0
 @export_range(0.0, 3.0, 0.1) var glow_amount: float = 1.0
 @export_range(0.4, 2.0, 0.05) var brightness: float = 1.0
 ## How strongly each mood tints the dark, middle and bright parts of the picture.
@@ -117,6 +121,7 @@ func _ready() -> void:
 	for key in BLENDED:
 		_now.set(key, MOODS[0].get(key))
 	($Finish as MeshInstance3D).layers = WaterMirror.UNREFLECTED
+	_finish.set_shader_parameter(&"noise", PaintKit.NOISE)
 	_motes.layers = WaterMirror.UNREFLECTED
 	# Only things brighter than the mood's glow_start bloom, so the glow stays around runes, fireflies and the sun.
 	_environment.glow_bloom = 0.0
@@ -304,7 +309,7 @@ func apply() -> void:
 		_sky.set_shader_parameter(key, sky_values[key])
 
 	get_tree().call_group(&"vistas", &"set_night", _seen.stars)
-	get_tree().call_group(&"vistas", &"set_air", _seen.haze_color.lerp(_seen.sky_middle, 0.6), clampf(0.42 + _seen.haze * mist_amount * 240.0, 0.0, 1.0))
+	get_tree().call_group(&"vistas", &"set_air", _seen.haze_color.lerp(_seen.sky_middle, 0.6), clampf(0.42 + _seen.haze * mist_amount * 240.0 + _felt.fog_banks * mist_amount * 0.9, 0.0, 1.9))
 	_environment.ambient_light_color = _seen.shadow_tint
 	_light_shade()
 	_environment.ambient_light_energy = _seen.shadow_fill
@@ -330,7 +335,8 @@ func apply() -> void:
 	var glow_color := _seen.sun_glow_color.srgb_to_linear()
 	_finish.set_shader_parameter(&"ray_color", Vector3(glow_color.r, glow_color.g, glow_color.b))
 	_finish.set_shader_parameter(&"sun_direction", _sun.global_basis.z)
-	_finish.set_shader_parameter(&"ray_strength", _seen.god_rays * mist_amount * 0.95)
+	_finish.set_shader_parameter(&"ray_strength", _seen.god_rays * sun_rays * 0.95 * lerpf(1.0, 0.8, _place.layered_mist))
+	_layer_mist()
 	_motes.visible = _felt.rain + _felt.snow < 0.3
 
 	var falling: Weather = _felt.duplicate()
@@ -492,6 +498,20 @@ func _light_nearby() -> void:
 	RenderingServer.global_shader_parameter_set(&"one_sun", _place.one_sun)
 	RenderingServer.global_shader_parameter_set(&"nearby_light", Vector4(sun.r, sun.g, sun.b, share * 0.6))
 	RenderingServer.global_shader_parameter_set(&"nearby_sun", Vector4(way.x, way.y, way.z, _place.bounced_light * 0.5))
+
+
+## Sheets of mist on the land, in place of most of the fog that fills the air, and how far lights spread in it.
+func _layer_mist() -> void:
+	var share := _place.layered_mist
+	_environment.volumetric_fog_density *= lerpf(1.0, lerpf(0.3, 1.0, _felt.fog_banks), share)
+	_finish.set_shader_parameter(&"mist", clampf(share * mist_amount * (0.3 + _seen.mist * 75.0 + _felt.fog_banks * 0.7), 0.0, 1.6))
+	_finish.set_shader_parameter(&"mist_color", _seen.haze_color.lerp(_seen.sky_horizon, 0.3))
+	_finish.set_shader_parameter(&"mist_depth", _felt.fog_banks)
+	_finish.set_shader_parameter(&"mist_level", _place.mist_level)
+	_finish.set_shader_parameter(&"soft_rays", share)
+	RenderingServer.global_shader_parameter_set(&"clean_lights", _place.clean_lights)
+	for level in BLOOM_SPREAD.size():
+		_environment.set_glow_level(level, lerpf(BLOOM_SPREAD[level], CLEAN_SPREAD[level], _place.clean_lights))
 
 
 ## Color grading: one curve each for red, green and blue, bent by the mood's tints.
