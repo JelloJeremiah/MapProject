@@ -110,6 +110,17 @@ The owner was delighted that a new map takes about 100 lines, and wants other pe
 
 Not yet looked at by anyone: the long fall over the northern cliff, and the new rock and river in rain, snow and at night.
 
+## The list for looks and generation (30 December 2026, from the owner's words)
+The setting of the campaign is semi steampunk and futuristic first, with fantasy also on the table. Nothing that generates may assume a style. Time stays fixed to what the DM picks: no smooth time of day. This list goes before the open items in "The order of work" below.
+- [ ] 1. **Styles.** One file per style (slum steampunk, clean futuristic, old fantasy and so on) saying which walls, roofs, windows, doors, chimneys, lamps, fences, props, scenes and wear belong to it. A map names its style, and a district or single house may differ. Then context picks within it: wealth, purpose, climate, age, what is near. Today: `MapBuilding.Style` knows only timber, stone, wood and adobe; every sloped roof goes through `_shingle`; `Settlement` chooses places but no looks, so each map types the style per house; `MapScenes` is mostly old-world village life; `map_vistas.gd` paints old-world towns and castles
+- [ ] 2. **Modeled pieces instead of boxes.** Sets of parts made by Blender scripts without a window (roof sheets, ridges, gutters, pipes, tanks, vents, window and door frames, stairs, railings, signs, awnings, lamps, engines), which the rules choose, fit and combine. Rules decide what goes where; pieces decide how it looks. The set `harbor` and Granvale's models prove the route. Rule from then on: code makes only large plain surfaces and hidden parts; anything seen up close is a modeled piece
+- [ ] 3. **Skies.** Today: `painted_sky.gdshader` has two rows of heaped clouds, each cloud 11 round puffs of one build, plus one layer of wisps and a gray ceiling. Wanted: several kinds of cloud with real scale (towers, flat decks, streaks, torn edges), layers that move apart, light through thin edges, and a sky that suits the place, such as smog and city glow from below
+- [ ] 4. **Ground and age that know why.** Mud where water gathers and people walk, oil and soot near engines, rust under leaking pipes, moss only where damp, posters where crowds pass, stones around rocks. Includes decals; test first that they do not disturb the outlines
+- [ ] 5. **Plants in thickets**, thinning with distance as grass does
+- [ ] 6. **Freer water**: rivers in any direction, several on a map, rivers that reach lakes; canals and drains for towns; waves and glitter on far lakes; sun rays over water
+- [ ] 7. **Light, the rest**: richer bounced light, highlights that do not shimmer, and light from signs, furnaces and windows that colors what is near
+- [ ] 8. **Tarnholm laid out anew** with the story rules and a style from step 1, when the owner asks
+
 ## The order of work: a system for many maps
 Build one item at a time, test and commit it, then let the owner look at it in the game. Do not send pictures.
 
@@ -139,7 +150,7 @@ Build one item at a time, test and commit it, then let the owner look at it in t
 
 ### 6. The next level of looks (chosen with the owner, one at a time)
 **Graphic nature, rich buildings** (the owner's decision, 29 December 2026). Trees, grass and mountains become simple and graphic, as in Breath of the Wild; buildings and props keep their rich materials. Suggested order, one at a time; only the split itself is decided:
-- [ ] Distant lights, fog and god rays. Causes found: `halo.gdshader` makes every glow larger (`away * 0.045`) and up to 3.5 times brighter with distance, while the real lights stop at 70 m; the fog grid is the default 64x64x64 over 180 m; god rays come from both the fog and `finish.gdshader`; and one slider (`mist_amount`) runs haze, mist, banks and rays
+- [x] Distant lights, fog and god rays (built in the batch of 14 below, `clean_lights` and `layered_mist`). Causes found: `halo.gdshader` makes every glow larger (`away * 0.045`) and up to 3.5 times brighter with distance, while the real lights stop at 70 m; the fog grid is the default 64x64x64 over 180 m; god rays come from both the fog and `finish.gdshader`; and one slider (`mist_amount`) runs haze, mist, banks and rays
 - [x] Four graphic trees in the valley, eleven in all, beside the old trees (awaiting the owner's look): spreading oak, tall needle pine, spruce and slender gray birch. 6,000 to 16,000 triangles each, so a simpler version for far away is needed before planting whole woods. With them the valley runs at Low 261, Medium 111, High 83
 - [x] Lighting, first part, in the valley only (`sky_light` and `cloud_shadows` in `Surroundings`, 29 December 2026, awaiting the owner's look): causes 1 and 3 below, plus drifting cloud shadows. Low 219, Medium 91, High 69
 - [x] Lighting (the owner suspects it is the main reason things look flat, and expects a lot of work). To be built as one shared system for every map and mood. Causes found in the code, not yet tested by changing them: (1) shade is one flat color from every side (`ambient_light_source` is a plain color, `shadow_tint`), so nothing in shade has form; it should be sky color from above and the ground's color from below; (2) no light bounces, so grass never tints a rock or trunk; (3) shade is tinted blue twice, by `shadow_tint` and by `grade_shadows`; (4) shadows in corners (SSAO) exist only on High, and contact shadows are off; (5) there are separate recipes for sunlight (`paint_light`, `graphic_light` and those for characters), so things in one picture answer the sun differently; (6) AgX tone mapping may be softening the brightest light. 1 and 3 are done, and `ground_light` is a simple stand-in for 2. Next: 4, then 5, 2, 6. All six are done in the valley since 29 December 2026 (see the next line)
@@ -172,7 +183,7 @@ Chosen earlier:
 - [ ] Effects: magic, smoke, embers
 
 ## Later: works on every map, but can wait
-- Smooth time of day (dawn to night), not only four fixed moods
+- Dropped by the owner (30 December 2026): smooth time of day. Scenes are curated, so the time stays what the DM picks
 - [x] Sound (28 December 2026, awaiting the owner's ears): wind, rain, birds, night, water, fires, thunder, footsteps by ground, voices, doors, Beatrice's work and the motorcycle, on every map, with four volumes in the Tab menu. Made from the owner's CC0 Nox Sound pack; what it lacks was built by `tools/sound_kit`. Claude cannot hear it, only measure it, so loudness and the thunder, engine and door sounds need a listener
 - Sounds still missing: town crowds, music, swords and magic. Real recordings of thunder and a motorcycle could replace the made ones
 - For the DM: photo mode, free-flying camera, slow establishing shots, background blur
