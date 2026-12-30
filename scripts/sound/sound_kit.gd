@@ -7,7 +7,7 @@ extends RefCounted
 const FOLDER: String = "res://sounds/"
 const SAVE_PATH: String = "user://sound.cfg"
 ## Short sounds playing at once. Beyond this, new ones are skipped.
-const MOST_AT_ONCE: int = 28
+const MOST_AT_ONCE: int = 44
 ## Volume setting: label in the Tab menu and the bus it moves.
 const VOLUMES: Dictionary[StringName, Array] = {
 	&"everything": ["Everything", &"Master"],

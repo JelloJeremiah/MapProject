@@ -5,7 +5,7 @@ const DEFAULT_CHARACTER: String = "Ranger"
 ## Shown for characters with a second form.
 const FORM_KEYS: String = "T battle mode and back"
 ## Shown for characters who can summon guns.
-const GUN_KEYS: String = "F summon or put away the gun   |   Q switch guns   |   Hold right mouse to aim"
+const GUN_KEYS: String = "F summon or put away the gun   |   Q switch guns   |   Hold right mouse to aim   |   Left mouse fires   |   1 to 8, or the wheel while aiming, picks the element"
 
 var _changing_map: bool = false
 var _maps: Dictionary[String, String] = {} # Name in the Tab menu, and scene.
@@ -13,6 +13,8 @@ var _characters: Dictionary[String, String] = {}
 var _character: String = DEFAULT_CHARACTER
 var _sound := Soundscape.new()
 var _crosshair := Crosshair.new()
+var _elements := ElementRow.new()
+var _click_used: bool = false # The click that catches the mouse again is not a shot.
 var _dm := DmScreen.new()
 var _controls_fade: Tween
 
@@ -52,6 +54,10 @@ func _ready() -> void:
 	_panel.hide()
 	$Hud.add_child(_crosshair)
 	$Hud.move_child(_crosshair, 0)
+	$Hud.add_child(_elements)
+	$Hud.move_child(_elements, 0)
+	_player.fired.connect(_camera.kick)
+	ShotEffects.prepare()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_show_controls(_own_controls())
 
@@ -172,6 +178,8 @@ func _process(delta: float) -> void:
 	_atmosphere.streak(_camera.rush())
 	_atmosphere.press_grass(_player.global_position, _player.is_grounded(), delta)
 	_crosshair.strength = 0.0 if _dm.watching else _player.model().aimed()
+	_elements.shown = _player.model().gun_out() and not _dm.watching and not _panel.visible
+	_elements.choose(_player.element)
 	_prompt.text = "" if _panel.visible or _changing_map or _dm.watching else _player.prompt()
 
 
@@ -197,6 +205,13 @@ func _physics_process(delta: float) -> void:
 	_player.wants_run = Input.is_action_pressed(&"run")
 	_player.wants_aim = Input.is_action_pressed(&"aim") and not _panel.visible
 	_player.aim_point = _camera.aim_point()
+	if not Input.is_action_pressed(&"fire"):
+		_click_used = false
+	elif not _click_used and not _panel.visible:
+		_player.request_shot()
+	for index in ShotElement.ORDER.size():
+		if Input.is_action_just_pressed(StringName("element_%d" % (index + 1))) and not _panel.visible:
+			_player.choose_element(index)
 	if Input.is_action_just_pressed(&"summon_gun") and not _panel.visible:
 		_player.toggle_gun()
 	if Input.is_action_just_pressed(&"change_form") and not _panel.visible:
@@ -228,7 +243,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_show_panel(false)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and event.is_pressed():
+		_click_used = _click_used or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
 		_show_panel(false)
+	elif event is InputEventMouseButton and event.is_pressed() and _player.is_aiming() and not _dm.watching:
+		var button := (event as InputEventMouseButton).button_index
+		if button == MOUSE_BUTTON_WHEEL_UP or button == MOUSE_BUTTON_WHEEL_DOWN:
+			_player.choose_element(_player.element + (1 if button == MOUSE_BUTTON_WHEEL_DOWN else -1))
 
 
 ## A sheet needs the mouse, and the corner where the Tab menu opens.

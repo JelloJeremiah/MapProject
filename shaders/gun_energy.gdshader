@@ -35,6 +35,8 @@ void fragment() {
 	float run = fract(-place.z / wave + swirl * 0.55 - now) * 6.0;
 	int first = int(run) % 6;
 	vec3 color = mix(COLORS[first], COLORS[(first + 1) % 6], smoothstep(0.0, 1.0, fract(run)));
+	float taken = clamp(heat, 0.0, 1.0); // The chosen element drowns out the others, and flares as a shot goes through.
+	color = mix(color, chosen_color * 1.1, chosen >= 0 ? taken * 0.85 : 0.0) * (1.0 + 1.6 * max(heat - 0.7, 0.0));
 	float surge = sin((-place.z / wave * 3.0 + swirl * 1.6 - now * 4.0) * TAU);
 	ALBEDO = vec3(0.0);
 	EMISSION = color * power * (1.0 + 0.35 * surge) * lit * smoothstep(0.0, 0.05, turned) + dust_glow(place, build_state, turned);

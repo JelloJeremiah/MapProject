@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://68fbixpk3ex4"
+path="res://.godot/imported/poison_rest.efkefc-8db9ee2dd0a69e7ef24706b9430e6949.res"
+
+[deps]
+
+source_file="res://effects/gun/poison_rest.efkefc"
+dest_files=["res://.godot/imported/poison_rest.efkefc-8db9ee2dd0a69e7ef24706b9430e6949.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

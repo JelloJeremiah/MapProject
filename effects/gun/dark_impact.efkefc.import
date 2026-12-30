@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://drfe4g5l0gx1l"
+path="res://.godot/imported/dark_impact.efkefc-24084507e8e7e5330f99204329f1c75c.res"
+
+[deps]
+
+source_file="res://effects/gun/dark_impact.efkefc"
+dest_files=["res://.godot/imported/dark_impact.efkefc-24084507e8e7e5330f99204329f1c75c.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

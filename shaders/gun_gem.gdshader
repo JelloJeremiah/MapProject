@@ -15,6 +15,9 @@ void vertex() {
 	tone = COLOR.rgb * COLOR.rgb;
 	place = VERTEX;
 	int part = int(round(UV.x));
+	if (part == chosen) {
+		tone = chosen_color * (1.25 + 0.9 * max(heat - 0.55, 0.0));
+	}
 	build_state = state_of(part);
 	VERTEX = assemble(VERTEX, part, NORMAL);
 }

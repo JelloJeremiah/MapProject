@@ -73,6 +73,7 @@ func grow(tree_seed: int, size: float = 1.0, species: Species = Species.OAK, ton
 	far.visibility_range_begin_margin = 4.0
 	# Shadows come from slightly smaller, plain balls, so leaves never speckle each other with shade.
 	PaintKit.add_mesh(holder, shape.shadow, look).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	set_meta(&"struck", "wood")
 	var solid := CylinderShape3D.new()
 	solid.radius = (0.42 if species in [Species.OAK, Species.PINE] else 0.26) * size
 	solid.height = 3.0 * size

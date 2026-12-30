@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://bpw8ga4iesrng"
+path="res://.godot/imported/fire_rest.efkefc-b36b267c1ae8189f30ebd70f6c5b6a55.res"
+
+[deps]
+
+source_file="res://effects/gun/fire_rest.efkefc"
+dest_files=["res://.godot/imported/fire_rest.efkefc-b36b267c1ae8189f30ebd70f6c5b6a55.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

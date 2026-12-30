@@ -36,6 +36,13 @@ const DRAW: float = 2.5
 const LOWER: float = 1.1
 ## How much of the recording's turning of back and head he does along with it.
 const JOIN_IN: float = 0.6
+## A shot throws the gun up (radians) and back (metres), and takes shoulder and chest along. The arm then brings it down again.
+const KICK_UP: float = 0.50
+const KICK_BACK: float = 0.10
+const KICK_BODY: float = 0.16
+## How stiffly the arm pulls it down again, and how much it is damped.
+const ARM_STIFF: float = 150.0
+const ARM_DAMP: float = 17.0
 ## Where the barrel points in the outstretched hand, above level.
 const SHOWN_UP: float = 0.14
 
@@ -55,6 +62,9 @@ var _spot: BoneAttachment3D
 var _running: float = 0.0 # 0 at a walk or slower, 1 at a run.
 var _flying: float = 0.0 # 1 in the middle of a jump.
 var _elbow := Vector3(0.2, -0.5, 1.0)
+var _thrown: float = 0.0 # How far a shot has thrown the gun up: 1 is all the way.
+var _throw_speed: float = 0.0
+var _throw_aside: float = 0.0
 
 
 ## Call once the pose is inside a skeleton.
@@ -90,9 +100,17 @@ func raised() -> float:
 	return _aim
 
 
+## A shot goes off.
+func kick(strength: float) -> void:
+	_throw_speed += strength * 24.0
+	_throw_aside = randf_range(-0.35, 0.6)
+
+
 func live(delta: float, running: float = 0.0, in_air: bool = false) -> void:
 	_running = running
 	_flying = move_toward(_flying, 1.0 if in_air else 0.0, delta / 0.2)
+	_throw_speed += (-ARM_STIFF * _thrown - ARM_DAMP * _throw_speed) * delta
+	_thrown += _throw_speed * delta
 	var there := is_instance_valid(gun)
 	_out = move_toward(_out, 1.0 if shown or there and gun.built > 0.13 else 0.0, delta / REACH_OUT)
 	_reach_out(delta, there)
@@ -131,7 +149,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var yaw := clampf(atan2(-goal.x, -goal.z), -MOST_TURN, MOST_TURN)
 	var pitch := clampf(atan2(goal.y, Vector2(goal.x, goal.z).length()), -1.2, 1.1)
 	if up > 0.0:
-		_twist(yaw, pitch, up)
+		_twist(yaw - _thrown * KICK_BODY * 1.4, pitch + _thrown * KICK_BODY, up)
 	var low := _carried()
 	var place := low
 	var showing := smoothstep(0.0, 1.0, _show)
@@ -143,6 +161,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var high := Transform3D(ahead, middle + ahead * RAISED)
 		if goal.length() > 1.2 and absf(atan2(-goal.x, -goal.z)) < MOST_TURN:
 			high.basis = Basis.looking_at(goal + middle - high.origin, Vector3.UP)
+		if _thrown != 0.0:
+			high.origin += high.basis * Vector3(0.0, _thrown * KICK_BACK * 0.75, _thrown * KICK_BACK)
+			high.basis = high.basis * Basis(Vector3.UP, _thrown * KICK_UP * 0.3 * _throw_aside) * Basis(Vector3.RIGHT, _thrown * KICK_UP) * Basis(Vector3.BACK, _thrown * 0.12 * _throw_aside)
 		place = place.interpolate_with(high, up)
 	_hold(place, _out, _elbow.lerp(Vector3(0.55, -0.85, 0.25), up))
 	if showing > 0.0:

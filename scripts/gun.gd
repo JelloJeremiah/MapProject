@@ -43,6 +43,15 @@ const GLASS: Shader = preload("res://shaders/gun_glass.gdshader")
 ## How much of it is there: 0 is nothing, 1 is the whole gun. See shaders/gun_build.gdshaderinc.
 var built: float = 0.0
 
+## The drum turned (radians), the hammer back (0 to 1), the trigger pulled (0 to 1) and what slides back (0 to 1). Shared with the shaders.
+var _work := Vector4.ZERO
+var _drum_goal: float = 0.0
+var _drum_speed: float = 0.0
+var _since_shot: float = 100.0
+var _heat: float = 0.0 # How strongly the energy in the barrel has taken on the element's color.
+var _mouth := Vector3(0.0, 0.05, -0.62)
+var _crystals := PackedInt32Array()
+var _element: ShotElement
 var _leaving: bool = false
 var _drawn: Array[GeometryInstance3D] = []
 var _dust: MultiMeshInstance3D
@@ -54,6 +63,7 @@ var _lists: Dictionary[StringName, Variant] = {}
 
 
 func _ready() -> void:
+	ShotEffects.warm_up(Shot.world_of(self))
 	var body := model.instantiate() as Node3D
 	body.scale = Vector3.ONE * size
 	_body = body
@@ -75,12 +85,55 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if built >= 1.0 and not _leaving:
-		set_process(false)
+		_work_parts(delta)
 		return
 	built = move_toward(built, 0.0 if _leaving else 1.0, delta / (leave_time if _leaving else summon_time))
 	_show_built()
 	if _leaving and built <= 0.0:
 		queue_free()
+
+
+## Turns the drum until this element's crystal lies behind the barrel.
+func choose(element: ShotElement, aloud: bool = true) -> void:
+	if element == _element:
+		return
+	_element = element
+	if element.crystal < _crystals.size():
+		var turn := -element.crystal * PI / 3.0
+		_drum_goal = _drum_goal + wrapf(turn - _drum_goal, -PI, PI)
+		for thing in _drawn:
+			thing.set_instance_shader_parameter(&"chosen", _crystals[element.crystal])
+			thing.set_instance_shader_parameter(&"chosen_color", element.color.srgb_to_linear())
+	_heat = maxf(_heat, 0.7)
+	if aloud and built >= 1.0:
+		ShotSounds.chosen(element, global_position)
+
+
+## The end of the barrel, in the world.
+func mouth() -> Vector3:
+	return _body.global_transform * _mouth
+
+
+## The gun's own part of a shot: hammer, trigger, slide, and the drum running once around.
+func go_off(kick: float) -> void:
+	_since_shot = 0.0
+	_heat = 1.0 + kick
+	_drum_goal -= TAU
+
+
+func _work_parts(delta: float) -> void:
+	_since_shot += delta
+	_heat = move_toward(_heat, 0.55, delta * 2.2)
+	if _since_shot > 0.20: # The drum waits until the gun comes down again.
+		_drum_speed += ((_drum_goal - _work.x) * 420.0 - _drum_speed * 34.0) * delta
+		_work.x += _drum_speed * delta
+	# The hammer has just struck, and is slowly drawn back. The slide is thrown back and glides forward.
+	_work.y = smoothstep(0.22, 0.46, _since_shot)
+	_work.z = 1.0 - smoothstep(0.10, 0.24, _since_shot)
+	_work.w = smoothstep(0.0, 0.03, _since_shot) * (1.0 - smoothstep(0.09, 0.34, _since_shot))
+	for thing in _drawn:
+		thing.set_instance_shader_parameter(&"work", _work)
+		thing.set_instance_shader_parameter(&"heat", _heat)
 
 
 ## Falls apart into dust, then is gone.
@@ -119,6 +172,14 @@ func _read_parts(extras: Dictionary, body: Node3D) -> void:
 		_ways.append(way.normalized())
 		_locks.append(middles[index].w + forms[index] + float_time * numbers[index * 10 + 9] * 0.001)
 	_lists = {&"parts": middles, &"drifts": drifts, &"locks": _locks, &"forms": forms}
+	var roles := PackedFloat32Array()
+	for role: float in extras.get("roles", []):
+		roles.append(role)
+	_crystals = PackedInt32Array(extras.get("crystals", []))
+	_lists[&"roles"] = roles
+	_lists[&"hub"] = _point(extras.get("hub", [0, 0, 0]))
+	_lists[&"hinge"] = _point(extras.get("hinge", [0, 0, 0]))
+	_mouth = _point(extras.get("mouth", [0, 500, -6200]))
 	var spots: Array = extras["grains"]
 	var count := spots.size() / 4
 	var buffer := PackedFloat32Array()
@@ -145,6 +206,10 @@ func _read_parts(extras: Dictionary, body: Node3D) -> void:
 	_dust.layers = WaterMirror.UNREFLECTED
 	body.add_child(_dust)
 	_drawn.append(_dust)
+
+
+static func _point(numbers: Array) -> Vector3:
+	return Vector3(numbers[0], numbers[1], numbers[2]) * 0.0001
 
 
 func _look(part: String) -> Material:

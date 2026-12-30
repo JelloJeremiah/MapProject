@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ShotElement" format=3]
+
+[ext_resource type="Script" path="res://scripts/shots/shot_element.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+key = &"earth"
+title = "Earth"
+color = Color(0.86, 0.6, 0.28, 1)
+crystal = 4
+speed = 38.0
+drop = 5.0
+slug = 1
+kick = 1.35
+quake = 1.6
+pause = 1.05
+brightness = 3.0
+reach = 8.0
+fading = 0.25
+mark = 4.6
+growth = 1
+stays = 7.0
+after = 0.45

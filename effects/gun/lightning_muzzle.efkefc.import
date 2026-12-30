@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://bc3gb668ixmuc"
+path="res://.godot/imported/lightning_muzzle.efkefc-89573e321e28fc5106a82673bf6e17dd.res"
+
+[deps]
+
+source_file="res://effects/gun/lightning_muzzle.efkefc"
+dest_files=["res://.godot/imported/lightning_muzzle.efkefc-89573e321e28fc5106a82673bf6e17dd.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

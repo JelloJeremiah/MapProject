@@ -26,6 +26,11 @@ CC0 means free for any use, with no credit required.
 - Recordings: Essentials Series by Nox Sound, CC0 1.0, https://nox-sound-design.itch.io/essentials-series-sfx-nox-sound. Its page lists 1,644 sounds, all CC0. The whole pack sits in `assets/Sounds/`, which is kept out of Git and out of the game.
 - Changes: `tools/sound_kit/make_sounds.py` picked about 500, evened out their loudness, trimmed and shrank them. Door sounds and the train are built partly from them.
 - Thunder, the motorcycle's engine and skid, sparks, steam and the heartbeat were made for this project by the same script, from nothing.
+- The gun's shots: made for this project by the same script. Stones, wood, metal, water, snow and leaves being hit are built from the pack's footsteps, slowed down and layered; the rest is made from nothing.
+
+## Effects of shots (`effects/gun/`, `addons/effekseer/`)
+- Effekseer for Godot 4, version 1.80.7, by the Effekseer Project, MIT license (in `addons/effekseer/LICENSE`), https://github.com/effekseer/EffekseerForGodot4. Changes: only the libraries for Windows, Linux and Mac on ordinary processors are kept. The effects were built with its free editor, https://github.com/effekseer/Effekseer.
+- The effects and their pictures were made for this project by the scripts in `art/effects/gun/`. No samples were copied.
 
 ## Jericho (`characters/jericho/`)
 - Body, hair and clothes: sculpted with TRELLIS.2 from the owner's own drawing, then repainted.

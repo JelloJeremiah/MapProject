@@ -5,6 +5,8 @@ extends CharacterBody3D
 
 ## Someone begins to change into the character of this folder.
 signal form_changed(folder: String)
+## A gun went off, with this much of a kick.
+signal fired(kick: float)
 
 @export_group("Speed")
 ## Walking speed, in metres per second.
@@ -42,6 +44,10 @@ const JUMP_BUFFER: float = 0.12
 const REACH: float = 2.4
 ## How long momentum lasts after touching down, in seconds.
 const CARRY_TIME: float = 0.35
+## A shot asked for while the gun is still coming up goes off once it is there, within this many seconds.
+const SHOT_BUFFER: float = 0.6
+## How long the gun stays raised after a shot from the hip, in seconds.
+const STAYS_UP: float = 1.3
 ## How far the legs turn away from the aim when walking sideways, in radians.
 const MOST_ASIDE: float = 1.1
 const FALL_LIMIT: float = -30.0
@@ -60,6 +66,8 @@ var wants_brake: bool = false
 ## Whether to raise the gun, and at what point in the world. Only characters with guns do.
 var wants_aim: bool = false
 var aim_point: Vector3 = Vector3.ZERO
+## Which of the elements the gun is loaded with, in the order of ShotElement.ORDER.
+var element: int = 0
 ## What the character is riding, if anything.
 var vehicle: Vehicle
 ## The map's land, which knows whether there is a lake to swim in.
@@ -73,6 +81,9 @@ var _climbing: float = 0.0 # Seconds left of pulling up out of the water.
 var _until_stroke: float = 0.0
 var _suit: SuitUp # While changing form.
 var _jump_requested_for: float = 0.0
+var _shot_wanted_for: float = 0.0
+var _until_shot: float = 0.0
+var _stays_up: float = 0.0
 var _time_since_ground: float = 0.0
 var _carry_left: float = 0.0
 var _turning: Tween
@@ -210,7 +221,37 @@ func switch_gun() -> void:
 
 
 func is_aiming() -> bool:
-	return wants_aim and vehicle == null and not swimming and _model.has_guns()
+	return (wants_aim or _stays_up > 0.0) and vehicle == null and not swimming and _model.has_guns()
+
+
+## Fires as soon as the gun is up. Does nothing without one in the hand.
+func request_shot() -> void:
+	if vehicle == null and _suit == null and not swimming and _model.gun_out():
+		_shot_wanted_for = SHOT_BUFFER
+		_stays_up = maxf(_stays_up, STAYS_UP)
+
+
+func choose_element(index: int) -> void:
+	index = posmod(index, ShotElement.ORDER.size())
+	if index == element:
+		return
+	element = index
+	if _model.gun_out():
+		_model.choose_element(ShotElement.all()[element])
+
+
+func _shoot(delta: float) -> void:
+	if _model.gun_out():
+		_model.choose_element(ShotElement.all()[element], false) # Also for a gun that was only just summoned.
+	_until_shot = maxf(_until_shot - delta, 0.0)
+	_stays_up = maxf(_stays_up - delta, 0.0)
+	if _shot_wanted_for > 0.0 and _until_shot <= 0.0 and is_aiming() and _model.gun_ready():
+		var what := ShotElement.all()[element]
+		_shot_wanted_for = 0.0
+		_until_shot = what.pause
+		_model.fire_gun(what, aim_point, self)
+		fired.emit(what.kick)
+	_shot_wanted_for = maxf(_shot_wanted_for - delta, 0.0)
 
 
 func running_speed() -> float:
@@ -246,6 +287,7 @@ func _physics_process(delta: float) -> void:
 		move_direction = Vector3.ZERO
 		wants_aim = false
 		_jump_requested_for = 0.0
+	_shoot(delta)
 	var on_ground := is_on_floor()
 	_look_for_water(on_ground, delta)
 	if swimming:

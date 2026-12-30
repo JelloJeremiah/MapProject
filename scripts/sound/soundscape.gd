@@ -90,6 +90,8 @@ func _exit_tree() -> void:
 	if SoundKit.stage == self:
 		SoundKit.stage = null
 		SoundKit.forget()
+		ShotEffects.forget()
+		ShotRemains.forget()
 
 
 func listen(player: Player, atmosphere: Atmosphere) -> void:

@@ -23,6 +23,16 @@ window/size/mode=4
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/effekseer/plugin.cfg")
+
+[effekseer]
+
+instance_max_count=8000
+square_max_count=16000
+color_space=0
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

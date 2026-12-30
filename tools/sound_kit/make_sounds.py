@@ -1,5 +1,5 @@
 """Makes every sound in sounds/ from the downloaded pack in assets/Sounds, plus the ones the pack lacks:
-thunder, the motorcycle, creaking doors, sparks, steam, a train, a heartbeat and flying armor are worked out here from scratch.
+thunder, the motorcycle, creaking doors, sparks, steam, a train, a heartbeat, flying armor and nearly all of a gun are worked out here from scratch.
 Run it with Blender, which brings what it needs to read and write sound:
     blender -b --factory-startup --python tools/sound_kit/make_sounds.py            (everything)
     blender -b --factory-startup --python tools/sound_kit/make_sounds.py -- thunder engine   (only those folders)
@@ -15,6 +15,8 @@ PACK = os.path.join(ROOT, 'assets', 'Sounds')
 OUT = os.path.join(ROOT, 'sounds')
 RATE = 48000
 ONLY = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+PARTS = [o.split('/')[1] for o in ONLY if o.startswith('gun/')]     # `gun/fire gun/on_` makes only the gun's sounds with those beginnings, so several can run side by side.
+ONLY = [o.split('/')[0] for o in ONLY]
 
 # --- Taste -------------------------------------------------------------------------------------------------
 
@@ -119,7 +121,7 @@ def spread(some, most):
 def wanted(folder):
     if ONLY and folder.split('/')[0] not in ONLY:
         return False
-    if folder != 'beds':
+    if folder != 'beds' and not PARTS:
         shutil.rmtree(os.path.join(OUT, folder), ignore_errors=True)
     print('making', folder, flush=True)
     return True
@@ -343,7 +345,135 @@ def make_suit():
         t = T(1.5); u = np.clip(t / .24, 0, 1); scrape = band(noise(len(t)), 2200, 11000) * np.where(t < .24, .3 + u, 0) * (.7 + .3 * np.sin(2 * np.pi * 95 * t)); k = rng.uniform(.93, 1.07); bell = sum(a * np.sin(2 * np.pi * h * k * t) * np.exp(-t * d) for h, a, d in ((1890, .6, 4), (3170, 1, 3.4), (3190, .8, 3.1), (5230, .5, 5), (7410, .3, 7))) * np.clip((t - .16) * 14, 0, 1); return (norm(scrape) * .6 + norm(bell) * .42)[:, None]
     save_set([draw() for _ in range(4)], 'suit/draw', -17)
 
-for folder, make in {'suit': make_suit, 'beds': make_beds, 'steps': make_steps, 'voices': make_voices, 'work': make_work, 'thunder': make_thunder,
+def make_gun():
+    """Everything a gun does (scripts/shots/shot_sounds.gd plays them on top of each other, so each keeps to its own pitch range):
+    thump below 90 Hz, blast in the middle, hammer, drum and seat as small metal, and the elements around them."""
+    rng = np.random.default_rng(83); noise = lambda n: rng.normal(0, 1, n); T = lambda long: np.arange(int(RATE * long)) / RATE; norm = lambda x: x / (np.abs(x).max() + 1e-9); U = rng.uniform
+    dirt = lambda x, much: np.tanh(norm(x) * much) / np.tanh(much)
+    def sweep(t, a, b, bend=1.): return np.sin(2 * np.pi * np.cumsum(a * (b / a) ** ((t / t[-1]) ** bend)) / RATE)
+    def drop(t, high, low, quick): return np.sin(2 * np.pi * (low * t + (high - low) / quick * (1 - np.exp(-t * quick))))   # falls from high to low at once: weight
+    def swell(t, up, down): return (1 - np.exp(-t / up)) * np.exp(-t / down)
+    def slide(x, way, narrow=3.):                 # A filter whose pitch moves: `way` in Hz for every sample.
+        low = mid = 0.; out = np.empty(len(x)); f = 2 * np.sin(np.pi * np.minimum(way, 9000) / RATE); q = 1 / narrow
+        for i, (v, k) in enumerate(zip(x.tolist(), f.tolist())): low += k * mid; mid += k * (v - low - q * mid); out[i] = mid
+        return out
+    def specks(t, often, fade, pitches, long=(.004, .02)):      # Many tiny strikes, fewer and fewer.
+        hits = noise(len(t)) * (rng.random(len(t)) < often / RATE * np.exp(-t / fade)); return ring(hits, [(U(*pitches), U(*long), 1) for _ in range(7)])
+    def bubble(high, long): t = T(long); return np.sin(2 * np.pi * high * (t + 1.6 * t * t / long * U(.4, 1))) * np.exp(-t * 5 / long) * np.clip(t * 900, 0, 1)
+    def bubbles(long, count, pitches, fade=9.):
+        out = np.zeros(int(RATE * long))
+        for _ in range(count): place(out, bubble(U(*pitches), U(.03, .12)), min(rng.exponential(long / 3), long * .9) if fade < 9 else U(0, long * .9), U(.2, 1))
+        return out
+    def pitched(x, k): n = int(len(x) / k); return np.interp(np.arange(n) * k, np.arange(len(x)), x)     # Slower is deeper and bigger.
+    library = {}
+    def real(pattern, k=1.):
+        if pattern not in library: library[pattern] = [load(f, True)[:, 0] for f in spread(files(pattern), 12)]
+        return norm(pitched(library[pattern][rng.integers(len(library[pattern]))], k * U(.92, 1.08)))
+    def mix(long, *parts):
+        out = np.zeros(int(RATE * long))
+        for x, at, loud in parts: place(out, x, min(at, long * .95), loud)
+        return out
+    def mine(name): rng.bit_generator.state = np.random.default_rng(sum(ord(c) * 31 ** i for i, c in enumerate(name))).bit_generator.state; return not PARTS or name.startswith(tuple(PARTS))     # Each sound has its own seed: changing one leaves the others alone.
+    def make(name, one, count=5, level=-15):
+        if mine(name): save_set([one()[:, None] for _ in range(count)], 'gun/' + name, level)
+    def loop(name, x, level=-20):
+        if not mine(name): return
+        x = np.asarray(x) - np.mean(x); save((x * db(level) / rms(x))[:, None], 'gun', name)
+    STONE, WOOD, METAL, WATER, SNOW, EARTH, LEAF = 'Footsteps_Rock_(Jump_Land|Run)', 'Footsteps_Wood.*Land', 'Footsteps_Metal.*Land', 'Footsteps_Water.*Run', 'Footsteps_Snow.*Land', 'Footsteps_DirtyGround.*Land', 'Footsteps_Leaves.*Run'
+
+    # The weapon itself, the same for every element.
+    def click(size, long=.16): t = T(long); return norm(ring(noise(len(t)) * np.exp(-t * 1400), [(h * size * U(.97, 1.03), d, a) for h, d, a in ((640, .016, 1.2), (1480, .013, 1), (2730, .010, .8), (4350, .007, .55), (6900, .004, .4))]))
+    make('hammer', lambda: mix(.3, (click(.8), 0, 1), (click(1.3), U(.012, .02), .5), (drop(T(.08), 260, 120, 60) * np.exp(-T(.08) * 60), 0, .5)), 6, -17)
+    make('drum', lambda: mix(.4, *[(click(U(1.25, 1.4), .07), .018 + .036 * i + U(-.003, .003), .45 + .08 * i) for i in range(6)], (norm(band(noise(int(RATE * .25)), 900, 4200)) * np.sin(np.pi * np.linspace(0, 1, int(RATE * .25))), 0, .16)), 5, -21)
+    make('seat', lambda: mix(.35, (click(.62, .3), 0, 1), (click(1.05), .022, .7), (drop(T(.12), 190, 85, 40) * np.exp(-T(.12) * 34), 0, .8)), 5, -18)
+    make('gem', lambda: (lambda t, k: norm(sum(a * np.sin(2 * np.pi * h * k * t) * np.exp(-t * d) for h, a, d in ((1046, 1, 3.2), (2093, .5, 4), (2794, .35, 5), (4699, .3, 7), (6271, .16, 9))) * np.clip(t * 300, 0, 1)))(T(1.5), U(.995, 1.005)), 4, -22)
+    def blast():
+        t = T(.75); crack = band(noise(len(t)), 700, 9000) * np.exp(-t * 95); body = band(noise(len(t)), 110, 1500) * (np.exp(-t * 26) + .22 * np.exp(-t * 7)); punch_ = drop(t, 330, 72, 55) * np.exp(-t * 17)
+        x = dirt(norm(crack) * .9 + norm(body) * 1.2 + punch_ * 1.4, 2.6); back = np.zeros(len(t))
+        for at, loud in ((.021, .22), (.047, .16), (.083, .11)): place(back, band(x, 90, 2600)[:int(RATE * .3)], at * U(.9, 1.1), loud)   # Bounces off the ground and whatever is near.
+        return x + back
+    make('blast', blast, 7, -10)
+    make('thump', lambda: (lambda t: dirt(drop(t, 120, 36, 22) * np.exp(-t * 6.5) * np.clip(t * 500, 0, 1), 1.6))(T(.9)), 4, -10)
+    def tail():
+        t = T(3.4); x = np.zeros(len(t))
+        for _ in range(26): at = rng.exponential(.55) + .05; n = int(RATE * U(.25, .7)); s = np.arange(n) / RATE; place(x, band(noise(n), 60, 1900 / (1 + at * 1.8)) * swell(s, .02, .16), min(at, 2.6), np.exp(-at * 1.25) * U(.4, 1))
+        return x * np.clip((3.4 - t) / 1.4, 0, 1)
+    make('tail', tail, 5, -20)
+
+    # What is being shot.
+    def fire_shot(): t = T(1.1); roar = slide(noise(len(t)), 240 + 1500 * np.exp(-t * 6), 1.3) * swell(t, .018, .20) * (1 + .5 * band(noise(len(t)), 5, 26) / .03 * .03); return mix(1.1, (norm(roar), 0, 1), (norm(specks(t, 160, .35, (1200, 5200))), .03, .35), (drop(t, 170, 55, 18) * np.exp(-t * 9), 0, .7))
+    def earth_shot(): t = T(.9); return mix(.9, (real(STONE, .55), 0, 1), (real(STONE, .8), .03, .7), (drop(t, 150, 42, 20) * np.exp(-t * 9), 0, 1), (norm(band(noise(len(t)), 90, 700) * swell(t, .01, .12)), 0, .6), (norm(specks(t, 120, .18, (300, 1700), (.006, .02))), .02, .5))
+    def ice_shot(): t = T(1.2); glass = ring(noise(len(t)) * np.exp(-t * 420), [(U(1700, 8200), U(.03, .14), U(.4, 1)) for _ in range(12)]); return mix(1.2, (norm(glass), 0, .9), (norm(specks(t, 90, .30, (3200, 9500), (.01, .05))), .02, .4), (norm(band(noise(len(t)), 3800, 14000) * swell(t, .01, .16)), 0, .35), (norm(sweep(t, 2600, 900, .5) * np.exp(-t * 14)), 0, .25))
+    def air_shot(): t = T(1.0); rush = slide(noise(len(t)), 160 + 2600 * np.exp(-t * 11), 2.6) * swell(t, .012, .17); return mix(1.0, (norm(rush), 0, 1), (drop(t, 230, 58, 16) * np.exp(-t * 8), 0, .9), (norm(band(noise(len(t)), 2500, 9000) * swell(t, .05, .14)), .03, .25))
+    def zap(long, fade): t = T(long); gate = (np.convolve(rng.random(len(t)) > .9993, np.ones(260), 'same') > 0) * 1.; buzz = np.sign(np.sin(2 * np.pi * 118 * t + 3 * band(noise(len(t)), 2, 30))) * band(noise(len(t)), 1200, 9000); return norm(buzz * (.35 + gate) * np.exp(-t / fade))
+    def lightning_shot(): t = T(1.0); snap = band(noise(len(t)), 1500, 15000) * np.exp(-t * 130); return mix(1.0, (norm(snap), 0, 1), (norm(band(noise(len(t)), 900, 12000) * np.exp(-t * 90)), .031 * U(.8, 1.2), .7), (zap(.8, .16), .01, .65), (norm(sweep(t, 5200, 240, .35) * np.exp(-t * 18)), 0, .45))
+    def light_shot():
+        t = T(1.7); k = U(.995, 1.005); chord = sum(a * np.sin(2 * np.pi * h * k * t + 1.4 * np.sin(2 * np.pi * h * 1.004 * t) * np.exp(-t * 7)) * np.exp(-t * d) for h, a, d in ((392, .8, 3.6), (587, .8, 3.2), (784, .9, 3), (1175, .6, 3.4), (1568, .5, 4), (2349, .3, 5)))
+        return mix(1.7, (norm(chord * np.clip(t * 400, 0, 1)), 0, .8), (norm(sweep(t, 700, 5200, .5) * np.exp(-t * 20)), 0, .35), (norm(band(noise(len(t)), 5000, 15000) * swell(t, .004, .10)), 0, .35))
+    def growl(t, base): return band(sum(((base * k * t) % 1 - .5) for k in (1, 1.013, .991, 2.006)), 25, 420)
+    def dark_shot(): t = T(1.3); return mix(1.3, (norm(band(noise(len(t)), 60, 900) * np.clip(t / .11, 0, 1) ** 3 * (t < .11)), 0, .6), (norm(growl(t, 46) * swell(t, .02, .30)), .08, .9), (drop(t, 95, 28, 9) * np.exp(-t * 4.5), .09, 1), (norm(slide(noise(len(t)), 900 * np.exp(-t * 4) + 90, 5) * swell(t, .02, .3)), .08, .45))
+    def poison_shot(): t = T(.9); squelch = slide(noise(len(t)), 420 + 1500 * np.exp(-t * 15) + 260 * np.sin(2 * np.pi * 23 * t), 5) * swell(t, .008, .11); return mix(.9, (norm(squelch), 0, 1), (bubble(150, .22), 0, .9), (bubble(310, .12), .07, .5), (bubbles(.6, 9, (260, 1100)), .06, .5))
+    for name, one in dict(fire=fire_shot, earth=earth_shot, ice=ice_shot, air=air_shot, lightning=lightning_shot, light=light_shot, dark=dark_shot, poison=poison_shot).items(): make(name + '_shot', one, 5, -13)
+
+    # On its way. They go round without a seam: noise shaped around the whole loop, and pitches that fit into it.
+    L = int(RATE * 2); lt = np.arange(L) / RATE; wave = lambda hz: np.sin(2 * np.pi * round(hz * 2) / 2 * lt); flutter = lambda lo, hi, much: 1 + much * norm(band(noise(L), lo, hi))
+    loop('fire_flight', norm(band(noise(L), 90, 1100) * flutter(6, 28, .8)) + .35 * norm(band(noise(L), 1800, 6000) * flutter(10, 40, 1)))
+    loop('earth_flight', norm(band(noise(L), 50, 420) * (1 + .7 * wave(9))) + .4 * norm(band(noise(L), 600, 2400) * np.clip(wave(9), 0, 1) ** 3))
+    loop('ice_flight', norm(band(noise(L), 3000, 11000) * flutter(4, 16, .5)) * .7 + .25 * sum(wave(h) for h in (1865, 2793, 4186)) * (1 + .5 * wave(5)), -23)
+    loop('air_flight', norm(band(noise(L), 350, 1500, .3) * (1 + .8 * wave(13))) + .5 * norm(band(noise(L), 1800, 5200) * (1 + .9 * wave(13))))
+    loop('dark_flight', norm(band(sum(wave(41 * k) / k for k in range(1, 9)) * (1 + .6 * wave(3.5)), 25, 500)) + .5 * norm(band(noise(L), 70, 520) * flutter(2, 9, 1)) + .12 * wave(622) * (1 + wave(2)), -17)
+    loop('poison_flight', norm(band(noise(L), 200, 1500) * (1 + .8 * wave(17))) + .4 * norm(band(noise(L), 60, 300)), -22)
+    simmer = np.zeros(int(RATE * 4)); [place(simmer, bubble(U(170, 900), U(.04, .16)), U(0, 3.8), U(.15, 1)) for _ in range(70)]
+    loop('poison_rest', norm(simmer) + .10 * norm(band(noise(len(simmer)), 4200, 12000) * (1 + .5 * norm(band(noise(len(simmer)), 1, 8)))), -24)
+
+    # The blow, and what was hit.
+    make('hit', lambda: (lambda t: dirt(drop(t, 170, 31, 17) * np.exp(-t * 5.2) + .55 * norm(band(noise(len(t)), 50, 480) * np.exp(-t * 11)), 2.2))(T(1.2)), 6, -9)
+    make('on_earth', lambda: mix(1.0, (real(EARTH, .55), 0, 1), (real(EARTH, .8), .02, .6), (norm(specks(T(.9), 110, .22, (250, 1500), (.004, .014))), .04, .45)), 5)
+    make('on_rock', lambda: mix(1.1, (real(STONE, .6), 0, 1), (real(STONE, 1.1), .015, .7), (norm(ring(noise(4800) * np.exp(-np.arange(4800) / 60), [(U(900, 3600), .02, 1) for _ in range(5)])), 0, .5), *[(real(STONE, U(1.1, 1.8)), U(.12, .7), U(.12, .35)) for _ in range(6)]), 6)
+    make('on_wood', lambda: mix(.9, (real(WOOD, .62), 0, 1), (norm(ring(noise(9600) * np.exp(-np.arange(9600) / 90), [(U(180, 1100), U(.02, .05), 1) for _ in range(6)])), 0, .9), (norm(specks(T(.5), 90, .09, (700, 2600))), .015, .55)), 5)
+    make('on_metal', lambda: mix(1.6, (real(METAL, .7), 0, .8), (norm(ring(noise(int(RATE * 1.5)) * np.exp(-T(1.5) * 700), [(h * U(.97, 1.03), d, a) for h, d, a in ((310, .14, 1.2), (742, .13, 1), (1390, .10, .8), (2610, .08, .6), (4180, .05, .4))])), 0, 1)), 5)
+    make('on_water', lambda: mix(1.7, (real(WATER, .5), 0, 1), (real(WATER, .75), .06, .7), (norm(band(noise(int(RATE * .8)), 500, 7000) * swell(T(.8), .03, .2)), .01, .5), (bubble(95, .3), .03, .9), (bubbles(1.2, 16, (180, 900)), .25, .4)), 5)
+    make('on_snow', lambda: mix(.9, (real(SNOW, .6), 0, 1), (norm(band(noise(int(RATE * .4)), 300, 3800) * swell(T(.4), .008, .07)), 0, .5)), 4)
+    make('on_body', lambda: mix(.6, (drop(T(.4), 210, 62, 34) * np.exp(-T(.4) * 17), 0, 1), (norm(band(noise(int(RATE * .3)), 200, 2100) * np.exp(-T(.3) * 34)), 0, .8), (real(EARTH, .9), .01, .35)), 5)
+
+    # The element breaking loose.
+    def fire_hit(): t = T(2.2); roar = slide(noise(len(t)), 130 + 1300 * np.exp(-t * 3.2), 1.1) * swell(t, .025, .42) * (1 + .6 * norm(band(noise(len(t)), 6, 24))); return mix(2.2, (dirt(roar, 1.6), 0, 1), (drop(t, 130, 34, 10) * np.exp(-t * 4), 0, .8), (norm(specks(t, 190, .7, (900, 5200))), .05, .4))
+    def earth_hit(): t = T(1.9); return mix(1.9, (real(STONE, .36), 0, 1), (real(STONE, .5), .035, .9), (dirt(band(noise(len(t)), 40, 330) * swell(t, .01, .3), 1.6), 0, .9), *[(real(STONE, U(.55, 1.2)), .08 + rng.exponential(.35), U(.2, .55)) for _ in range(9)])
+    def ice_hit(): t = T(2.0); return mix(2.0, (norm(ring(noise(len(t)) * np.exp(-t * 300), [(U(1100, 7600), U(.05, .22), U(.4, 1)) for _ in range(16)])), 0, 1), (real(STONE, 1.6), 0, .6), (norm(specks(t, 130, .5, (2400, 9800), (.01, .07))), .03, .55), *[(norm(ring(noise(4000) * np.exp(-np.arange(4000) / 30), [(U(700, 2600), .025, 1) for _ in range(5)])), .05 + .045 * i * U(.8, 1.3), .5 - .05 * i) for i in range(7)])
+    def air_hit(): t = T(1.8); rush = slide(noise(len(t)), 110 + 1900 * np.exp(-t * 5), 1.8) * swell(t, .015, .34); return mix(1.8, (dirt(rush, 1.5), 0, 1), (drop(t, 105, 33, 9) * np.exp(-t * 4.5), 0, 1), (norm(band(noise(len(t)), 1500, 7000) * swell(t, .12, .3) * (1 + .7 * np.sin(2 * np.pi * 7 * t))), .05, .35))
+    def lightning_hit():
+        t = T(2.4); x = mix(2.4, (norm(band(noise(len(t)), 900, 14000) * np.exp(-t * 70)), 0, 1), (zap(1.1, .24), .02, .55))
+        for at in np.cumsum(rng.exponential(.035, 9)): place(x, norm(band(noise(int(RATE * .12)), 500, 9000) * np.exp(-T(.12) * 60)), at, U(.25, .7) * np.exp(-at * 3))
+        place(x, norm(band(noise(len(t)), 28, 260) * swell(t, .03, .55)), .02, .9); return x
+    def light_hit():
+        t = T(3.0); k = U(.996, 1.004); bell = sum(a * np.sin(2 * np.pi * h * k * t) * np.exp(-t * d) for h, a, d in ((196, .9, 1.5), (392, 1, 1.7), (589, .8, 1.8), (787, .7, 2), (1181, .5, 2.4), (1573, .4, 2.8), (2361, .25, 3.6), (3149, .15, 4.5)))
+        return mix(3.0, (norm(bell * np.clip(t * 250, 0, 1)), 0, 1), (norm(band(noise(len(t)), 4000, 15000) * swell(t, .01, .22)), 0, .3), (drop(t, 98, 49, 12) * np.exp(-t * 3.5), 0, .6))
+    def dark_hit():     # Drawn in for as long as `hold` in elements/dark.tres (0.43 s), silence for a blink, and then it lets go.
+        t = T(2.8); u = np.clip(t / .40, 0, 1); pull = slide(noise(len(t)), 90 + 1500 * u ** 2.5, 3) * u ** 2.2 * (t < .40) + .5 * sweep(np.maximum(t, 1e-5), 50, 50) * 0; pull = norm(pull) + .5 * np.sin(2 * np.pi * (60 * t + 260 * t ** 3)) * u ** 2 * (t < .40)
+        s = T(2.3); return mix(2.8, (pull, 0, .75), (dirt(drop(s, 88, 24, 6) * np.exp(-s * 2.2), 2.4), .43, 1.1), (norm(growl(s, 37) * swell(s, .01, .5)), .43, .8), (norm(band(noise(len(s)), 70, 1500) * np.exp(-s * 9)), .43, .7))
+    def poison_hit(): t = T(1.7); splat = slide(noise(len(t)), 260 + 1900 * np.exp(-t * 20), 2.2) * swell(t, .005, .09); return mix(1.7, (norm(splat), 0, 1), (real(WATER, .6), 0, .7), (bubble(82, .32), .01, .9), (bubbles(1.3, 26, (180, 1000), 1), .08, .55), (norm(band(noise(len(t)), 3500, 12000) * swell(t, .1, .5)), .06, .22))
+    for name, one in dict(fire=fire_hit, earth=earth_hit, ice=ice_hit, air=air_hit, lightning=lightning_hit, light=light_hit, dark=dark_hit, poison=poison_hit).items(): make(name + '_hit', one, 5, -11)
+
+    # What comes later.
+    make('fire_after', lambda: mix(2.4, (norm(band(noise(int(RATE * 2.2)), 120, 900) * swell(T(2.2), .2, .7) * (1 + .7 * norm(band(noise(int(RATE * 2.2)), 4, 18)))), 0, .7), (norm(specks(T(2.2), 60, 1.4, (800, 4800))), 0, .6)), 4, -19)
+    make('earth_after', lambda: mix(2.6, *[(real(STONE, U(.7, 1.7)), rng.exponential(.7) if i else 0, U(.15, .8)) for i in range(16)]), 5, -18)
+    make('ice_after', lambda: mix(2.6, *[(norm(ring(noise(6000) * np.exp(-np.arange(6000) / 40), [(U(500, 3400), U(.02, .06), 1) for _ in range(5)])), U(0, 2.2), U(.15, .8)) for _ in range(9)], (norm(creak(rng, 1.6, 14, 60, U(2.6, 3.4))), .2, .35)), 5, -21)
+    make('air_after', lambda: (lambda t: norm(slide(noise(len(t)), 420 + 260 * np.sin(2 * np.pi * .7 * t + U(0, 6)) + 200 * t, 2.4) * np.sin(np.pi * t / t[-1]) ** 1.5))(T(2.6)), 4, -21)
+    make('lightning_after', lambda: mix(2.2, *[(zap(U(.05, .22), .06), rng.exponential(.55), U(.2, .9)) for _ in range(8)]), 5, -20)
+    make('light_after', lambda: mix(3.0, *[((lambda t, h: np.sin(2 * np.pi * h * t) * np.exp(-t * 4.5) * np.clip(t * 200, 0, 1))(T(1.2), 784 * 2 ** (rng.choice([0, 2, 4, 7, 9, 12, 14, 16, 19]) / 12)), .10 * i * U(.8, 1.4), .7 * np.exp(-i * .16)) for i in range(13)]), 4, -23)
+    make('dark_after', lambda: (lambda t: norm(growl(t, 33) * swell(t, .4, .7)) * .8 + .5 * norm(slide(noise(len(t)), 500 + 260 * np.sin(2 * np.pi * 1.9 * t + U(0, 6)), 7) * swell(t, .3, .8)))(T(2.6)), 4, -20)
+    make('poison_after', lambda: mix(2.2, (bubbles(2.0, 22, (150, 800)), 0, .8), (norm(band(noise(int(RATE * 2)), 4200, 12000) * swell(T(2), .1, .8)), 0, .25)), 4, -21)
+
+    # Elements meeting things.
+    make('steam', lambda: (lambda t: norm(band(noise(len(t)), 1900, 13000) * swell(t, .03, .85) * (1 + .25 * norm(band(noise(len(t)), 3, 14)))) + .3 * norm(bubbles(3.0, 24, (300, 1300), 1)))(T(3.0)), 4, -17)
+    make('conduct', lambda: mix(1.9, (zap(1.7, .5), 0, 1), *[(zap(.12, .05), U(.05, 1.4), U(.3, .9)) for _ in range(9)]), 4, -17)
+    make('freeze', lambda: mix(2.2, *[(norm(ring(noise(7000) * np.exp(-np.arange(7000) / 50), [(U(300, 2600), U(.03, .08), 1) for _ in range(6)])), .02 + .075 * i * U(.6, 1.4), U(.4, 1)) for i in range(15)], (norm(specks(T(2), 100, .9, (2600, 9000), (.01, .04))), 0, .35)), 4, -16)
+    make('corrode', lambda: (lambda t: norm(band(noise(len(t)), 2600, 12000) * swell(t, .05, .8) * (1 + .8 * norm(band(noise(len(t)), 9, 40)))))(T(2.6)), 4, -20)
+    make('rustle', lambda: mix(1.6, *[(real(LEAF, U(.7, 1.1)), .07 * i * U(.7, 1.3), .9 * np.exp(-i * .2)) for i in range(8)]), 4, -18)
+    make('shatter', lambda: mix(1.9, (norm(ring(noise(int(RATE * 1.5)) * np.exp(-T(1.5) * 260), [(U(1500, 9000), U(.04, .18), U(.4, 1)) for _ in range(16)])), 0, 1), (real(STONE, 1.8), 0, .5), (norm(specks(T(1.8), 170, .45, (2200, 9800), (.01, .06))), .02, .8)), 5, -14)
+    make('rubble', lambda: mix(2.8, (norm(band(noise(int(RATE * 2.6)), 40, 260) * swell(T(2.6), .3, .8)), 0, .6), *[(real(STONE, U(.5, 1.3)), U(0, 2.0), U(.1, .6)) for _ in range(18)]), 4, -19)
+
+for folder, make in {'gun': make_gun, 'suit': make_suit, 'beds': make_beds, 'steps': make_steps, 'voices': make_voices, 'work': make_work, 'thunder': make_thunder,
                      'engine': make_engine, 'doors': make_doors, 'things': make_things}.items():
     if wanted(folder):
         make()

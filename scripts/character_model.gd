@@ -295,6 +295,26 @@ func aim_gun(aiming: bool, point: Vector3) -> void:
 		_gun_pose.aim_point = point
 
 
+## Whether the gun is whole, raised and steady enough to fire.
+func gun_ready() -> bool:
+	return gun_out() and is_instance_valid(_gun_pose.gun) and _gun_pose.gun.built >= 1.0 and _gun_pose.raised() >= 1.0
+
+
+## The gun turns its drum to this element.
+func choose_element(element: ShotElement, aloud: bool = true) -> void:
+	if gun_out() and is_instance_valid(_gun_pose.gun):
+		_gun_pose.gun.choose(element, aloud)
+
+
+## Fires at a point in the world.
+func fire_gun(element: ShotElement, point: Vector3, shooter: CollisionObject3D) -> void:
+	var gun := _gun_pose.gun
+	gun.choose(element, false)
+	Shot.fire(element, gun.mouth(), point, global_position + Vector3.UP * 1.35, shooter)
+	gun.go_off(element.kick)
+	_gun_pose.kick(element.kick)
+
+
 ## 0 with the gun lowered or away, 1 with it fully raised.
 func aimed() -> float:
 	return _gun_pose.raised() if _gun_pose != null else 0.0

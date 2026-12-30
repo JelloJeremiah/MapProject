@@ -48,6 +48,7 @@ func _grow_trees() -> void:
 		var body := StaticBody3D.new()
 		body.position = Vector3(spot.x, _terrain.height_at(spot.x, spot.y) - 0.1, spot.y)
 		body.rotation.y = _random.randf() * TAU
+		body.set_meta(&"struck", "wood")
 		var trunk := CylinderMesh.new()
 		trunk.top_radius = 0.13
 		trunk.bottom_radius = 0.32

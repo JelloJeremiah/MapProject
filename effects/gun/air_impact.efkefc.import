@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://8fuaw5csj6md"
+path="res://.godot/imported/air_impact.efkefc-e5f766b5a4c45f5543e8616f968bd489.res"
+
+[deps]
+
+source_file="res://effects/gun/air_impact.efkefc"
+dest_files=["res://.godot/imported/air_impact.efkefc-e5f766b5a4c45f5543e8616f968bd489.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

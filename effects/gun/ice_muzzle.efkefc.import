@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://8qrkhu6m8ayg"
+path="res://.godot/imported/ice_muzzle.efkefc-f1b7fba3b1c8e448e1ea2a7bbe8b8296.res"
+
+[deps]
+
+source_file="res://effects/gun/ice_muzzle.efkefc"
+dest_files=["res://.godot/imported/ice_muzzle.efkefc-f1b7fba3b1c8e448e1ea2a7bbe8b8296.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

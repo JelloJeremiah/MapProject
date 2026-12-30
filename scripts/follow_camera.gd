@@ -26,6 +26,11 @@ extends SpringArm3D
 ## How much wider the view gets when a character with enhanced speed runs flat out, in degrees.
 @export_range(0.0, 25.0, 0.5) var sprint_widen: float = 9.0
 
+@export_group("Shooting")
+## How much shots and impacts shake the view. 0 is not at all.
+@export_range(0.0, 2.0, 0.05) var quake_amount: float = 0.8
+## How far a shot throws the view upward.
+@export_range(0.0, 2.0, 0.05) var kick_amount: float = 1.0
 @export_group("Aiming")
 ## Distance behind the character while aiming, in metres.
 @export_range(0.8, 5.0, 0.1) var aim_distance: float = 1.9
@@ -54,6 +59,11 @@ var _mouse_rest: float = 0.0 # Seconds since the mouse last moved.
 var _view: float = 0.0 # The normal width of the view.
 var _seen: Vehicle
 var _rush: float = 0.0
+var _quake: float = 0.0
+var _shaken: float = 0.0
+var _jolt: float = 0.0 # How far the view is thrown up, in radians.
+var _jolt_speed: float = 0.0
+var _jolt_aside: float = 0.0
 var _aim: float = 0.0 # 0 is the usual view, 1 is over the shoulder.
 var _aside: float = 0.0
 
@@ -72,6 +82,7 @@ func to_world_direction(input: Vector2) -> Vector3:
 func _ready() -> void:
 	top_level = true
 	collision_mask = 1 | 2 # 2 is rock that only the camera bumps into, such as cliff ledges.
+	add_to_group(&"feels_quakes")
 	rotation_degrees.x = -12.0
 	spring_length = distance
 
@@ -85,7 +96,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		rotation_degrees.y = wrapf(rotation_degrees.y - motion.x, -180.0, 180.0)
 		var tilt := motion.y if invert_y else -motion.y
 		rotation_degrees.x = clampf(rotation_degrees.x + tilt, MIN_PITCH, MAX_PITCH)
-	elif event is InputEventMouseButton and event.is_pressed():
+	elif event is InputEventMouseButton and event.is_pressed() and not (target != null and target.is_aiming()): # The wheel picks elements meanwhile.
 		var button := (event as InputEventMouseButton).button_index
 		if button == MOUSE_BUTTON_WHEEL_UP:
 			distance = maxf(distance - 0.6, closest_zoom)
@@ -105,6 +116,40 @@ func _physics_process(delta: float) -> void:
 		($Camera as Camera3D).fov = _view - aim_narrow * _aim
 	if staged > 0.0:
 		($Camera as Camera3D).fov = lerpf(_view, STAGE_VIEW, staged)
+
+
+## Something heavy happened there: the view shakes, less the farther away it is.
+func feel_quake(place: Vector3, strength: float) -> void:
+	var near := 1.0 - smoothstep(4.0, 55.0, global_position.distance_to(place))
+	_quake = minf(_quake + strength * near * quake_amount, 1.5)
+
+
+## The gun throws the view upward, and it comes back by itself.
+func kick(strength: float) -> void:
+	_jolt_speed += strength * 0.42 * kick_amount
+	_jolt_aside = randf_range(-1.0, 1.0)
+
+
+## Only the picture moves. Where the crosshair points stays where the player put it.
+func _process(delta: float) -> void:
+	if _quake <= 0.0 and _jolt == 0.0 and _jolt_speed == 0.0:
+		return
+	_quake = maxf(_quake - delta * (1.1 + _quake * 1.6), 0.0)
+	_shaken += delta
+	_jolt_speed += (-210.0 * _jolt - 21.0 * _jolt_speed) * delta
+	_jolt += _jolt_speed * delta
+	if absf(_jolt) < 0.00005 and absf(_jolt_speed) < 0.0005:
+		_jolt = 0.0
+		_jolt_speed = 0.0
+	var much := _quake * _quake
+	var camera := $Camera as Camera3D
+	camera.rotation = Vector3(_jolt + much * 0.022 * _wobble(0.0), _jolt * 0.25 * _jolt_aside + much * 0.018 * _wobble(7.3), much * 0.026 * _wobble(3.1))
+	camera.h_offset = much * 0.045 * _wobble(5.7)
+	camera.v_offset = much * 0.055 * _wobble(1.9)
+
+
+func _wobble(own: float) -> float:
+	return sin(_shaken * 61.0 + own) * 0.6 + sin(_shaken * 97.0 + own * 2.3) * 0.4
 
 
 ## While someone changes form the view goes around them, and then back to where the player had it.
