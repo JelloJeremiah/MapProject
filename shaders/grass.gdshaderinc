@@ -65,7 +65,7 @@ void vertex() {
 	world_position = VERTEX;
 	brightness = INSTANCE_CUSTOM.b;
 #ifdef CALM_MEADOW
-	patch_tone = meadow_tone(noise, stem.xz, TIME);
+	patch_tone = meadow_tone(noise, stem.xz, (INSTANCE_CUSTOM.b - 1.0) * 0.45, TIME);
 #endif
 	vec2 slope = INSTANCE_CUSTOM.rg;
 	// Leaning a little outward rounds each clump, more so toward the tips.
@@ -81,10 +81,11 @@ void fragment() {
 	vec3 color = COLOR.rgb;
 #ifdef CALM_MEADOW
 	// Roots are the ground's own color. Tips are warmer and lighter, and let the sun through.
-	float far_off = smoothstep(25.0, 65.0, length(VERTEX));
-	color *= patch_tone * mix(vec3(1.0), vec3(1.26, 1.2, 0.95) * brightness, UV.y * UV.y * (1.0 - far_off * 0.6));
+	float far_off = smoothstep(14.0, 48.0, length(VERTEX));
+	float own = 1.0 + (UV.x - 0.4) * 0.45 * (1.0 - far_off * 0.7); // Every blade is a little different.
+	color *= patch_tone * mix(vec3(mix(ROOT_SHADE, 0.95, far_off)), vec3(1.24, 1.18, 0.95) * brightness * own, smoothstep(0.0, 0.9, UV.y));
 	through = UV.y * 0.55;
-	AO = mix(mix(ROOT_SHADE, 1.0, UV.y), 1.0, far_off);
+	AO = mix(mix(0.65, 1.0, UV.y), 1.0, far_off);
 	AO_LIGHT_AFFECT = 0.0;
 #else
 	float up_blade = smoothstep(0.0, 0.95, UV.y);

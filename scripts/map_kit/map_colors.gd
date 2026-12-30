@@ -12,7 +12,7 @@ extends Resource
 
 @export_group("Calm meadow")
 ## The three greens that flow through the grass, on maps with `calm_meadow`. They take the place of the grass colors above.
-@export var bright_patch_color: Color = Color("94bb4c")
+@export var bright_patch_color: Color = Color("8cb64c")
 @export var middle_patch_color: Color = Color("6fae4a")
 @export var deep_patch_color: Color = Color("4f924e")
 

@@ -202,7 +202,8 @@ void fragment() {
 	// 1 where only meadow shows. Earth, banks and rock keep their real materials, with a ragged edge between.
 	float other = max(UV.x, max(UV.y, UV2.x)) + (texture(noise, world_position.xz * 0.4).r - 0.5) * 0.5;
 	float calm = (1.0 - smoothstep(0.3, 0.42, other)) * (1.0 - smoothstep(110.0, 210.0, distance_to_eye));
-	vec3 calm_color = color * meadow_tone(noise, world_position.xz, TIME);
+	// Under the grass it keeps the moss and soil of the turf, dark as the bottom of real grass. Never plain color.
+	float roots = mix(ROOT_SHADE, 1.0, smoothstep(14.0, 48.0, distance_to_eye));
 #endif
 	// Real materials bring their own variety, so only a hint of brushwork stays on them.
 	float strokes_here = brush_strength * (strokes_follow_uv ? 1.0 : (surface_kind >= 0 ? 0.16 : 0.4));
@@ -490,9 +491,7 @@ void fragment() {
 		skin.look.a *= 1.0 - 0.3 * gathers;
 	}
 #ifdef CALM_MEADOW
-	color = mix(color, calm_color, calm);
-	skin.look = mix(skin.look, vec4(0.5, 1.0, 0.5, 1.0), calm);
-	skin.tilt *= 1.0 - calm;
+	color *= mix(vec3(1.0), meadow_tone(noise, world_position.xz, 0.0, TIME) * roots, calm);
 #endif
 	float bare_metal = 0.0;
 	if (real && surface_kind == 8) {
@@ -578,11 +577,11 @@ void fragment() {
 		AO_LIGHT_AFFECT = 0.0;
 	}
 #ifdef CALM_MEADOW
-	// Lit exactly as the grass is.
-	realness *= 1.0 - calm;
-	band_jitter *= 1.0 - calm;
-	AO = mix(AO, mix(ROOT_SHADE, 1.0, smoothstep(25.0, 65.0, distance_to_eye)), calm);
-	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(fuller(world_normal), 0.0)).xyz, calm));
+	// Hills are lit as fully as the grass on them, and the bumps of the turf lie on top of that.
+	vec3 land = normalize(mix(outward, fuller(outward), calm));
+	NORMAL = normalize((VIEW_MATRIX * vec4(land, 0.0)).xyz);
+	bumpy_normal = real ? normalize((VIEW_MATRIX * vec4(normalize(land + skin.tilt), 0.0)).xyz) : NORMAL;
+	AO = mix(AO, AO * mix(0.8, 1.0, roots), calm);
 	ROUGHNESS = calm > 0.5 ? 0.0 : 1.0; // No outlines around every blade standing in front of it.
 #endif
 	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME) * step(sheltered, 1.5) * sun_here * hole_sun;
