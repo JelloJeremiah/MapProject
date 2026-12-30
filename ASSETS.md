@@ -69,6 +69,9 @@ Clothes, armor, pictures and the bones of the cloth were made for this project b
 ## Dice (`dice/`)
 Made for this project by `art/models/dice/build.py`, in Blender.
 
+## Rock slabs, boulders and spires (`props/crags/`)
+Made for this project by `art/models/crags/build.py`, in Blender.
+
 ## Harbor pieces and boats (`props/harbor/`)
 Made for this project by `art/models/harbor/build.py`, in Blender.
 
