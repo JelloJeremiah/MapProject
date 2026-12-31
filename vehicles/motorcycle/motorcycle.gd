@@ -1,5 +1,5 @@
 class_name Motorcycle
-extends CharacterBody3D
+extends Vehicle
 ## A motorcycle anyone in the group of players can ride. Two wheels feel for the ground, the bike leans
 ## into its turns, flies off crests and sinks on its springs when it lands.
 ## It reads its rider's wishes from [Player] and never the keyboard, so a network can drive it later.
@@ -48,11 +48,6 @@ const WALK_UP: float = 0.45 # Seconds to step up to the bike.
 const SWING: float = 1.15 # Seconds to swing a leg over.
 
 var state: State = State.PARKED
-var rider: Player
-var forward_speed: float = 0.0
-var is_grounded: bool = true
-## The leaning part of the bike. The rider sits in this frame.
-var frame := Node3D.new()
 
 var _steer := Node3D.new()
 var _front_wheel := Node3D.new()
@@ -123,6 +118,10 @@ func _make_noise() -> void:
 
 
 # --- Getting on and off ---
+
+func fastest() -> float:
+	return top_speed
+
 
 ## What the screen offers when somebody stands beside it.
 func prompt_for(who: Player) -> String:

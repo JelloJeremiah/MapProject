@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ShotElement" format=3]
+
+[ext_resource type="Script" path="res://scripts/shots/shot_element.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+key = &"poison"
+title = "Poison"
+color = Color(0.7, 0.85, 0.12, 1)
+crystal = 3
+speed = 230.0
+bolt_width = 0.15
+bolt_length = 5.0
+trail_smoke = 0.7
+trail_color = Color(0.56, 0.68, 0.17, 1)
+trail_life = 0.7
+kick = 0.85
+quake = 0.5
+pause = 0.75
+brightness = 3.0
+reach = 8.0
+fading = 0.8
+mark = 3.4
+stays = 7.5
+lingers = true
+after = 0.4

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ShotElement" format=3]
+
+[ext_resource type="Script" path="res://scripts/shots/shot_element.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+key = &"ice"
+title = "Ice"
+color = Color(0.5, 0.82, 1, 1)
+crystal = 1
+speed = 300.0
+bolt_width = 0.13
+bolt_length = 8.0
+trail_smoke = 0.25
+trail_color = Color(0.86, 0.95, 1, 1)
+trail_life = 0.6
+slug = 2
+kick = 0.9
+quake = 0.8
+brightness = 6.0
+reach = 10.0
+fading = 0.7
+mark = 4.4
+growth = 2
+stays = 5.5
+after = 0.5

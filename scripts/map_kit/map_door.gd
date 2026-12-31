@@ -6,6 +6,9 @@ extends Node3D
 const SWING: float = 1.75 # Radians. A little past square, so it rests out of the way.
 
 var is_open: bool = false
+## A door from props/parts, such as "door_iron", instead of boards. Set it before `build`.
+var skin: String = ""
+var rust: float = 0.3
 
 var _wide: float = 1.0
 var _hinge := Node3D.new()
@@ -19,17 +22,13 @@ func build(size: Vector2, color: Color, starts_open: bool, random: RandomNumberG
 	add_child(_hinge)
 	_hinge.rotation.y = SWING if is_open else 0.0
 	color = color.lightened(random.randf() * 0.06)
-	var wood := SurfaceTool.new()
-	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
-	Timber.prepare(wood)
-	Timber.add_boards(wood, Transform3D(Basis(), Vector3(size.x * 0.5, size.y * 0.5, 0.0)), Vector3(size.x, size.y, 0.06), color, 1, 0)
-	var iron := PaintKit.metal(Color("3a3a40"), 0.35, PaintKit.Grain.X)
-	for up: float in [0.18, 0.82]:
-		Timber.add(wood, Transform3D(Basis(), Vector3(size.x * 0.5, size.y * up, -0.045)), Vector3(size.x - 0.1, 0.16, 0.035), color.darkened(0.12), 0)
-		_part(Vector3(size.x * 0.36, size.y * up, 0.04), Vector3(size.x * 0.7, 0.06, 0.02), iron)
-	for face: float in [-1.0, 1.0]:
-		_part(Vector3(size.x - 0.12, size.y * 0.47, face * 0.07), Vector3(0.045, 0.16, 0.045), iron)
-	PaintKit.add_mesh(_hinge, wood.commit(), PaintKit.paint(Color.WHITE, PaintKit.Surface.WOOD))
+	if skin != "":
+		var batch := PartBatch.new()
+		batch.rust = rust
+		batch.put(skin, Transform3D(Basis.from_scale(Vector3(size.x, size.y / 2.1, 1.0)), Vector3(size.x * 0.5, size.y * 0.5, 0.0)), color)
+		batch.finish(_hinge)
+	else:
+		_board_up(size, color)
 	var body := StaticBody3D.new()
 	_hinge.add_child(body)
 	_shape = CollisionShape3D.new()
@@ -44,6 +43,21 @@ func build(size: Vector2, color: Color, starts_open: bool, random: RandomNumberG
 	reach.position = Vector3(size.x * 0.5, 0.0, 0.0)
 	reach.add_to_group(&"interactable")
 	add_child(reach)
+
+
+## The usual door: upright boards with iron bands.
+func _board_up(size: Vector2, color: Color) -> void:
+	var wood := SurfaceTool.new()
+	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Timber.prepare(wood)
+	Timber.add_boards(wood, Transform3D(Basis(), Vector3(size.x * 0.5, size.y * 0.5, 0.0)), Vector3(size.x, size.y, 0.06), color, 1, 0)
+	var iron := PaintKit.metal(Color("3a3a40"), 0.35, PaintKit.Grain.X)
+	for up: float in [0.18, 0.82]:
+		Timber.add(wood, Transform3D(Basis(), Vector3(size.x * 0.5, size.y * up, -0.045)), Vector3(size.x - 0.1, 0.16, 0.035), color.darkened(0.12), 0)
+		_part(Vector3(size.x * 0.36, size.y * up, 0.04), Vector3(size.x * 0.7, 0.06, 0.02), iron)
+	for face: float in [-1.0, 1.0]:
+		_part(Vector3(size.x - 0.12, size.y * 0.47, face * 0.07), Vector3(0.045, 0.16, 0.045), iron)
+	PaintKit.add_mesh(_hinge, wood.commit(), PaintKit.paint(Color.WHITE, PaintKit.Surface.WOOD))
 
 
 ## Where people stand to use a door.

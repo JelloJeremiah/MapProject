@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://maps/crud_valley/crud_valley.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/map_kit/surroundings.gd" id="2"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.27, 0.33, 0.56, 1)
+sky_horizon_color = Color(0.98, 0.66, 0.42, 1)
+sky_curve = 0.2
+ground_bottom_color = Color(0.4, 0.33, 0.42, 1)
+ground_horizon_color = Color(0.98, 0.66, 0.42, 1)
+sun_angle_max = 12.0
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.56, 0.52, 0.78, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.93, 0.66, 0.5, 1)
+fog_density = 0.0025
+fog_sky_affect = 0.0
+
+[sub_resource type="Resource" id="place"]
+script = ExtResource("2")
+own_environment = SubResource("env")
+own_sun_color = Color(1, 0.79, 0.55, 1)
+own_sun_energy = 1.5
+own_sun_height = 30.0
+own_sun_side = 35.0
+falling = 0.0
+clouds = 0.0
+birds = 0.0
+leaves = 0.0
+fireflies = 0.0
+insects = 0.0
+
+[node name="CrudValley" type="Node3D"]
+script = ExtResource("1")
+surroundings = SubResource("place")
+tree_count = 45
+rock_count = 25
+
+[node name="SpawnPoint" type="Marker3D" parent="."]
+position = Vector3(0, 0, 40)

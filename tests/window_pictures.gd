@@ -1,9 +1,10 @@
 extends SceneTree
 ## Saves one sheet to test_output/small/windows.jpg: eight windows in different states, by day, at night,
-## in rain and in snow, then in the undercity: a true window of the inn from outside and inside, and two homes.
+## in rain and in snow, then a true window of the crossroads inn from outside and inside, and two homes in Granvale.
 ## Usage: <godot> --path . --quit-after 6000 -s res://tests/window_pictures.gd
 
 # Room, dust, broken, boarded, frost, moss.
+const Places := preload("res://tests/places.gd")
 const STATES: Array[Array] = [
 	[0, 0.0, 0.0, 0.0, 0.0, 0.0], [1, 0.3, 0.0, 0.0, 0.0, 0.0], [2, 0.9, 0.0, 0.0, 0.0, 0.0], [0, 0.4, 1.0, 0.0, 0.0, 0.0],
 	[3, 0.8, 1.0, 1.0, 0.0, 0.4], [0, 0.1, 0.0, 0.0, 0.8, 0.0], [3, 0.5, 0.0, 0.0, 0.0, 1.0], [1, 0.1, 0.0, 0.0, 0.0, 0.0]]
@@ -21,12 +22,13 @@ func _run() -> void:
 	await process_frame
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
+	Places.open(main)
 	await create_timer(0.3).timeout
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	(main.get_node("Hud") as CanvasLayer).hide()
 	var atmosphere: Node = main.get_node("Atmosphere")
 	atmosphere.call("set_quality", 2)
-	await main.call("change_map", "Moor")
+	await main.call("change_map", "Open Land")
 	var map: Node3D = main.get_node("Map")
 	var middle: Vector3 = map.get_node("SpawnPoint").global_position + Vector3.UP * 3.0
 	PaintKit.add_mesh(map, BoxMesh.new(), PaintKit.paint(Color("a09890"), PaintKit.Surface.STONE),
@@ -51,13 +53,15 @@ func _run() -> void:
 		atmosphere.call("set_mood", look.x, true)
 		await _shoot()
 	atmosphere.call("set_weather", 0, true)
-	await main.call("change_map", "Undercity")
+	await main.call("change_map", "Crossroads")
 	camera.current = true
-	var inn := UndercityBuildings.plan_of("inn")
-	camera.look_at_from_position(inn * Vector3(-6.6, 1.9, 3.4), inn * Vector3(-5.2, 1.6, -1.0))
+	var inn := (main.get_node("Map/Buildings/Inn") as Node3D).global_transform
+	camera.look_at_from_position(inn * Vector3(-5.2, 1.9, 7.4), inn * Vector3(-3.8, 1.6, 3.0))
 	await _shoot()
-	camera.look_at_from_position(inn * Vector3(-4.4, 1.7, -2.6), inn * Vector3(-5.8, 1.7, 1.0))
+	camera.look_at_from_position(inn * Vector3(-2.8, 1.7, 1.4), inn * Vector3(-4.2, 1.7, 5.0))
 	await _shoot()
+	await main.call("change_map", "Granvale")
+	camera.current = true
 	var rooms: Array = main.get_node("Map/Windows").get("_rooms")
 	for index: int in [0, 6]:
 		var place: Transform3D = rooms[index][0]

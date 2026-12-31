@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://cifd8fv1m2ga5"
+path="res://.godot/imported/earth_muzzle.efkefc-aac012e3843b6806de93b33e32ec7ecd.res"
+
+[deps]
+
+source_file="res://effects/gun/earth_muzzle.efkefc"
+dest_files=["res://.godot/imported/earth_muzzle.efkefc-aac012e3843b6806de93b33e32ec7ecd.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

@@ -11,6 +11,15 @@ const KEYS: Dictionary[StringName, Array] = {
 	&"interact": [KEY_E],
 	&"summon_gun": [KEY_F],
 	&"switch_gun": [KEY_Q],
+	&"element_1": [KEY_1], # Fire, earth, ice, air, lightning, light, dark and poison.
+	&"element_2": [KEY_2],
+	&"element_3": [KEY_3],
+	&"element_4": [KEY_4],
+	&"element_5": [KEY_5],
+	&"element_6": [KEY_6],
+	&"element_7": [KEY_7],
+	&"element_8": [KEY_8],
+	&"change_form": [KEY_T],
 	&"release_mouse": [KEY_ESCAPE],
 	&"toggle_look_panel": [KEY_TAB],
 	&"toggle_dm_screen": [KEY_G],
@@ -26,6 +35,7 @@ const KEYS: Dictionary[StringName, Array] = {
 
 const BUTTONS: Dictionary[StringName, MouseButton] = {
 	&"aim": MOUSE_BUTTON_RIGHT,
+	&"fire": MOUSE_BUTTON_LEFT,
 }
 
 

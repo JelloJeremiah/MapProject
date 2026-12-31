@@ -553,7 +553,10 @@ func give_sheet(player: Player) -> void:
 	_refresh()
 
 
+## Whose sheet it is. An armored second form shares the sheet of the first.
 static func character_of(player: Player) -> String:
+	if player.model().armor != null:
+		return player.model().other_form.capitalize()
 	return player.model().scene_file_path.get_file().get_basename().capitalize()
 
 

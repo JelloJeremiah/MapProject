@@ -1,13 +1,17 @@
 extends SceneTree
 ## Checks that maps work: the start is safe, nobody can get out, everything found a place,
 ## lights stand on solid ground and caves have no holes. Each failure says how to fix it.
-## Usage: <godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- moor
+## Usage: <godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- granvale
+## `hillfold:steam_slum` checks it built in another style from styles/.
+## `who=yuna_battle` lets another character try to get out, with everything they can do.
 ## Name several maps, or none to check them all. Exit code 0 means everything passed.
 
 const ErrorWatch := preload("res://tests/error_watch.gd")
+const Places := preload("res://tests/places.gd")
 const RUN_FRAMES: int = 540
 
 var _failures: int = 0
+var _who: String = "Ranger"
 var _errors := ErrorWatch.new()
 
 
@@ -21,10 +25,26 @@ func _run() -> void:
 	var main := await _start_game()
 	var known: Dictionary = main.call("find_maps")
 	var wanted := Array(OS.get_cmdline_user_args())
+	for one: String in wanted.duplicate():
+		if one.begins_with("who="):
+			wanted.erase(one)
+			_who = one.trim_prefix("who=").capitalize()
+			main.call("change_character", _who)
+			_check("the character exists", main.get("_character") == _who, "use the name of a folder in characters/")
+	if not wanted.is_empty():
+		known.merge(Places.ROOMS) # Test rooms are only checked when asked for.
 	if wanted.is_empty():
 		wanted = known.keys().map(func(title: String) -> String: return title.to_snake_case())
-	for map: String in wanted:
-		print("--- ", map)
+	var last := ""
+	for one: String in wanted:
+		print("--- ", one)
+		var map := one.get_slice(":", 0)
+		if map == last: # The game does not open again what is already open.
+			main.queue_free()
+			await process_frame
+			main = await _start_game()
+		last = map
+		Places.build_like(self, one.get_slice(":", 1) if one.contains(":") else "")
 		if not known.has(map.capitalize()):
 			_check("the map exists", false, "make maps/%s/%s.tscn" % [map, map])
 			continue
@@ -43,8 +63,10 @@ func _run() -> void:
 
 func _start_game() -> Node:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	Places.open(main)
 	root.add_child(main)
 	await _frames(5)
+	main.call("change_character", _who)
 	_check_errors("the game starts")
 	return main
 
@@ -76,11 +98,17 @@ func _check_map(main: Node, title: String) -> void:
 	_check_lights(map, land)
 	_check_ceiling(land)
 	_check_river(land)
+	_check_ledges(map, land)
 	await _check_buildings(main, map, player)
+	await _check_ways(main, map, player)
+	for line in LayoutCheck.problems(LayoutCheck.from_map(map), land.settlement, map.find_children("*", "MapScenes", true, false).size()):
+		print("LOOK  ", line) # Advice, not a failure.
 	await _check_edges(main, player, land, start)
 
 
 func _check_growth(map: Node3D) -> void:
+	if not map.has_node("Foliage"): # The crud valley plants its own, without the kit.
+		return
 	for pair: Array in [["trees", "tree_count"], ["rocks", "rock_count"]]:
 		var grown: int = map.get_node("Foliage").get(pair[0]).size()
 		var asked: int = map.get(pair[1])
@@ -91,11 +119,15 @@ func _check_growth(map: Node3D) -> void:
 
 
 func _check_lights(map: Node3D, land: MapLand) -> void:
+	if not map.has_node("Lights"):
+		return
 	var stray: Array[String] = []
 	var lights := map.get_node("Lights").get_children()
 	for light: Node3D in lights:
 		var x := light.position.x
 		var z := light.position.z
+		if light.name.begins_with("Hanging"):
+			continue # Lamps hang indoors, and a house may stand over the water.
 		if not land.can_stand(x, z) or (land.from_water(x, z) < 2.6 and not light.name.begins_with("Shaft")):
 			stray.append("%s at (%.0f, %.0f)" % [light.name, x, z])
 	_check("lights stand on dry, open ground (%d)" % lights.size(), stray.is_empty(), "move " + ", ".join(stray))
@@ -138,6 +170,38 @@ func _check_river(land: MapLand) -> void:
 
 
 ## Walks through every door and up every staircase.
+## Turf at the edge of a cliff needs ground under it and rock below it, and steep ground needs rock.
+func _check_ledges(map: Node3D, land: MapLand) -> void:
+	if land.ledges == null or not map.get("broken_rock"):
+		return
+	var space := map.get_world_3d().direct_space_state
+	var floating: Array[String] = []
+	var edges := 0
+	for square: Vector2i in land.ledges.turf_edges:
+		var places: PackedVector3Array = land.ledges.turf_edges[square]
+		for index in range(0, places.size(), 2):
+			var place := places[index]
+			var out := places[index + 1]
+			edges += 1
+			var under := PhysicsRayQueryParameters3D.create(place + Vector3.UP * 0.6 - out * 0.3, place - Vector3.UP * 0.5 - out * 0.3)
+			var rock := PhysicsRayQueryParameters3D.create(place + out * 2.5 - Vector3.UP * 0.6, place - out * 1.2 - Vector3.UP * 0.6)
+			rock.hit_from_inside = true
+			if space.intersect_ray(under).is_empty() or space.intersect_ray(rock).is_empty():
+				floating.append("(%.0f, %.0f)" % [place.x, place.z])
+	if edges > 0:
+		_check("no turf hangs in the air (%d of %d)" % [floating.size(), edges], floating.size() <= edges * 0.01, "look at LedgeDress.cover near " + ", ".join(floating.slice(0, 5)))
+	var bare: Array[String] = []
+	var seen := 0
+	for x in range(int(-land.size_x * 0.5), int(land.size_x * 0.5), 3):
+		for z in range(int(-land.size_z * 0.5), int(land.size_z * 0.5), 3):
+			if land.edge_distance(x, z) > 0.85 or land.from_water(x, z) < 6.0 or land.from_drop(x, z) < 6.0 or land.bareness(Vector2(x, z)) > 0.05:
+				continue
+			seen += 1
+			if land.slope(Vector2(x, z)).y < 0.6 and absf(land.ledges.from_rim(Vector2(x, z))) > 3.0:
+				bare.append("(%d, %d)" % [x, z])
+	_check("no steep ground without rock (%d of %d)" % [bare.size(), seen], bare.size() <= maxi(seen / 200, 2), "lower the hills, or set ledge_height, near " + ", ".join(bare.slice(0, 5)))
+
+
 func _check_buildings(main: Node, map: Node3D, player: CharacterBody3D) -> void:
 	var buildings: MapBuildings = map.get("buildings")
 	if buildings == null:
@@ -162,6 +226,32 @@ func _check_buildings(main: Node, map: Node3D, player: CharacterBody3D) -> void:
 		_check("%s: every staircase can be climbed (%d)" % [one.name, one.climbs.size()], stuck.is_empty(), "clear the stairs from " + ", ".join(stuck))
 	player.set("move_direction", Vector3.ZERO)
 	main.set_physics_process(true)
+
+
+## Over every bridge, up all outdoor steps, through arches and into wings, there and back.
+func _check_ways(main: Node, map: Node3D, player: CharacterBody3D) -> void:
+	var ways: Array[PackedVector3Array] = map.get("ways")
+	if ways.is_empty():
+		return
+	main.set_physics_process(false)
+	var stuck: Array[String] = []
+	for way in ways:
+		var back := way.duplicate()
+		back.reverse()
+		if not await _follow(player, way) or not await _follow(player, back):
+			stuck.append("(%.1f, %.1f, %.1f) to (%.1f, %.1f, %.1f), stopped at %.1v" % [way[0].x, way[0].y, way[0].z, way[-1].x, way[-1].y, way[-1].z, player.global_position])
+	_check("every bridge, step, arch and wing can be walked (%d)" % ways.size(), stuck.is_empty(), "clear the way " + ", ".join(stuck))
+	player.set("move_direction", Vector3.ZERO)
+	main.set_physics_process(true)
+
+
+## Along every point of a way, bends included, without being picked up again.
+func _follow(player: CharacterBody3D, way: PackedVector3Array) -> bool:
+	player.call("place_at", way[0] + Vector3.UP * 0.15)
+	for index in range(1, way.size()):
+		if not await _walk(player, player.global_position, way[index], 60 + int(way[index - 1].distance_to(way[index]) * 45.0)):
+			return false
+	return true
 
 
 func _walk(player: CharacterBody3D, from: Vector3, to: Vector3, most: int) -> bool:
@@ -198,7 +288,7 @@ func _check_edges(main: Node, player: CharacterBody3D, land: MapLand, start: Vec
 		player.call("place_at", from)
 		player.set("move_direction", way)
 		for frame in RUN_FRAMES:
-			if frame % 40 == 0:
+			if frame % 40 == 0 or frame % 40 == 16 and float(player.get_node("Model").get("air_jump_height")) > 0.0:
 				player.call("request_jump")
 			await physics_frame
 		var at := player.global_position

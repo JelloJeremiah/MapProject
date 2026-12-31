@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://c0fgxaniqh0vb"
+path="res://.godot/imported/light_impact.efkefc-7747495d1e23cef67157d888af8efb0d.res"
+
+[deps]
+
+source_file="res://effects/gun/light_impact.efkefc"
+dest_files=["res://.godot/imported/light_impact.efkefc-7747495d1e23cef67157d888af8efb0d.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

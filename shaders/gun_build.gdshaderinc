@@ -10,6 +10,15 @@ uniform vec4 drifts[96]; // Where it floats, and how far it is turned.
 uniform float locks[96]; // When it snaps home.
 uniform float forms[96]; // How long it takes to form.
 
+// What moves while it is used: 1 the drum with its crystals, 2 the hammer, 3 the trigger, 4 what slides back.
+uniform float roles[96];
+uniform vec3 hub; // The middle of the drum.
+uniform vec3 hinge; // Where the hammer turns.
+instance uniform vec4 work = vec4(0.0); // The drum's turn, and how far hammer, trigger and slide have gone.
+instance uniform int chosen = -1; // The crystal of the chosen element, and the color it takes on.
+instance uniform vec3 chosen_color = vec3(1.0);
+instance uniform float heat = 0.0;
+
 const float TREMBLE = 0.085; // How long it trembles.
 const float SNAP = 0.02; // How long the last leap takes.
 const vec3 GOLD_DUST = vec3(1.0, 0.62, 0.17);
@@ -43,10 +52,43 @@ float struck_at(int part) {
 	return step(locks[part], built) * (1.0 - smoothstep(0.0, 0.035, built - locks[part])) * step(built, 0.999);
 }
 
+vec3 turned_by(vec3 at, vec3 middle, float angle, bool around_barrel, inout vec3 normal) {
+	float c = cos(angle);
+	float s = sin(angle);
+	mat2 turn = mat2(vec2(c, s), vec2(-s, c));
+	vec3 arm = at - middle;
+	if (around_barrel) {
+		arm.xy = turn * arm.xy;
+		normal.xy = turn * normal.xy;
+	} else {
+		arm.yz = turn * arm.yz;
+		normal.yz = turn * normal.yz;
+	}
+	return middle + arm;
+}
+
+// The moving parts of a finished gun.
+vec3 working(vec3 at, int part, inout vec3 normal) {
+	float role = roles[part];
+	if (role < 0.5) {
+		return at;
+	}
+	if (role < 1.5) {
+		return turned_by(at, hub, work.x, true, normal);
+	}
+	if (role < 2.5) {
+		return turned_by(at, hinge, work.y * 0.55, false, normal);
+	}
+	return at + vec3(0.0, 0.0, role < 3.5 ? work.z * 0.006 : work.w * 0.016);
+}
+
 // Moves a point of a part to where it is now.
 vec3 assemble(vec3 at, int part, inout vec3 normal) {
 	float loose = loose_at(part);
-	if (built >= 1.0 || loose <= 0.0) {
+	if (built >= 1.0) {
+		return working(at, part, normal);
+	}
+	if (loose <= 0.0) {
 		return at;
 	}
 	vec3 middle = parts[part].xyz;

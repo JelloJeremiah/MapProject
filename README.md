@@ -1,6 +1,6 @@
 # 3D Tabletop
 
-A painterly 3D world to walk around in while your table plays its own tabletop RPG. It has moods, weather, rivers, caves and firelight, and a kit that lets Claude Code build new maps from a description.
+A painterly 3D world to walk around in while your table plays its own tabletop RPG. It has moods, weather, rivers, a lake to row, sail and swim in, caves and firelight, and a kit that lets Claude Code build new maps from a description.
 
 ## Set it up
 
@@ -30,6 +30,10 @@ Claude follows the guide in `.claude/skills/new-map/SKILL.md`: it copies a small
 
 This needs some free programs once: see `tools/character_kit/SETUP.md`. The sculpting step also needs an NVIDIA graphics card with 8 GB. If you do not have one, a friend who does can run that step for you.
 
+Want a better face, richer clothes or livelier expressions? Ask Claude "which other modeling skills could help?". It knows eight free ones and installs those you choose.
+
+`Zeke` is unfinished and open to anyone: `art/characters/zeke/README.md` says how to change him.
+
 To share a character, copy their folder from `characters/` into someone else's copy of the project.
 
 ## What is new
@@ -44,7 +48,7 @@ A map contains code that runs on your computer, so only add maps from people you
 
 ## Where things are
 
-- `maps/`: each map. `moor`, `sunken_grove` and `cave` are the simple examples, and `crossroads` shows buildings with several floors.
+- `maps/`: each map. New ones start as a copy of `tools/map_template`. `tests/places` holds small examples of a cave, of buildings with several floors and of a village that grows from its story; they do not show up in the game.
 - `scripts/map_kit/`: what builds every map.
 - `characters/`: everyone you can play as. `tools/character_kit/`: what builds them.
 - `moods/`, `weather/`, `surroundings/`: light, sky and air.

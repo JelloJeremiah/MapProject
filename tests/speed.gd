@@ -1,7 +1,10 @@
 extends SceneTree
 ## Measures loading time and frames per second at each graphics quality.
-## Add `-- river` to measure only the river, or `-- map cave moor` for the start of other maps.
+## Add `-- river` to measure only the river, or `-- map granvale valley` for the start of other maps.
+## `hillfold:steam_slum` measures it built in another style from styles/.
 ## Run it on its own: anything else running at the same time skews the numbers.
+
+const Places := preload("res://tests/places.gd")
 
 
 func _initialize() -> void:
@@ -13,13 +16,15 @@ func _run() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var began := Time.get_ticks_msec()
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	Places.open(main)
 	root.add_child(main)
 	print("Loading took %.1f s" % ((Time.get_ticks_msec() - began) / 1000.0))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var given := OS.get_cmdline_user_args()
 	if given.size() > 1 and given[0] == "map":
 		for title in given.slice(1):
-			await _measure_map(main, title)
+			Places.build_like(self, title.get_slice(":", 1) if title.contains(":") else "")
+			await _measure_map(main, title.get_slice(":", 0))
 		main.queue_free()
 		await process_frame
 		quit()

@@ -12,14 +12,6 @@ Frames per second at the valley's starting point, before and after. Higher is be
 | Medium | 91 | 123 | 35% |
 | High | 59 | 92 | 56% |
 
-After the changes, the slowest of four views from the start of each other map (not measured before):
-
-| Map | Low | Medium | High |
-|---|---|---|---|
-| Moor | 304 | 118 | 83 |
-| Sunken grove | 292 | 135 | 92 |
-| Cave | 374 | 160 | 112 |
-
 Measured on a Ryzen 5 3600 with a Radeon RX 5700 XT, at 2560x1440, using Direct3D 12. It has not been tried on a weaker graphics card.
 
 ## What changed

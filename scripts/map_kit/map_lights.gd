@@ -232,10 +232,17 @@ func _build_shaft(holder: StaticBody3D, color: Color, height: float) -> void:
 	bounce.may_shade = false
 
 
+## The small light of a lamp that something else has modeled. It never casts shadows.
+func add_lamp(holder: Node3D, place: Vector3, color: Color) -> void:
+	_add_omni(holder, place, color, 0.9, 5.0, 0.03).may_shade = false
+
+
 func _add_omni(holder: Node3D, place: Vector3, color: Color, energy: float, reach: float, flicker: float) -> Lit:
 	var light := OmniLight3D.new()
 	light.omni_range = reach
 	light.omni_attenuation = 1.1
+	# A lamp hangs above the ground, so the ground never shades its light, yet drawing it again for each lamp costs a lot.
+	light.shadow_caster_mask = 0xffffffff & ~WaterMirror.UNREFLECTED
 	light.position = place
 	holder.add_child(light)
 	return _keep(light, color, energy, flicker)

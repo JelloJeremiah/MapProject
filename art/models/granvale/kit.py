@@ -6,7 +6,7 @@ from mathutils import Vector as V, Matrix as M, noise as N
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import tessellate_polygon
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, "..", "..", "..", "maps", "granvale", "models"); os.makedirs(OUT, exist_ok=True)
-LOOKS = ["plate", "corrugated", "rust", "iron", "planks", "wood", "brick", "plaster", "stone", "concrete", "canvas", "glass", "brass", "blocks", "old_plaster"]
+LOOKS = ["plate", "corrugated", "rust", "iron", "planks", "wood", "brick", "plaster", "stone", "concrete", "canvas", "glass", "brass", "blocks", "old_plaster", "slate", "copper", "shell", "pane", "leaf"]
 PLAIN = "bcbcbc"; TAU = math.tau
 WOODS = ["d8b68a", "c09c72", "b27a58", "b6b0a4", "96765c", "cc9a60"] # Pine, oak, chestnut, silvered, walnut, larch: as tints.
 WARM, AMBER, TEAL, RED = "ffb45e", "ff8a2e", "4fe8c0", "ff3a24"
@@ -302,8 +302,9 @@ def export(name, save=True):
     for o in done: o.select_set(True)
     bpy.context.view_layer.objects.active = done[0]
     if save:
-        with contextlib.redirect_stdout(io.StringIO()): bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), use_selection=True, export_format="GLB", export_materials="PLACEHOLDER", export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_animations=False)
-        notes = {m.name: {k: v for k, v in m.notes.items() if v} for m in models}; json.dump(notes, open(os.path.join(OUT, name + ".json"), "w"), separators=(",", ":"), default=lambda v: round(v, 4))
+        folder = os.path.join(HERE, "..", "..", "..", "props", "towns") if name == "props" else OUT # Small things are shared by all towns.
+        with contextlib.redirect_stdout(io.StringIO()): bpy.ops.export_scene.gltf(filepath=os.path.join(folder, name + ".glb"), use_selection=True, export_format="GLB", export_materials="PLACEHOLDER", export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_animations=False)
+        notes = {m.name: {k: v for k, v in m.notes.items() if v} for m in models}; json.dump(notes, open(os.path.join(folder, name + ".json"), "w"), separators=(",", ":"), default=lambda v: round(v, 4))
     x = 0.
     for m, o in zip(models, done):
         f = fights(o)

@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="BuildStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/map_kit/build_style.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Brass quarter"
+town = "brass"
+paving = 13
+paving_color = Color(0.66, 0.6, 0.5, 1)
+grime = 0.25
+walls = PackedInt32Array(4, 1, 1)
+instead = Dictionary[int, int]({0: 1, 2: 4})
+wall_colors = Dictionary[int, PackedColorArray]({4: PackedColorArray(0.24, 0.34, 0.32, 1, 0.38, 0.22, 0.2, 1, 0.24, 0.28, 0.36, 1), 1: PackedColorArray(0.56, 0.35, 0.27, 1, 0.5, 0.32, 0.27, 1, 0.62, 0.45, 0.34, 1)})
+cladding = PackedInt32Array(6)
+masonry = 15
+stone_color = Color(0.58, 0.4, 0.31, 1)
+frame = 1
+frame_color = Color(0.2, 0.22, 0.22, 1)
+door_colors = PackedColorArray(0.18, 0.3, 0.27, 1, 0.36, 0.16, 0.15, 1, 0.17, 0.22, 0.34, 1)
+shutters = false
+roofs = PackedInt32Array(3, 3, 1)
+roof_colors = Dictionary[int, PackedColorArray]({3: PackedColorArray(0.32, 0.34, 0.39, 1, 0.38, 0.36, 0.4, 1), 1: PackedColorArray(0.38, 0.6, 0.53, 1, 0.66, 0.4, 0.27, 1)})
+flat_roofs = 0.15
+steepness = 1.1
+gutters_from = 0.0
+gutter_color = Color(0.62, 0.41, 0.28, 1)
+chimney_pots = true
+hood = "hood_stone"
+sill = "sill_stone"
+door_hood = "hood_stone"
+coping = "sill_stone"
+lamp = "lamp_steam"
+lamp_color = Color(1, 0.74, 0.42, 1)
+trim_color = Color(0.78, 0.71, 0.6, 1)
+on_roof = Dictionary[int, PackedStringArray]({0: PackedStringArray("skylight", "vent_pipe"), 3: PackedStringArray("vent_turbine", "skylight", "tank")})
+on_wall = Dictionary[int, PackedStringArray]({0: PackedStringArray("louver"), 3: PackedStringArray("gauge", "louver", "meter_box")})
+amount = 0.6
+pipes = 0.5
+pipe_color = Color(0.7, 0.45, 0.29, 1)
+rust = 0.12
+patches = 0.04
+fences = PackedInt32Array(4)
+fence_color = Color(0.2, 0.22, 0.22, 1)
+far_town = 1

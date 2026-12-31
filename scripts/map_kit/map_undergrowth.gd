@@ -22,6 +22,7 @@ var _random := RandomNumberGenerator.new()
 var _trees: Array[Vector3] = [] # x, z and size.
 var _rocks: Array[Vector3] = []
 var _bushes: Array[Vector2] = []
+var _bush_sizes: Array[float] = []
 var _small: Array[MultiMeshInstance3D] = []
 var _places: Dictionary[StringName, Array] = {} # Plant name to an array of [transform, color].
 
@@ -44,6 +45,14 @@ func build(map: GameMap, trees: Array[Vector3], rocks: Array[Vector3]) -> void:
 	_random.seed = map.map_seed + 44
 	_grow_mushrooms()
 	_plant_all()
+
+
+## Where the bushes stand, as x, z and size, for the shade under them.
+func spots() -> Array[Vector3]:
+	var found: Array[Vector3] = []
+	for index in _bushes.size():
+		found.append(Vector3(_bushes[index].x, _bushes[index].y, _bush_sizes[index]))
+	return found
 
 
 ## Shows a share of the small plants, from 0 to 1. Used by the graphics quality setting.
@@ -207,6 +216,7 @@ func _grow_bushes() -> void:
 		for buddy in _random.randi_range(1, 3):
 			if _bush_fits(spot):
 				_bushes.append(spot)
+				_bush_sizes.append(size)
 				var tint := color.lightened(_random.randf() * 0.12).srgb_to_linear()
 				_put(&"Bush_Common_Flowers" if flowering else &"Bush_Common", spot, size, tint, 0.06)
 			spot = _around(spot, 0.8, 1.5)
@@ -316,6 +326,8 @@ func _put(plant: StringName, spot: Vector2, size: float, color: Color, sink: flo
 
 ## Draws every plant of one kind in a patch of land together, which is far quicker than one by one.
 func _plant_all() -> void:
+	if _map.graphic_plants:
+		_plant_graphic()
 	for plant: StringName in _places:
 		var big := plant.begins_with("Bush") or plant == &"Fern_1"
 		var mesh := _painted(plant, big)
@@ -348,6 +360,76 @@ func _plant_all() -> void:
 			add_child(patch)
 
 
+## Swaps the pack's bushes, ferns and flowers for shapes in the graphic style, at the same places. Mushrooms stay.
+func _plant_graphic() -> void:
+	var swaps: Dictionary[StringName, Array] = { # The plant, and how its size compares to the pack's.
+		&"Bush_Common": [GraphicPlants.Plant.BUSH, 1.25], &"Bush_Common_Flowers": [GraphicPlants.Plant.FLOWER_BUSH, 1.25],
+		&"Fern_1": [GraphicPlants.Plant.FERN, 1.35], &"Plant_1": [GraphicPlants.Plant.BROAD, 1.5], &"Plant_1_Big": [GraphicPlants.Plant.BROAD, 3.6],
+		&"Plant_7": [GraphicPlants.Plant.BROAD, 0.9], &"Plant_7_Big": [GraphicPlants.Plant.BROAD, 1.15],
+		&"Flower_3_Group": [GraphicPlants.Plant.DAISY, 3.2], &"Flower_3_Single": [GraphicPlants.Plant.DAISY, 2.8],
+		&"Flower_4_Group": [GraphicPlants.Plant.BELLS, 3.0], &"Flower_4_Single": [GraphicPlants.Plant.BELLS, 2.8]}
+	var groups: Dictionary[Array, Array] = {} # Plant, which shape, color, blossom and patch of land, to where they stand.
+	for model in swaps:
+		if not _places.has(model):
+			continue
+		var plant: GraphicPlants.Plant = swaps[model][0]
+		for place: Array in _places[model]:
+			var stand: Transform3D = place[0]
+			var luck := absi(hash(Vector2i(roundi(stand.origin.x * 20.0), roundi(stand.origin.z * 20.0))))
+			# Flowers of one drift share a color: it changes over about ten metres.
+			var drift := absi(hash(Vector3i(floori(stand.origin.x / 11.0), floori(stand.origin.z / 11.0), plant)))
+			var blossom := _map.colors.flower_colors[drift % _map.colors.flower_colors.size()]
+			var leaf := Color.WHITE
+			if plant <= GraphicPlants.Plant.FLOWER_BUSH:
+				leaf = _nearest_bush_color(place[1])
+			stand.basis = stand.basis.scaled_local(Vector3.ONE * float(swaps[model][1]))
+			var cell := Vector2i(floori(stand.origin.x / PATCH), floori(stand.origin.z / PATCH))
+			groups.get_or_add([plant, luck % 3, leaf, blossom if plant in [GraphicPlants.Plant.FLOWER_BUSH, GraphicPlants.Plant.DAISY, GraphicPlants.Plant.BELLS] else Color.WHITE, cell], []).append(stand)
+		_places.erase(model)
+	var shapes: Dictionary[Vector2i, ArrayMesh] = {}
+	var looks: Dictionary[Array, ShaderMaterial] = {}
+	for group in groups:
+		var plant: GraphicPlants.Plant = group[0]
+		var kind := Vector2i(plant, group[1])
+		if not shapes.has(kind):
+			shapes[kind] = GraphicPlants.shape(plant, _map.map_seed + kind.y)
+		var dress := [plant, group[2], group[3]]
+		if not looks.has(dress):
+			looks[dress] = GraphicPlants.look(plant, group[2], group[3])
+		var middle := Vector3((group[4].x + 0.5) * PATCH, 0.0, (group[4].y + 0.5) * PATCH)
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = shapes[kind]
+		multimesh.instance_count = groups[group].size()
+		for index in groups[group].size():
+			var stand: Transform3D = groups[group][index]
+			multimesh.set_instance_transform(index, Transform3D(stand.basis, stand.origin - middle))
+		var patch := MultiMeshInstance3D.new()
+		patch.position = middle
+		patch.multimesh = multimesh
+		patch.material_override = looks[dress]
+		patch.extra_cull_margin = 0.6
+		patch.layers = WaterMirror.UNREFLECTED
+		if plant > GraphicPlants.Plant.FERN:
+			patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			patch.visibility_range_end = SMALL_SIGHT + PATCH
+			_small.append(patch)
+		add_child(patch)
+
+
+## Bushes vary a little in color. To draw many at once, each takes the nearest of the map's own.
+func _nearest_bush_color(tint: Color) -> Color:
+	var best := _map.colors.bush_colors[0]
+	var least := INF
+	for color in _map.colors.bush_colors:
+		var plain := color.srgb_to_linear()
+		var apart := Vector3(plain.r - tint.r, plain.g - tint.g, plain.b - tint.b).length()
+		if apart < least:
+			least = apart
+			best = color
+	return best
+
+
 ## The model from the pack, wearing our own painted materials.
 func _painted(plant: StringName, big: bool) -> Mesh:
 	var scene: Node = (load(FOLDER + plant + ".gltf") as PackedScene).instantiate()
@@ -362,7 +444,7 @@ func _painted(plant: StringName, big: bool) -> Mesh:
 			continue
 		var settings: Dictionary[StringName, Variant] = {
 			&"plant_height": box.end.y, &"plant_reach": maxf(box.size.x, box.size.z) * 0.35,
-			&"translucency": 0.35, &"rim_amount": 0.0, &"vanish_at": 0.0 if big else SMALL_SIGHT}
+			&"translucency": 0.35, &"rim_amount": 0.0, &"rolling_wind": _map.rolling_wind, &"vanish_at": 0.0 if big else SMALL_SIGHT}
 		match part:
 			"Leaves":
 				settings.merge({&"picture": LEAVES, &"base_color": _map.colors.fern_color, &"recolor": 0.5 if plant == &"Fern_1" else 0.0})

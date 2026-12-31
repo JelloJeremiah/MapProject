@@ -23,6 +23,16 @@ window/size/mode=4
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/effekseer/plugin.cfg")
+
+[effekseer]
+
+instance_max_count=8000
+square_max_count=16000
+color_space=0
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
@@ -56,6 +66,50 @@ rim_strength={
 cloud_shadow_strength={
 "type": "float",
 "value": 0.5
+}
+clean_lights={
+"type": "float",
+"value": 0.0
+}
+one_sun={
+"type": "float",
+"value": 0.0
+}
+quiet_land={
+"type": "float",
+"value": 0.0
+}
+nearby_area={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+nearby_wall={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+nearby_light={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+nearby_sun={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+nearby_feet={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+land_map={
+"type": "sampler2D",
+"value": ""
+}
+nearby_map={
+"type": "sampler2D",
+"value": ""
+}
+drifting_clouds={
+"type": "float",
+"value": 0.0
 }
 wind_strength={
 "type": "float",

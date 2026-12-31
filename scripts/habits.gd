@@ -3,7 +3,7 @@ extends SkeletonModifier3D
 ## Now and then plays one of a character's small habits on top of standing, walking or running: a hand through the hair,
 ## a yawn, a look around. Which one, when and how fast is random, and none comes back until most others have had a turn.
 ## Each clip says for itself when it fits: "when" (stand, walk, run, or something to be busy with), "after" (seconds of standing still first),
-## "chance" (how likely next to the others) and "looks" (expressions). tools/save_clip.gd makes them.
+## "chance" (how likely next to the others), "looks" (expressions) and "holds" (things in the hand: name, from when, until when). tools/save_clip.gd makes them.
 
 ## Seconds to ease in and out.
 const EASE: float = 0.3
@@ -18,6 +18,8 @@ var gap_standing: float = 20.0
 var gap_moving: float = 32.0
 ## Shows an expression: name, amount, seconds in, held and out.
 var expression: Callable
+## Puts things in the character's hand, by name, and everything else away.
+var grab: Callable
 
 var _clip: Animation
 var _bones: Array[int] = [] # One for each track.
@@ -29,6 +31,8 @@ var _weight: float = 0.0
 var _letting_go: bool = false
 var _legs: Array[bool] = []
 var _looks: Array = []
+var _holds: Array = []
+var _held: Array = []
 var _doing: StringName = &""
 var _doing_for: float = 0.0
 var _wait: float = 7.0
@@ -42,6 +46,8 @@ func busy() -> bool:
 func stop() -> void:
 	_clip = null
 	_weight = 0.0
+	_holds = []
+	_take([])
 
 
 ## Call every physics frame with what the character is doing: stand, walk, run, or nothing when no habit fits.
@@ -93,6 +99,8 @@ func play(habit: StringName) -> void:
 	_letting_go = false
 	_rate = randf_range(0.88, 1.1)
 	_looks = (_clip.get_meta(&"looks", []) as Array).duplicate()
+	_holds = _clip.get_meta(&"holds", [])
+	_take([])
 	_lately.erase(habit)
 	_lately.append(habit)
 	_bones.clear()
@@ -115,8 +123,20 @@ func _go_on(delta: float) -> void:
 	while not _letting_go and not _looks.is_empty() and _time >= float(_looks[0][0]):
 		var look: Array = _looks.pop_front()
 		expression.call(look[1], look[2], look[3], look[4], look[5])
+	if not _letting_go: # Interrupted, it keeps what it holds until the hand is down.
+		_take(_holds.filter(func(what: Array) -> bool: return _time >= float(what[1]) and _time < float(what[2])).map(
+				func(what: Array) -> String: return what[0]))
 	if _time >= _clip.length or (_letting_go and _weight <= 0.0):
 		stop()
+
+
+## Only speaks up when something changes, so that it never empties a hand somebody else has filled.
+func _take(things: Array) -> void:
+	if things == _held:
+		return
+	_held = things
+	if grab.is_valid():
+		grab.call(things)
 
 
 func _process_modification_with_delta(_delta: float) -> void:

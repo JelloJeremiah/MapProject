@@ -60,3 +60,11 @@ Add `small` for only the preview, `test_output/small/walls_kit.jpg`. It writes t
 Grain must run up and down. Recipes that are easier to write lying down go in `LYING`, which turns them.
 
 Tips: grain finer than about 100 lumps across turns to static. `_bend` stops patterns looking like a grid. Tint is only light and dark, because each map brings its own colors.
+
+## Leaves
+
+`make_leaves.py` draws the leaf sprays of the graphic trees into `art/leaves.png` (a few seconds, command in its header). Import afterward.
+
+## Broken rock
+
+`make_crags.py` breaks rock along its layers and joints into `art/materials/crag.png`, `crag_lean.png` and `crag_shape.png` (10 seconds, command in its header; add `small` for only the preview). The first two are what `shaders/cliff.gdshaderinc` draws, the last is what `scripts/map_kit/rock_form.gd` shapes cliffs from, so always make them together. Import afterward.

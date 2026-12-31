@@ -7,9 +7,13 @@
 #ifdef SAND
 #include "res://shaders/sand.gdshaderinc"
 #endif
+#ifdef CALM_MEADOW
+#include "res://shaders/graphic_meadow.gdshaderinc"
+#endif
 
 global uniform float brush_strength;
 global uniform vec3 water_sheen;
+global uniform float quiet_land; // 1 where rock, soil and trunks get no outlines (`quiet_land` in Surroundings).
 
 uniform vec3 base_color : source_color = vec3(1.0);
 uniform vec3 glow_color : source_color = vec3(0.0);
@@ -24,6 +28,7 @@ uniform bool strokes_follow_uv = false;
 uniform float sheltered = 0.0; // 1 indoors: stays dry and free of snow. 2 close under a roof: no sun either, which would leak through.
 uniform float snow_catch = 0.0; // Extra snow on things such as pine branches.
 uniform float crag = 0.0; // Cracked, layered, mossy rock. UV must be metres along and up the face.
+uniform float calm_rock = 0.0; // Natural rock only: large, quiet faces, little grain and shallow cracks.
 uniform vec3 moss_color : source_color = vec3(0.4, 0.5, 0.25);
 uniform float moss_amount = 0.5;
 // Real materials, made by tools/material_kit. -1 is plain paint. Otherwise a layer of the two pictures below:
@@ -36,6 +41,7 @@ uniform float relief_scale = 1.0; // How deep hollows look. Above 1, they also g
 // -1 lays the material over the world. 0, 1 or 2 makes it turn with the thing, grain along its own x, y or z.
 uniform int grain_axis = -1;
 uniform float rust = 0.0; // Metal only: how much of it has rusted.
+uniform float rust_runs = 0.0; // 1 has rust run down in soft streaks, as on sheets out in the rain, instead of in patches.
 uniform vec3 mortar_color : source_color = vec3(0.60, 0.56, 0.49);
 uniform sampler2D fit_map : hint_default_white, filter_linear, repeat_disable; // Where plaster meets other things (see wall_fit.gd).
 uniform float plaster_wear = 0.5; // Chips, cracks and dirt on plaster.
@@ -43,6 +49,7 @@ uniform float crumble = 0.0; // Plaster only: how much has fallen off, baring th
 uniform int under_kind = 15; // What that wall is built of.
 uniform vec3 under_color : source_color = vec3(0.50, 0.29, 0.22);
 uniform vec3 rust_color : source_color = vec3(0.42, 0.2, 0.1);
+uniform int bare_kind = 2; // What lies where nothing grows: soil, or the paving of streets.
 uniform int bank_kind = 2; // What river banks and beds are made of.
 #ifdef FABRIC
 uniform int fabric_kind = 0; // The weave: PaintKit.Fabric.
@@ -142,6 +149,11 @@ vec2 seen_from(int side, vec3 at) {
 }
 
 #include "res://shaders/plaster.gdshaderinc"
+#ifdef CLIFF
+#include "res://shaders/cliff.gdshaderinc"
+#elif defined(CALM_MEADOW)
+#include "res://shaders/cliff.gdshaderinc" // Bare rock in the ground breaks like the cliffs beside it.
+#endif
 #ifdef CUTAWAY
 #include "res://shaders/cutaway.gdshaderinc"
 #endif
@@ -194,7 +206,21 @@ void fragment() {
 	}
 
 	vec3 color = base_color * COLOR.rgb * pow(texture(picture, UV).rgb, vec3(picture_lift)) * picture_brightness;
+#ifdef CLIFF
+	bool real = distance_to_eye < 1200.0; // Its breaks are large enough to be seen from far away.
+	Crag broken = Crag(vec4(0.5, 0.5, 0.5, 1.0), vec3(0.0));
+	float ledge = 0.0;
+#else
 	bool real = surface_kind >= 0 && distance_to_eye < 220.0;
+#endif
+#ifdef CALM_MEADOW
+	// 1 where only meadow shows. Earth, banks and rock keep their real materials, with a ragged edge between.
+	float other = max(UV.x, max(UV.y, UV2.x)) + (texture(noise, world_position.xz * 0.4).r - 0.5) * 0.5;
+	float calm = (1.0 - smoothstep(0.3, 0.42, other)) * (1.0 - smoothstep(900.0, 1700.0, distance_to_eye));
+	// Under the grass it keeps the moss and soil of the turf, dark as the bottom of real grass. Never plain color.
+	float roots = mix(ROOT_SHADE, 1.0, smoothstep(14.0, 48.0, distance_to_eye));
+	roots = mix(roots, 1.75, UV2.y); // Turf that hangs over a cliff has no blades above it to shade it.
+#endif
 	// Real materials bring their own variety, so only a hint of brushwork stays on them.
 	float strokes_here = brush_strength * (strokes_follow_uv ? 1.0 : (surface_kind >= 0 ? 0.16 : 0.4));
 	color *= 1.0 + tone * 0.85 * strokes_here;
@@ -284,7 +310,7 @@ void fragment() {
 				// Whichever material covers most, going flat where two meet so no seam shows.
 				float most = max(UV.x, max(UV.y, UV2.x));
 				if (most > 0.5) {
-					deep_kind = UV2.x == most ? 0 : (UV.y == most ? bank_kind : 2);
+					deep_kind = UV2.x == most ? 0 : (UV.y == most ? bank_kind : bare_kind);
 				}
 				sure = smoothstep(0.0, 0.3, abs(most - 0.5));
 			}
@@ -324,11 +350,23 @@ void fragment() {
 			// Cliffs are too big for one pattern: great split faces first, then the same rock's grain up close.
 			// The great pattern is turned and shifted by noise, so it never visibly repeats.
 			vec3 wander = (texture(noise, world_position.zy * 0.006).rgb - 0.5) * 5.0;
-			skin = skin_at(surface_kind, (world_position + wander.r).zyx * vec3(0.23, 0.17, 0.23), along.zyx * vec3(0.23, 0.17, 0.23), down.zyx * vec3(0.23, 0.17, 0.23), sides.zyx);
+			vec3 great = vec3(0.23, 0.17, 0.23) * mix(1.0, 0.62, calm_rock);
+#ifdef CLIFF
+			float split = 1.0 - smoothstep(90.0, 150.0, distance_to_eye); // Farther off, the broken shape says it all.
+			if (split > 0.0) {
+				Skin faces = skin_at(surface_kind, (world_position + wander.r).zyx * great, along.zyx * great, down.zyx * great, sides.zyx);
+				skin.look = mix(vec4(0.5, 0.85, 0.5, 0.9), faces.look, split);
+				skin.tilt = faces.tilt.zyx * 1.15 * split;
+			} else {
+				skin.look = vec4(0.5, 0.85, 0.5, 0.9);
+			}
+#else
+			skin = skin_at(surface_kind, (world_position + wander.r).zyx * great, along.zyx * great, down.zyx * great, sides.zyx);
 			skin.tilt = skin.tilt.zyx * 1.15;
+#endif
 			if (distance_to_eye < 60.0) {
 				Skin grain = skin_at(surface_kind, world_position, along, down, sides);
-				float near_by = 1.0 - smoothstep(25.0, 60.0, distance_to_eye);
+				float near_by = (1.0 - smoothstep(25.0, 60.0, distance_to_eye)) * (1.0 - 0.6 * calm_rock);
 				skin.tilt += grain.tilt * 0.45 * near_by;
 				skin.look = mix(skin.look, vec4(skin.look.r, grain.look.g, mix(skin.look.b, grain.look.b, 0.5), skin.look.a * mix(1.0, grain.look.a, 0.5)), near_by);
 			}
@@ -395,13 +433,15 @@ void fragment() {
 					float tufts = texture(noise, ground * vec2(0.31, 0.19)).r + texture(noise, ground * vec2(0.055, 0.041) + 0.3).r - 1.0;
 					float gust = texture(noise, ground * 0.012 - vec2(TIME * 0.035, TIME * -0.05)).r;
 					color *= 1.0 + tufts * vec3(0.55, 0.5, 0.35) * meadow;
+#ifndef CALM_MEADOW
 					color += color * vec3(0.4, 0.32, 0.08) * smoothstep(0.5, 0.85, gust) * meadow * min(wind_strength, 1.5);
+#endif
 				}
 				skin.tilt *= 0.55;
 			}
 			// Taller bits of each material poke through where two meet, instead of fading like mist.
 			vec3 cover = vec3(UV, UV2.x);
-			ivec3 kinds = ivec3(2, bank_kind, 0);
+			ivec3 kinds = ivec3(bare_kind, bank_kind, 0);
 			for (int index = 0; index < 3; index++) {
 				if (cover[index] > 0.01 && kinds[index] != surface_kind) {
 					Skin over = skin_at(kinds[index], place, along, down, sides);
@@ -415,6 +455,18 @@ void fragment() {
 					}
 				}
 			}
+#ifdef CALM_MEADOW
+			if (crag_loose && UV2.x > 0.03) {
+				Crag over = crag_at(world_position, world_normal, UV, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), distance_to_eye);
+				float share = smoothstep(0.12, 0.45, UV2.x + (over.form.r - 0.5) * 0.4);
+				skin.tilt += over.tilt * 0.8 * share;
+				vec3 tones = (1.0 + (over.form.g - 0.5) * 2.0 * vec3(0.30, 0.24, 0.18)) * mix(vec3(0.55, 0.55, 0.64), vec3(1.34, 1.30, 1.24), smoothstep(0.10, 0.74, over.form.b));
+				color *= mix(vec3(1.0), tones * mix(0.45, 1.0, over.form.a), share);
+				// Grass and moss hold on wherever the broken rock is level enough.
+				float hold = smoothstep(0.66, 0.80, normalize(world_normal + skin.tilt).y) * share;
+				color = mix(color, moss_color * (0.85 + tone * 0.4), hold * 0.75);
+			}
+#endif
 		}
 #ifdef SAND
 		float loose = 1.0 - COLOR.a;
@@ -465,6 +517,29 @@ void fragment() {
 		float fade = 1.0 - smoothstep(120.0, 220.0, distance_to_eye);
 		skin.look = mix(vec4(0.5, 1.0, 0.5, 1.0), skin.look, fade);
 		skin.tilt *= fade * surface_depth;
+#ifdef CLIFF
+		skin.tilt *= 0.85;
+		vec3 face_right = vec3(1.0, 0.0, 0.0);
+		vec3 face_up = vec3(0.0, 1.0, 0.0);
+		if (!crag_loose) {
+			picture_ways(dFdx(VERTEX), dFdy(VERTEX), NORMAL, dFdx(UV), dFdy(UV), face_right, face_up);
+			face_right = (INV_VIEW_MATRIX * vec4(face_right, 0.0)).xyz;
+			face_up = (INV_VIEW_MATRIX * vec4(face_up, 0.0)).xyz;
+		}
+		broken = crag_at(world_position, world_normal, UV, face_right, face_up, distance_to_eye);
+		// On top of ledges the picture would be drawn out long, so only the grain of the rock shows there.
+		broken.tilt *= crag_loose ? 0.55 : 1.0 - smoothstep(0.72, 0.92, world_normal.y);
+		skin.tilt += broken.tilt;
+		ledge = normalize(world_normal + skin.tilt).y;
+#endif
+		if (calm_rock > 0.0) {
+			// Height, tint and hollows are drawn together, so cracks stay but no longer shout.
+			skin.look.rba = mix(skin.look.rba, mix(vec3(0.5, 0.5, 0.94), skin.look.rba, 0.42), calm_rock);
+			skin.tilt *= 1.0 - 0.45 * calm_rock;
+			// Broad washes of warm and cool instead.
+			float wash = texture(noise, vec2(world_position.x + world_position.z, world_position.y * 1.7) * 0.021).r - 0.5;
+			color *= 1.0 + wash * vec3(0.6, 0.48, 0.3) * calm_rock;
+		}
 		float shade_of = skin.look.b - 0.5;
 		if (kind >= 11) {
 			// Broad fading, so that no wall shows its picture repeating.
@@ -480,10 +555,32 @@ void fragment() {
 		color *= 1.0 - 0.45 * gathers;
 		skin.look.a *= 1.0 - 0.3 * gathers;
 	}
+#ifdef CALM_MEADOW
+	vec2 wind = wind_at(noise, world_position.xz, TIME);
+	vec3 green = mix(meadow_tone(noise, world_position.xz, 0.0, wind), far_meadow_tone(noise, world_position.xz), smoothstep(110.0, 300.0, distance_to_eye));
+	color *= mix(vec3(1.0), green * roots, calm);
+	float farther = smoothstep(38.0, 75.0, distance_to_eye) * calm;
+	if (farther > 0.0) {
+		// Beyond the last blades the ground still looks like clumps of grass: tops in the light, gaps in the shade.
+		// Two sizes, and the smaller one fades before it could shimmer.
+		vec2 way = vec2(dot(world_position.xz, GUST_WAY), dot(world_position.xz, vec2(GUST_WAY.y, -GUST_WAY.x)));
+		vec2 bent = way - vec2(wind.x * 0.5, 0.0); // Gusts push the clumps over a little.
+		float small = texture(noise, bent * vec2(0.09, 0.16)).r - 0.5;
+		float large = texture(noise, bent * vec2(0.021, 0.034) + 0.4).r - 0.5;
+		float tufts = small * 1.1 * (1.0 - smoothstep(120.0, 320.0, distance_to_eye)) + large * 0.9 * (1.0 - smoothstep(500.0, 1300.0, distance_to_eye));
+		color *= 1.0 + tufts * vec3(0.85, 0.75, 0.6) * farther;
+	}
+#endif
 	float bare_metal = 0.0;
 	if (real && surface_kind == 8) {
 		// Rust starts in the roughest places and spreads from there.
 		float rusted = smoothstep(-0.2, 0.2, skin.look.g - mix(0.95, 0.15, rust)) * step(0.001, rust);
+		if (rust_runs > 0.0) {
+			float along = world_position.x + world_position.z * 0.37;
+			float streak = texture(noise, vec2(along * 0.31, world_position.y * 0.018)).r * 0.6 + texture(noise, vec2(along * 1.3, world_position.y * 0.05 + 0.3)).r * 0.4;
+			float run = smoothstep(0.0, 0.3, streak - mix(0.72, 0.3, rust)) * (0.55 + 0.45 * skin.look.g);
+			rusted = mix(rusted, run * 0.75, rust_runs);
+		}
 		color = mix(color, rust_color * (0.6 + skin.look.b * 0.8), rusted * 0.9);
 		skin.look.g = mix(skin.look.g * 0.75, 0.95, rusted);
 		bare_metal = 1.0 - rusted;
@@ -496,7 +593,34 @@ void fragment() {
 		color *= 1.0 + layers * vec3(0.75, 0.55, 0.4) * crag;
 		// Moss lies on ledges and creeps down in damp streaks.
 		float damp = texture(noise, vec2(UV.x * 0.05, UV.y * 0.018) + 0.6).r - 0.5;
+#ifdef CLIFF
+		vec4 form = broken.form;
+		float fall_away = 1.0 - smoothstep(500.0, 1200.0, distance_to_eye);
+		// Every broken face has its own tone, drifting between warm and cool, and hollows sink into deep, cool shade.
+		float face = (form.g - 0.5) * 2.0 * fall_away;
+		color *= 1.0 + face * vec3(0.30, 0.24, 0.18);
+		float drift = texture(noise, vec2(UV.x + world_position.z * 0.3, world_position.y * 1.6) * 0.013).r - 0.5 + face * 0.16;
+		color *= mix(vec3(0.90, 0.97, 1.09), vec3(1.10, 1.0, 0.88), smoothstep(-0.22, 0.22, drift));
+		color *= mix(vec3(1.0), mix(vec3(0.55, 0.55, 0.64), vec3(1.34, 1.30, 1.24), smoothstep(0.10, 0.74, form.b)), fall_away);
+		color *= mix(vec3(0.42, 0.40, 0.44), vec3(1.0), form.a);
+		// Water runs down from the ledges: long dark streaks, a little greener at their edges.
+		if (damp_rock > 0.0 && !crag_loose && distance_to_eye < 320.0) {
+			float runs = texture(noise, vec2(UV.x * 0.085, UV.y * 0.0075)).r * 0.62 + texture(noise, vec2(UV.x * 0.34, UV.y * 0.018 + 0.37)).r * 0.38;
+			float streak = smoothstep(0.53, 0.66, runs + (form.b - 0.5) * 0.06) * (1.0 - smoothstep(0.35, 0.7, ledge)) * damp_rock;
+			color *= mix(vec3(1.0), vec3(0.50, 0.54, 0.56), streak);
+			skin.look.g *= 1.0 - 0.3 * streak;
+		}
+		// Pale lichen in crusts on the outer faces.
+		if (distance_to_eye < 110.0) {
+			float crust = texture(noise, seen_from(abs(world_normal.x) > abs(world_normal.z) ? 0 : 2, world_position) * 0.33 + 0.2).r * 0.7 + texture(noise, world_position.xy * 1.7 + world_position.z).r * 0.3;
+			crust = smoothstep(0.60, 0.68, crust + (form.b - 0.5) * 0.16) * (1.0 - smoothstep(40.0, 110.0, distance_to_eye)) * moss_amount;
+			color = mix(color, dot(color, vec3(0.3, 0.5, 0.2)) * vec3(1.32, 1.26, 0.86), crust * 0.55);
+		}
+		skin.look.a *= mix(0.55, 1.08, form.b) * mix(0.6, 1.0, form.a);
+		float moss = (ledge * 0.95 + damp * 1.7 + tone * 0.5 + (0.5 - skin.look.r) * 0.3 + (0.5 - form.b) * 0.3 + moss_amount - 1.10) * 0.6 + 0.85;
+#else
 		float moss = world_normal.y * 0.75 + damp * 1.5 + tone * 0.6 + (0.5 - skin.look.r) * 0.35 + moss_amount;
+#endif
 		moss = smoothstep(0.85, 1.1, moss) * step(0.001, moss_amount);
 		color = mix(color, moss_color * (0.75 + skin.look.b * 0.5 + tone * 0.4), moss * 0.85 * crag);
 		skin.look.g = mix(skin.look.g, 1.0, moss * crag);
@@ -548,9 +672,15 @@ void fragment() {
 		float slant = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 		shine += water_sheen * shore.y * pow(slant, 4.0) * 0.3 * skin.look.a * (1.0 - smoothstep(50.0, 90.0, distance_to_eye));
 	}
-	ALBEDO = max(color, vec3(0.0));
-	EMISSION = glow_color * glow_energy * mix(glow_up_close, 1.0, smoothstep(3.0, 35.0, distance_to_eye)) + max(shine, vec3(0.0));
-	ROUGHNESS = 1.0;
+	float contact = 1.0;
+	vec3 bounce = vec3(0.0);
+	if (nearby_area.z > 0.0 && sheltered < 1.0 && distance_to_eye < 160.0) {
+		nearby_at(world_position, world_normal * (FRONT_FACING ? 1.0 : -1.0), contact, bounce);
+	}
+	ALBEDO = max(color, vec3(0.0)) * contact;
+	EMISSION = max(color, vec3(0.0)) * bounce * contact + glow_color * glow_energy * mix(glow_up_close, 1.0, smoothstep(3.0, 35.0, distance_to_eye)) + max(shine, vec3(0.0));
+	bool land = blends_ground || surface_kind == 0 || (surface_kind >= 2 && surface_kind <= 5);
+	ROUGHNESS = land && quiet_land > 0.5 ? 0.0 : 1.0; // 0 tells finish.gdshader to draw no lines.
 	SPECULAR = 0.0;
 	band_jitter = tone * 0.5 * strokes_here;
 	realness = real ? 1.0 : 0.0;
@@ -563,5 +693,13 @@ void fragment() {
 		AO = clamp(skin.look.a * (0.88 + (bumped.y - outward.y) * 0.55), 0.2, 1.0);
 		AO_LIGHT_AFFECT = 0.0;
 	}
+#ifdef CALM_MEADOW
+	// Hills are lit as fully as the grass on them, and the bumps of the turf lie on top of that.
+	vec3 slopes = normalize(mix(outward, fuller(outward), calm));
+	NORMAL = normalize((VIEW_MATRIX * vec4(slopes, 0.0)).xyz);
+	bumpy_normal = real ? normalize((VIEW_MATRIX * vec4(normalize(slopes + skin.tilt), 0.0)).xyz) : NORMAL;
+	AO = mix(AO, AO * mix(0.8, 1.0, roots), calm);
+	ROUGHNESS = calm > 0.5 ? 0.0 : ROUGHNESS; // No outlines around every blade standing in front of it.
+#endif
 	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME) * step(sheltered, 1.5) * sun_here * hole_sun;
 }

@@ -3,6 +3,7 @@ extends SceneTree
 ## valley walls work. Exit code 0 means everything passed.
 ## Add `-- moving`, `-- characters`, `-- weather`, `-- maps`, `-- walls_a` or `-- walls_b` to run one part, so parts can run side by side.
 
+const Places := preload("res://tests/places.gd")
 const ErrorWatch := preload("res://tests/error_watch.gd")
 
 var _failures: int = 0
@@ -17,6 +18,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
+	Places.open(main)
 	var player: CharacterBody3D = main.get_node("Player")
 	await _frames(60)
 	var parts := OS.get_cmdline_user_args()
@@ -98,6 +100,8 @@ func _test_moving(player: CharacterBody3D) -> void:
 	_check("walks forward (%.1f m in 1 s)" % walked, walked > pace * 0.75 and walked < pace * 1.05)
 	var fast: float = model.call("run_speed", player.get("run_speed"))
 	Input.action_press(&"run")
+	if float(model.get("sprint_build")) > 0.0: # Some need a moment for their full speed.
+		await _travel(player, ceili(float(model.get("sprint_build")) * 60.0) + 6)
 	var ran := await _travel(player, 60)
 	_check("runs faster (%.1f m in 1 s)" % ran, ran > fast * 0.78 and ran < fast * 1.05)
 	Input.action_release(&"run")

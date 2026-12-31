@@ -6,17 +6,23 @@ extends Node3D
 
 ## What a map asks for, and the kinds of tuft it is made of.
 enum Meadow { MEADOW, LAWN, WILD, DRY }
-enum Grass { SHORT, FULL, TALL, WIRY }
+enum Grass { SHORT, FULL, TALL, WIRY, CARPET, MAT }
 ## Blades and seed stems in a tuft, blade height and half its width in metres, how much it droops and sways.
 const GRASS_SHAPES: Dictionary = {
 	Grass.SHORT: {blades = 11, stems = 0, low = 0.17, high = 0.32, half = 0.02, droop = 0.6, sway = 0.45},
 	Grass.FULL: {blades = 9, stems = 0, low = 0.34, high = 0.62, half = 0.024, droop = 0.7, sway = 1.0},
 	Grass.TALL: {blades = 7, stems = 2, low = 0.5, high = 0.82, half = 0.024, droop = 0.8, sway = 1.4},
 	Grass.WIRY: {blades = 10, stems = 1, low = 0.32, high = 0.6, half = 0.015, droop = 0.45, sway = 0.9},
+	Grass.CARPET: {blades = 12, stems = 0, low = 0.24, high = 0.5, half = 0.018, droop = 0.6, sway = 1.0},
+	Grass.MAT: {blades = 64, stems = 0, low = 0.13, high = 0.32, half = 0.014, droop = 0.6, sway = 0.9},
 }
 const FLOWERS: int = -1
 ## Tufts tried per square metre close to the camera, where a map's `lushness` is 1.
 const DENSITY: float = 14.0
+## A calm meadow has a second layer: short grass in mats this wide, which hides the ground between the tufts.
+const MAT_WIDTH: float = 0.45
+## A calm meadow keeps more of its grass at Low and Medium, or its ground would lie bare.
+const CALM_SHARE: Array[float] = [0.35, 0.7, 1.0]
 ## Squares are this wide.
 const SQUARE: float = 10.0
 ## From here on, blades are drawn with one triangle instead of five.
@@ -44,6 +50,7 @@ class Job extends RefCounted:
 var _terrain: MapLand
 var _map: GameMap
 var _look: ShaderMaterial
+var _flower_look: ShaderMaterial
 var _near: Dictionary[int, Mesh] = {}
 var _far: Dictionary[int, Mesh] = {}
 var _squares: Dictionary[Vector2i, Array] = {} # The patches in each grown square.
@@ -59,17 +66,31 @@ func build(map: GameMap) -> void:
 		set_process(false)
 		return
 	add_to_group(&"grass")
-	_look = PaintKit.material(PaintKit.GRASS, {&"translucency": 0.3, &"rim_amount": 0.0})
+	_look = PaintKit.material(PaintKit.GRASS, {&"translucency": 0.3, &"rim_amount": 0.0, &"rolling_wind": map.rolling_wind})
+	_flower_look = _look
+	if map.calm_meadow:
+		_look = PaintKit.material(PaintKit.CALM_GRASS, map.colors.patches())
+		_look.set_shader_parameter(&"rim_amount", 0.0)
+		_look.set_shader_parameter(&"wave_strength", map.wave_strength)
+		_look.set_shader_parameter(&"grass_shine", map.grass_shine)
+		_look.set_shader_parameter(&"grass_sway", map.grass_sway)
 	_near[FLOWERS] = _flower_mesh()
 	_far[FLOWERS] = _near[FLOWERS]
 	for kind: int in GRASS_SHAPES:
+		if kind == Grass.MAT:
+			_near[kind] = _mat_mesh(true)
+			_far[kind] = _mat_mesh(false)
+			continue
 		_near[kind] = _tuft_mesh(GRASS_SHAPES[kind], true)
 		_far[kind] = _tuft_mesh(GRASS_SHAPES[kind], false)
 	set_quality(_level)
 	# Everything around the start is ready before the map shows.
 	var start := (map.get_node(^"SpawnPoint") as Node3D).position
 	_plan(start, 10000)
-	for job: Job in _jobs.values():
+	var first := _jobs.values()
+	var grow_one := func(index: int) -> void: (first[index] as Job).grow()
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(grow_one, first.size(), LandGrid.THREADS, true))
+	for job: Job in first:
 		_finish(job)
 	_thin(start)
 
@@ -77,8 +98,9 @@ func build(map: GameMap) -> void:
 ## 0, 1 or 2 for Low, Medium or High.
 func set_quality(level: int) -> void:
 	_level = level
-	_look.set_shader_parameter(&"reach", REACH[level])
-	_look.set_shader_parameter(&"share", SHARE[level])
+	for look: ShaderMaterial in [_look, _flower_look]:
+		look.set_shader_parameter(&"reach", REACH[level])
+		look.set_shader_parameter(&"share", _share())
 	_seen_from = Vector3.INF
 
 
@@ -127,7 +149,8 @@ func _plan(eye: Vector3, at_once: int) -> void:
 		job.square = square
 		job.grass = self
 		_jobs[square] = job
-		job.task = WorkerThreadPool.add_task(job.grow, at_once > JOBS_AT_ONCE)
+		if at_once <= JOBS_AT_ONCE: # When a map opens, `build` shares them out itself.
+			job.task = WorkerThreadPool.add_task(job.grow)
 	for square: Vector2i in _squares.keys():
 		if _away(square, here) > limit + SQUARE * 1.5:
 			for patch: MultiMeshInstance3D in _squares[square]:
@@ -141,18 +164,22 @@ func _away(square: Vector2i, here: Vector2) -> float:
 	return here.distance_to(here.clamp(corner, corner + Vector2.ONE * SQUARE))
 
 
-## The share of tufts still standing this far away. The same sum as `standing` in grass.gdshader.
+## The share of tufts still standing this far away. The same sum as `standing` in grass.gdshaderinc.
 func _standing(away: float) -> float:
 	var share := lerpf(1.0, 0.36, smoothstep(14.0, 26.0, away))
 	share = lerpf(share, 0.13, smoothstep(28.0, 52.0, away))
 	return share * (1.0 - smoothstep(REACH[_level] * 0.7, REACH[_level], away))
 
 
+func _share() -> float:
+	return CALM_SHARE[_level] if _map.calm_meadow else SHARE[_level]
+
+
 ## Skips tufts the shader has already shrunk to nothing, and picks simple blades from afar.
 func _thin(eye: Vector3) -> void:
 	for square: Vector2i in _squares:
 		var away := _away(square, Vector2(eye.x, eye.z))
-		var standing := minf(_standing(maxf(away - RAGGED, 0.0)) * SHARE[_level] * 1.08, 1.0)
+		var standing := minf(_standing(maxf(away - RAGGED, 0.0)) * _share() * 1.08, 1.0)
 		for patch: MultiMeshInstance3D in _squares[square]:
 			var kind: int = patch.get_meta(&"kind")
 			var multimesh := patch.multimesh
@@ -164,7 +191,8 @@ func _thin(eye: Vector3) -> void:
 
 
 func _finish(job: Job) -> void:
-	WorkerThreadPool.wait_for_task_completion(job.task)
+	if job.task >= 0:
+		WorkerThreadPool.wait_for_task_completion(job.task)
 	_jobs.erase(job.square)
 	var patches: Array = []
 	for kind in job.plants:
@@ -177,7 +205,7 @@ func _finish(job: Job) -> void:
 		multimesh.buffer = job.plants[kind]
 		var patch := MultiMeshInstance3D.new()
 		patch.multimesh = multimesh
-		patch.material_override = _look
+		patch.material_override = _flower_look if kind == FLOWERS else _look
 		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		patch.custom_aabb = job.box.grow(1.5)
 		patch.layers = WaterMirror.UNREFLECTED
@@ -193,6 +221,7 @@ func _grow(job: Job) -> void:
 	random.seed = hash(Vector3i(job.square.x, job.square.y, _map.map_seed))
 	var plants: Dictionary[int, Array] = {}
 	var corner := Vector2(job.square) * SQUARE
+	var clumps := GrassClumps.new(_map, corner, SQUARE) if _map.calm_meadow else null
 	var tries := 0
 	while tries < DENSITY * _map.lushness * SQUARE * SQUARE:
 		# Grass grows in clumps that share their kind, height and shade, with loose tufts between.
@@ -200,7 +229,7 @@ func _grow(job: Job) -> void:
 		var kind := _grass_kind(middle, random)
 		var height := random.randf_range(0.8, 1.2)
 		var bright := random.randf_range(0.88, 1.12)
-		var tufts := 1 if random.randf() < 0.45 else random.randi_range(4, 9)
+		var tufts := 1 if random.randf() < 0.45 else (random.randi_range(2, 3) if _map.calm_meadow else random.randi_range(4, 9))
 		for tuft in tufts:
 			tries += 1
 			var away := Vector2.from_angle(random.randf() * TAU) * random.randf() * (0.12 * tufts)
@@ -209,7 +238,7 @@ func _grow(job: Job) -> void:
 				continue
 			var slope := _terrain.slope(spot)
 			var bare := _terrain.bareness(spot)
-			if slope.y < 0.75 or random.randf() < bare:
+			if slope.y < _terrain.turf_to - 0.07 or random.randf() < bare:
 				continue
 			var bloom := random.randf() < 0.05 and _terrain.detail_noise(spot.x * 2.0 + 50.0, spot.y * 2.0) > 0.22
 			# The middle of a clump stands tallest and the rest lean away from it.
@@ -221,12 +250,23 @@ func _grow(job: Job) -> void:
 			if bloom:
 				color = _map.colors.flower_colors[random.randi() % _map.colors.flower_colors.size()]
 			color = color.srgb_to_linear()
+			if clumps != null and not bloom:
+				clumps.find(spot)
+				turn = Basis(Vector3.UP, -clumps.lean.angle() + random.randf_range(-0.6, 0.6)).scaled(
+						Vector3.ONE * minf(clumps.tall * random.randf_range(0.85, 1.1) * (1.0 - 0.5 * bare), 1.6))
+				slope += Vector3(clumps.tilt.x, 0.0, clumps.tilt.y)
+				bright = clumps.shade
+				color *= Color(clumps.root, clumps.root, clumps.root)
 			job.box = AABB(place, Vector3.ZERO) if plants.is_empty() else job.box.expand(place)
 			# A MultiMesh wants 20 numbers: three rows of the transform, the color and the custom data.
 			plants.get_or_add(FLOWERS if bloom else int(kind), []).append(PackedFloat32Array([
 				turn.x.x, turn.y.x, turn.z.x, place.x, turn.x.y, turn.y.y, turn.z.y, place.y, turn.x.z, turn.y.z, turn.z.z, place.z,
 				color.r, color.g, color.b, 0.0,
 				slope.x, slope.z, bright * random.randf_range(0.95, 1.05), 1.0 if bloom else float(GRASS_SHAPES[kind].sway)]))
+	if _map.calm_meadow:
+		_lay_mats(job, corner, random, plants, clumps)
+	if _terrain.ledges != null:
+		_hang_turf(job, random, plants)
 	for kind in plants:
 		# In random order, with each tuft knowing its place in line. The last in line shrink away first.
 		var line: Array = plants[kind]
@@ -240,8 +280,57 @@ func _grow(job: Job) -> void:
 		job.plants[kind] = numbers
 
 
+## Short grass side by side, lying along the slope, so hardly any ground shows.
+func _lay_mats(job: Job, corner: Vector2, random: RandomNumberGenerator, plants: Dictionary[int, Array], clumps: GrassClumps) -> void:
+	var rows := ceili(SQUARE / MAT_WIDTH)
+	for index in rows * rows:
+		var spot := corner + (Vector2(index % rows, index / rows) + Vector2(random.randf(), random.randf())) * SQUARE / rows
+		if not _terrain.grass_area.has_point(spot) or not _terrain.fits(spot, 0.99, 0.8, 2.6) or _terrain.is_bare(spot):
+			continue
+		var slope := _terrain.slope(spot)
+		var bare := _terrain.bareness(spot)
+		if slope.y < _terrain.turf_to - 0.07 or random.randf() < bare:
+			continue
+		clumps.find(spot)
+		var turn := Basis(Vector3.UP, -clumps.lean.angle() + random.randf_range(-0.5, 0.5)).scaled(
+				Vector3(1.0, minf(clumps.tall * random.randf_range(0.88, 1.15), 1.7) * (1.0 - 0.5 * bare), 1.0))
+		turn.x.y = -(slope.x * turn.x.x + slope.z * turn.x.z) / slope.y
+		turn.z.y = -(slope.x * turn.z.x + slope.z * turn.z.z) / slope.y
+		var place := _terrain.ground(spot) + Vector3.DOWN * 0.02
+		var color := _terrain.color_at(spot.x, spot.y, 0.0, slope.y, _map.colors).srgb_to_linear() * Color(clumps.root, clumps.root, clumps.root)
+		job.box = AABB(place, Vector3.ZERO) if plants.is_empty() else job.box.expand(place)
+		plants.get_or_add(int(Grass.MAT), []).append(PackedFloat32Array([
+			turn.x.x, turn.y.x, turn.z.x, place.x, turn.x.y, turn.y.y, turn.z.y, place.y, turn.x.z, turn.y.z, turn.z.z, place.z,
+			color.r, color.g, color.b, 0.0,
+			slope.x + clumps.tilt.x, slope.z + clumps.tilt.y, clumps.shade * random.randf_range(0.95, 1.05), float(GRASS_SHAPES[Grass.MAT].sway)]))
+
+
+## Grass that leans out over the edge of a ledge, exactly where its turf ends.
+func _hang_turf(job: Job, random: RandomNumberGenerator, plants: Dictionary[int, Array]) -> void:
+	var edges: PackedVector3Array = _terrain.ledges.turf_edges.get(job.square, PackedVector3Array())
+	var kind := Grass.CARPET if _map.calm_meadow else Grass.FULL
+	for tuft in edges.size() * 2: # Four at each place.
+		var index := tuft / 4 * 2
+		var place := edges[index] - edges[index + 1] * random.randf_range(0.0, 0.16) + edges[index + 1].cross(Vector3.UP) * random.randf_range(-0.15, 0.15)
+		var spot := Vector2(place.x, place.z)
+		if random.randf() > _map.lushness * 1.3 or _terrain.is_bare(spot):
+			continue
+		var out := edges[index + 1].rotated(Vector3.UP, random.randf_range(-0.5, 0.5))
+		var down := random.randf_range(0.1, 1.15)
+		var size := random.randf_range(0.6, 1.1)
+		var turn := Basis((out * cos(down) + Vector3.DOWN * sin(down)) * size, (Vector3.UP * cos(down) + out * sin(down)) * size, out.cross(Vector3.UP) * size)
+		var color := _terrain.color_at(spot.x, spot.y, 0.0, 1.0, _map.colors).srgb_to_linear()
+		job.box = AABB(place, Vector3.ZERO) if plants.is_empty() else job.box.expand(place)
+		plants.get_or_add(int(kind), []).append(PackedFloat32Array([
+			turn.x.x, turn.y.x, turn.z.x, place.x, turn.x.y, turn.y.y, turn.z.y, place.y, turn.x.z, turn.y.z, turn.z.z, place.z,
+			color.r, color.g, color.b, 0.0,
+			out.x * 0.3, out.z * 0.3, random.randf_range(0.9, 1.1), float(GRASS_SHAPES[kind].sway)]))
+
+
 ## Which grass grows here. Kinds change over tens of metres, with ragged borders.
 func _grass_kind(spot: Vector2, random: RandomNumberGenerator) -> Grass:
+	if _map.calm_meadow:
+		return Grass.CARPET
 	if _map.grass_type == Meadow.LAWN:
 		return Grass.SHORT
 	var ragged := random.randf_range(-0.12, 0.12)
@@ -283,7 +372,7 @@ func _tuft_mesh(shape: Dictionary, detailed: bool) -> ArrayMesh:
 			if part < steps.size() - 2:
 				corners += [[left[part], steps[part]], [right[part + 1], steps[part + 1]], [left[part + 1], steps[part + 1]]]
 			for corner: Array in corners:
-				tool.set_uv(Vector2(0.5, corner[1]))
+				tool.set_uv(Vector2(fmod(blade * 0.618, 1.0) * 0.8, corner[1])) # Only a calm meadow gives each blade its own tone.
 				tool.add_vertex(corner[0])
 		if is_stem:
 			# A slim seed head, crossed so it shows from every side.
@@ -292,6 +381,31 @@ func _tuft_mesh(shape: Dictionary, detailed: bool) -> ArrayMesh:
 				for corner: Vector3 in [tip + Vector3.DOWN * 0.13, tip + across * 0.018, tip + Vector3.UP * 0.06, tip + Vector3.DOWN * 0.13, tip + Vector3.UP * 0.06, tip - across * 0.018]:
 					tool.set_uv(Vector2(1.0, 1.0))
 					tool.add_vertex(corner)
+	tool.generate_normals()
+	return tool.commit()
+
+
+## Many short blades spread evenly over a mat, combed toward +X.
+func _mat_mesh(detailed: bool) -> ArrayMesh:
+	var shape: Dictionary = GRASS_SHAPES[Grass.MAT]
+	var random := RandomNumberGenerator.new()
+	random.seed = 11
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for blade: int in shape.blades:
+		var root := Vector3.RIGHT.rotated(Vector3.UP, blade * 2.39996) * sqrt((blade + 0.5) / shape.blades) * MAT_WIDTH * 0.78
+		var way := Vector3.RIGHT.rotated(Vector3.UP, random.randf_range(-1.1, 1.1))
+		var side := way.rotated(Vector3.UP, PI * 0.5 + random.randf_range(-0.8, 0.8)) * float(shape.half) * random.randf_range(0.8, 1.3)
+		var tall := random.randf_range(shape.low, shape.high)
+		var tip := root + way * tall * random.randf_range(0.3, 1.0) * float(shape.droop) * 1.4 + Vector3.UP * tall
+		var middle := root.lerp(tip, 0.5) + Vector3.UP * tall * 0.13
+		var points: Array = [[root - side, 0.0], [root + side, 0.0], [tip, 1.0]]
+		if detailed:
+			points = [[root - side, 0.0], [root + side, 0.0], [middle + side * 0.8, 0.55], [root - side, 0.0], [middle + side * 0.8, 0.55],
+					[middle - side * 0.8, 0.55], [middle - side * 0.8, 0.55], [middle + side * 0.8, 0.55], [tip, 1.0]]
+		for point: Array in points:
+			tool.set_uv(Vector2(fmod(blade * 0.618, 1.0) * 0.8, point[1]))
+			tool.add_vertex(point[0])
 	tool.generate_normals()
 	return tool.commit()
 

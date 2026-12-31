@@ -1,8 +1,9 @@
 extends SceneTree
-## Rides the motorcycle on Cinder Wells and checks that getting on, driving, turning, braking, jumping and
+## Rides the motorcycle on open sand and checks that getting on, driving, turning, braking, jumping and
 ## getting off all work. Exit code 0 means everything passed.
 ## Add `-- pictures` (without --headless) for a sheet of it: test_output/small/ride.jpg. Add a character's name to change the rider.
 
+const Places := preload("res://tests/places.gd")
 const ErrorWatch := preload("res://tests/error_watch.gd")
 const TILE := Vector2i(480, 360)
 
@@ -28,7 +29,8 @@ func _run() -> void:
 	root.add_child(main)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	await _frames(5)
-	await main.call("change_map", "Cinder Wells")
+	Places.open(main)
+	await main.call("change_map", "Riding Ground")
 	for word in words:
 		if word != "pictures":
 			main.call("change_character", word)
@@ -109,7 +111,7 @@ func _run() -> void:
 	_check("it lands", _bike.is_grounded and absf(_bike.global_position.y - _ground()) < 0.08)
 
 	# Up a sand drift and off its lip at speed.
-	var ramp: Vector4 = CinderWellsLand.RAMPS[0]
+	var ramp: Vector4 = RidingGroundLand.RAMPS[0]
 	_bike.global_transform = Transform3D(Basis(Vector3.UP, ramp.z), land.ground(Vector2(ramp.x, ramp.y + 55.0)) + Vector3.UP * 0.05)
 	_bike.velocity = Vector3(0.0, 0.0, -15.0)
 	Input.action_press(&"move_forward")
@@ -200,7 +202,7 @@ func _run() -> void:
 	await _frames(20)
 	_check("changing who rides keeps them on the bike", _player.vehicle == _bike and await _far_from_goals() < 0.12)
 	await _shoot(Vector3(-2.7, 1.2, -1.0))
-	await main.call("change_map", "Moor")
+	await main.call("change_map", "Open Land")
 	await _frames(30)
 	_check("changing the map takes them off it", _player.vehicle == null and _player.is_grounded())
 

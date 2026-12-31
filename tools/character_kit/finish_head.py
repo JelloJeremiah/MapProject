@@ -14,7 +14,10 @@ PLANES = dict(eyes_wide=1.10, eyes_tall=1.22,      # times as large
     bridge=0., nose_down=0.,      # how far a straight nose stands out at its tip; how far the tip comes down
     jaw_corner=0., puff=0., brow_ridge=0.,      # how far the jaw drops below the ear; how much soft cheek goes; how far the brow stands out
     brow_down=0., brow_thick=1., eyes_tilt=0., lash=1., mouth_wide=1., iris=0.,
-    brow_flat=0., lids=0., mouth_down=0., crease=0)      # crease: 1 draws the fold of the eyelid as one thin line, because the game turns its soft shadow into a dark lump. the resting mood. brow_flat: 0 keeps the slope, .4 is about level; lids: how far the eyes are closed at rest, .3 looks bored; mouth_down: corners of the mouth, .02 is a lot
+    brow_flat=0., lids=0., mouth_down=0., eyes_in=0., forehead=1., crease=0,
+    head_size=1., head_down=0., head_back=0., face_depth=1.)      # head_back: metres the whole head moves back over the neck; face_depth: how deep the face is from ear to nose, times as much (hair stays, so the fringe hangs further over the brow), for a face that sticks out like a snout. head_size: the whole head with its hair, times as large, for a head too small for the body (adults here are 6.3 to 6.7 heads tall, hair included); head_down: metres it sinks toward the shoulders, for a neck too tall.
+#           #      # eyes_in: how far the eyes move toward the nose (with smooth only); forehead: how tall the head is above the brows, times as much.
+#           # crease: 1 draws the fold of the eyelid as one thin line, because the game turns its soft shadow into a dark lump. the resting mood. brow_flat: 0 keeps the slope, .4 is about level; lids: how far the eyes are closed at rest, .3 looks bored; mouth_down: corners of the mouth, .02 is a lot
 #      # lash: times as thick. iris: times as large and round whatever the eye does; 0 lets it stretch along
 # ready-made faces: "planes": {"like": "man"} in character.json starts from one, and anything else written there changes it
 LIKE = {'young': {}, 'man': dict(smooth=.013, crease=1, eyes_wide=1.16, eyes_tall=1.22, eyes_tilt=.008, iris=1.20, lash=1.15, brow_down=0., brow_thick=1.12, nose_wide=.135,
@@ -108,16 +111,11 @@ def widths(p, at):
     a, b = p[EDGES[:, 0]], p[EDGES[:, 1]]; ha, hb = (a[:, 1] - EY) / D, (b[:, 1] - EY) / D; out = []
     for v in at: s = (ha - v) * (hb - v) <= 0; t = ((v - ha) / np.where(np.abs(hb - ha) < 1e-9, 1, hb - ha))[s, None]; x = np.abs(a[s] + (b[s] - a[s]) * np.clip(t, 0, 1))[:, 0]; out.append(x.max() / D if len(x) else np.nan)
     return np.array(out)
-if taste.get('outline'):
-    want = np.array(sorted(taste['outline'])); LEVELS = np.linspace(want[0, 0], want[-1, 0], 61); before = shaped; RATIO = np.ones(61); soft = np.exp(-(np.arange(-9, 10) / 3.5) ** 2 / 2); soft /= soft.sum(); smooth_ = lambda a: np.convolve(np.pad(a, 9, 'edge'), soft, 'valid'); aim = smooth_(np.interp(LEVELS, *want.T))
-    def shaped(p):
-        q = before(p); v = (q[:, 1] - EY) / D; k = np.interp(v, LEVELS, RATIO); u = np.abs(q[:, 0]) / W; q[:, 0] *= 1 + (k - 1) * ease(.0, .72, u + .5 * ease(-.75, -.95, v)) * ease(want[-1, 0] + .75, want[-1, 0] - .15, v) * np.maximum(ease(EZ - .95 * D, EZ - .66 * D, q[:, 2]), ease(-.48, -.66, v)); return q      # the ears stay where they are
-    for _ in range(12): got = widths(shaped(skin0), LEVELS); got = np.where(np.isnan(got), aim / 1, got); RATIO = smooth_(RATIO * np.clip(aim / got, .85, 1.18))
 if taste.get('smooth'):      # instead of all the planes above
     u_, first, weld = np.unique((skin0 / 2e-5).round().astype(np.int64), axis=0, return_index=True, return_inverse=True); weld = weld.ravel(); X0 = skin0[first]; T_ = weld[_t]; T_ = T_[(T_[:, 0] != T_[:, 1]) & (T_[:, 1] != T_[:, 2]) & (T_[:, 0] != T_[:, 2])]; n_ = len(X0)
     def eyes(p):      # only the eyes grow
         q = p.copy(); s_ = np.where(p[:, 0] < 0, -1., 1.); x = np.abs(p[:, 0]); near = np.exp(-np.maximum(((x - EX) / (.25 * D)) ** 2 + ((p[:, 1] - EY) / (.21 * D)) ** 2 - .35, 0) * 1.6) * ease(EZ - .75 * D, EZ - .35 * D, p[:, 2])
-        q[:, 0] = s_ * (EX + (x - EX) * (1 + (taste['eyes_wide'] - 1) * near)); q[:, 1] = EY + (p[:, 1] - EY) * (1 + (taste['eyes_tall'] - 1) * near) + D * taste['eyes_tilt'] * near * np.clip((x - EX) / (.25 * D), -1, 1); return q
+        q[:, 0] = s_ * (EX + (x - EX) * (1 + (taste['eyes_wide'] - 1) * near) - D * taste['eyes_in'] * near * np.clip(x / (.3 * EX), 0, 1)); q[:, 1] = EY + (p[:, 1] - EY) * (1 + (taste['eyes_tall'] - 1) * near) + D * taste['eyes_tilt'] * near * np.clip((x - EX) / (.25 * D), -1, 1); return q
     # the bend of the surface at every point, from the angles of its triangles
     La = np.zeros((n_, n_)); area = np.zeros(n_)
     for a, b, c in ((0, 1, 2), (1, 2, 0), (2, 0, 1)):
@@ -141,6 +139,14 @@ if taste.get('smooth'):      # instead of all the planes above
         for i in range(0, len(p), 1500): d2 = ((p[i:i + 1500, None] - X0[None]) ** 2).sum(-1); w = 1 / (d2 + 1e-9) ** 2 * (d2 < d2.min(1, keepdims=True) * 4 + 2e-6); out[i:i + 1500] += (w @ move_) / w.sum(1, keepdims=True) * np.exp(-np.maximum(np.sqrt(d2.min(1)) - .012, 0) / .01)[:, None]
         u, v = np.abs(p[:, 0]) / D, (p[:, 1] - EY) / D; out[:, 1] -= D * taste['mouth_down'] * np.clip(u / .11, 0, 1.4) ** 2 * (1 - ease(.17, .32, u)) * np.exp(-((v + .667) / .07) ** 2) * ease(EZ - .5 * D, EZ - .2 * D, p[:, 2])
         return out
+if taste.get('outline'):
+    want = np.array(sorted(taste['outline'])); LEVELS = np.linspace(want[0, 0], want[-1, 0], 61); before = shaped; RATIO = np.ones(61); soft = np.exp(-(np.arange(-9, 10) / 3.5) ** 2 / 2); soft /= soft.sum(); smooth_ = lambda a: np.convolve(np.pad(a, 9, 'edge'), soft, 'valid'); aim = smooth_(np.interp(LEVELS, *want.T))
+    def shaped(p):
+        q = before(p); v = (q[:, 1] - EY) / D; k = np.interp(v, LEVELS, RATIO); u = np.abs(q[:, 0]) / W; q[:, 0] *= 1 + (k - 1) * ease(.0, .72, u + .5 * ease(-.75, -.95, v)) * ease(want[-1, 0] + .75, want[-1, 0] - .15, v) * np.maximum(ease(EZ - .95 * D, EZ - .66 * D, q[:, 2]), ease(-.48, -.66, v)); return q      # the ears stay where they are
+    for _ in range(12): got = widths(shaped(skin0), LEVELS); got = np.where(np.isnan(got), aim / 1, got); RATIO = smooth_(RATIO * np.clip(aim / got, .85, 1.18))
+if taste['forehead'] != 1:      # a lower head above the brows, all of it alike
+    tall_ = shaped; LINE_ = EY + .235 * D
+    def shaped(p): q = tall_(p); q[:, 1] = np.where(q[:, 1] > LINE_, LINE_ + (q[:, 1] - LINE_) * taste['forehead'], q[:, 1]); return q
 if taste['crease'] and os.path.exists(WHERE + '/line.png'):
     pic = cv2.imread(WHERE + '/line.png', -1); h, w = pic.shape[:2]; rows = np.arange(h)[:, None] / h; a = pic[..., 3]; a[(rows < .215) | (rows < .25) & (a < 215)] = 0; fold = np.zeros((h * 4, w * 4), np.uint8); t = np.linspace(0, 1, 40)
     for side in (1, -1):
@@ -264,6 +270,28 @@ for turn in (38, 0, -38):
     q = view(place.reshape(-1, 3)).astype(np.float32).reshape(M, M, 2); there = cv2.remap(depth, q[..., 0], q[..., 1], cv2.INTER_NEAREST, borderValue=-9.); gap = there - place @ L; layers.append(((gap > .0015) & (gap < .45 * D) & ok).astype(np.float32))
 im = np.dstack(layers[::-1]); im = cv2.morphologyEx(cv2.morphologyEx(im, cv2.MORPH_CLOSE, np.ones((5, 5))), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17))); im = np.clip((cv2.GaussianBlur(im, (0, 0), 2.6) - .5) * 2.2 + .5, 0, 1); im = cv2.resize(cv2.GaussianBlur(im, (0, 0), .8), (1024, 1024), interpolation=cv2.INTER_CUBIC); cv2.imwrite(WHERE + '/shade.png', (np.clip(im, 0, 1) * 255).round().astype('uint8')); print('LOOK shaded share of the face', [round(float(l[ok].mean()), 2) for l in layers])
 
+# ---- 5. the size of the whole head and how low it sits, last of all, so everything above still measures the head it knows
+EAR_Z = EZ - 1.05 * D      # the face gets shallower from just before the ears
+def resized(q, share=1., shallow=True):
+    s = np.asarray(share, float).reshape(-1, 1); k = q.copy()
+    if shallow: k[:, 2] = np.where(k[:, 2] > EAR_Z, EAR_Z + (k[:, 2] - EAR_Z) * taste['face_depth'], k[:, 2])
+    return q + s * (JOINT_AT + (k - JOINT_AT) * taste['head_size'] - (0, taste['head_down'], taste['head_back']) - q)
+JOINT_AT = -np.linalg.inv(get(j['skins'][0]['inverseBindMatrices']).reshape(-1, 4, 4)[JOINT].T.astype(float)[:3, :3]) @ get(j['skins'][0]['inverseBindMatrices']).reshape(-1, 4, 4)[JOINT].T.astype(float)[:3, 3]
+if taste['head_size'] != 1 or taste['head_down'] or taste['head_back'] or taste['face_depth'] != 1:
+    done = {}
+    for m in j['meshes']:
+        for p in m['primitives']:
+            n = j['materials'][p['material']]['name']; a = p['attributes']['POSITION']
+            if not (n.startswith('Face_') or n in ('Hair', 'Scalp', 'NeckSkin')): continue
+            q = get(a).astype(float); whole = n != 'NeckSkin' or m.get('name') == 'Skull'; share = np.ones(len(q)) if whole else ease(CHIN + .12 * D, CHIN + .60 * D, q[:, 1])      # the neck stays in its collar and only its top follows
+            if a not in done: done[a] = put(resized(q, share, n != 'Hair'))
+            p['attributes']['POSITION'] = done[a]
+            for t in p.get('targets', []):
+                if 'POSITION' in t:
+                    if ('t', t['POSITION']) not in done: done['t', t['POSITION']] = put(get(t['POSITION']) * taste['head_size'] * (1, 1, taste['face_depth']))
+                    t['POSITION'] = done['t', t['POSITION']]
+    print('LOOK head resized: chin now', round(float(resized(np.array([[0, CHIN, 0.]]))[0, 1]), 3))
+
 j['asset'].setdefault('extras', {})['finished_head'] = 1; save(BODY)
 
 # ---- things lying on the skin, such as a smudge or a scar in gear.glb, move along with it
@@ -278,5 +306,5 @@ if os.path.exists(GEAR):
         for p in j['meshes'][n['mesh']]['primitives']:
             a = j['accessors'][p['attributes']['POSITION']]; q = get(p['attributes']['POSITION']).astype(float)
             if np.sqrt(((q[:, None] - skin0[None]) ** 2).sum(-1).min(1)).max() > .012 or q[:, 2].min() < EZ - .5 * D: continue
-            new = shaped(q).astype('<f4'); v = j['bufferViews'][a['bufferView']]; at = v.get('byteOffset', 0) + a.get('byteOffset', 0); blob[at:at + new.nbytes] = new.tobytes(); a.update(min=new.min(0).tolist(), max=new.max(0).tolist()); moved += 1; print('LOOK moved with the skin:', n['name'])
+            new = resized(shaped(q)).astype('<f4'); v = j['bufferViews'][a['bufferView']]; at = v.get('byteOffset', 0) + a.get('byteOffset', 0); blob[at:at + new.nbytes] = new.tobytes(); a.update(min=new.min(0).tolist(), max=new.max(0).tolist()); moved += 1; print('LOOK moved with the skin:', n['name'])
     j['asset'].setdefault('extras', {})['finished_head'] = 1; save(GEAR)

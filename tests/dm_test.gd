@@ -6,6 +6,7 @@ extends SceneTree
 ## with `-- pictures turns` turns.jpg: a turn as the player and the DM see it,
 ## and with `-- pictures moves` moves.jpg: the blue squares, somebody running, a box around several, and dice.
 
+const Places := preload("res://tests/places.gd")
 const ErrorWatch := preload("res://tests/error_watch.gd")
 const PictureSaver := preload("res://tests/picture_saver.gd")
 const FOLDER: String = "user://creatures_test"
@@ -29,6 +30,7 @@ func _run() -> void:
 		root.size = Vector2i(1600, 900)
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(_main)
+	Places.open(_main)
 	await _frames(40)
 	_dm = _main.get_node("DmScreen")
 	var parts := OS.get_cmdline_user_args()
@@ -212,7 +214,7 @@ func _test_maps() -> void:
 ## An encounter is prepared, waits unseen, is fought on a grid, and can be put back or ended.
 func _test_combat() -> void:
 	var player := _main.get_node("Player") as Player
-	await _main.call("change_map", "Moor")
+	await _main.call("change_map", "Open Land")
 	await _frames(30)
 	var start := player.global_position
 	await _key(KEY_G)
@@ -239,7 +241,7 @@ func _test_combat() -> void:
 
 	# Saved, and still waiting after the map comes back.
 	await _main.call("change_map", "Cave")
-	await _main.call("change_map", "Moor")
+	await _main.call("change_map", "Open Land")
 	await _frames(30)
 	_check("a prepared encounter is remembered", _dm.encounters == ["Ambush", "Later"] and _dm.creatures.size() == 5)
 	monster = _dm.creatures[0]
@@ -443,7 +445,7 @@ func _test_sheets() -> void:
 	_dm.call("_load_sheets")
 	_dm.give_sheet(player)
 	_check("also after the game closes", player.sheet.dexterity == 10 and player.sheet.notes == "Rogue 2")
-	await _main.call("change_map", "Moor")
+	await _main.call("change_map", "Open Land")
 	await _main.call("change_map", "Valley")
 	await _frames(30)
 	_check("and so do monsters", _dm.creatures.size() == 1 and _dm.creatures[0].sheet.dexterity == 12)
@@ -690,7 +692,7 @@ func _test_npcs() -> void:
 	_dm.change_sheet(_dm.chosen, &"edit_attack", [0, "damage", 0])
 	_check("and shares nothing", sheet.state() == before)
 	_dm.remove(_dm.chosen)
-	await _main.call("change_map", "Moor")
+	await _main.call("change_map", "Open Land")
 	await _main.call("change_map", "Valley")
 	await _frames(30)
 	_check("all of it is saved", _dm.creatures.size() == 1 and JSON.parse_string(JSON.stringify(_dm.creatures[0].sheet.state())) == JSON.parse_string(JSON.stringify(before))) # Files know no whole numbers.
@@ -851,7 +853,7 @@ func _take_sheet_picture() -> void:
 ## Several at once: chosen with a box, moved, hidden, copied, pasted and removed, on the map and in a fight.
 func _test_groups() -> void:
 	var player := _main.get_node("Player") as Player
-	await _main.call("change_map", "Moor")
+	await _main.call("change_map", "Open Land")
 	await _frames(30)
 	var start := player.global_position
 	await _key(KEY_G)
@@ -968,7 +970,7 @@ func _test_dice() -> void:
 	var rolls: Array[Vector2i] = []
 	var catch := func(found: Array[Vector2i]) -> void: rolls.assign(found)
 	_dm.dice.rolled.connect(catch)
-	await _main.call("change_map", "Moor")
+	await _main.call("change_map", "Open Land")
 	await _key(KEY_G)
 	await _frames(60)
 	var panel := _dm.get("_dice_panel") as DicePanel
@@ -1434,7 +1436,7 @@ func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
-## Preparing, just begun, the players' view, and fights inside the inn, in a cave and under trees.
+## Preparing, just begun, the players' view, and fights inside the inn, and in a cave.
 func _take_combat_pictures() -> void:
 	var atmosphere := _main.get_node("Atmosphere")
 	var player := _main.get_node("Player") as Player
@@ -1479,7 +1481,7 @@ func _take_combat_pictures() -> void:
 	_dm.begin_combat(_dm.encounter)
 	await _frames(260)
 	shots.append(root.get_texture().get_image())
-	for title: String in ["Cave", "Sunken Grove"]:
+	for title: String in ["Cave"]:
 		await _main.call("change_map", title)
 		await _frames(30)
 		_dm.add_encounter()
@@ -1490,7 +1492,7 @@ func _take_combat_pictures() -> void:
 		shots.append(root.get_texture().get_image())
 	var size := shots[0].get_size()
 	var sheet := Image.create_empty(size.x * 2, size.y * 3, false, shots[0].get_format())
-	for index in 6:
+	for index in shots.size():
 		sheet.blit_rect(shots[index], Rect2i(Vector2i.ZERO, size), Vector2i(index % 2, index / 2) * size)
 	PictureSaver.save(sheet, "combat")
 
@@ -1500,7 +1502,7 @@ func _take_move_pictures() -> void:
 	var player := _main.get_node("Player") as Player
 	atmosphere.call("set_quality", 2)
 	atmosphere.call("set_weather", 0, true)
-	await _main.call("change_map", "Moor")
+	await _main.call("change_map", "Open Land")
 	atmosphere.call("set_mood", 0, true)
 	await _frames(30)
 	var start := player.global_position
@@ -1553,7 +1555,7 @@ func _take_monster_pictures(kind: String) -> void:
 	var atmosphere := _main.get_node("Atmosphere")
 	atmosphere.call("set_quality", 2)
 	atmosphere.call("set_weather", 0, true)
-	await _main.call("change_map", "Moor")
+	await _main.call("change_map", "Open Land")
 	atmosphere.call("set_mood", 0, true)
 	var start := (_main.get_node("Map/SpawnPoint") as Node3D).global_position
 	_main.call("show_dm_screen", true)
@@ -1621,7 +1623,7 @@ func _slide(monster: Creature, limb: String = "tendril_", last_part: String = "_
 func _take_pictures() -> void:
 	var atmosphere := _main.get_node("Atmosphere")
 	atmosphere.call("set_quality", 2)
-	await _main.call("change_map", "Moor")
+	await _main.call("change_map", "Open Land")
 	var land: MapLand = _main.get_node("Map").terrain
 	var start := (_main.get_node("Map/SpawnPoint") as Node3D).global_position
 	atmosphere.call("set_mood", 0, true)

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ShotElement" format=3]
+
+[ext_resource type="Script" path="res://scripts/shots/shot_element.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+key = &"lightning"
+title = "Lightning"
+color = Color(0.6, 0.64, 1, 1)
+crystal = 2
+speed = 0.0
+kick = 1.1
+quake = 1.2
+pause = 0.9
+brightness = 18.0
+reach = 20.0
+fading = 0.35
+mark = 3.6
+stays = 8.0
+after = 0.35

@@ -15,6 +15,8 @@ LAYERS = [('barrel', 'lance', 'barrel_lower', 'bridge'), ('spine', 'keel', 'shou
 FRONT, SPREAD, LAYER = .24, .24, .032 # when the front begins, how much later the muzzle is than the drum, and each layer than the one below
 LONG, CUT = .20, .10 # parts longer than LONG metres are cut into lengths of about CUT
 GRAINS = 4600
+# What moves when it fires (scripts/gun.gd turns, drops and pushes these): the drum with its crystals, the hammer, the trigger and what slides back.
+ROLES = {1: ('drum', 'ampoule'), 2: 'hammer', 3: 'trigger', 4: ('slide', 'sight', 'muzzle', 'shroud')}
 SMALL = .0004 # square metres: only faces below this get dirt and shade in their corners, or it would smear over whole plates
 ns = {'DETAIL': .5}; t0 = time.time()
 for f in ('shape.py', *{'rust': ['finish.py'], 'copper': ['sleek.py', 'copper.py']}.get(LOOK, [LOOK + '.py']), 'energy.py'): exec(open(os.path.join(HERE, f), encoding='utf-8').read(), ns)
@@ -86,7 +88,7 @@ def open_at(at, n):
 # ---------- how it comes together ----------
 def among(name, words): return max((w for w in words if name.startswith(w)), key=len, default=None) # the longest name that fits wins
 def game(v, k=10000): return [round(v[0] * k), round(v[2] * k), round(-v[1] * k)] # Blender's axes to the game's
-parts = []; crystals = 0; sides = 1
+parts = []; crystals = 0; sides = 1; roles, middles = [], {}
 for i, o in enumerate(ns['PIECES']):
     box = [o.matrix_world @ Vector(c) for c in o.bound_box]; mid = sum(box, Vector()) / 8; ahead = min(max((mid.y - .12) / .5, 0), 1)
     name = among(o.name, [*BACK, *MIDDLE, *(w for l in LAYERS for w in l)]); away = Vector(o['apart']).normalized(); still = o.name.startswith(('grip', 'scarf_strip', 'pommel')) # these stay in the hand
@@ -97,6 +99,7 @@ for i, o in enumerate(ns['PIECES']):
         if name is None: print('NOT IN ORDER', o.name)
     if o.get('length'): sides = -sides; away = away * .7 + Vector((sides * rnd.uniform(.3, .8), .15 + .4 * ahead, rnd.uniform(-.25, .3))) # lengths of one strip scatter to both sides
     away = Vector((0, 0, 0)) if still else away.normalized() * far
+    roles.append(next((k for k, w in ROLES.items() if o.name.startswith(w)), 0)); middles.setdefault(o.name.split('.')[0], mid)
     parts += [*game(mid), round(when * 1000), *game(away), 0 if still else round(rnd.choice((-1, 1)) * rnd.uniform(.35, .9) * 1000), round(form * 1000), round(floats * 1000)]
     while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
     o.data.uv_layers.new(name='Part').data.foreach_set('uv', [i, 0.] * len(o.data.loops))
@@ -121,7 +124,9 @@ for o in ns['PIECES']:
     o.animation_data_clear(); o.delta_location = (0, 0, 0); o.delta_rotation_euler = (0, 0, 0)
 obs = ns['PIECES']; bpy.context.view_layer.update()
 for o in bpy.data.objects: o.select_set(o in obs)
-bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.join(); g = bpy.context.object
+bpy.context.view_layer.objects.active = obs[0]; CRYSTALS = {o.name.split('.')[0]: i for i, o in enumerate(obs) if o.name.startswith('ampoule')}; print('NAMES', sorted({o.name.split('.')[0] for o in obs}))
+ham = [o.matrix_world @ Vector(c) for o in obs if o.name.startswith('hammer') for c in o.bound_box]; HINGE = game(Vector((0, sum(v.y for v in ham) / len(ham), min(v.z for v in ham)))) if ham else [0, 0, 0]
+bpy.ops.object.join(); g = bpy.context.object
 g.parent = None; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); g.name = g.data.name = 'Gun'
 g.data.calc_loop_triangles(); count = {}
 for t in g.data.loop_triangles: k = KINDS[t.material_index]; count[k] = count.get(k, 0) + 1
@@ -135,6 +140,10 @@ for i in tris:
     for t in rnd.choices(tris[i], [t.area for t in tris[i]], k=n):
         a, b = sorted((rnd.random(), rnd.random())); p = [g.data.vertices[v].co for v in t.vertices]; grains += [*game(p[0] * a + p[1] * (b - a) + p[2] * (1 - b)), i]
 g['parts'] = parts; g['grains'] = grains
+# The part each crystal is, in the order fire, ice, storm, wind, earth, void; the drum's middle; the hinge of the hammer; and the mouth of the barrel.
+order = [o_name for o_name in ('ampoule_' + e.name[7:].lower() for e in ns['ELEMENTS'])]; names = list(middles)
+g['roles'] = roles; g['crystals'] = [CRYSTALS[n] for n in order]; g['hub'] = game(middles['drum']); g['hinge'] = HINGE
+low = min(middles[n].z for n in order); g['mouth'] = game(Vector((0, max(v.co.y for v in g.data.vertices), low)))
 def lowest(f): return min((v.co.z for v in g.data.vertices if abs(v.co.y - f) < .02 and abs(v.co.x) < .03), default=None)
 print('RESULT', LOOK, sum(count.values()), count, 'parts', len(parts) // 10, 'grains', len(grains) // 4, 'below', {f: round(lowest(f / 100) or 9, 4) for f in (14, 16, 18, 20, 24)}, 'front', round(max(v.co.y for v in g.data.vertices), 4), 'wide', [round(max(v.co.x for v in g.data.vertices), 3)])
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, LOOK + '.glb'), export_format='GLB', use_selection=True, export_apply=False, export_animations=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_tangents=False, export_yup=True, export_texcoords=True, export_extras=True)

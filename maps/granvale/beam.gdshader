@@ -3,7 +3,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 // The searchlights of Oreskos: long cones of light that lean and sweep by themselves.
 // INSTANCE_CUSTOM: where in its swing each one starts, how fast it sweeps, how far it leans, how bright it is.
 
-uniform float strength = 0.1; // The map turns this up after dark.
+uniform float strength = 0.0; // The map lights them only at night.
 uniform float long_way = 420.0; // How far a beam reaches, in the city's metres.
 
 varying float along;

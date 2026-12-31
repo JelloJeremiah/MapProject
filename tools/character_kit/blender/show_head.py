@@ -4,7 +4,8 @@ In an open Blender (through its MCP plugin), which also leaves the head standing
   exec(open(r'<this file>').read(), {'D': '<characters/name>/', 'OUT': '<folder>'})      It empties the open scene first, so save anything of yours."""
 import sys
 if '--' in sys.argv and 'D' not in globals(): D, OUT = sys.argv[sys.argv.index('--') + 1:][:2]; D = D.rstrip('/') + '/'
-import bpy,math,os,numpy as np
+import bpy,math,os,json,numpy as np
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 for o in list(bpy.data.objects): bpy.data.objects.remove(o,do_unlink=True)
 for m in list(bpy.data.materials): bpy.data.materials.remove(m)
@@ -37,8 +38,12 @@ sc=bpy.context.scene; sc.render.engine='BLENDER_EEVEE'; sc.view_settings.view_tr
 sun=bpy.data.objects.new('s',bpy.data.lights.new('s','SUN')); sc.collection.objects.link(sun); sun.data.energy=2.6; sun.data.angle=0
 cam=bpy.data.objects.new('c',bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera=cam; cam.data.lens=95
 
+mids=P[np.abs(P[:,0])<.006]; mids=mids[mids[:,1]<P[:,1].min()+.04]; tip=Vector(mids[mids[:,2].argmin()]); tip.x=0
+side_eye=Vector(iv[iv[:,0]>0].mean(0)); between=Vector((0,side_eye.y,eye)); marks={}      # where eyes and chin are in each picture, for over_drawing.py
 k=0
 for bare,views in ((True,((0,0,.92),(38,0,.92),(90,0,.92))),(False,((0,0,.92),(38,0,.92),(90,0,.92),(0,.12,2.6)))):
     for o in obs: o.hide_render=bare and not (o is f or o.name.startswith(('Skull','Neck')))
     for a,h,far in views:
-        r=math.radians(a); d=Vector((math.sin(r),-math.cos(r),h)).normalized(); cam.location=mid+d*far; cam.rotation_euler=(mid-cam.location).to_track_quat('-Z','Y').to_euler(); s=math.radians(a+35); sun.rotation_euler=Vector((math.sin(s),-math.cos(s),.75)).to_track_quat('Z','Y').to_euler(); sc.render.filepath=f'{OUT}/h_{k}.png'; bpy.ops.render.render(write_still=True); k+=1
+        r=math.radians(a); d=Vector((math.sin(r),-math.cos(r),h)).normalized(); cam.location=mid+d*far; cam.rotation_euler=(mid-cam.location).to_track_quat('-Z','Y').to_euler(); s=math.radians(a+35); sun.rotation_euler=Vector((math.sin(s),-math.cos(s),.75)).to_track_quat('Z','Y').to_euler(); sc.render.filepath=f'{OUT}/h_{k}.png'; bpy.ops.render.render(write_still=True)
+        bpy.context.view_layer.update(); at=lambda p:(lambda q:[q.x*sc.render.resolution_x,(1-q.y)*sc.render.resolution_y])(world_to_camera_view(sc,cam,p)); marks[k]=dict(eyes=at(side_eye if a==90 else between),chin=at(tip),metres=(between-tip).length); k+=1
+json.dump(marks,open(OUT+'/marks.json','w'))

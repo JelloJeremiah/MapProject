@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://dtbfmjrfaafba"
+path="res://.godot/imported/splash.efkefc-0a2330c831a982f938b90112a64ec9c0.res"
+
+[deps]
+
+source_file="res://effects/gun/splash.efkefc"
+dest_files=["res://.godot/imported/splash.efkefc-0a2330c831a982f938b90112a64ec9c0.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

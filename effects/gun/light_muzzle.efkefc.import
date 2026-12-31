@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://dtffilykxefyp"
+path="res://.godot/imported/light_muzzle.efkefc-996e1891d93136584fa67a9860b764e3.res"
+
+[deps]
+
+source_file="res://effects/gun/light_muzzle.efkefc"
+dest_files=["res://.godot/imported/light_muzzle.efkefc-996e1891d93136584fa67a9860b764e3.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

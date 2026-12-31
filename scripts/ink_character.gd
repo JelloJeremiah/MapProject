@@ -10,7 +10,7 @@ const PARTS: Dictionary[String, String] = {
 ## Painted features and light for every built face (made by tools/character_kit/face_maps.py).
 const FACE_FORM: Texture2D = preload("res://art/face_form.png")
 const FACE_LIGHT: Texture2D = preload("res://art/face_light.png")
-const SEE_THROUGH: Array[String] = ["Face_iris", "Face_brow", "Face_line"]
+const EYE_PARTS: Array[String] = ["Face_iris", "Face_white", "Face_brow", "Face_line"]
 ## Hip height in the shared animations.
 const SHARED_HIPS: float = 0.917
 
@@ -46,6 +46,10 @@ const SHARED_HIPS: float = 0.917
 ## Small lamps on characters that have them.
 @export var glow_color: Color = Color("5fd8f5")
 @export_range(0.0, 6.0, 0.1) var glow_energy: float = 1.6
+## How deep cut lines, screws and woven parts look on metal, for characters with a bumps.png.
+@export_range(0.0, 2.0, 0.05) var bump_depth: float = 1.0
+## The tint of visors.
+@export var glass_color: Color = Color("1f090d")
 @export_group("Fabric")
 ## How clearly the threads of clothes show, and how much light runs along them. 0 is plain color.
 @export_range(0.0, 1.5, 0.05) var weave: float = 1.0
@@ -80,6 +84,10 @@ const SHARED_HIPS: float = 0.917
 @export_range(0.0, 1.0, 0.05) var face_depth: float = 1.0
 ## How dark the lashes are drawn. 1 is black.
 @export_range(0.0, 1.0, 0.05) var dark_lashes: float = 0.5
+## How deep the irises seem to lie behind the front of the eye. They drift a little as you walk around. 0 is a flat picture.
+@export_range(0.0, 0.8, 0.05) var iris_depth: float = 0.35
+## How far the lights in the eyes glide and flare as you walk around. 0 keeps them still.
+@export_range(0.0, 1.5, 0.05) var eye_shine: float = 1.0
 ## Average seconds between blinks.
 @export_range(1.0, 15.0, 0.5) var blink_every: float = 4.0
 ## What crosses the face now and then while standing still: smirk, smile, joy, wink or brows_up.
@@ -92,12 +100,14 @@ const SHARED_HIPS: float = 0.917
 var _face: MeshInstance3D
 var _folder: String
 var _face_skin: ShaderMaterial
+var _follows_head: Array[ShaderMaterial] = [] # Everything drawn differently depending on where the face looks.
 var _finished: bool = false # Whether tools/character_kit/finish_head.py has given this body a skull and clean normals.
 var _skeleton_now: Skeleton3D
 var _head_bone: int = -1
 var _head_bind: Transform3D
 var _open_hands: OpenHands
 var _in_hand: Dictionary[String, Node3D] = {}
+var _worn: Dictionary[String, Node3D] = {} # What hangs on the body, so that a thing taken in hand is gone from there.
 var _next_blink: float = 2.0
 var _next_smirk: float = 9.0
 var _asked: Dictionary[String, float] = {} # Expressions shown for a moment, by blinks, smirks and habits.
@@ -110,6 +120,8 @@ var _next_strain: float = 6.0
 
 func _ready() -> void:
 	super()
+	if _habits != null:
+		_habits.grab = hold
 	if _habits != null and skirt_off_legs > 0.0:
 		_habits.get_parent().move_child(_habits, 0) # Before the skirt, which must make way for a kick.
 
@@ -156,8 +168,9 @@ func _turn_light() -> void:
 	if not _skeleton_now.is_inside_tree():
 		return
 	var turn := (_skeleton_now.global_transform * _skeleton_now.get_bone_global_pose(_head_bone) * _head_bind).basis
-	_face_skin.set_shader_parameter(&"face_ahead", turn.z.normalized())
-	_face_skin.set_shader_parameter(&"face_left", turn.x.normalized())
+	for ink in _follows_head:
+		ink.set_shader_parameter(&"face_ahead", turn.z.normalized())
+		ink.set_shader_parameter(&"face_left", turn.x.normalized())
 
 
 ## Stiff things worn or carried: every mesh in gear.glb is named after the bone it hangs from, such as thigh_r__spanner.
@@ -192,6 +205,8 @@ func _wear_gear(skeleton: Skeleton3D) -> void:
 		if names[0].begins_with("hand_"):
 			_in_hand[names[1]] = spot
 			spot.hide()
+		else:
+			_worn[names[1]] = spot
 	gear.free()
 
 
@@ -199,6 +214,8 @@ func _wear_gear(skeleton: Skeleton3D) -> void:
 func hold(things: Array = []) -> void:
 	for title in _in_hand:
 		_in_hand[title].visible = title in things
+		if _worn.has(title):
+			_worn[title].visible = not title in things
 	_open_hands.influence = open_hands if things.is_empty() else 0.0
 
 
@@ -212,7 +229,8 @@ func _process(delta: float) -> void:
 		_next_smirk = randf_range(0.6, 1.4) * smirk_every
 		if _pace < 0.3 and (_habits == null or not _habits.busy()):
 			_show_look(idle_look, 1.0, 0.5, 2.6, 0.7)
-	_show_effort(delta)
+	if _face != null:
+		_show_effort(delta)
 
 
 ## Eases one expression in, holds it, and lets it go.
@@ -294,6 +312,8 @@ func _shade_cel(ink: ShaderMaterial, part: String, clean: float) -> ShaderMateri
 			if ink.get_shader_parameter(setting) != null:
 				line[setting] = ink.get_shader_parameter(setting)
 		ink.next_pass = PaintKit.bare_material(PaintKit.INK_OUTLINE, line)
+		if part == "Face_skin":
+			_follows_head.append(ink.next_pass as ShaderMaterial)
 	return ink
 
 
@@ -307,10 +327,20 @@ func _surface_look(made: BaseMaterial3D) -> Material:
 		settings[&"picture"] = _picture("hair")
 		settings[&"rim_amount"] = hair_rim
 		return PaintKit.material(PaintKit.INK_HAIR, settings)
+	elif part.begins_with("Metal_"): # A piece taken over from another character, in that one's paint.
+		settings[&"picture"] = load("res://characters/%s/metal.png" % part.trim_prefix("Metal_"))
+		settings[&"metal_shine"] = metal_shine
+		return PaintKit.material(PaintKit.INK_METAL, settings)
 	elif part == "Metal": # Polished plates: metal.png holds the color, and in its alpha how shiny each spot is.
 		settings[&"picture"] = _picture("metal")
 		settings[&"metal_shine"] = metal_shine
+		if _has_picture("bumps"):
+			settings.merge({&"bumps": _picture("bumps"), &"bump_amount": bump_depth})
 		return PaintKit.material(PaintKit.INK_METAL, settings)
+	elif part == "Glass": # A dark visor.
+		settings[&"base_color"] = glass_color
+		settings[&"picture_lift"] = 1.0
+		return PaintKit.material(PaintKit.INK_GLASS, settings)
 	elif part == "Glow":
 		return PaintKit.glowing(glow_color, glow_energy)
 	elif part == "Gloom": # Deep shadow no light reaches, such as inside a helmet.
@@ -327,18 +357,26 @@ func _surface_look(made: BaseMaterial3D) -> Material:
 		settings[&"rim_amount"] = 0.4
 		if part == "Face_line":
 			settings[&"base_color"] = Color.WHITE.lerp(Color(0.12, 0.08, 0.08), dark_lashes)
+		if part in EYE_PARTS:
+			settings[&"rim_amount"] = 0.0 # Or lashes and brows turn pale gray when they are seen from the side.
+			if part == "Face_iris":
+				settings.merge({&"iris_depth": iris_depth, &"eye_shine": eye_shine})
+			var eye := PaintKit.material(PaintKit.INK_EYE, settings)
+			_follows_head.append(eye)
+			return eye
 		if part == "Face_skin":
 			settings.merge({&"face_form": _own_or(FACE_FORM, "face_form"), &"face_light": _own_or(FACE_LIGHT, "face_light"), &"face_depth": face_depth})
 			if ResourceLoader.exists(_folder + "shade.png"):
 				settings[&"hair_shade"] = _picture("shade")
 			_face_skin = PaintKit.material(PaintKit.INK_FACE, settings)
+			_follows_head.append(_face_skin)
 			return _face_skin
 	else:
 		settings[&"picture"] = _picture("paint")
 		if _has_picture("fabric"):
 			settings.merge({&"fabric_map": _picture("fabric"), &"weave_amount": weave, &"weave_size": thread_size,
 				&"weaves": Vector3i(red_fabric, green_fabric, blue_fabric)})
-	return PaintKit.material(PaintKit.INK_CUT if part in SEE_THROUGH else PaintKit.INK, settings)
+	return PaintKit.material(PaintKit.INK, settings)
 
 
 ## Coats, scarves and long hair hang from extra bones that swing and stay out of the legs.

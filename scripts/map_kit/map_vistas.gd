@@ -5,6 +5,12 @@ extends Node3D
 ## near enough to notice, and a whole forest costs less than a few real trees.
 
 const VISTA: Shader = preload("res://shaders/vista.gdshader")
+const CITY: Shader = preload("res://shaders/city.gdshader")
+## A real city stands this far off. Nearer, one sees that it is a model; it is distance and air that make it large.
+const CITY_FROM: float = 1700.0
+const CITY_TO: float = 2500.0
+const CITY_SIZE: float = 1.5
+const CITY_CLEAR: float = 520.0 ## No forest within this many metres of it.
 ## Woods grow this far from the middle of the map, in metres.
 const WOODS_FROM: float = 420.0
 const WOODS_TO: float = 2600.0
@@ -16,6 +22,8 @@ const PEAKS_AT: float = 4600.0
 var _map: GameMap
 var _terrain: MapLand
 var _look: ShaderMaterial
+var _city_look: ShaderMaterial
+var _smog: float = 0.5
 var _random := RandomNumberGenerator.new()
 
 
@@ -27,6 +35,13 @@ func build(map: GameMap) -> void:
 	add_to_group(&"vistas")
 	_random.seed = map.map_seed + 40
 	_look = PaintKit.material(VISTA, {&"rim_amount": 0.0, &"translucency": 0.15})
+	if _terrain.far_land != null:
+		var view := FarLandView.new()
+		view.name = "FarLand"
+		add_child(view)
+		view.build(map, _settle())
+		view.shade(_look)
+		return
 	_grow_woods()
 	_settle()
 	if map.far_peaks > 0.0:
@@ -36,6 +51,14 @@ func build(map: GameMap) -> void:
 ## Lights the windows, from 0 by day to 1 at night.
 func set_night(night: float) -> void:
 	_look.set_shader_parameter(&"night", night)
+	if _city_look != null:
+		_city_look.set_shader_parameter(&"night", clampf(night, 0.0, 1.0))
+
+
+## The color and thickness of the air. Only a grown landscape needs to be told.
+func set_air(color: Color, _thick: float) -> void:
+	if _city_look != null:
+		_city_look.set_shader_parameter(&"air_color", color)
 
 
 # --- Woods ---
@@ -107,10 +130,14 @@ func _woods_mesh(pointed: bool) -> ArrayMesh:
 # --- Towns and castles ---
 
 ## Puts towns and castles where the most people can see them from the map.
-func _settle() -> void:
+## Returns where they stand.
+func _settle() -> Array[Vector2]:
+	var taken: Array[Vector2] = []
 	if _map.far_towns + _map.far_castles <= 0:
-		return
+		return taken
 	var eyes := _lookouts()
+	if _map.building_style != null and _map.building_style.town != "":
+		return _found_city(eyes)
 	var spots: Array[Array] = []
 	for attempt in 110:
 		var spot := Vector2.from_angle(_random.randf() * TAU) * _random.randf_range(420.0, 1500.0)
@@ -124,7 +151,6 @@ func _settle() -> void:
 			seen += int(_sees(eye, Vector3(spot.x, height + 22.0, spot.y)))
 		if seen > 0:
 			spots.append([spot, height, tilt, float(seen) / eyes.size() - spot.length() / 4000.0])
-	var taken: Array[Vector2] = []
 	for index in _map.far_castles + _map.far_towns:
 		var castle := index < _map.far_castles
 		var best: Array = []
@@ -139,13 +165,97 @@ func _settle() -> void:
 				most = worth
 				best = option
 		if best.is_empty():
-			return
+			return taken
 		taken.append(best[0])
 		var place := Transform3D(_facing(best[0]).scaled(Vector3.ONE * 1.5), Vector3(best[0].x, best[1] - 2.0, best[0].y))
 		var drawn := MeshInstance3D.new()
 		drawn.mesh = _castle_mesh() if castle else _town_mesh()
 		drawn.transform = place
 		_show(drawn)
+	return taken
+
+
+## The city of a style with a `town`: one model of a whole skyline, on level land where most people on the map can see it.
+## What lies between is as important as the city itself: works and masts that grow smaller and paler tell the eye how far it is.
+func _found_city(eyes: Array[Vector3]) -> Array[Vector2]:
+	var style := _map.building_style
+	var best := Vector2.ZERO
+	var most := -INF
+	var start := eyes[0]
+	for step in 72:
+		for away: float in [CITY_FROM, (CITY_FROM + CITY_TO) * 0.5, CITY_TO]:
+			var spot := Vector2.from_angle(step * TAU / 72.0) * away
+			var level := _terrain.height_at(spot.x, spot.y)
+			var rough := 0.0
+			for way in 8:
+				var near := spot + Vector2.from_angle(way * TAU / 8.0) * 320.0
+				rough += absf(_terrain.height_at(near.x, near.y) - level) / 8.0
+			if _in_water(level):
+				rough += 60.0
+			var seen := 0.0
+			for index in eyes.size():
+				for up: float in [40.0, 110.0]:
+					seen += (3.0 if index == 0 else 1.0) * float(_sees(eyes[index], Vector3(spot.x, level + up, spot.y)))
+			var worth := seen / (eyes.size() + 2.0) - rough / 60.0
+			if worth > most:
+				most = worth
+				best = spot
+	var ground := INF # It stands on the lowest land it covers, so nothing of it hangs in the air.
+	for way in 9:
+		var near := best + Vector2.from_angle(way * TAU / 8.0) * (260.0 if way < 8 else 0.0)
+		ground = minf(ground, _terrain.height_at(near.x, near.y))
+	var models := _map.buildings.town_models() if _map.buildings != null else null
+	if models == null: # A map without houses of its own can still look at a city.
+		models = TownModels.new()
+		models.build(_map)
+		add_child(models)
+	_smog = 0.2 + style.grime * 0.4
+	_city_look = PaintKit.bare_material(CITY, {&"smog": _smog, &"ground_level": ground})
+	var here := Transform3D(_facing(best).scaled(Vector3.ONE * CITY_SIZE), Vector3(best.x, ground - 6.0, best.y))
+	var city := MeshInstance3D.new()
+	city.name = "City"
+	city.mesh = models.mesh("cities", style.town)
+	city.material_override = _city_look
+	city.transform = here
+	city.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _terrain.lake == null:
+		city.layers = WaterMirror.UNREFLECTED
+	add_child(city)
+	for one: Dictionary in TownModels.notes("cities")[style.town].get("smoke", []):
+		models.smoke((here * TownModels.place_of(one.at)).origin, float(one.size) * 1.7, 6000.0)
+	_fill_between(best, style, models)
+	# Fields lie around the city, and in two more places on the way there.
+	return [best, best * 0.32 + best.orthogonal() * 0.06, best * 0.62 - best.orthogonal() * 0.08]
+
+
+func _fill_between(city: Vector2, style: BuildStyle, models: TownModels) -> void:
+	var way := city.normalized()
+	var side := way.orthogonal()
+	var places: Dictionary[String, Array] = {}
+	var small := TownModels.notes(style.town).keys().filter(func(title: String) -> bool: return title.begins_with("small"))
+	for line: float in [-1.0, 1.0]: # Two rows of masts, wide apart at the map and meeting at the city.
+		var at := 330.0
+		while at < city.length() - 420.0:
+			var share := at / city.length()
+			_set_far(places, style.town + "_mark", way * at + side * line * lerpf(210.0, 90.0, share), atan2(-way.x, -way.y), 1.35)
+			at += 150.0
+	for works in 13:
+		var share := (works + 0.6) / 13.0
+		var middle := way * lerpf(420.0, city.length() - 380.0, share) + side * _random.randf_range(70.0, 420.0) * (1.0 if works % 2 == 0 else -1.0)
+		_set_far(places, style.town + "_mid", middle, _random.randf() * TAU, _random.randf_range(1.0, 1.5))
+		for house in _random.randi_range(3, 6):
+			_set_far(places, small[_random.randi() % small.size()], middle + Vector2(_random.randfn(0.0, 34.0), _random.randfn(0.0, 26.0)) + side * 24.0, _random.randf() * TAU, 1.25)
+	for title in places:
+		var many: Array[Transform3D] = []
+		many.assign(places[title])
+		models.scatter("street" if title.begins_with(style.town) else style.town, title, many, style)
+
+
+func _set_far(places: Dictionary[String, Array], title: String, spot: Vector2, turn: float, size: float) -> void:
+	var level := _terrain.height_at(spot.x, spot.y)
+	if _in_water(level) or (absf(spot.x) < _terrain.size_x * 0.5 + 60.0 and absf(spot.y) < _terrain.size_z * 0.5 + 60.0):
+		return
+	places.get_or_add(title, []).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), Vector3(spot.x, level - 0.8, spot.y)))
 
 
 ## A few places on the map where someone may stand and look around.
@@ -172,6 +282,9 @@ func _sees(eye: Vector3, target: Vector3) -> bool:
 func _town_mesh() -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if _map.building_style != null and _map.building_style.far_town != BuildStyle.FarTown.OLD:
+		_modern_town(tool, _map.building_style)
+		return tool.commit()
 	var wall := _map.colors.stone_color.lerp(Color("d8c4a0"), 0.55)
 	var roof := Color("94503c").lerp(_map.colors.far_stone_color, 0.2)
 	for row in range(4, -1, -1):
@@ -189,6 +302,31 @@ func _town_mesh() -> ArrayMesh:
 	for x: float in [-68.0, -22.0, 24.0, 68.0]:
 		_tower(tool, Vector3(x - 4.0, 0.0, 8.0), 8.0, 9.0, 6.0, wall.darkened(0.18), roof.darkened(0.1))
 	return tool.commit()
+
+
+## A town of works under tall chimneys, or of smooth towers full of windows.
+func _modern_town(tool: SurfaceTool, style: BuildStyle) -> void:
+	var stacks := style.far_town == BuildStyle.FarTown.STACKS
+	var walls: PackedColorArray = style.wall_colors.get(MapBuilding.Style.IRON, PackedColorArray([style.stone_color]))
+	for row in range(4, -1, -1):
+		var x := -62.0 + row * 9.0
+		while x < 62.0 - row * 9.0:
+			var wide := _random.randf_range(6.0, 13.0)
+			var middle := 1.0 - absf(x) / 70.0
+			var tall := _random.randf_range(6.0, 13.0) if stacks else _random.randf_range(9.0, 20.0) + middle * middle * _random.randf_range(0.0, 48.0)
+			var wall := walls[_random.randi() % walls.size()].lerp(style.stone_color, 0.4).darkened(_random.randf() * 0.2)
+			var at := Vector3(x, row * 5.0, -row * 12.0)
+			_quad(tool, at + Vector3.DOWN * 14.0, Vector3(wide, 0.0, 0.0), Vector3(0.0, tall + 14.0, 0.0), Vector3(0.0, 0.3, 1.0).normalized(), wall, 0.2, 1.0)
+			_quad(tool, at + Vector3(wide * 0.6, tall, -0.5), Vector3(wide * 0.3, 0.0, 0.0), Vector3(0.0, 2.0, 0.0), Vector3(0.0, 0.3, 1.0).normalized(), wall.darkened(0.2), 0.8, 1.0)
+			for story in int(tall / 5.0):
+				for window in 2:
+					if _random.randf() < 0.6:
+						_window(tool, at + Vector3(wide * (0.18 + window * 0.42), story * 5.0 + 1.5, 0.4), 1.6, 1.8)
+			if stacks and _random.randf() < 0.4:
+				var high := tall + _random.randf_range(10.0, 30.0)
+				_quad(tool, at + Vector3(wide * 0.3, tall - 1.0, 0.6), Vector3(2.2, 0.0, 0.0), Vector3(0.0, high - tall, 0.0), Vector3(-0.4, 0.3, 0.9).normalized(), style.stack_color, 0.4, 1.0)
+				_quad(tool, at + Vector3(wide * 0.3 - 0.4, high - 2.4, 0.7), Vector3(3.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.3, 1.0).normalized(), style.stack_color.darkened(0.3), 0.9, 1.0)
+			x += wide * _random.randf_range(0.85, 1.25)
 
 
 ## A keep with towers of different heights on a rocky foot.

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ShotElement" format=3]
+
+[ext_resource type="Script" path="res://scripts/shots/shot_element.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+key = &"dark"
+title = "Dark"
+color = Color(0.6, 0.26, 1, 1)
+crystal = 5
+speed = 230.0
+bolt_width = 0.21
+bolt_length = 7.0
+trail_smoke = 0.7
+trail_color = Color(0.05, 0.02, 0.09, 1)
+trail_life = 0.7
+swallows = true
+kick = 1.2
+quake = 1.5
+pause = 1.2
+hold = 0.43
+brightness = 6.0
+reach = 11.0
+fading = 0.8
+mark = 4.0
+stays = 6.0
+after = 0.35

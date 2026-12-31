@@ -11,6 +11,9 @@
   python make.py clothes <name> [colors]     flat, clean cloth instead of the sculpt's smudges (15 seconds). `clothes <name> undo` brings the old picture back
   python make.py fabric <name>               which clothes are woven, and how their threads run, from fabric.json (10 seconds)
   python make.py heads <name> [pictures]     the plain head from four sides, beside pictures to compare with (10 seconds)
+  python make.py overlay <name> <picture> front|turned|side <eyes x,y> <chin x,y>
+                                             the finished head laid over a drawing, with how far the lines miss (10 seconds). See over_drawing.py
+  python make.py skills [names]              other people's modeling skills for Claude Code: what there is, or install some. See get_skills.py
   python make.py live                        a Blender window of its own for Claude to model in, through the MCP add-on
   python make.py dress <name>                a build folder for clean garments, copied from Beatrice's, to change into this character's
   python make.py poses <name>                a rebuilt outfit (art/characters/<name>/build/) in four hard poses, before anything is baked
@@ -90,6 +93,7 @@ def main():
         models = PATHS['comfyui'] + '/ComfyUI/models'
         for what, ok in (('Blender 5', PATHS['blender']), ('Godot', PATHS['godot']), ('OpenCV', python_has_cv2()), ('shared animations', os.path.exists(PATHS['animations'])), ('plain face', glob.glob(KIT + '/base/face.*')), ('sculptor (ComfyUI)', os.path.exists(models)), ('sculptor models', len(glob.glob(models + '/**/trellis_2_*', recursive=True)) >= 3)): print('ok     ' if ok else 'MISSING', what)
         return
+    if step == 'skills': python('get_skills.py', *a[1:]); return
     if step == 'live': subprocess.run([PATHS['blender'], '--online-mode', '-P', KIT + '/blender/live.py']); return
     if len(a) < 2: print(__doc__); return
     name = a[1]; HERE = f'{GAME}/art/characters/{name}'; W = HERE + '/work'; OUT = f'{GAME}/characters/{name}'
@@ -120,6 +124,12 @@ def main():
         if not os.path.exists(OUT + '/body.glb'): stop(f'{name} is not in the game yet')
         if step == 'face': finish(name, OUT); settle(OUT)
         heads(name, OUT, a[2:]); return
+    if step == 'overlay':
+        if len(a) < 6: stop('say which picture, which view, and where eyes and chin are. The top of over_drawing.py explains it')
+        if not os.path.exists(OUT + '/body.glb'): stop(f'{name} is not in the game yet')
+        os.makedirs(W, exist_ok=True); open(W + '/.gitignore', 'w').write('*\n'); body = OUT + '/body.glb'
+        if not os.path.exists(W + '/marks.json') or os.path.getmtime(W + '/marks.json') < os.path.getmtime(body): blender('show_head.py', OUT, W)
+        python('over_drawing.py', W, *a[2:]); return
     if not os.path.exists(W): os.makedirs(W); open(W + '/.gitignore', 'w').write('*\n')
     if step == 'sculpt':
         C = PATHS['comfyui']; seed = a[2] if len(a) > 2 else '123'; mine = None

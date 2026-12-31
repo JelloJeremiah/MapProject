@@ -9,7 +9,7 @@ Every asset from outside this project is listed here with its source and license
 | Universal Animation Library (free Standard version) | Idle, walk, run, jump and more | Quaternius | CC0 1.0 | https://quaternius.itch.io/universal-animation-library |
 | Universal Animation Library 2 (free Standard version) | Sword, shield, lantern and more | Quaternius | CC0 1.0 | https://quaternius.itch.io/universal-animation-library-2 |
 | Stylized Nature MegaKit (free Standard version) | Bushes, ferns, broad leaves, wildflowers, clover and mushrooms | Quaternius | CC0 1.0 | https://quaternius.com |
-| Medieval Village MegaKit (free Standard version) | Old brick corners and door frames, iron fences, crates, a cart, shutters and awnings in the undercity | Quaternius | CC0 1.0 | https://quaternius.com |
+| Medieval Village MegaKit (free Standard version) | Old brick corners and door frames, iron fences, crates, a cart, shutters and awnings (none in the game since the undercity was removed) | Quaternius | CC0 1.0 | https://quaternius.com |
 
 Downloaded 27 December 2026 (the village kit on 28 December). The files are in `assets/quaternius/`, along with the license text from each pack.
 Changes: textures were shrunk, and models use this project's own painted materials.
@@ -26,6 +26,11 @@ CC0 means free for any use, with no credit required.
 - Recordings: Essentials Series by Nox Sound, CC0 1.0, https://nox-sound-design.itch.io/essentials-series-sfx-nox-sound. Its page lists 1,644 sounds, all CC0. The whole pack sits in `assets/Sounds/`, which is kept out of Git and out of the game.
 - Changes: `tools/sound_kit/make_sounds.py` picked about 500, evened out their loudness, trimmed and shrank them. Door sounds and the train are built partly from them.
 - Thunder, the motorcycle's engine and skid, sparks, steam and the heartbeat were made for this project by the same script, from nothing.
+- The gun's shots: made for this project by the same script. Stones, wood, metal, water, snow and leaves being hit are built from the pack's footsteps, slowed down and layered; the rest is made from nothing.
+
+## Effects of shots (`effects/gun/`, `addons/effekseer/`)
+- Effekseer for Godot 4, version 1.80.7, by the Effekseer Project, MIT license (in `addons/effekseer/LICENSE`), https://github.com/effekseer/EffekseerForGodot4. Changes: only the libraries for Windows, Linux and Mac on ordinary processors are kept. The effects were built with its free editor, https://github.com/effekseer/Effekseer.
+- The effects and their pictures were made for this project by the scripts in `art/effects/gun/`. No samples were copied.
 
 ## Jericho (`characters/jericho/`)
 - Body, hair and clothes: sculpted with TRELLIS.2 from the owner's own drawing, then repainted.
@@ -41,6 +46,11 @@ CC0 means free for any use, with no credit required.
 - Body, clothes, hair and katana: made for this project in Blender, with proportions taken from the owner's own drawings. All pictures are painted by script.
 - Face and the shape of her hands: exported from VRoid Studio (pixiv), under the same terms as Jericho's.
 - Animations: the Quaternius packs listed above, plus her own. Her run and the swaying in her stance come from recordings 102_10 and 77_02 of the Carnegie Mellon library, credited under Jericho.
+
+## Zeke (`characters/zeke/`)
+- Body, clothes, hair and bat: made for this project in Blender, with proportions taken from a drawing that is not shared. All pictures are painted by script.
+- Face and the shape of his hands: exported from VRoid Studio (pixiv), under the same terms as Jericho's.
+- Animations: the Quaternius packs listed above, plus his own. His walk, run, stance and jumps come from recordings 82_09, 09_01, 77_02, 127_21, 49_04 and 16_09 of the Carnegie Mellon library, credited under Jericho.
 
 ## Granvale (`maps/granvale/`)
 Every model and texture was made for this project by the scripts in `art/models/granvale/`, in Blender and Photoshop. Nothing was downloaded.
@@ -58,3 +68,12 @@ Clothes, armor, pictures and the bones of the cloth were made for this project b
 
 ## Dice (`dice/`)
 Made for this project by `art/models/dice/build.py`, in Blender.
+
+## Broken rock (`art/materials/crag.png`, `crag_lean.png`, `crag_shape.png`)
+Made for this project by `tools/material_kit/make_crags.py`.
+
+## Harbor pieces and boats (`props/harbor/`)
+Made for this project by `art/models/harbor/build.py`, in Blender.
+
+## Methods learned from others
+- Eyes with depth and gliding lights, firmer lines in profile, and laying a render over its drawing: ideas from Anime Pilot by andrewtdiz, MIT license, https://github.com/andrewtdiz/anime-pilot. The code here is our own.

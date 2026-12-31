@@ -59,9 +59,12 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	for known: Variant in _waders.keys():
-		if not is_instance_valid(known):
-			_waders.erase(known)
+	if _waders.keys().any(func(known: Variant) -> bool: return not is_instance_valid(known)):
+		var left: Dictionary[Node3D, Wader] = {}
+		for known: Variant in _waders.keys():
+			if is_instance_valid(known):
+				left[known] = _waders[known]
+		_waders = left
 	for node in get_tree().get_nodes_in_group(&"wades"):
 		var body := node as Node3D
 		if not _waders.has(body):

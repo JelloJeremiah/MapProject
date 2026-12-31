@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://ypp2p0nwxs54"
+path="res://.godot/imported/dark_muzzle.efkefc-9af97e5015c3ca8e12244cebdf1bef29.res"
+
+[deps]
+
+source_file="res://effects/gun/dark_muzzle.efkefc"
+dest_files=["res://.godot/imported/dark_muzzle.efkefc-9af97e5015c3ca8e12244cebdf1bef29.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

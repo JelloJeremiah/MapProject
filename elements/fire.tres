@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ShotElement" format=3]
+
+[ext_resource type="Script" path="res://scripts/shots/shot_element.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+key = &"fire"
+title = "Fire"
+color = Color(1, 0.42, 0.08, 1)
+crystal = 0
+speed = 240.0
+bolt_width = 0.17
+bolt_length = 6.0
+trail_smoke = 0.5
+trail_color = Color(0.42, 0.33, 0.3, 1)
+trail_life = 0.55
+kick = 1.0
+quake = 1.0
+brightness = 11.0
+reach = 13.0
+fading = 0.9
+mark = 3.4
+stays = 9.0
+lingers = true
+after = 0.2

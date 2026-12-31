@@ -1,6 +1,6 @@
 extends SceneTree
 ## Somebody at work on a map, on one sheet: every station and habit asked for, then their expressions up close.
-## Usage: <godot> --path . -s res://tests/helper_pictures.gd -- undercity Beatrice engine:engine_pull:3 bench:bench_turn:3
+## Usage: <godot> --path . -s res://tests/helper_pictures.gd -- granvale Beatrice engine:engine_pull:3 bench:bench_turn:3
 ##        (station, habit, seconds into it). Look at test_output/small/helper_<name>.jpg.
 
 const SIZE := 560

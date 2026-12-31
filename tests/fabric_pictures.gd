@@ -3,6 +3,7 @@ extends SceneTree
 ## distance, then the clothes of characters up close.
 ## Usage: <godot> --path . -s res://tests/fabric_pictures.gd -- Beatrice Yuna Jericho
 
+const Places := preload("res://tests/places.gd")
 const TILE := Vector2i(900, 506)
 const COLORS: Array[Color] = [Color("cbb994"), Color("8a8a68"), Color("44577a"), Color("8a3f38"), Color("7a8f82"), Color("6d4a86")]
 
@@ -19,12 +20,13 @@ func _run() -> void:
 	root.size = Vector2i(1600, 900)
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
+	Places.open(main)
 	await create_timer(0.3).timeout
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	(main.get_node("Hud") as CanvasLayer).hide()
 	var atmosphere: Node = main.get_node("Atmosphere")
 	atmosphere.call("set_quality", 2)
-	await main.call("change_map", "Moor")
+	await main.call("change_map", "Open Land")
 	atmosphere.call("set_mood", 1, true)
 	atmosphere.call("set_weather", 0, true)
 	var map: Node3D = main.get_node("Map")

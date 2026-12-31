@@ -24,3 +24,18 @@ Each of these was built, looked at and thrown away or replaced. If one seems lik
 | Bending an old garment onto a new body | The collar sank into the shoulders | Build that garment new |
 | Checking poses only in the game | About ten trips for one collar | `make.py poses`, 8 seconds |
 | Squeezing an approved chest shorter, because its cleavage line looked too tall | Flat disks that defy gravity, twice | Leave the shape alone. Lower only the painted line in `paint.py` |
+| A tough man with curtains of hair around a slim face, a small chin and narrow shoulders | "He looks like a girl" | A square jaw (`outline`), low brows, a sturdy neck, and a lean V: broad shoulders over a narrow waist |
+| A recording of somebody acting tough, as a walk (91_33) | "Obscenely goofy" | A plain, heavy walk of a real person (82_09), with a little more shoulder roll |
+| Making him manly by making everything thicker | "Stupidly bulky", and the jacket became "a thick parka" | Only the shoulders and chest are broad. Waist, hips and arms stay lean |
+| A jacket that follows the body like a shell, 6 mm thick | Looks padded | 3 mm cloth that hangs from chest and shoulder blades, stands open, and has soft folds that deepen toward the hem |
+| Shaggy hair from about 40 thick locks thrown back over a cap | "A crappy wig", "a low poly mullet" | Smaller locks in overlapping layers that all fall from the crown, each with its own length, turn and flicked tip, close to the skull (next line) |
+| Fullness made by standing every lock 3 to 5 cm off the skull | "Resting on his head like a mop" | One smooth cap about 1 cm off the skull is the hair. Broad locks grow out of it without a step and only their tips come away. Compare the distance from the middle of the head with an approved character: about 10 to 12 cm |
+| A sleeve pushed into a jacket's armhole as a separate tube | A groove around the shoulder, which looked small | Lay both onto one closed, softened body made of the two (`melt` in a jacket's `shape.py`), and set the arms further out |
+| Hair made by HairDeck (an AI for anime hair locks) from the sculpt's hair | The sculpt has smooth curtains, so the front came out as "one giant patch" | About 140 separate strands placed on the skull from a style picture the person gives: a parting, layers that slope down and out, tips that swing away |
+| HairDeck from a picture of the hairstyle (about 100 locks) | "Trash": horn-like tufts, worm-like fringe, gaps at the forehead | Strands placed by hand on the skull, as above |
+| The Gemini drawing as a guide to style | The owner: it is not a stylistic reference | Use it for proportions only. Ask for a picture of the hair or style they want |
+| Tufts growing out of one ring on the crown | "Blooms out with a raised stem, like a flower". Short tips curling up looked like horns | Strands that lie flat from the crown, start at different heights and all turn the same way |
+| Edge light on lashes and brows | From the side they turned pale gray, and the far brow floated beside the face | `rim_amount` 0 for everything in `EYE_PARTS` (`ink_character.gd`) |
+| Judging hair without measuring the head | The hairline sat near the top of the skull, and the forehead was "rivaling the burj khalifa" | From the front: chin to brows 100, forehead about 47, crown a little less. `forehead` in `planes` lowers a skull that is too tall |
+| Enlarging a small head without looking from the side | The face moved forward over the neck and stuck out "like a snout" | `head_back`, `face_depth` and a flatter lower `profile`, judged in the side view with hair |
+| A high, tight turtleneck under a tall jacket collar | Neck and collar became one tube, "like a giraffe" | An open collared shirt that shows throat and collarbones |
