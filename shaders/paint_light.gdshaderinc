@@ -15,6 +15,11 @@ uniform float translucency = 0.0;
 uniform float rim_amount = 1.0;
 uniform float glint = 0.0; // Sparkles where ripples catch the light.
 
+#ifdef OWN_SHADE
+#include "res://shaders/own_shade.gdshaderinc"
+varying vec3 own_shade; // What fragment() got from shade_shift.
+#endif
+
 varying float band_jitter;
 varying float cloud_shade;
 #ifdef SHINES_THROUGH
@@ -64,6 +69,11 @@ void light() {
 	SPECULAR_LIGHT += sheen * sheen_here * grass_shine * 0.45 * mix(ALBEDO, vec3(1.0), 0.3) * shade * LIGHT_COLOR / PI;
 #endif
 	DIFFUSE_LIGHT += lit * shade * LIGHT_COLOR / PI;
+#ifdef OWN_SHADE
+	if (LIGHT_IS_DIRECTIONAL) {
+		DIFFUSE_LIGHT += own_shade * (1.0 - clamp(lit * shade, 0.0, 1.0));
+	}
+#endif
 
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	rim *= smoothstep(-0.35, 0.35, facing) * (0.35 + behind);

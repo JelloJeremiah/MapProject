@@ -24,6 +24,9 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var clear_highlights: float = 0.0
 ## Keeps bright colors pure, instead of letting them fade toward gray as film does. The moods are tuned for this.
 @export var pure_color: bool = false
+## Gives the shaded sides of buildings and props a rich tone of their own, warm for brick and teal for green copper,
+## instead of the gray or blue of the sky. Shade stays as dark as it was. Which way each material leans is in shaders/own_shade.gdshaderinc.
+@export_range(0.0, 1.0, 0.05) var colored_shade: float = 0.0
 ## No drawn outlines on rock, soil and trunks: only people, animals and things people made keep theirs.
 @export var quiet_land: bool = false
 ## Light that is always there, whatever the mood, so a cave is dim rather than black.

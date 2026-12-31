@@ -1,6 +1,7 @@
 // The painted surface itself, shared by paint.gdshader and paint_mirrored.gdshader.
 
 #define HAS_SURFACE
+#define OWN_SHADE
 #include "res://shaders/paint_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
 #include "res://shaders/shore.gdshaderinc"
@@ -701,5 +702,6 @@ void fragment() {
 	AO = mix(AO, AO * mix(0.8, 1.0, roots), calm);
 	ROUGHNESS = calm > 0.5 ? 0.0 : ROUGHNESS; // No outlines around every blade standing in front of it.
 #endif
+	own_shade = blends_ground || kind < 0 ? vec3(0.0) : shade_shift(ALBEDO, SHADE_LEAN[kind], AO);
 	cloud_shade = cloud_shadow_at(noise, world_position.xz, TIME) * step(sheltered, 1.5) * sun_here * hole_sun;
 }

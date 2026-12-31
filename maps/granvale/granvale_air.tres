@@ -13,6 +13,7 @@ contact_shadows = 1.0
 bounced_light = 1.0
 clear_highlights = 1.0
 pure_color = true
+colored_shade = 1.0
 quiet_land = true
 own_light = Color(0.55, 0.46, 0.4, 1)
 own_light_strength = 0.3

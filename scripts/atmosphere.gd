@@ -532,6 +532,8 @@ func _light_nearby() -> void:
 	var sun := _seen.sun_color.srgb_to_linear() * _seen.sun_energy
 	var way := _sun.global_basis.z
 	RenderingServer.global_shader_parameter_set(&"one_sun", _place.one_sun)
+	var dim := _seen.shadow_tint.srgb_to_linear() * _seen.shadow_fill * lerpf(1.0, 0.85 * _seen.shade_lift, _place.sky_light)
+	RenderingServer.global_shader_parameter_set(&"own_shade_light", Vector4(dim.r, dim.g, dim.b, _place.colored_shade))
 	RenderingServer.global_shader_parameter_set(&"quiet_land", 1.0 if _place.quiet_land else 0.0)
 	RenderingServer.global_shader_parameter_set(&"nearby_light", Vector4(sun.r, sun.g, sun.b, share * 0.6))
 	RenderingServer.global_shader_parameter_set(&"nearby_sun", Vector4(way.x, way.y, way.z, _place.bounced_light * 0.5))

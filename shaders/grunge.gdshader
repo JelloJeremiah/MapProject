@@ -9,6 +9,7 @@ render_mode cull_disabled;
 // glass that mirrors the sky, 19 leaves.
 
 #define HAS_SURFACE
+#define OWN_SHADE
 #define FABRIC
 #include "res://shaders/paint_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
@@ -328,6 +329,10 @@ void fragment() {
 	// In the shade, bumps facing the sky are lighter, so walls keep their shape without any sun.
 	AO = clamp(AO * (0.92 + ((INV_VIEW_MATRIX * vec4(bumpy_normal, 0.0)).y - up) * 0.55), 0.0, 1.0);
 	roughness_here = rough;
+	// Tin shades like other metal and concrete like stone. Glass and leaves are left alone.
+	vec3 lean = shared ? SHADE_LEAN[SHARED[kind]] : (kind == 1 ? SHADE_LEAN[8] : (kind == 9 ? SHADE_LEAN[1] : vec3(0.0)));
+	lean = kind == 16 ? COPPER_LEAN : (kind == 12 ? BRASS_LEAN : (kind == 18 ? vec3(0.0) : lean));
+	own_shade = shade_shift(ALBEDO, mix(lean, SHADE_LEAN[8], rusted * step(0.001, lean.g)), AO);
 	realness = 1.0;
 	band_jitter = (fine - 0.5) * 0.35;
 	cloud_shade = cloud_shadow_at(noise, place.xz, TIME) * sun_here * hole_sun;
