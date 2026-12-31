@@ -74,6 +74,10 @@ const THINGS: Array[Array] = [
 ## Old drums with a fire inside.
 const FIRES: Array[Vector2] = [Vector2(5.4, 23.0), Vector2(29.8, -1.0), Vector2(-7.4, -66.0), Vector2(5.4, -90.6), Vector2(-29.0, -7.0), Vector2(-6.6, -23.0)]
 
+## What drips or smokes, and how far around it the ground is black.
+const LEAKS: Dictionary[String, float] = {"pickup": 2.6, "van": 2.6, "armored_truck": 3.4, "buggy": 2.0, "wreck_car": 2.4, "wreck_truck": 3.2, "digger": 6.0, "crane": 4.0,
+	"tank": 6.0, "tank_car": 3.6, "heart": 3.6, "pump": 3.4, "winch": 3.0, "flare": 3.0}
+
 ## Seconds between trains over the bridge.
 @export_range(5.0, 300.0, 5.0) var train_wait: float = 38.0
 @export_range(2.0, 25.0, 0.5) var train_speed: float = 9.0
@@ -217,6 +221,8 @@ func stand(title: String, spot: Vector2, turn: float, tilt: float = 0.0, sunk: f
 	var basis_here := Basis(Vector3.UP, deg_to_rad(turn)) * Basis(Vector3.BACK, deg_to_rad(tilt))
 	add_model(title, Transform3D(basis_here, foot - Vector3.UP * sunk), null, reach)
 	_clear_under(title, spot, turn)
+	if LEAKS.has(title):
+		add_stain(spot, LEAKS[title], 0.75)
 
 
 ## A home on its plot in the Shelves, level, its middle in the middle of the plot.
@@ -423,6 +429,7 @@ func light_drum(spot: Vector2) -> void:
 	terrain.keep_clear(spot, 3.0, 1.0)
 	var drum := _draw(_meshes["drum"], _grunge, Transform3D(Basis(), foot - Vector3.UP * 0.04))
 	drum.name = "FireDrum"
+	add_stain(spot, 1.6, 0.9)
 	add_sound("fire", foot + Vector3.UP * 0.9, 0.85, 15.0)
 	add_block(Transform3D(Basis(), foot + Vector3.UP * 0.45), [0.5, 0.9, 0.5])
 	lights._add_flame(self, foot + Vector3.UP * 0.86, Vector2(0.75, 1.0))

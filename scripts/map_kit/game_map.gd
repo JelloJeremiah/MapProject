@@ -24,6 +24,10 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 ## gives part of the map another. Without one, houses are the plain kit.
 @export var building_style: BuildStyle
 
+## What years do to buildings and the ground they stand on: soil banked up against walls, damp and moss in closed corners, corners
+## worn bare, dirt splashed up the walls, oil and soot around engines and fires, stones around rocks. 0 is none, 1 a lived-in place.
+@export_range(0.0, 1.5, 0.05) var ground_wear: float = 0.0
+
 @export_group("Sound")
 ## What footsteps sound like on this map's own ground: a name such as "mud" or "metal". Leave empty to go by what the ground is made of.
 @export var own_footing: String = ""
@@ -167,6 +171,8 @@ var buildings: MapBuildings
 var ways: Array[PackedVector3Array] = []
 ## Where a boarded way leads from an upper door to a hill. Walls and fences laid afterward leave a gap there.
 var back_doors: PackedVector2Array = []
+## Oil and soot on the ground, for `ground_wear`: x, z, reach in metres and strength from 0 to 1. Use `add_stain`.
+var stains: PackedVector4Array = []
 var _shore := MapShore.new()
 var _nearby := MapNearby.new()
 
@@ -245,6 +251,7 @@ func _ready() -> void:
 	foliage.name = "Foliage"
 	add_child(foliage)
 	foliage.build(self)
+	var own_rocks := foliage.rocks.size() # Those below a cliff lie in rubble already.
 	foliage.rocks.append_array(cliffs.fallen)
 	var undergrowth := MapUndergrowth.new()
 	undergrowth.name = "Undergrowth"
@@ -279,6 +286,13 @@ func _ready() -> void:
 		_nearby.lay(self, undergrowth.spots())
 	else:
 		MapNearby.clear()
+	if ground_wear > 0.0 and surroundings != null and surroundings.contact_shadows + surroundings.bounced_light > 0.0:
+		var wear := MapWear.new()
+		wear.name = "Wear"
+		add_child(wear)
+		wear.build(self, foliage.rocks.slice(0, own_rocks), _nearby)
+	else:
+		MapWear.clear()
 	_spawn.position.y = terrain.height_at(_spawn.position.x, _spawn.position.z) + 0.1
 
 
@@ -328,7 +342,13 @@ func add_light(kind: MapLights.Kind, spot: Vector2, turn: float = 0.0, color: Co
 	terrain.keep_clear(spot, 3.0, 1.3)
 	if kind == MapLights.Kind.CAMPFIRE:
 		terrain.keep_bare(spot, 1.5)
+		add_stain(spot, 1.5, 0.8)
 	return lights.add(kind, place, deg_to_rad(turn), color, 14.0 if roof == INF else roof - place.y)
+
+
+## Oil below an engine, or soot around a fire. It only shows on maps with `ground_wear`.
+func add_stain(spot: Vector2, reach: float, strength: float = 0.8) -> void:
+	stains.append(Vector4(spot.x, spot.y, reach, strength))
 
 
 ## A place that keeps making a sound, such as a fire or a humming machine. `sound` is a name from sounds/beds,
@@ -370,7 +390,7 @@ func add_fence(path: PackedVector2Array) -> void:
 func _build_ground() -> void:
 	_shore.lay(terrain)
 	var settings: Dictionary[StringName, Variant] = {
-		&"rim_amount": 0.12, &"surface_kind": ground_surface, &"blends_ground": true, &"earth_color": colors.earth_color, &"bank_kind": bank_surface}
+		&"rim_amount": 0.12, &"surface_kind": ground_surface, &"blends_ground": true, &"earth_color": colors.earth_color, &"bank_kind": bank_surface, &"moss_amount": moss_amount}
 	if building_style != null and building_style.paving >= 0:
 		settings[&"bare_kind"] = building_style.paving
 		settings[&"earth_color"] = building_style.paving_color

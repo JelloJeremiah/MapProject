@@ -55,6 +55,17 @@ func lay(map: GameMap, spots: Array[Vector3]) -> void:
 	RenderingServer.global_shader_parameter_set(&"nearby_wall", Vector3(wall.r, wall.g, wall.b))
 
 
+## The ground's own color at a spot, and its height in alpha, from what `lay` has measured: far quicker than asking the land.
+func tone_at(spot: Vector2) -> Color:
+	var x := clampf(spot.x + _land.size_x * 0.5 - 0.5, 0.0, _land.size_x - 1.001)
+	var z := clampf(spot.y + _land.size_z * 0.5 - 0.5, 0.0, _land.size_z - 1.001)
+	var column := int(x)
+	var here := _rows[int(z)]
+	var next := _rows[int(z) + 1]
+	var tone := here[column].lerp(here[column + 1], x - column).lerp(next[column].lerp(next[column + 1], x - column), z - int(z))
+	return Color(tone.r / _tint.r, tone.g / _tint.g, tone.b / _tint.b, tone.a)
+
+
 static func clear() -> void:
 	RenderingServer.global_shader_parameter_set(&"nearby_area", Vector4.ZERO)
 

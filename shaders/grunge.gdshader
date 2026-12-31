@@ -314,6 +314,9 @@ void fragment() {
 	color = mix(color, dust_color * (0.6 + fine * 0.6), settled * COLOR.a);
 	color *= mix(mix(vec3(0.84), vec3(0.5, 0.45, 0.42), soot), vec3(1.0), smoothstep(0.0, 0.8, COLOR.a)); // Soot gathers in corners.
 	color *= timber.tint * (1.0 - hollow * 0.4);
+	float worn = clamp(bump.b, 0.0, 1.0);
+	float gleam = away < 130.0 ? wear_on(noise, place, normalize(facing) * (FRONT_FACING ? 1.0 : -1.0), 0.25, color, worn) : 0.0;
+	bump.b = worn;
 	color *= 1.0 - wetness * 0.35;
 	float snowy = snow_cover * smoothstep(0.35, 0.8, up + (blotch - 0.5) * 0.5) * COLOR.a;
 	ALBEDO = mix(color, SNOW_COLOR, snowy);

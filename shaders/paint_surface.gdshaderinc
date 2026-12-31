@@ -641,6 +641,10 @@ void fragment() {
 		color = mix(color, color * color * 0.3 + color * 0.2, shore.x * (1.0 - wet_here * 0.6));
 		skin.look.g = mix(skin.look.g, skin.look.g * 0.72, shore.x);
 	}
+	if (real && sheltered < 1.0 && distance_to_eye < 130.0) {
+		float gleam = wear_on(noise, world_position, world_normal * (FRONT_FACING ? 1.0 : -1.0), smoothstep(0.0, 0.4, moss_amount), color, skin.look.g);
+		shine += water_sheen * gleam * (0.01 + 0.2 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0)) * (1.0 - smoothstep(40.0, 90.0, distance_to_eye));
+	}
 	if (wet_here > 0.0) {
 		// Wet things are darker and richer, and catch the sky at a glancing angle.
 		float soak = wet_here * (strokes_follow_uv ? 0.5 : 1.0);

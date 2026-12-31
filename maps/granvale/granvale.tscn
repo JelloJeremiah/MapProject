@@ -10,6 +10,7 @@ map_seed = 19
 ground_surface = 2
 bank_surface = 4
 sandy_ground = true
+ground_wear = 1.0
 blowing_dust = 1.0
 colors = ExtResource("2")
 surroundings = ExtResource("3")

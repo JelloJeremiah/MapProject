@@ -111,6 +111,14 @@ nearby_map={
 "type": "sampler2D",
 "value": ""
 }
+wear_map={
+"type": "sampler2D",
+"value": ""
+}
+wear_amount={
+"type": "float",
+"value": 0.0
+}
 drifting_clouds={
 "type": "float",
 "value": 0.0

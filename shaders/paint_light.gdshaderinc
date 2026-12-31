@@ -10,6 +10,7 @@ global uniform float rim_strength;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/sunlight.gdshaderinc"
 #include "res://shaders/nearby.gdshaderinc"
+#include "res://shaders/wear.gdshaderinc"
 
 uniform float translucency = 0.0;
 uniform float rim_amount = 1.0;
