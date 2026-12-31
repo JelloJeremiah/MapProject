@@ -4,6 +4,7 @@ Read this with `SPEC.md` (the full vision) and `CLAUDE.md` (how the project work
 Update it at the end of every session: tick what is done, note what the owner said.
 
 ## Where we are (30 December 2026)
+- The owner's verdict on everything marked "awaiting" below (30 December 2026): all decent enough for now. Nothing needs redoing before new work; fixes come when the owner names them.
 - The owner chose to stay with Godot and picked the painterly style.
 - Built: a shared map kit, a valley map with a vast backdrop, a plain test moor, four moods, the Tab look menu, three quality levels, and an animated hooded ranger.
 - The owner wants the world and graphics improved before more character work, and does not want mechanics such as a free camera for now.
