@@ -12,6 +12,9 @@ const CITY_TO: float = 2500.0
 const CITY_SIZE: float = 1.5
 const CITY_CLEAR: float = 520.0 ## No forest within this many metres of it.
 ## Woods grow this far from the middle of the map, in metres.
+## Old towns and castles stand this far away: near enough to see what they are, deep enough in the air.
+const TOWN_FROM: float = 950.0
+const TOWN_TO: float = 2000.0
 const WOODS_FROM: float = 420.0
 const WOODS_TO: float = 2600.0
 const WOODS_COUNT: int = 1500
@@ -139,11 +142,13 @@ func _settle() -> Array[Vector2]:
 	if _map.building_style != null and _map.building_style.town != "":
 		return _found_city(eyes)
 	var spots: Array[Array] = []
-	for attempt in 110:
-		var spot := Vector2.from_angle(_random.randf() * TAU) * _random.randf_range(420.0, 1500.0)
+	for attempt in 220:
+		var spot := Vector2.from_angle(_random.randf() * TAU) * _random.randf_range(TOWN_FROM, TOWN_TO)
 		var height := _terrain.height_at(spot.x, spot.y)
 		var along := spot.orthogonal().normalized() * 60.0
 		var tilt := absf(_terrain.height_at(spot.x + along.x, spot.y + along.y) - _terrain.height_at(spot.x - along.x, spot.y - along.y))
+		var outward := spot.normalized() * 60.0
+		tilt = maxf(tilt, absf(_terrain.height_at(spot.x + outward.x, spot.y + outward.y) - _terrain.height_at(spot.x - outward.x, spot.y - outward.y)))
 		if _in_water(height) or tilt > 30.0:
 			continue
 		var seen := 0
@@ -160,18 +165,28 @@ func _settle() -> Array[Vector2]:
 			for other in taken:
 				alone = alone and absf((option[0] as Vector2).angle_to(other)) > 0.3
 			# Castles like heights, towns like level ground.
-			var worth: float = option[3] + (option[1] * 0.006 if castle else -option[2] * 0.02)
+			var worth: float = option[3] + (minf(option[1], 130.0) * 0.006 - option[2] * 0.012 if castle else -option[2] * 0.02)
 			if alone and worth > most:
 				most = worth
 				best = option
 		if best.is_empty():
 			return taken
 		taken.append(best[0])
-		var place := Transform3D(_facing(best[0]).scaled(Vector3.ONE * 1.5), Vector3(best[0].x, best[1] - 2.0, best[0].y))
 		var drawn := MeshInstance3D.new()
-		drawn.mesh = _castle_mesh() if castle else _town_mesh()
-		drawn.transform = place
+		var spot: Vector2 = best[0]
+		if castle or _map.building_style == null or _map.building_style.far_town == BuildStyle.FarTown.OLD:
+			var solid := SolidTown.new(_terrain, _random)
+			if castle:
+				drawn.mesh = solid.castle(spot, best[1], _map.colors.stone_color.lerp(_map.colors.far_stone_color, 0.35), _map.colors.far_stone_color.lerp(Color("3f4a66"), 0.5))
+			else:
+				drawn.mesh = solid.town(spot, best[1], _map.colors.stone_color.lerp(Color("d8c4a0"), 0.55), Color("94503c").lerp(_map.colors.far_stone_color, 0.2))
+			drawn.position = Vector3(spot.x, best[1], spot.y)
+		else:
+			drawn.mesh = _town_mesh()
+			drawn.transform = Transform3D(_facing(spot).scaled(Vector3.ONE * 1.5), Vector3(spot.x, best[1] - 2.0, spot.y))
 		_show(drawn)
+		if _terrain.lake != null:
+			drawn.layers = 1 # Reflected in the lake.
 	return taken
 
 
@@ -278,29 +293,10 @@ func _sees(eye: Vector3, target: Vector3) -> bool:
 	return true
 
 
-## Rows of gabled houses climbing a slope around a tall spire, behind a low wall.
 func _town_mesh() -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if _map.building_style != null and _map.building_style.far_town != BuildStyle.FarTown.OLD:
-		_modern_town(tool, _map.building_style)
-		return tool.commit()
-	var wall := _map.colors.stone_color.lerp(Color("d8c4a0"), 0.55)
-	var roof := Color("94503c").lerp(_map.colors.far_stone_color, 0.2)
-	for row in range(4, -1, -1):
-		var half := 62.0 - row * 9.0
-		var x := -half
-		while x < half:
-			var wide := _random.randf_range(6.0, 11.0)
-			var tall := _random.randf_range(5.0, 9.0)
-			_house(tool, Vector3(x, row * 5.0 + _random.randf_range(-1.0, 1.0), -row * 12.0), wide, tall,
-					wall.darkened(_random.randf() * 0.25), roof.lerp(Color("6a5a58"), _random.randf() * 0.6))
-			x += wide * _random.randf_range(0.8, 1.3)
-	_tower(tool, Vector3(_random.randf_range(-14.0, 14.0), 10.0, -30.0), 7.0, 32.0, 20.0, wall, roof.darkened(0.2))
-	_tower(tool, Vector3(_random.randf_range(20.0, 36.0), 6.0, -20.0), 6.0, 18.0, 9.0, wall.darkened(0.1), roof)
-	_quad(tool, Vector3(-68.0, -14.0, 7.0), Vector3(136.0, 0.0, 0.0), Vector3(0.0, 18.0, 0.0), Vector3(0.0, 0.3, 1.0).normalized(), wall.darkened(0.25), 0.2, 0.7)
-	for x: float in [-68.0, -22.0, 24.0, 68.0]:
-		_tower(tool, Vector3(x - 4.0, 0.0, 8.0), 8.0, 9.0, 6.0, wall.darkened(0.18), roof.darkened(0.1))
+	_modern_town(tool, _map.building_style)
 	return tool.commit()
 
 
@@ -327,59 +323,6 @@ func _modern_town(tool: SurfaceTool, style: BuildStyle) -> void:
 				_quad(tool, at + Vector3(wide * 0.3, tall - 1.0, 0.6), Vector3(2.2, 0.0, 0.0), Vector3(0.0, high - tall, 0.0), Vector3(-0.4, 0.3, 0.9).normalized(), style.stack_color, 0.4, 1.0)
 				_quad(tool, at + Vector3(wide * 0.3 - 0.4, high - 2.4, 0.7), Vector3(3.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.3, 1.0).normalized(), style.stack_color.darkened(0.3), 0.9, 1.0)
 			x += wide * _random.randf_range(0.85, 1.25)
-
-
-## A keep with towers of different heights on a rocky foot.
-func _castle_mesh() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var wall := _map.colors.stone_color.lerp(_map.colors.far_stone_color, 0.35)
-	var roof := _map.colors.far_stone_color.lerp(Color("3f4a66"), 0.5)
-	_tower(tool, Vector3(-9.0, 0.0, -10.0), 18.0, 40.0, 0.0, wall, roof)
-	_tower(tool, Vector3(3.0, 20.0, -11.0), 8.0, 36.0, 17.0, wall.darkened(0.08), roof)
-	for side: float in [-1.0, 1.0]:
-		_tower(tool, Vector3(side * 17.0 - 4.0, 0.0, -6.0), 8.0, 32.0 + side * 6.0, 13.0, wall.darkened(0.05), roof)
-		_tower(tool, Vector3(side * 34.0 - 4.5, 0.0, 0.0), 9.0, 19.0 - side * 3.0, 9.0, wall.darkened(0.12), roof)
-	for notch in 14:
-		_quad(tool, Vector3(-34.0 + notch * 5.0, 12.0, 0.5), Vector3(2.8, 0.0, 0.0), Vector3(0.0, 2.2, 0.0), Vector3(0.0, 0.3, 1.0).normalized(), wall.darkened(0.1), 0.8, 1.0)
-	_quad(tool, Vector3(-34.0, -16.0, 0.5), Vector3(68.0, 0.0, 0.0), Vector3(0.0, 28.0, 0.0), Vector3(0.0, 0.3, 1.0).normalized(), wall.darkened(0.15), 0.1, 0.8)
-	return tool.commit()
-
-
-func _house(tool: SurfaceTool, at: Vector3, wide: float, tall: float, wall: Color, roof: Color) -> void:
-	var out := Vector3(0.0, 0.3, 1.0).normalized()
-	_quad(tool, at + Vector3.DOWN * 14.0, Vector3(wide, 0.0, 0.0), Vector3(0.0, tall + 14.0, 0.0), out, wall, 0.2, 0.9)
-	var top := at + Vector3.UP * tall
-	var ridge := wide * _random.randf_range(0.45, 0.7)
-	if _random.randf() < 0.5: # The gable faces us.
-		_corner(tool, [top + Vector3(-0.8, -0.4, 0.3), top + Vector3(wide + 0.8, -0.4, 0.3), top + Vector3(wide * 0.5, ridge, 0.3)], Vector3(0.0, 0.7, 0.7), roof, [0.4, 0.4, 1.0])
-	else:
-		var slant := Vector3(0.0, 0.8, 0.6)
-		_corner(tool, [top + Vector3(-0.8, -0.4, 0.3), top + Vector3(wide + 0.8, -0.4, 0.3), top + Vector3(wide - 0.6, ridge, -3.0)], slant, roof, [0.4, 0.4, 1.0])
-		_corner(tool, [top + Vector3(-0.8, -0.4, 0.3), top + Vector3(wide - 0.6, ridge, -3.0), top + Vector3(0.6, ridge, -3.0)], slant, roof, [0.4, 1.0, 1.0])
-	for window in 2:
-		if _random.randf() < 0.6:
-			_window(tool, at + Vector3(wide * (0.22 + window * 0.4), tall * 0.4, 0.4), 1.5, 2.0)
-
-
-## A tower standing on `at`, which is its left foot. With no spire it gets battlements.
-func _tower(tool: SurfaceTool, at: Vector3, wide: float, tall: float, spire: float, wall: Color, roof: Color) -> void:
-	# Two faces, one brighter, so it looks round or square instead of flat.
-	var foot := at + Vector3.DOWN * 14.0
-	var up := Vector3.UP * (tall + 14.0)
-	_quad(tool, foot, Vector3(wide * 0.5, 0.0, 0.8), up, Vector3(-0.7, 0.3, 0.7).normalized(), wall, 0.2, 1.0)
-	_quad(tool, foot + Vector3(wide * 0.5, 0.0, 0.8), Vector3(wide * 0.5, 0.0, -0.8), up, Vector3(0.7, 0.3, 0.7).normalized(), wall, 0.2, 1.0)
-	var top := at + Vector3.UP * tall
-	if spire > 0.0:
-		var peak := top + Vector3(wide * 0.5, spire, 0.0)
-		_corner(tool, [top + Vector3(-0.9, 0.0, 0.0), top + Vector3(wide * 0.5, 0.0, 1.2), peak], Vector3(-0.7, 0.4, 0.6).normalized(), roof, [0.4, 0.4, 1.0])
-		_corner(tool, [top + Vector3(wide * 0.5, 0.0, 1.2), top + Vector3(wide + 0.9, 0.0, 0.0), peak], Vector3(0.7, 0.4, 0.6).normalized(), roof, [0.4, 0.4, 1.0])
-	else:
-		for notch in 4:
-			_quad(tool, top + Vector3(notch * wide / 3.6, 0.0, 0.5), Vector3(wide / 7.0, 0.0, 0.0), Vector3(0.0, 2.4, 0.0), Vector3(0.0, 0.3, 1.0).normalized(), wall, 0.9, 1.0)
-	for story in range(1, int(tall / 9.0) + 1):
-		if _random.randf() < 0.75:
-			_window(tool, at + Vector3(wide * 0.42, story * 8.0 - 3.0, 1.2), 1.3, 2.6)
 
 
 func _window(tool: SurfaceTool, at: Vector3, wide: float, tall: float) -> void:

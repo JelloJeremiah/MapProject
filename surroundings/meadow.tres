@@ -17,4 +17,5 @@ cloud_flocks = 1.0
 cloud_towers = 0.7
 cloud_streaks = 0.7
 layered_mist = 1.0
+distance_mist = 1.0
 clean_lights = 1.0

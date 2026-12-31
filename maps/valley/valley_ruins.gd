@@ -135,43 +135,9 @@ func _build_overlook() -> void:
 
 
 func _build_tower(map: ValleyMap) -> void:
-	var look := PaintKit.paint(map.colors.far_stone_color)
-	var glow := PaintKit.glowing(map.colors.rune_color.lerp(Color(0.0, 0.8, 0.9), 0.5), 8.0)
-	var tower := Node3D.new()
+	var tower := GreatTower.new()
+	tower.name = "GreatTower"
 	tower.position = Vector3(TOWER.x, ValleyTerrain.LOWLAND - 10.0, TOWER.z)
 	add_child(tower)
-	var sections: Array[Vector4] = [ # Start height, height, bottom radius, top radius.
-		Vector4(0.0, 130.0, 74.0, 60.0), Vector4(126.0, 130.0, 50.0, 42.0), Vector4(252.0, 120.0, 34.0, 29.0)]
-	for index in 3:
-		var part := sections[index]
-		var crumble := 55.0 if index == 2 else 5.0
-		PaintKit.add_mesh(tower, PaintKit.broken_column(part.z, part.w, part.y, crumble, 16, _random), look, Transform3D(Basis(), Vector3.UP * part.x))
-		if index < 2:
-			var ledge := PaintKit.arc(part.w, 12.0, 8.0, 0.0, TAU, 24)
-			PaintKit.add_mesh(tower, ledge, look, Transform3D(Basis(), Vector3.UP * (part.x + part.y - 5.0)))
-			for fin in 8:
-				var angle := fin * TAU / 8.0
-				var rib := BoxMesh.new()
-				rib.size = Vector3(9.0, part.y * 0.95, 7.0)
-				var turn := Basis(Vector3.UP, -angle) * Basis(Vector3.BACK, (part.z - part.w) / part.y)
-				var out := Vector3(cos(angle), 0.0, sin(angle)) * (part.z + part.w) * 0.5
-				PaintKit.add_mesh(tower, rib, look, Transform3D(turn, out + Vector3.UP * (part.x + part.y * 0.47)))
-	for window in 5:
-		var slit := BoxMesh.new()
-		slit.size = Vector3(4.0, 26.0, 4.0)
-		var angle := 1.2 + window * 0.55
-		PaintKit.add_mesh(tower, slit, glow, Transform3D(Basis(Vector3.UP, -angle), Vector3(cos(angle) * 46.0, 195.0, sin(angle) * 46.0)))
-
-	# A shattered ring that still floats, slowly turning.
-	_halo = Node3D.new()
-	_halo.position = Vector3.UP * 330.0
-	var tilt := Node3D.new()
-	tilt.rotation = Vector3(0.52, 0.0, 0.2)
-	tilt.position = Vector3.ZERO
-	tower.add_child(tilt)
-	tilt.add_child(_halo)
-	for piece: Vector3 in [Vector3(0.1, 2.2, 0.0), Vector3(2.32, 3.6, 6.0), Vector3(3.75, 4.2, -8.0), Vector3(4.32, 6.2, 3.0)]:
-		var steps := maxi(int((piece.y - piece.x) * 9.0), 3)
-		var place := Transform3D(Basis(), Vector3.UP * piece.z)
-		PaintKit.add_mesh(_halo, PaintKit.arc(105.0, 13.0, 9.0, piece.x, piece.y, steps), look, place)
-		PaintKit.add_mesh(_halo, PaintKit.arc(97.5, 1.6, 3.0, piece.x + 0.04, piece.y - 0.04, steps), glow, place)
+	tower.build(map.map_seed + 6, map.colors.far_stone_color, map.colors.rune_color.lerp(Color(0.0, 0.8, 0.9), 0.5))
+	_halo = tower.halo

@@ -19,6 +19,8 @@ uniform float mist = 0.0; // Thin layers of mist that lie on the land, one behin
 uniform vec3 mist_color : source_color = vec3(0.7, 0.75, 0.8);
 uniform float mist_level = 0.0; // Height of the ground they lie on.
 uniform float mist_depth = 0.0; // Foggy weather: 1 has deeper sheets that start nearer.
+uniform float bands = 0.0; // Air that thickens in steps between 300 and 1200 m (`distance_mist` in Surroundings).
+uniform vec3 band_color : source_color = vec3(0.6, 0.7, 0.85);
 uniform float soft_rays = 0.0; // 1 has fewer, wider rays that melt into the air.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform float rush = 0.0; // How strongly the edges streak past at great speed.
@@ -98,6 +100,21 @@ float mist_before(vec3 place, vec3 eye, float away) {
 	return 1.0 - clear;
 }
 
+// Air in clear steps on top of the even haze of `veil`: near things stand free, the middle sinks in, the far land is outlines.
+// It lies thickest on the ground, so nothing far away shows its foot, and thinly before peaks, which have the haze already.
+float bands_before(vec3 place, vec3 eye, float away) {
+	const float FROM[3] = {300.0, 560.0, 950.0};
+	const float SHARE[3] = {0.30, 0.36, 0.40};
+	float wander = textureLod(noise, place.xz * 0.0011, 0.0).r - 0.5; // Or each step would draw a circle on open ground.
+	float foot = 1.0 - smoothstep(0.0, 30.0 + away * 0.07, place.y - mist_level);
+	float clear = 1.0;
+	for (int band = 0; band < 3; band++) {
+		float start = FROM[band] * (1.0 + wander * 0.35);
+		clear *= 1.0 - smoothstep(start, start * 1.35, away) * SHARE[band] * mix(0.22, 1.0, foot) * bands;
+	}
+	return 1.0 - clear;
+}
+
 void fragment() {
 	vec2 texel = 1.0 / VIEWPORT_SIZE;
 	vec3 color = textureLod(picture, SCREEN_UV, 0.0).rgb;
@@ -147,10 +164,16 @@ void fragment() {
 	vec2 step_size = texel * max(VIEWPORT_SIZE.y / 1080.0, 1.0);
 	vec4 surface = textureLod(normal_map, SCREEN_UV, 0.0);
 	float here = distance_at(SCREEN_UV, INV_PROJECTION_MATRIX);
-	if (mist > 0.0 && here < 5900.0) {
+	if ((mist > 0.0 || bands > 0.0) && here < 5900.0) {
 		vec4 seen_at = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_map, SCREEN_UV, 0.0).r, 1.0);
 		vec3 place = (INV_VIEW_MATRIX * vec4(seen_at.xyz / seen_at.w, 1.0)).xyz;
-		color = mix(color, mist_color, mist_before(place, CAMERA_POSITION_WORLD, length(place - CAMERA_POSITION_WORLD)));
+		float away = length(place - CAMERA_POSITION_WORLD);
+		if (bands > 0.0 && away > 200.0) {
+			// Lit windows and lamps shine through it at night.
+			float shining = smoothstep(2.4, 5.0, max(color.r, max(color.g, color.b)) / max(max(band_color.r, max(band_color.g, band_color.b)), 0.02));
+			color = mix(color, band_color, bands_before(place, CAMERA_POSITION_WORLD, away) * (1.0 - 0.8 * shining));
+		}
+		color = mix(color, mist_color, mist_before(place, CAMERA_POSITION_WORLD, away));
 	}
 	float depth_edge = 0.0;
 	float normal_edge = 0.0;
