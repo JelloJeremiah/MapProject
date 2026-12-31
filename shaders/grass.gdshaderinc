@@ -41,66 +41,66 @@ float standing(float away) {
 }
 
 void vertex() {
-	float tip = UV.y * UV.y;
 	// Far off, tufts shrink into the ground one by one along a ragged line, and those left grow wider to fill the gaps.
 	vec3 stem = MODEL_MATRIX[3].xyz;
 	float ragged = clamp((textureLod(noise, stem.xz * 0.03, 0.0).r - 0.5) * 14.0, -5.0, 5.0);
 	float left = standing(max(distance(stem, CAMERA_POSITION_WORLD) + ragged, 0.0));
 	float grown = smoothstep(0.0, 0.08, left * share * 1.08 - COLOR.a);
-	VERTEX = stem + (VERTEX - stem) * grown * vec2(min(inversesqrt(max(left, 0.1)), 2.2), 1.0).xyx;
-	vec2 ground = VERTEX.xz;
-	gust = textureLod(noise, ground * 0.012 - vec2(TIME * 0.035, TIME * -0.05), 0.0).r;
-	float flutter = sin(TIME * 3.0 + ground.x * 1.3 + ground.y * 1.7) * 0.05;
-	vec2 lean = vec2(0.45, 0.8) * ((gust - 0.35) * 0.9 + flutter) * wind_strength * INSTANCE_CUSTOM.a;
-	if (rolling_wind) {
+	// Tufts that are not standing, or right in front of the camera where they would block the view, become a point.
+	// Asked first, so they skip all the sums about wind and color below. A discard in fragment() would slow down all grass.
+	if (grown <= 0.0 || distance(stem, CAMERA_POSITION_WORLD) < 1.5) {
+		VERTEX = stem;
+	} else {
+		float tip = UV.y * UV.y;
+		VERTEX = stem + (VERTEX - stem) * grown * vec2(min(inversesqrt(max(left, 0.1)), 2.2), 1.0).xyx;
+		vec2 ground = VERTEX.xz;
+		gust = textureLod(noise, ground * 0.012 - vec2(TIME * 0.035, TIME * -0.05), 0.0).r;
+		float flutter = sin(TIME * 3.0 + ground.x * 1.3 + ground.y * 1.7) * 0.05;
+		vec2 lean = vec2(0.45, 0.8) * ((gust - 0.35) * 0.9 + flutter) * wind_strength * INSTANCE_CUSTOM.a;
+		if (rolling_wind) {
+			vec2 wind = wind_at(noise, ground, TIME);
+			gust = wind.x;
+			lean = GUST_WAY * (0.03 + wind.x * 0.12 + (wind.y - 0.5) * 0.1 + flutter * 0.4) * wind_strength * INSTANCE_CUSTOM.a;
+		}
+#ifdef CALM_MEADOW
 		vec2 wind = wind_at(noise, ground, TIME);
 		gust = wind.x;
-		lean = GUST_WAY * (0.03 + wind.x * 0.12 + (wind.y - 0.5) * 0.1 + flutter * 0.4) * wind_strength * INSTANCE_CUSTOM.a;
-	}
-#ifdef CALM_MEADOW
-	vec2 wind = wind_at(noise, ground, TIME);
-	gust = wind.x;
-	float tall = max(VERTEX.y - stem.y, 0.2 * UV.y + 0.01);
-	// Every blade bends as far as its own length allows, and ripples run through the gust.
-	lean = GUST_WAY * (0.08 + wind.x * 0.46 + (wind.y - 0.5) * 0.42 + flutter) * grass_sway * wind_strength * INSTANCE_CUSTOM.a * tall;
+		float tall = max(VERTEX.y - stem.y, 0.2 * UV.y + 0.01);
+		// Every blade bends as far as its own length allows, and ripples run through the gust.
+		lean = GUST_WAY * (0.08 + wind.x * 0.46 + (wind.y - 0.5) * 0.42 + flutter) * grass_sway * wind_strength * INSTANCE_CUSTOM.a * tall;
 #endif
-	// Measured from the root, so a whole plant leans one way instead of being pulled apart.
-	vec3 root = MODEL_MATRIX[3].xyz;
-	vec2 away = root.xz - grass_press.xz;
-	float near = 1.0 - smoothstep(0.2, 1.1, length(away));
-	near *= 1.0 - smoothstep(0.5, 1.2, abs(root.y - grass_press.y));
-	lean += normalize(away + vec2(0.001)) * near * 0.6 * grass_press.w;
+		// Measured from the root, so a whole plant leans one way instead of being pulled apart.
+		vec2 away = stem.xz - grass_press.xz;
+		float near = 1.0 - smoothstep(0.2, 1.1, length(away));
+		near *= 1.0 - smoothstep(0.5, 1.2, abs(stem.y - grass_press.y));
+		lean += normalize(away + vec2(0.001)) * near * 0.6 * grass_press.w;
 #ifdef CALM_MEADOW
-	// Bent, not stretched: what goes sideways is taken off the height.
-	lean *= tip;
-	float shorter = inversesqrt(1.0 + dot(lean, lean) / (tall * tall));
-	VERTEX.xz += lean * shorter;
-	VERTEX.y -= tall * (1.0 - shorter);
+		// Bent, not stretched: what goes sideways is taken off the height.
+		lean *= tip;
+		float shorter = inversesqrt(1.0 + dot(lean, lean) / (tall * tall));
+		VERTEX.xz += lean * shorter;
+		VERTEX.y -= tall * (1.0 - shorter);
 #else
-	VERTEX.xz += lean * tip;
-	VERTEX.y -= dot(lean, lean) * tip * 0.4;
+		VERTEX.xz += lean * tip;
+		VERTEX.y -= dot(lean, lean) * tip * 0.4;
 #endif
-	// Tufts right in front of the camera are folded away so they never block the view.
-	// Done here because a discard in fragment() slows down all grass, near and far.
-	if (distance(root, CAMERA_POSITION_WORLD) < 1.5) {
-		VERTEX = root;
-	}
-	world_position = VERTEX;
-	brightness = INSTANCE_CUSTOM.b;
+		world_position = VERTEX;
+		brightness = INSTANCE_CUSTOM.b;
 #ifdef CALM_MEADOW
-	patch_tone = meadow_tone(noise, stem.xz, (INSTANCE_CUSTOM.b - 1.0) * 0.45, wind);
+		patch_tone = meadow_tone(noise, stem.xz, (INSTANCE_CUSTOM.b - 1.0) * 0.45, wind);
 #endif
-	vec2 slope = INSTANCE_CUSTOM.rg;
-	// Leaning a little outward rounds each clump, more so toward the tips.
-	ground_normal = vec3(slope.x, sqrt(max(1.0 - dot(slope, slope), 0.0)), slope.y);
+		vec2 slope = INSTANCE_CUSTOM.rg;
+		// Leaning a little outward rounds each clump, more so toward the tips.
+		ground_normal = vec3(slope.x, sqrt(max(1.0 - dot(slope, slope), 0.0)), slope.y);
 #ifdef CALM_MEADOW
-	ground_normal = fuller(ground_normal);
-	// Upright blades face the wind. The more they bend, the more they turn their backs to the sky.
-	vec3 back = ground_normal * (0.9 + wind.x * 0.3) + vec3(slope.x, 0.0, slope.y) - vec3(GUST_WAY.x, 0.0, GUST_WAY.y) * (0.35 - 0.12 * wind.x);
-	sheen_normal = (VIEW_MATRIX * vec4(normalize(back), 0.0)).xyz;
+		ground_normal = fuller(ground_normal);
+		// Upright blades face the wind. The more they bend, the more they turn their backs to the sky.
+		vec3 back = ground_normal * (0.9 + wind.x * 0.3) + vec3(slope.x, 0.0, slope.y) - vec3(GUST_WAY.x, 0.0, GUST_WAY.y) * (0.35 - 0.12 * wind.x);
+		sheen_normal = (VIEW_MATRIX * vec4(normalize(back), 0.0)).xyz;
 #else
-	ground_normal = normalize(ground_normal + normalize(MODEL_MATRIX[0].xyz) * 0.3 * UV.y);
+		ground_normal = normalize(ground_normal + normalize(MODEL_MATRIX[0].xyz) * 0.3 * UV.y);
 #endif
+	}
 }
 
 void fragment() {
