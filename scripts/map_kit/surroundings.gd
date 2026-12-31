@@ -95,10 +95,7 @@ extends Resource
 @export_range(0.0, 10.0) var mist: float = 1.0
 ## Mist that lies on the land in thin sheets, one behind the other, instead of a fog that fills the whole air.
 @export_range(0.0, 1.0, 0.05) var layered_mist: float = 0.0
-## Air that thickens in clear steps between 300 and 1200 m, so far things turn into outlines and no foot of theirs shows.
-## The Mist slider can add to it but never takes it away.
-@export_range(0.0, 1.5, 0.05) var distance_mist: float = 0.0
-## Height of the ground that all this mist lies on.
+## Height of the ground those sheets lie on.
 @export var mist_level: float = 0.0
 ## Far lights are small, clear points instead of wide smudges.
 @export_range(0.0, 1.0, 0.05) var clean_lights: float = 0.0

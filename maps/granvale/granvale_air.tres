@@ -38,7 +38,6 @@ grade_lights = Color(0.515, 0.505, 0.475, 1)
 saturation = 0.95
 mist = 1.0
 layered_mist = 1.0
-distance_mist = 1.0
 mist_level = -34.0
 clean_lights = 1.0
 echo = 0.12

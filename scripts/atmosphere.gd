@@ -547,8 +547,6 @@ func _layer_mist() -> void:
 	_finish.set_shader_parameter(&"mist_color", _seen.haze_color.lerp(_seen.sky_horizon, 0.3))
 	_finish.set_shader_parameter(&"mist_depth", _felt.fog_banks)
 	_finish.set_shader_parameter(&"mist_level", _place.mist_level)
-	_finish.set_shader_parameter(&"bands", _place.distance_mist * lerpf(0.9, 1.1, clampf(mist_amount / 2.0, 0.0, 1.0)))
-	_finish.set_shader_parameter(&"band_color", _seen.haze_color.lerp(_seen.sky_middle, 0.35))
 	_finish.set_shader_parameter(&"soft_rays", share)
 	RenderingServer.global_shader_parameter_set(&"clean_lights", _place.clean_lights)
 	for level in BLOOM_SPREAD.size():
