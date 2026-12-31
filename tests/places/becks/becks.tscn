@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/places/becks/becks.gd" id="1"]
+
+[node name="Becks" type="Node3D"]
+script = ExtResource("1")
+map_seed = 9
+tree_count = 24
+rock_count = 12
+far_tree_count = 200
+calm_meadow = true
+graphic_trees = true
+graphic_plants = true
+water_life = 1.0
+
+[node name="SpawnPoint" type="Marker3D" parent="."]
+position = Vector3(-6, 0, 30)

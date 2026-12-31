@@ -223,6 +223,11 @@ func _ready() -> void:
 		river.name = "River"
 		add_child(river)
 		river.build(self)
+	if not terrain.streams.is_empty():
+		var running := MapStreams.new()
+		running.name = "Streams"
+		add_child(running)
+		running.build(self)
 	var cliffs := MapCliffs.new()
 	cliffs.name = "Cliffs"
 	add_child(cliffs)
@@ -246,6 +251,7 @@ func _ready() -> void:
 	buildings.name = "Buildings"
 	buildings.build(self)
 	_build_landmarks()
+	MapStreams.bridge_paths(self)
 	if buildings.finish():
 		add_child(buildings)
 	else:
@@ -272,7 +278,7 @@ func _ready() -> void:
 		shallows.name = "WaterPlants"
 		add_child(shallows)
 		shallows.build(self)
-	if water_life > 0.0 and (terrain.lake != null or terrain.river != null):
+	if water_life > 0.0 and (terrain.lake != null or terrain.river != null or not terrain.streams.is_empty()):
 		var life := WaterLife.new()
 		life.name = "WaterLife"
 		add_child(life)

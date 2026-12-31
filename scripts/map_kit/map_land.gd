@@ -33,6 +33,10 @@ var lake_level: float = NAN
 var wall_height: float = 0.0
 ## The river, or null.
 var river: RiverCourse
+## Streams that found their own way, in any direction and as many as a map likes. Use `add_stream`.
+var streams: Array[RiverRun] = []
+## Every trodden path and how wide it is. Where one crosses a stream, a bridge is built.
+var trodden: Array[Array] = []
 ## A lake people can swim and row on, or null. Set `lake_level` to its level too.
 var lake: LakeShape
 ## Cliffs that the land made by itself, or null. GameMap grows them. See LandLedges.
@@ -53,6 +57,7 @@ var turf_to: float = 0.82
 var rock_from: float = 0.62
 
 const BARE_CELL: float = 8.0
+const NO_STREAMS: PackedInt32Array = []
 
 var _noise := FastNoiseLite.new() # Bumps, tens of metres wide.
 var _broad := FastNoiseLite.new() # Hills, about a kilometre wide.
@@ -61,6 +66,9 @@ var _corners: Dictionary[Vector2i, float] = {}
 var _corner_step: float = 0.0
 var _paved: Dictionary[Vector2i, Array] = {} # Pieces of street: two ends and half the width, in the same squares.
 var _bare: Dictionary[Vector2i, PackedVector3Array] = {} # x, z and radius, sorted into squares BARE_CELL wide.
+var _lie: LandGrid # Roughly how high the land lies, for streams looking for a way.
+var _stream_cells: Dictionary[Vector2i, PackedInt32Array] = {} # Which streams are near, for each small square.
+var _stream_pieces: Dictionary[Vector2i, bool] = {} # Pieces of a WideGround that a stream runs through.
 var _cleared: Array[Array] = [] # Place, and how far each kind of growth stays away.
 
 
@@ -138,11 +146,20 @@ func far_tree_spot(random: RandomNumberGenerator) -> Vector2:
 
 func from_water(x: float, z: float) -> float:
 	var away := INF if river == null else river.distance(x, z)
+	if not streams.is_empty(): # Counted as for a river, whose edge lies HALF_WIDTH from its middle.
+		away = minf(away, maxf(_from_stream(x, z) + RiverCourse.HALF_WIDTH, 0.0))
 	return away if lake == null else minf(away, maxf(lake.from_shore(x, z) + LakeShape.RIM, 0.0))
 
 
 ## Height of the water nearest to a place. Only asked where `has_water` says there is some.
 func water_level(x: float, z: float) -> float:
+	if not streams.is_empty():
+		var there := stream_at(x, z)
+		if there.x < INF and (lake == null or lake.from_shore(x, z) > there.x or lake.from_shore(x, z) > 0.0 and there.x < 0.0) \
+				and (river == null or river.distance(x, z) > there.x + RiverCourse.HALF_WIDTH):
+			return there.y
+		if river == null and lake == null:
+			return there.y
 	if lake != null and (river == null or lake.from_shore(x, z) + LakeShape.RIM < river.distance(x, z)):
 		return lake.level
 	if river.has_source_fall and z > river.fall_foot + 2.9:
@@ -152,7 +169,51 @@ func water_level(x: float, z: float) -> float:
 
 ## Whether the water reaches this far south or north.
 func has_water(z: float) -> bool:
-	return lake != null or river != null and z <= (river.brook_from if river.has_source_fall else river.starts) and z >= river.ends
+	return lake != null or not streams.is_empty() or river != null and z <= (river.brook_from if river.has_source_fall else river.starts) and z >= river.ends
+
+
+## The nearest stream at a place, as `RiverRun.nearest` tells it. RiverRun.FAR if there is none near.
+func stream_at(x: float, z: float) -> Vector4:
+	var best := RiverRun.FAR
+	for index in _streams_near(x, z):
+		var there := streams[index].nearest(x, z)
+		if there.x < best.x:
+			best = there
+	return best
+
+
+## Which streams have their valley here. Most places are answered by this one look.
+func _streams_near(x: float, z: float) -> PackedInt32Array:
+	return _stream_cells.get(Vector2i(floori(x / RiverRun.CELL), floori(z / RiverRun.CELL)), NO_STREAMS)
+
+
+func is_far_from_streams(x: float, z: float) -> bool:
+	return _streams_near(x, z).is_empty()
+
+
+## The corners of all squares, 8 m wide, that can hold places between two distances from the lake's shore. Whatever grows along it
+## tries only these, which is many times quicker than trying the whole map.
+func along_shore(from: float, to: float) -> PackedVector2Array:
+	var found := PackedVector2Array()
+	for column in ceili(size_x / 8.0):
+		for row in ceili(size_z / 8.0):
+			var corner := Vector2(column, row) * 8.0 - Vector2(size_x, size_z) * 0.5
+			var away := lake.from_shore(corner.x + 4.0, corner.y + 4.0)
+			if away > from - 9.0 and away < to + 9.0:
+				found.append(corner)
+	return found
+
+
+func _from_stream(x: float, z: float) -> float:
+	return stream_at(x, z).x
+
+
+## Height of the running water over a place, or -INF where no stream flows. Out in a lake, the lake's own water counts.
+func stream_level(x: float, z: float) -> float:
+	if streams.is_empty() or lake != null and lake.from_shore(x, z) < -1.0:
+		return -INF
+	var there := stream_at(x, z)
+	return there.y if there.x < 0.7 else -INF
 
 
 func can_stand(x: float, z: float) -> bool:
@@ -168,7 +229,10 @@ func fits(spot: Vector2, edge: float, drop: float, water: float) -> bool:
 ## Height of the ground as it is drawn: flat triangles between points measured `grid` metres apart.
 ## Use it for things that must lie exactly on the ground, such as tracks.
 func surface_at(x: float, z: float) -> float:
-	var grid := self.grid if fine == 1 or (self.grid > 1.0 and not is_fine(Vector2(x, z))) else 1.0 / fine
+	var grid := self.grid if fine == 1 else 1.0 / fine
+	if self.grid > 1.0:
+		var each := fineness(Vector2(x, z))
+		grid = self.grid if each == 0 else 1.0 / each
 	var corner := Vector2i(floori(x / grid), floori(z / grid))
 	if grid != _corner_step:
 		_corners.clear()
@@ -200,6 +264,17 @@ func is_fine(spot: Vector2) -> bool:
 	var half := Vector2(size_x, size_z) * 0.5
 	var piece := Rect2(((spot + half) / long).floor() * long - half, Vector2.ONE * long)
 	return fine_areas.any(func(area: Rect2) -> bool: return piece.intersects(area))
+
+
+## On ground with `grid` above 1: how many points per metre the piece around a spot has. 0 for the coarse ones.
+func fineness(spot: Vector2) -> int:
+	if is_fine(spot):
+		return fine
+	return 1 if _stream_pieces.has(_piece_at(spot)) else 0
+
+
+func _piece_at(spot: Vector2) -> Vector2i:
+	return Vector2i(((spot + Vector2(size_x, size_z) * 0.5) / (WideGround.CHUNK * grid)).floor())
 
 
 func ground(spot: Vector2) -> Vector3:
@@ -258,6 +333,8 @@ func color_at(x: float, z: float, height: float, upness: float, colors: MapColor
 		# Pebbles and damp earth along the water.
 		var shore := 1.0 - smoothstep(2.4, 3.9, from_water(x, z) + _noise.get_noise_2d(x * 9.0, z * 9.0) * 1.6)
 		color = color.lerp(colors.shore_color, shore * 0.85)
+	if not streams.is_empty():
+		color = color.lerp(colors.shore_color, _stream_shore(x, z) * 0.9)
 	if lake != null and from_middle < blend_to:
 		color = color.lerp(colors.shore_color, _lake_shore(x, z) * 0.9)
 	if from_middle > 700.0:
@@ -286,9 +363,17 @@ func ground_mix(x: float, z: float, upness: float) -> Vector3:
 	var pebbles := 0.0
 	if river != null and Vector2(x, z).length() < 110.0:
 		pebbles = 1.0 - smoothstep(2.4, 4.4, from_water(x, z) + _noise.get_noise_2d(x * 9.0, z * 9.0) * 1.6)
+	if not streams.is_empty():
+		pebbles = maxf(pebbles, _stream_shore(x, z))
 	if lake != null and Vector2(x, z).length() < blend_to:
 		pebbles = maxf(pebbles, _lake_shore(x, z))
 	return Vector3(bare, pebbles, 1.0 - smoothstep(rock_from + 0.04, turf_to + 0.02, upness))
+
+
+## 1 on the bed and banks of a stream, ending unevenly in the grass.
+func _stream_shore(x: float, z: float) -> float:
+	var away := _from_stream(x, z)
+	return 0.0 if away > 4.0 else 1.0 - smoothstep(-0.2, 1.7, away + _noise.get_noise_2d(x * 9.0, z * 9.0) * 1.7)
 
 
 ## 1 on the bed and beach of the lake, ending in ragged tongues between the grass.
@@ -297,6 +382,57 @@ func _lake_shore(x: float, z: float) -> float:
 
 
 # --- Helpers for maps ---
+
+## Lets a stream spring up at `from` and find its own way to `to`: a place in the lake, beyond an older stream (it ends where it meets
+## one) or at the edge of the map. `ground` answers how high the land is, usually the same function that ends with `cut_streams`.
+## `wide` is its width at the mouth in metres, and `around` lists places to stay out of: x, z and radius. Call it in `_init`,
+## the largest stream first, after the lake is known and before a Settlement grows.
+func add_stream(ground: Callable, from: Vector2, to: Vector2, wide: float = 5.0, around: PackedVector3Array = []) -> RiverRun:
+	if _lie == null:
+		_lie = LandGrid.new(ground, maxf(size_x, size_z) * 0.5 + RiverRun.ROUTE, RiverRun.ROUTE)
+	var run := RiverRun.new(self, ground, _lie, from, to, wide, around)
+	streams.append(run)
+	for cell in run.cells():
+		var list := _stream_cells.get(cell, PackedInt32Array()) as PackedInt32Array
+		list.append(streams.size() - 1)
+		_stream_cells[cell] = list
+	for index in run.points.size():
+		for side: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			_stream_pieces[_piece_at(run.points[index] + side * (run.halves[index] + 2.5))] = true
+	return run
+
+
+## Presses the streams, their banks and valleys into the land. Maps with streams ask this at the end of the height they work out
+## themselves, after `lake.carve` and before `settle`.
+func cut_streams(level: float, x: float, z: float) -> float:
+	var around := _streams_near(x, z)
+	if around.is_empty():
+		return level
+	var rough := _noise.get_noise_2d(x * 1.6 + 500.0, z * 1.6)
+	if around.size() == 1:
+		var run := streams[around[0]]
+		var there := run.nearest(x, z)
+		return run.cut(run.fill(level, there), there, rough) if there.x < RiverRun.REACH else level
+	var near: Array[Vector4] = []
+	for index in around: # First all that is raised, then all that is dug, or one stream would dam another.
+		var there := streams[index].nearest(x, z)
+		near.append(there)
+		if there.x < RiverRun.REACH:
+			level = streams[index].fill(level, there)
+	for index in around.size():
+		var away := near[index].x
+		if away >= RiverRun.REACH:
+			continue
+		# Beside a stream that is nearer, this one may not dig, or it would take away the other's banks and leave its water in the air.
+		var nearest := INF
+		for other in around.size():
+			if other != index:
+				nearest = minf(nearest, near[other].x)
+		var share := 1.0 - smoothstep(0.5, 4.0, away - nearest) * smoothstep(1.5, 4.5, away)
+		if share > 0.0:
+			level = lerpf(level, streams[around[index]].cut(level, near[index], rough), share)
+	return level
+
 
 ## Sets where things may grow, all at once. Maps can still change each area.
 func set_play_area(area: Rect2) -> void:
@@ -324,6 +460,7 @@ func keep_bare(place: Vector2, radius: float) -> void:
 
 ## Wears a path into the ground along some points, `wide` metres across. Call it in `_init`, before the ground is drawn.
 func wear_path(points: PackedVector2Array, wide: float) -> void:
+	trodden.append([points, wide])
 	for index in points.size() - 1:
 		var count := maxi(ceili(points[index].distance_to(points[index + 1]) / 1.2), 1)
 		for step in count + 1:

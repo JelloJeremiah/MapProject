@@ -366,7 +366,7 @@ func _water_at(place: Vector3) -> float:
 	var river := land.river
 	if river != null and place.z <= river.starts and place.z >= river.ends and absf(place.x - river.center(place.z)) <= river.half_width(place.z):
 		return river.level(place.z)
-	return -INF
+	return land.stream_level(place.x, place.z)
 
 
 ## Whether somebody who can is fast enough to run on the water here, or about to land on it.

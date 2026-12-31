@@ -11,25 +11,32 @@ var _picture: ImageTexture # Kept here, because shaders do not keep it alive.
 
 
 func lay(land: MapLand) -> void:
-	if land.river == null and land.lake == null:
+	if land.river == null and land.lake == null and land.streams.is_empty():
 		RenderingServer.global_shader_parameter_set(&"shore_area", Vector4.ZERO)
 		return
-	var image := Image.create_empty(land.size_x + 1, land.size_z + 1, false, Image.FORMAT_RGF)
 	var corner := Vector2(-land.size_x * 0.5, -land.size_z * 0.5)
-	var rows: Array[PackedColorArray] = []
+	var rows: Array[PackedFloat32Array] = []
 	rows.resize(land.size_z + 1)
 	var measure := func(row: int) -> void:
-		var line := PackedColorArray()
+		var line := PackedFloat32Array()
 		for column in land.size_x + 1:
 			var x := corner.x + column
 			var z := corner.y + row
+			if land.lake != null and land.is_far_from_streams(x, z): # Most of a large map, answered quickly.
+				var away := maxf(land.lake.from_shore(x, z) + LakeShape.RIM, 0.0)
+				if land.river == null:
+					line.append(land.lake.level)
+					line.append(1.0 - smoothstep(WET_TO, DRY_FROM, away))
+					continue
 			var near := 1.0 - smoothstep(WET_TO, DRY_FROM, land.from_water(x, z))
-			line.append(Color(land.water_level(x, z), near if land.has_water(z) else 0.0, 0.0))
+			line.append(land.water_level(x, z))
+			line.append(near if land.has_water(z) else 0.0)
 		rows[row] = line
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(measure, land.size_z + 1, LandGrid.THREADS, true))
-	for row in land.size_z + 1:
-		for column in land.size_x + 1:
-			image.set_pixel(column, row, rows[row][column])
+	var all := PackedFloat32Array()
+	for row in rows:
+		all.append_array(row)
+	var image := Image.create_from_data(land.size_x + 1, land.size_z + 1, false, Image.FORMAT_RGF, all.to_byte_array())
 	image.convert(Image.FORMAT_RGH) # Every graphics card can blend these smoothly.
 	_picture = ImageTexture.create_from_image(image)
 	RenderingServer.global_shader_parameter_set(&"shore_map", _picture.get_rid())

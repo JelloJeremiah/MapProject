@@ -35,33 +35,25 @@ func build(map: GameMap) -> void:
 ## Lays turf and stones along one ledge. `face` is its rock, whose last row but one is the edge.
 func cover(line: LandLedges.Line, face: MapCliffs.Face) -> void:
 	var wide := _rows.size() + 3
+	var parts: Array[Array] = []
+	parts.resize(face.columns)
+	var lay := func(column: int) -> void: parts[column] = _turf_column(line, face, column)
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(lay, face.columns, LandGrid.THREADS, true))
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var tones := PackedColorArray()
 	var soft := PackedVector2Array()
 	var hard := PackedVector2Array()
 	for column in face.columns:
+		var part := parts[column]
+		points.append_array(part[0])
+		normals.append_array(part[1])
+		tones.append_array(part[2])
+		soft.append_array(part[3])
+		hard.append_array(part[4])
 		var spot := line.points[column]
-		var uphill := face.outward[column]
-		var lip := face.bulge[column * face.rows + face.rows - 2]
-		var over := 0.05 + 0.06 * (1.0 + _wander.get_noise_1d(face.along[column])) # How far the turf hangs out.
-		var out := Vector3(-uphill.x, 0.0, -uphill.y)
-		var edge := spot - uphill * (lip + over)
-		var inside := spot + uphill * 0.45
-		var level := _terrain.height_at(inside.x, inside.y)
-		var facing := _terrain.slope(inside)
-		var soil := _map.colors.earth_color.darkened(0.35).srgb_to_linear()
-		var green := _terrain.color_at(inside.x, inside.y, level, 1.0, _map.colors).srgb_to_linear()
-		var mix := _terrain.ground_mix(inside.x, inside.y, 1.0)
-		# Below the fold: soil and roots, back under the turf. Then the rounded edge itself.
-		points.append(Vector3(edge.x, level, edge.y) - out * 0.06 - Vector3.UP * (0.20 + 0.16 * _wander.get_noise_1d(face.along[column] * 3.0 + 90.0)))
-		points.append(Vector3(edge.x, level, edge.y) - Vector3.UP * (0.12 + over * 0.5))
-		points.append(Vector3(edge.x, level, edge.y) - out * 0.10 - Vector3.UP * 0.03)
-		normals.append_array([(out + Vector3.UP * 0.2).normalized(), (out + Vector3.UP * 0.5).normalized(), (out * 0.5 + facing).normalized()])
-		tones.append_array([soil, soil.lerp(green, 0.55), green])
-		soft.append_array([Vector2(1.0, 0.0), Vector2(0.5, 0.0), Vector2(mix.x, mix.y)])
-		hard.append_array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
-		var rim := points[points.size() - 1] - out * 0.04
+		var out := Vector3(-face.outward[column].x, 0.0, -face.outward[column].y)
+		var rim := points[column * wide + 2] - out * 0.04
 		for half in 2:
 			var place := rim
 			if half == 1 and column + 1 < face.columns:
@@ -70,24 +62,6 @@ func cover(line: LandLedges.Line, face: MapCliffs.Face) -> void:
 			var there: PackedVector3Array = _terrain.ledges.turf_edges.get(square, PackedVector3Array())
 			there.append_array([place, out])
 			_terrain.ledges.turf_edges[square] = there
-		for row in _rows.size():
-			var at := spot + uphill * _rows[row]
-			var pull := 0
-			while pull < 5 and _terrain.ledges.from_rim(at) < 0.35: # Never down over the edge of another bend.
-				at = at.lerp(inside, 0.5)
-				pull += 1
-			var height := _terrain.height_at(at.x, at.y)
-			if pull == 5:
-				height = level
-			var normal := _terrain.slope(at)
-			points.append(Vector3(at.x, height + (0.025 if row < _rows.size() - 1 else -0.3), at.y))
-			normals.append(normal)
-			var tone := _terrain.color_at(at.x, at.y, height, maxf(normal.y, 0.9), _map.colors).srgb_to_linear()
-			tone.a = 1.0 - _terrain.loose_at(at.x, at.y)
-			tones.append(tone)
-			mix = _terrain.ground_mix(at.x, at.y, maxf(normal.y, 0.9))
-			soft.append(Vector2(mix.x, mix.y))
-			hard.append(Vector2(0.0, _terrain.clay_at(at.x, at.y)))
 	var first := 0
 	while first < face.columns - 1:
 		var last := mini(first + PIECE, face.columns - 1)
@@ -121,6 +95,54 @@ func cover(line: LandLedges.Line, face: MapCliffs.Face) -> void:
 		add_child(body)
 		first = last
 	_drop_stones(line, face)
+
+
+## One column of turf, from the soil under its edge back to where it meets the land. Called from several threads.
+func _turf_column(line: LandLedges.Line, face: MapCliffs.Face, column: int) -> Array:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tones := PackedColorArray()
+	var soft := PackedVector2Array()
+	var hard := PackedVector2Array()
+	var spot := line.points[column]
+	var uphill := face.outward[column]
+	var lip := face.bulge[column * face.rows + face.rows - 2]
+	var over := 0.05 + 0.06 * (1.0 + _wander.get_noise_1d(face.along[column])) # How far the turf hangs out.
+	var out := Vector3(-uphill.x, 0.0, -uphill.y)
+	var edge := spot - uphill * (lip + over)
+	var inside := spot + uphill * 0.45
+	var level := _terrain.height_at(inside.x, inside.y)
+	var facing := _terrain.slope(inside)
+	var soil := _map.colors.earth_color.darkened(0.35).srgb_to_linear()
+	var green := _terrain.color_at(inside.x, inside.y, level, 1.0, _map.colors).srgb_to_linear()
+	var mix := _terrain.ground_mix(inside.x, inside.y, 1.0)
+	# Below the fold: soil and roots, back under the turf. Then the rounded edge itself.
+	points.append(Vector3(edge.x, level, edge.y) - out * 0.06 - Vector3.UP * (0.20 + 0.16 * _wander.get_noise_1d(face.along[column] * 3.0 + 90.0)))
+	points.append(Vector3(edge.x, level, edge.y) - Vector3.UP * (0.12 + over * 0.5))
+	points.append(Vector3(edge.x, level, edge.y) - out * 0.10 - Vector3.UP * 0.03)
+	normals.append_array([(out + Vector3.UP * 0.2).normalized(), (out + Vector3.UP * 0.5).normalized(), (out * 0.5 + facing).normalized()])
+	tones.append_array([soil, soil.lerp(green, 0.55), green])
+	soft.append_array([Vector2(1.0, 0.0), Vector2(0.5, 0.0), Vector2(mix.x, mix.y)])
+	hard.append_array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	for row in _rows.size():
+		var at := spot + uphill * _rows[row]
+		var pull := 0
+		while pull < 5 and _terrain.ledges.from_rim(at) < 0.35: # Never down over the edge of another bend.
+			at = at.lerp(inside, 0.5)
+			pull += 1
+		var height := _terrain.height_at(at.x, at.y)
+		if pull == 5:
+			height = level
+		var normal := _terrain.slope(at)
+		points.append(Vector3(at.x, height + (0.025 if row < _rows.size() - 1 else -0.3), at.y))
+		normals.append(normal)
+		var tone := _terrain.color_at(at.x, at.y, height, maxf(normal.y, 0.9), _map.colors).srgb_to_linear()
+		tone.a = 1.0 - _terrain.loose_at(at.x, at.y)
+		tones.append(tone)
+		mix = _terrain.ground_mix(at.x, at.y, maxf(normal.y, 0.9))
+		soft.append(Vector2(mix.x, mix.y))
+		hard.append(Vector2(0.0, _terrain.clay_at(at.x, at.y)))
+	return [points, normals, tones, soft, hard]
 
 
 ## Stones lie thickest right below the highest rock, small ones among a few that could not be moved.

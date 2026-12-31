@@ -110,6 +110,12 @@ func finish() -> void:
 	dress.name = "Ledges"
 	add_child(dress)
 	dress.build(_map)
+	for way in _terrain.ledges.ways(_terrain): # Nothing solid falls or grows where people walk up.
+		_map.ways.append(way)
+		for index in way.size() - 1:
+			for step in ceili(way[index].distance_to(way[index + 1]) / 1.5) + 1:
+				var spot := way[index].move_toward(way[index + 1], step * 1.5)
+				_terrain.keep_clear(Vector2(spot.x, spot.z), 2.6, 1.7)
 	for index in _terrain.ledges.lines.size():
 		var line := _terrain.ledges.lines[index]
 		var face := _face_ledge(line, index * 37.0)
@@ -117,7 +123,6 @@ func finish() -> void:
 		dress.cover(line, face)
 	dress.finish()
 	fallen = dress.stones
-	_map.ways.append_array(_terrain.ledges.ways(_terrain))
 
 
 ## Shapes the rock of a ledge from top to foot. Its last row tucks under the turf.

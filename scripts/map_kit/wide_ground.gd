@@ -3,7 +3,8 @@ extends RefCounted
 ## Ground for large maps, up to about 700 metres across. A map gets it by setting `grid` in its MapLand to 2 or more metres,
 ## with `size_x` and `size_z` the same and a multiple of `grid` times CHUNK. It is made in pieces, so that what lies behind
 ## the camera is not drawn, and it carries `loose_at` and `clay_at` for maps with `sandy_ground`.
-## Pieces that a Settlement has dug in (`MapLand.fine_areas`) are drawn `fine` to the metre, so that lanes and terraces have clean edges.
+## Pieces that a Settlement has dug in (`MapLand.fine_areas`) are drawn `fine` to the metre, so that lanes and terraces have clean edges,
+## and those with a stream one to the metre.
 
 const CHUNK: int = 34 # Squares along each side of a piece.
 
@@ -33,9 +34,10 @@ static func build(map: GameMap, look: ShaderMaterial, mirrored: ShaderMaterial =
 	plain.resize(meshes.size())
 	var shape_piece := func(index: int) -> void:
 		var corner := Vector2i(index % pieces, index / pieces) * CHUNK
-		if terrain.is_fine(_middle(terrain, corner)):
+		var each := terrain.fineness(_middle(terrain, corner))
+		if each > 0:
 			fine[index] = _measure_finely(terrain, heights, count, corner)
-			meshes[index] = _piece(terrain, map.colors, fine[index], CHUNK * step * terrain.fine, Vector2i.ZERO, corner)
+			meshes[index] = _piece(terrain, map.colors, fine[index], CHUNK * step * each, Vector2i.ZERO, corner, each)
 			if mirrored != null:
 				plain[index] = _piece(terrain, map.colors, heights, count, corner)
 		else:
@@ -53,11 +55,12 @@ static func build(map: GameMap, look: ShaderMaterial, mirrored: ShaderMaterial =
 	for index in meshes.size():
 		var corner := Vector2i(index % pieces, index / pieces) * CHUNK
 		if not fine[index].is_empty():
-			var points := CHUNK * step * terrain.fine
+			var each := terrain.fineness(_middle(terrain, corner))
+			var points := CHUNK * step * each
 			var inner := PackedFloat32Array()
 			for row in points + 1:
 				inner.append_array(fine[index].slice((row + 1) * (points + 3) + 1, (row + 1) * (points + 3) + points + 2))
-			_add_shape(body, inner, points, 1.0 / terrain.fine, _middle(terrain, corner))
+			_add_shape(body, inner, points, 1.0 / each, _middle(terrain, corner))
 			continue
 		var part := PackedFloat32Array()
 		for row in CHUNK + 1:
@@ -86,16 +89,27 @@ static func _add_shape(body: StaticBody3D, heights: PackedFloat32Array, count: i
 ## Heights of a finer piece, with one more point on every side for its slopes. Where it meets a coarse piece its edge is as
 ## straight as the neighbor's, or there would be gaps.
 static func _measure_finely(terrain: MapLand, heights: PackedFloat32Array, count: int, corner: Vector2i) -> PackedFloat32Array:
-	var points := CHUNK * int(terrain.grid) * terrain.fine
-	var each := int(terrain.grid) * terrain.fine
 	var middle := _middle(terrain, corner)
+	var own := terrain.fineness(middle)
+	var points := CHUNK * int(terrain.grid) * own
+	var each := int(terrain.grid) * own
 	var from := middle - Vector2.ONE * CHUNK * terrain.grid * 0.5
 	var found := PackedFloat32Array()
 	for row in range(-1, points + 2):
 		for column in range(-1, points + 2):
-			found.append(terrain.under_at(from.x + column / float(terrain.fine), from.y + row / float(terrain.fine)))
+			found.append(terrain.under_at(from.x + column / float(own), from.y + row / float(own)))
 	for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-		if terrain.is_fine(middle + Vector2(side) * CHUNK * terrain.grid):
+		var beside := terrain.fineness(middle + Vector2(side) * CHUNK * terrain.grid)
+		if beside >= own:
+			continue
+		if beside > 0: # Finer than coarse, but not as fine as this one.
+			var skip := own / beside
+			var line := points + 3
+			var start := line + 1 + (points * line if side.y > 0 else 0) + (points if side.x > 0 else 0)
+			var on := 1 if side.x == 0 else line
+			for index in points:
+				var from_index := index / skip * skip
+				found[start + index * on] = lerpf(found[start + from_index * on], found[start + (from_index + skip) * on], float(index % skip) / skip)
 			continue
 		for index in points + 1:
 			var at := Vector2i(index, 0 if side.y < 0 else points) if side.x == 0 else Vector2i(0 if side.x < 0 else points, index)
@@ -115,9 +129,9 @@ static func reflect(parent: Node3D, mesh: Mesh, mirrored: ShaderMaterial) -> voi
 
 ## `corner` is where the piece begins among `heights`. For a finer piece `finer` is its corner among the coarse squares, and
 ## `heights` are its own, with a rim of one point.
-static func _piece(terrain: MapLand, colors: MapColors, heights: PackedFloat32Array, count: int, corner: Vector2i, finer: Vector2i = Vector2i(-1, -1)) -> ArrayMesh:
+static func _piece(terrain: MapLand, colors: MapColors, heights: PackedFloat32Array, count: int, corner: Vector2i, finer: Vector2i = Vector2i(-1, -1), each: int = 1) -> ArrayMesh:
 	var is_fine := finer.x >= 0
-	var step := 1.0 / terrain.fine if is_fine else terrain.grid
+	var step := 1.0 / each if is_fine else terrain.grid
 	var wide := count if is_fine else CHUNK
 	var line := count + 3 if is_fine else count + 1
 	var rim := 1 if is_fine else 0

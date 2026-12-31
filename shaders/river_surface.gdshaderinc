@@ -1,4 +1,4 @@
-// The body of river.gdshader and lake.gdshader. LAKE is still water that reaches the horizon: wind ruffles it in patches.
+// The body of river.gdshader, stream.gdshader and lake.gdshader. STREAM winds in any direction and has rapids. LAKE is still water that reaches the horizon: wind ruffles it in patches.
 
 #include "res://shaders/paint_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
@@ -45,12 +45,21 @@ uniform float ring_life = 2.6;
 uniform vec4 trails[WAKES * TRAIL];
 
 varying vec3 world_position;
+#ifdef STREAM
+varying vec4 flowing; // Current east and south, how much of a rapid it is, and how many metres it falls for each metre.
+#endif
 
 void vertex() {
+#ifdef STREAM
+	flowing = CUSTOM0;
+#endif
 #ifndef LAKE
 	float lap = sin(UV.y * 2.1 - TIME * 2.6 + UV.x * 0.9) + sin(UV.y * 3.7 - TIME * 3.9 - UV.x * 1.6);
 	// Small waves run down the current, higher where it is deeper.
 	VERTEX.y += lap * mix(0.008, 0.026, smoothstep(0.1, 0.7, COLOR.r)) * choppiness;
+#ifdef STREAM
+	VERTEX.y += lap * CUSTOM0.z * 0.03 * COLOR.r; // Restless in the rapids.
+#endif
 #else
 	vec2 spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	deep_here = 1.0;
@@ -166,7 +175,11 @@ void fragment() {
 		discard;
 	}
 #endif
+#ifdef STREAM
+	vec2 current = flowing.xy;
+#else
 	vec2 current = vec2(UV2.y, -COLOR.a * TOP_CURRENT);
+#endif
 	float speed = length(current);
 	float calm = COLOR.b;
 
@@ -222,11 +235,16 @@ void fragment() {
 	slope += wake.xy * 0.8;
 	slope = slope * (1.0 - bow.z * 0.6) + bow.xy * 1.3;
 
-	vec3 up = normalize(vec3(-slope.x, 1.0, -slope.y));
+#ifdef STREAM
+	vec3 flat_up = normalize(vec3(flowing.xy / max(speed, 0.01) * flowing.w, 1.0).xzy); // Falling water leans downstream.
+#else
+	const vec3 flat_up = vec3(0.0, 1.0, 0.0);
+#endif
+	vec3 up = normalize(vec3(-slope.x, 0.0, -slope.y) + flat_up);
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
 	// Looking down into it one sees the bed, looking along it the world mirrored, and every angle between is a step between.
 	// Small ripples count only half here, or whole patches would flip from one to the other.
-	vec3 level = normalize(mix((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, NORMAL, 0.5));
+	vec3 level = normalize(mix((VIEW_MATRIX * vec4(flat_up, 0.0)).xyz, NORMAL, 0.5));
 	float grazing = 1.0 - clamp(dot(level, VIEW), 0.0, 1.0);
 	float mirror = 0.04 + 0.84 * grazing * grazing;
 #ifdef LAKE
@@ -261,12 +279,16 @@ void fragment() {
 
 	// Foam: threads on the current, around stones, under the waterfall, and wherever something breaks the surface.
 	float foam = smoothstep(0.63, 0.72, threads + speed * 0.05) * 0.32 * (1.0 - calm * 0.6);
+#ifdef STREAM
+	// White water where it falls over stones, in strands that run with it.
+	foam = max(foam, smoothstep(0.36, 0.78, flowing.z * 0.52 + (threads - 0.5) * 1.9 + (specks - 0.5) * 0.6) * 0.85 * smoothstep(0.0, 0.3, flowing.z));
+#endif
 	foam = max(foam, smoothstep(0.45, 0.8, COLOR.g + (specks - 0.5) * 1.4) * 0.9);
 	foam = max(foam, smoothstep(4.2, 0.8, UV2.x + (specks - 0.5) * 4.0));
 	foam = max(foam, smoothstep(0.55, 0.9, sin(roll) * fall_rings) * 0.4);
 	foam = max(foam, smoothstep(0.16, 0.05, straight + (specks - 0.5) * 0.18) * 0.12);
 	// Small waves roll in over the shallows, break into lace, and leave a thin edge of it on the land.
-	float shallow = max(straight, 0.0) * length(VERTEX) / max(surface, 0.01) * max(-looking.y, 0.0);
+	float shallow = max(straight, 0.0) * length(VERTEX) / max(surface, 0.01) * max(dot(-looking, flat_up), 0.0);
 	float lace = texture(brush, at * 0.9 + slope * 0.12).r * 0.6 + texture(noise, at * 1.7).r * 0.4;
 	float roller = sin(shallow * 34.0 + TIME * 1.7 + texture(noise, at * 0.045).r * 16.0);
 	float breaking = smoothstep(0.45, 1.0, roller) * smoothstep(0.24, 0.08, shallow) * smoothstep(0.5, 0.66, lace) * 0.4;
@@ -321,6 +343,9 @@ void fragment() {
 	}
 	// The water thins out to nothing where it meets the bank.
 	ALPHA = smoothstep(0.0, 0.05, straight) * smoothstep(0.0, 0.05, shallow + foam * 0.02);
+#ifdef STREAM
+	ALPHA *= COLOR.a; // Gone by the time it is part of the lake.
+#endif
 	ROUGHNESS = 0.0;
 	SPECULAR = 0.0;
 	band_jitter = (specks - 0.5) * 0.4;

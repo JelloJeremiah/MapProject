@@ -201,6 +201,9 @@ func footing(place: Vector3, body: CollisionObject3D) -> String:
 		var level := river.surface_at(place.x, place.z)
 		if place.y < level - 0.04 and place.y > level - 2.0:
 			return "water"
+	var running := map.terrain.stream_level(place.x, place.z)
+	if place.y < running - 0.04 and place.y > running - 2.0:
+		return "water"
 	var lake := map.terrain.lake
 	if lake != null and place.y < lake.level - 0.04 and lake.from_shore(place.x, place.z) < 3.0:
 		return "water"
@@ -406,6 +409,9 @@ func _play_water(delta: float) -> void:
 		_play_lake(delta)
 	var river := map.terrain.river
 	var here := _ears()
+	if not map.terrain.streams.is_empty():
+		_play_streams(here, delta)
+		return
 	var middle := 0.0
 	var nearest := INF
 	if river != null:
@@ -427,6 +433,27 @@ func _play_water(delta: float) -> void:
 		player.position = spot if arrived else player.position.lerp(spot, 1.0 - exp(-2.5 * delta))
 		var restless := 0.8 + 0.35 * _drift.get_noise_2d(_clock * 0.16, 70.0 + index * 9.0)
 		SoundKit.ease_to(player, (0.75 if index == 1 else 0.5) * restless, delta, 1.5)
+
+
+## The same for streams that wind: from the nearest place on any of them, and up and down that one. Louder where it falls.
+func _play_streams(here: Vector3, delta: float) -> void:
+	var spot := Vector2(here.x, here.z)
+	var best: RiverRun = null
+	var middle := 0
+	for run in map.terrain.streams:
+		var index := run.closest(spot)
+		if best == null or run.points[index].distance_squared_to(spot) < best.points[middle].distance_squared_to(spot):
+			best = run
+			middle = index
+	for index in _water.size():
+		var player := _water[index]
+		if best.points[middle].distance_to(spot) > WATER_REACH:
+			SoundKit.ease_to(player, 0.0, delta, 1.0)
+			continue
+		var at := clampi(middle + (index - 1) * 6, 0, best.points.size() - 1)
+		player.position = best.at(at) if not player.playing else player.position.lerp(best.at(at), 1.0 - exp(-2.5 * delta))
+		var lively := clampf(best.halves[at] * 0.28, 0.25, 0.8) + smoothstep(0.03, 0.2, best.falls[at]) * 0.35
+		SoundKit.ease_to(player, lively * (1.0 if index == 1 else 0.65) * (0.85 + 0.3 * _drift.get_noise_2d(_clock * 0.16, 70.0 + index * 9.0)), delta, 1.5)
 
 
 # --- Fires, steam, humming things ---

@@ -15,10 +15,11 @@ func build(map: GameMap) -> void:
 	for kind: Array in [[GraphicPlants.Plant.REEDS, map.reed_count, -4.5, 0.6, 40.0], [GraphicPlants.Plant.LILY, map.lily_count, -9.0, -2.5, 170.0]]:
 		var groups: Dictionary[Vector3i, Array] = {}
 		var placed := 0
-		for attempt in int(kind[1]) * 60:
+		var squares := land.along_shore(kind[2], kind[3])
+		for attempt in int(int(kind[1]) * 60 * squares.size() * 64.0 / (0.88 * land.size_x * land.size_z)):
 			if placed >= int(kind[1]):
 				break
-			var spot := Vector2(random.randf_range(-0.47, 0.47) * land.size_x, random.randf_range(-0.47, 0.47) * land.size_z)
+			var spot := squares[random.randi() % squares.size()] + Vector2(random.randf(), random.randf()) * 8.0
 			var away := lake.from_shore(spot.x, spot.y)
 			if away < kind[2] or away > kind[3] or land.detail_noise(spot.x * 0.7 + kind[4], spot.y * 0.7) < 0.08:
 				continue

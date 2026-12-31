@@ -30,6 +30,24 @@ func _init(question: Callable, reach: float, step: float) -> void:
 		_answers.append_array(row)
 
 
+## Asks again for everything farther than `beyond` metres from the middle, when only the land out there has changed.
+func renew(question: Callable, beyond: float) -> void:
+	var rows: Array[PackedFloat32Array] = []
+	rows.resize(_columns)
+	var read := func(row: int) -> void:
+		var line := _answers.slice(row * _columns, (row + 1) * _columns)
+		var z := _corner + row * _step
+		for column in _columns:
+			var x := _corner + column * _step
+			if x * x + z * z > beyond * beyond:
+				line[column] = question.call(x, z)
+		rows[row] = line
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(read, _columns, LandGrid.THREADS, true))
+	_answers.clear()
+	for row in rows:
+		_answers.append_array(row)
+
+
 func covers(x: float, z: float) -> bool:
 	return x > _corner and z > _corner and x < -_corner and z < -_corner
 

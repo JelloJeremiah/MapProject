@@ -78,7 +78,7 @@ static func _meet_water(map: GameMap, from: Vector3, to: Vector3) -> Dictionary:
 		return {}
 	var river := map.get_node_or_null(^"River") as MapRiver
 	var lake := map.terrain.lake
-	if river == null and lake == null:
+	if river == null and lake == null and map.terrain.streams.is_empty():
 		return {}
 	var steps := clampi(ceili(from.distance_to(to) / 0.5), 1, 400)
 	for step in range(1, steps + 1):
@@ -88,6 +88,8 @@ static func _meet_water(map: GameMap, from: Vector3, to: Vector3) -> Dictionary:
 			level = lake.level
 		elif river != null:
 			level = river.surface_at(at.x, at.z)
+		if level == WaterRipples.DRY:
+			level = map.terrain.stream_level(at.x, at.z)
 		if level > WaterRipples.DRY and at.y < level and at.y > level - 3.0 and from.y >= level - 0.05:
 			return {&"position": Vector3(at.x, level, at.z), &"normal": Vector3.UP, &"collider": null, &"water": true}
 	return {}

@@ -35,28 +35,42 @@ func build(map: GameMap) -> void:
 	_release(spots, map.water_life)
 
 
-## Places under water as x, z and depth. On a large map, most tries end at the first question, which is quick.
+## Places under water as x, z and depth.
 func _shallows(share: float) -> PackedVector3Array:
 	var found := PackedVector3Array()
 	var half := Vector2(_land.size_x, _land.size_z) * 0.49
-	for attempt in int(half.x * half.y * 4.0 * PLANTS_PER_AREA * share):
-		var spot := Vector2(_random.randf_range(-half.x, half.x), _random.randf_range(-half.y, half.y))
+	var squares := _land.along_shore(-26.0, -1.5) if _land.lake != null else PackedVector2Array()
+	for attempt in int((half.x * half.y * 4.0 if _land.lake == null else squares.size() * 64.0) * PLANTS_PER_AREA * share):
+		var spot := Vector2(_random.randf_range(-half.x, half.x), _random.randf_range(-half.y, half.y)) if squares.is_empty() \
+				else squares[_random.randi() % squares.size()] + Vector2(_random.randf(), _random.randf()) * 8.0
 		if _land.lake != null:
 			var away := _land.lake.from_shore(spot.x, spot.y)
 			if away > -1.5 or away < -26.0:
 				continue
-		elif _land.river == null or not _land.has_water(spot.y) or _land.river.distance(spot.x, spot.y) > 4.0 or (_land.river.has_source_fall and spot.y > _land.river.fall_foot):
+		elif _land.river == null or not _land.streams.is_empty() or not _land.has_water(spot.y) or _land.river.distance(spot.x, spot.y) > 4.0 or (_land.river.has_source_fall and spot.y > _land.river.fall_foot):
 			continue
 		if _land.detail_noise(spot.x * 0.55 + 31.0, spot.y * 0.55) < -0.12:
 			continue # Bare bed between the drifts.
 		var deep := _deep(spot.x, spot.y)
 		if deep > 0.3 and deep < DEEPEST:
 			found.append(Vector3(spot.x, spot.y, deep))
+	for run in _land.streams: # Most tries above miss a stream, so each gets some of its own. Nothing holds on in rapids.
+		for attempt in int(run.points.size() * 5.0 * share):
+			var index := _random.randi_range(2, run.points.size() - 1)
+			var spot := run.points[index] + run.way_at(index).orthogonal() * _random.randf_range(-0.85, 0.85) * run.halves[index]
+			var there := run.nearest(spot.x, spot.y)
+			var deep := there.y - RiverRun.bed(there)
+			if run.falls[index] < 0.05 and deep > 0.3 and _land.detail_noise(spot.x * 1.1 + 31.0, spot.y * 1.1) > -0.05:
+				found.append(Vector3(spot.x, spot.y, deep))
 	return found
 
 
 ## Metres of water here. A lake knows its own bed, which is much quicker than asking the whole land.
 func _deep(x: float, z: float) -> float:
+	if not _land.streams.is_empty():
+		var there := _land.stream_at(x, z)
+		if there.x < 0.7 and (_land.lake == null or _land.lake.from_shore(x, z) > 0.0):
+			return there.y - RiverRun.bed(there)
 	if _land.lake != null:
 		return _land.lake.level - _land.lake.carve(_land.lake.level + 1.0, x, z)
 	return _land.water_level(x, z) - _land.height_at(x, z)
@@ -114,7 +128,7 @@ func _release(spots: PackedVector3Array, share: float) -> void:
 		if schools.size() >= wanted:
 			break
 		var spot := spots[_random.randi() % spots.size()]
-		var around := _random.randf_range(0.9, 2.6) if _land.lake != null else _random.randf_range(0.4, 1.1)
+		var around := _random.randf_range(0.9, 2.6) if _land.lake != null and _land.lake.from_shore(spot.x, spot.y) < -1.0 else _random.randf_range(0.4, 1.1)
 		var least := spot.z
 		for way in 6:
 			var beside := Vector2(spot.x, spot.y) + Vector2.from_angle(way * TAU / 6.0) * around * 1.25

@@ -98,6 +98,7 @@ func _check_map(main: Node, title: String) -> void:
 	_check_lights(map, land)
 	_check_ceiling(land)
 	_check_river(land)
+	_check_streams(land)
 	_check_ledges(map, land)
 	await _check_buildings(main, map, player)
 	await _check_ways(main, map, player)
@@ -167,6 +168,36 @@ func _check_river(land: MapLand) -> void:
 				deep += 1
 		z -= 1.0
 	_check("the river lies in its bed", tried > 0 and deep >= tried * 0.95, "height_at must pass the ground through river.carve before adding walls")
+
+
+## Streams never climb, lie in their beds and stay between their banks, as the ground is really drawn.
+func _check_streams(land: MapLand) -> void:
+	if land.streams.is_empty():
+		return
+	var climbs := 0
+	var tried := 0
+	var deep := 0
+	var spills: Array[String] = []
+	for run in land.streams:
+		for index in range(1, run.points.size()):
+			if run.levels[index] > run.levels[index - 1] + 0.001:
+				climbs += 1
+		for index in range(3, run.points.size() - RiverRun.MOUTH - 4, 2):
+			var spot := run.points[index]
+			if not land.can_stand(spot.x, spot.y):
+				continue
+			tried += 1
+			if land.surface_at(spot.x, spot.y) < run.levels[index] - 0.12:
+				deep += 1
+			for side: float in [-1.0, 1.0]:
+				var bank := spot + run.way_at(index).orthogonal() * side * (run.halves[index] + 1.2)
+				var there := land.stream_at(bank.x, bank.y)
+				var meets := land.streams.any(func(other: RiverRun) -> bool: return other != run and other.nearest(bank.x, bank.y).x < 6.0)
+				if there.x > 0.8 and not meets and land.surface_at(bank.x, bank.y) < there.y:
+					spills.append("(%.0f, %.0f)" % [bank.x, bank.y])
+	_check("streams only run downhill", climbs == 0, "this is a mistake in RiverRun, not in the map")
+	_check("streams lie in their beds (%d of %d)" % [deep, tried], tried > 0 and deep >= tried * 0.95, "end the height with cut_streams, after lake.carve and before settle")
+	_check("streams stay between their banks (%d)" % spills.size(), spills.size() <= tried * 0.04, "something digs into the banks at " + ", ".join(spills.slice(0, 6)))
 
 
 ## Walks through every door and up every staircase.

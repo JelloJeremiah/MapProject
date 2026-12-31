@@ -9,6 +9,7 @@ const ROOMS: Dictionary[String, String] = {
 	"Cave": "res://tests/places/cave/cave.tscn",
 	"Riding Ground": "res://tests/places/riding_ground/riding_ground.tscn",
 	"Hillfold": "res://tests/places/hillfold/hillfold.tscn",
+	"Becks": "res://tests/places/becks/becks.tscn",
 }
 
 

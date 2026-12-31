@@ -292,7 +292,7 @@ func _any_reason() -> Why:
 	var chance := _random.randf()
 	if chance < 0.2 and not _map.hedges.is_empty():
 		return Why.NEGLECT
-	if chance < 0.38 and (_terrain.river != null or _terrain.lake != null):
+	if chance < 0.38 and (_terrain.river != null or _terrain.lake != null or not _terrain.streams.is_empty()):
 		return Why.DAMP
 	if chance < 0.7 and not _trees.is_empty():
 		return Why.GROVE
@@ -487,6 +487,8 @@ func _nearest_hedge_way(spot: Vector2) -> Vector2:
 
 ## Near a bank or a shore. INF if several tries found neither.
 func _damp_spot(nearest: float, farthest: float) -> Vector2:
+	if not _terrain.streams.is_empty() and _random.randf() < 0.45:
+		return _by_water(nearest, farthest)
 	if _terrain.river != null and (_terrain.lake == null or _random.randf() < 0.5):
 		return _by_water(nearest, farthest)
 	for attempt in 12:
@@ -822,6 +824,11 @@ func _anywhere() -> Vector2:
 ## Along the banks, or anywhere if the map has no river.
 func _by_water(nearest: float, farthest: float) -> Vector2:
 	var river := _terrain.river
+	if river == null and not _terrain.streams.is_empty():
+		var run := _terrain.streams[_random.randi() % _terrain.streams.size()]
+		var index := _random.randi_range(0, run.points.size() - 1)
+		var out := run.way_at(index).orthogonal() * (1.0 if _random.randf() < 0.5 else -1.0)
+		return run.points[index] + out * maxf(run.halves[index] + 0.9, _random.randf_range(nearest, farthest) + run.halves[index] - 2.4)
 	if river == null:
 		return _anywhere()
 	var z := _random.randf_range(river.banks_end, river.pool.y if river.pool_radius > 0.0 else river.starts)

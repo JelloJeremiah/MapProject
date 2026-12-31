@@ -57,7 +57,10 @@ Set in `_init`, after `super(map_seed)`:
 Tools: `_noise.get_noise_2d(x, z)` gives gentle bumps, about -0.5 to 0.5, tens of metres wide. `_broad` gives hills. `smooth_min(a, b, melt)` joins shapes: take each room's distance divided by its radius and join them, as `cave_land.gd` does.
 
 ### Rivers
-One per map, always flowing from south (high z) to north. Extend `RiverCourse` and override `center(z)`. Set `starts`, `ends`, `banks_end`. Give it a spring (`is_spring`, `pool`, `pool_radius`), or a waterfall (`has_source_fall`, `fall_foot`, `brook_from`, as in `valley_terrain.gd`). Set `has_end_fall` if it leaves over a drop. Pass the ground through `river.carve` before adding walls. No river: leave `river` unset.
+The older kind, one per map, always flowing from south (high z) to north. Extend `RiverCourse` and override `center(z)`. Set `starts`, `ends`, `banks_end`. Give it a spring (`is_spring`, `pool`, `pool_radius`), or a waterfall (`has_source_fall`, `fall_foot`, `brook_from`, as in `valley_terrain.gd`). Set `has_end_fall` if it leaves over a drop. Pass the ground through `river.carve` before adding walls. No river: leave `river` unset.
+
+### Streams (any direction, several, into lakes)
+Use these instead of a `RiverCourse` when water should wind down from hills, join other water or reach a lake. In the land's `_init`, after the lake and the paths and before a settlement: `add_stream(_shape_at, Vector2(from), Vector2(to), 5.0, around)`. It finds its own way down and digs its own valley. `around` is a `PackedVector3Array` of circles (x, z, radius) to stay out of. Add the main stream first, then those that should join it: aim them at a spot on it. In `_shape_at`, end with `return settle(cut_streams(level, x, z), x, z)`, with `lake.carve` inside if there is a lake. Falls, rapids, stones, springs, sound, fish and bridges where a `wear_path` crosses come by themselves. `stream_stones`, `river_murk` and `river_ripples` adjust them. Draw the plan with `tests/layout_plan.gd` and move the start if the way does not suit the story. Examples: `maps/tarnholm`, `tests/places/becks`.
 
 ### Lakes
 One per map. Copy `maps/tarnholm`: its `Tarn extends LakeShape` answers `shore_at(x, z)`, metres from the shoreline, negative on water. Set `level`, call `measure(reach)` once and put it in `lake`; `height_at` passes the ground through it as `tarnholm_land.gd` does. The land needs `grid = 2`. People swim and boats float by themselves. In the scene, set `reed_count`, `lily_count` and `gull_count`.
@@ -210,4 +213,4 @@ Then make the glass suit the place, in `<name>.tscn`. Snow, frost and raindrops 
 
 ## Not possible yet
 
-Lakes on maps with `grid = 1`, a lake and a river together, rivers that run other ways, more than one river, round buildings from the building kit, wings over water, and caves with several levels of ground. Say so, and offer the nearest thing that works. Do not change `scripts/map_kit/` for one map. If the kit truly needs something new, tell the person first, and prove old maps are unchanged with `tests/map_compare.gd`.
+Lakes on maps with `grid = 1`, round buildings from the building kit, wings over water, and caves with several levels of ground. Say so, and offer the nearest thing that works. Do not change `scripts/map_kit/` for one map. If the kit truly needs something new, tell the person first, and prove old maps are unchanged with `tests/map_compare.gd`.

@@ -7,6 +7,10 @@ extends MapLand
 ## why there is a village. The Elder's family built the pier and dug the well, and still weighs every catch. Eight years ago,
 ## one night in autumn, the lighthouse stayed dark and four boats struck the skerries. One man came back. The keeper was sent
 ## away; the new one has not missed a night. Nobody says whose turn it was to bring him the oil.
+##
+## The water. The Elder beck springs under the pass, takes the Widow's rill on its way and comes out west of the village, which
+## is why the marsh lies there and the village does not. Everybody who goes to the lookout crosses it. The Cold beck, in the
+## east, belongs to nobody: it runs to the lake past the last house, and people say it ran red that autumn, from the leaves.
 
 const HALF: float = 258.0 # From the middle to where the map ends.
 const LEVEL: float = -1.0
@@ -80,6 +84,8 @@ func _init(map_seed: int) -> void:
 	tarn.level = LEVEL
 	tarn.measure(size_x * 0.5 + 8.0)
 	lake = tarn
+	_run_becks()
+	_heights = LandGrid.new(_shape_at, size_x * 0.5 + 4.0, 1.0) # Before the village, which asks for heights all the time.
 	for house: Array in HOUSES.values():
 		var turn := deg_to_rad(house[1])
 		var plan: Vector2 = house[2]
@@ -93,6 +99,14 @@ func _init(map_seed: int) -> void:
 	keep_clear(LOOKOUT, 9.0, 3.0)
 	keep_clear(SHRINE, 13.0, 5.0)
 	keep_clear(LIGHTHOUSE, 15.0, 4.0)
+
+
+## Two becks and a rill, which find their own way down between the hills. None of them comes near the village.
+func _run_becks() -> void:
+	var village := PackedVector3Array([Vector3(0.0, 66.0, 74.0), Vector3(LOOKOUT.x, LOOKOUT.y, 14.0)])
+	add_stream(_shape_at, Vector2(-46.0, 214.0), Vector2(-100.0, -14.0), 5.6, village)
+	add_stream(_shape_at, Vector2(-122.0, 198.0), Vector2(-50.0, 172.0), 3.2, village)
+	add_stream(_shape_at, Vector2(120.0, 196.0), Vector2(196.0, -14.0), 4.8, village)
 
 
 ## The story in households. Those who came first chose first.
@@ -151,7 +165,7 @@ func _shape_at(x: float, z: float) -> float:
 		level += 5.5 * _bump(spot, SHRINE, 30.0) + 2.6 * _bump(spot, HERMIT, 22.0)
 	for rock in (SKERRIES if z < -90.0 else NONE):
 		level += rock.z * 0.32 * _bump(spot, Vector2(rock.x, rock.y), rock.z * 1.3)
-	return settle(lake.carve(level, x, z), x, z)
+	return settle(cut_streams(lake.carve(level, x, z), x, z), x, z)
 
 
 static func _bump(spot: Vector2, middle: Vector2, wide: float) -> float:
@@ -203,4 +217,4 @@ func far_tree_spot(random: RandomNumberGenerator) -> Vector2:
 
 ## Called by the map once the far land is known, because the hills run on into it.
 func measure() -> void:
-	_heights = LandGrid.new(_shape_at, size_x * 0.5 + 4.0, 1.0)
+	_heights.renew(_shape_at, blend_from - 2.0)
