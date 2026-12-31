@@ -26,6 +26,7 @@ waves = 0.5
 far_forests = 0.0
 graphic_trees = true
 graphic_plants = true
+thickets = 0.85
 rolling_wind = true
 calm_rock = 0.7
 broken_rock = true

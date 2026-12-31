@@ -37,6 +37,7 @@ func _finish() -> MapLinks:
 ## every place in `gates`. `broken` from 0 to 1 lets stretches of it fall down.
 static func stone_wall(map: GameMap, points: PackedVector2Array, high: float = 1.05, gates: PackedVector2Array = [], broken: float = 0.0) -> MapLinks:
 	var made := _begin(map, "FieldWall", points[0])
+	map.hedges.append(points)
 	made._lay_wall(points, high, 0.46, gates + map.back_doors, broken, false)
 	return made._finish()
 
@@ -44,6 +45,7 @@ static func stone_wall(map: GameMap, points: PackedVector2Array, high: float = 1
 ## A wall that holds back a slope: from the lower ground on one side up to the higher on the other.
 static func retaining_wall(map: GameMap, points: PackedVector2Array) -> MapLinks:
 	var made := _begin(map, "Terrace", points[0])
+	map.hedges.append(points)
 	made._lay_wall(points, 0.22, 0.5, map.back_doors, 0.0, true)
 	return made._finish()
 
@@ -52,6 +54,7 @@ static func retaining_wall(map: GameMap, points: PackedVector2Array) -> MapLinks
 static func hold_back(map: GameMap, wall: SiteWork.Wall) -> MapLinks:
 	var made := _begin(map, "Terrace", wall.points[0])
 	made._crest = wall.crest_at
+	map.hedges.append(PackedVector2Array(wall.points))
 	made._lay_wall(wall.points, 0.16, 0.6, map.back_doors, 0.0, true)
 	return made._finish()
 
@@ -187,6 +190,7 @@ static func _block(tool: SurfaceTool, place: Transform3D, size: Vector3, color: 
 ## A fence along some points, open for 0.9 m around every place in `gates`.
 static func fence(map: GameMap, points: PackedVector2Array, kind: Fence = Fence.RAILS, gates: PackedVector2Array = [], color: Color = WOOD) -> MapLinks:
 	var made := _begin(map, "Fence", points[0])
+	map.hedges.append(points)
 	if kind >= Fence.SHEETS:
 		made._lay_iron(points, kind, gates, color)
 		return made._finish()

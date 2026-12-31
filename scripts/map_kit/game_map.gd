@@ -49,6 +49,9 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 ## How thick the grass is. 0 is none, 0.4 is sparse, 1 is a full meadow.
 @export_range(0.0, 2.0, 0.05) var lushness: float = 1.0
 @export_range(0, 400) var bush_count: int = 130
+## How many bushes, ferns and flowers grow together in thickets and drifts, each with a reason to be there, instead of
+## evenly spread. The rest stand alone. Plants then also thin out with distance. 0 is the old, even look.
+@export_range(0.0, 1.0, 0.05) var thickets: float = 0.0
 ## Ferns, and as many broad-leaved plants.
 @export_range(0, 1000) var fern_count: int = 260
 @export_range(0, 2000) var wildflower_count: int = 420
@@ -171,6 +174,8 @@ var buildings: MapBuildings
 var ways: Array[PackedVector3Array] = []
 ## Where a boarded way leads from an upper door to a hill. Walls and fences laid afterward leave a gap there.
 var back_doors: PackedVector2Array = []
+## Fences and field walls, along which brambles grow where nobody keeps them down (`thickets`).
+var hedges: Array[PackedVector2Array] = []
 ## Oil and soot on the ground, for `ground_wear`: x, z, reach in metres and strength from 0 to 1. Use `add_stain`.
 var stains: PackedVector4Array = []
 var _shore := MapShore.new()

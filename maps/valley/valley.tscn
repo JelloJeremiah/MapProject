@@ -14,6 +14,7 @@ water_life = 1.0
 rolling_wind = true
 graphic_trees = true
 graphic_plants = true
+thickets = 0.85
 far_land = "alps"
 far_tree_count = 0
 broken_rock = true

@@ -12,9 +12,41 @@ const BUSH_LEAVES: Texture2D = preload(FOLDER + "Leaves_TwistedTree.png")
 const FLOWER_BUSH_LEAVES: Texture2D = preload(FOLDER + "Leaves_NormalTree.png")
 ## Small plants are not drawn beyond this many metres.
 const SMALL_SIGHT: float = 55.0
+## With `thickets`, plants shrink away one by one instead: metres where that begins and ends, the share left there,
+## and metres where the last are gone (0 is never). `standing` in graphic_leaves.gdshaderinc does the same sum.
+const THIN_BUSHES := Vector4(45.0, 130.0, 0.5, 0.0)
+const THIN_SMALL := Vector4(18.0, 48.0, 0.3, 95.0)
+## Bushes in a thicket, on average.
+const TOGETHER: float = 8.0
+
+## Why a thicket grows where it does.
+enum Why { GROVE, ROCK, CLIFF, DAMP, NEGLECT }
+
+
+## Bushes that grew together, with everything that lives in their shade and at their edge.
+class Thicket:
+	var heart: Vector2
+	var along: Vector2 ## Which way it stretches.
+	var reach: Vector2 ## Half its length and half its width.
+	var why: Why
+
+	## 1 at its ragged edge, less inside.
+	func share(spot: Vector2) -> float:
+		var way := spot - heart
+		return Vector2(way.dot(along) / reach.x, way.dot(along.orthogonal()) / reach.y).length()
+
+
+## A patch of plants that thins out with distance. The plants are sorted by when they go.
+class Thinned:
+	var node: MultiMeshInstance3D
+	var corner: Vector2
+	var order: PackedFloat32Array
+	var how: Vector4
+	var small: bool
 
 ## Where each fallen log lies: its middle, and the direction along it times half its length.
 var logs: Array[Transform3D] = []
+var thickets: Array[Thicket] = []
 
 var _terrain: MapLand
 var _map: GameMap
@@ -24,7 +56,14 @@ var _rocks: Array[Vector3] = []
 var _bushes: Array[Vector2] = []
 var _bush_sizes: Array[float] = []
 var _small: Array[MultiMeshInstance3D] = []
-var _places: Dictionary[StringName, Array] = {} # Plant name to an array of [transform, color].
+var _places: Dictionary[StringName, Array] = {} # Plant name to an array of [transform, color, number of its drift].
+var _thinned: Array[Thinned] = []
+var _share: float = 1.0
+var _eye := Vector2.INF
+# How many already grew in thickets and meadows.
+var _ferns: int = 0
+var _leaves: int = 0
+var _flowers: int = 0
 
 
 func build(map: GameMap, trees: Array[Vector3], rocks: Array[Vector3]) -> void:
@@ -36,6 +75,11 @@ func build(map: GameMap, trees: Array[Vector3], rocks: Array[Vector3]) -> void:
 	# Each kind has its own seed, so changing one never moves the others.
 	_random.seed = map.map_seed + 40
 	_lay_logs()
+	if map.thickets > 0.0:
+		_random.seed = map.map_seed + 45
+		_grow_thickets()
+		_random.seed = map.map_seed + 46
+		_grow_meadow_flowers()
 	_random.seed = map.map_seed + 41
 	_grow_bushes()
 	_random.seed = map.map_seed + 42
@@ -59,6 +103,36 @@ func spots() -> Array[Vector3]:
 func set_grass_amount(share: float) -> void:
 	for patch in _small:
 		patch.multimesh.visible_instance_count = int(patch.multimesh.instance_count * share)
+	_share = share
+	_eye = Vector2.INF
+
+
+## Leaves out the plants the shader has already shrunk to nothing.
+func _process(_delta: float) -> void:
+	if _thinned.is_empty():
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var eye := Vector2(camera.global_position.x, camera.global_position.z)
+	if eye.distance_to(_eye) < 1.5:
+		return
+	_eye = eye
+	for patch in _thinned:
+		var away := maxf(eye.distance_to(eye.clamp(patch.corner, patch.corner + Vector2.ONE * PATCH)) - 1.5, 0.0)
+		var left := _standing(patch.how, away) * 1.08
+		if patch.small:
+			left = minf(left, _share)
+		var shown := patch.order.bsearch(left)
+		patch.node.visible = shown > 0
+		if shown > 0 and patch.node.multimesh.visible_instance_count != shown:
+			patch.node.multimesh.visible_instance_count = shown
+
+
+## The share of plants still standing this far away. The same sum as `standing` in graphic_leaves.gdshaderinc.
+static func _standing(how: Vector4, away: float) -> float:
+	var left := lerpf(1.0, how.z, smoothstep(how.x, how.y, away))
+	return left if how.w <= 0.0 else left * (1.0 - smoothstep(how.w * 0.7, how.w, away))
 
 
 func _lay_logs() -> void:
@@ -193,6 +267,237 @@ func _add_limb(tool: SurfaceTool, middle: Vector3, lie: Basis, half: float, thic
 				tool.add_vertex(corners[index])
 
 
+## Plants keep each other company: thickets with a dense heart, ferns and broad leaves in their shade, flowers
+## on their sunny side, and open meadow in between. Each stands where it has a reason to.
+func _grow_thickets() -> void:
+	var wanted := roundi(_map.bush_count * _map.thickets)
+	var number := maxi(roundi(wanted / TOGETHER), 1)
+	var area := _terrain.plant_area
+	var apart := clampf(sqrt(area.get_area() / number) * 0.45, 7.0, 18.0)
+	for attempt in number * 30:
+		if _bushes.size() >= wanted:
+			break
+		var why := _any_reason()
+		var heart := _heart_for(why)
+		if heart == Vector2.INF or not _bush_fits(heart) or _terrain.bareness(heart) > 0.15:
+			continue
+		if thickets.any(func(other: Thicket) -> bool: return other.heart.distance_to(heart) < apart):
+			continue
+		if why == Why.NEGLECT and _is_tended(heart):
+			continue
+		_grow_thicket(heart, why, mini(_random.randi_range(5, 12), wanted - _bushes.size()), number)
+
+
+func _any_reason() -> Why:
+	var chance := _random.randf()
+	if chance < 0.2 and not _map.hedges.is_empty():
+		return Why.NEGLECT
+	if chance < 0.38 and (_terrain.river != null or _terrain.lake != null):
+		return Why.DAMP
+	if chance < 0.7 and not _trees.is_empty():
+		return Why.GROVE
+	return Why.ROCK if _random.randf() < 0.45 and not _rocks.is_empty() else Why.CLIFF
+
+
+## A place to begin, or INF if this try found none.
+func _heart_for(why: Why) -> Vector2:
+	match why:
+		Why.NEGLECT:
+			var line := _map.hedges[_random.randi() % _map.hedges.size()]
+			var piece := _random.randi() % maxi(line.size() - 1, 1)
+			var end := line[mini(piece + 1, line.size() - 1)]
+			var side := (end - line[piece]).normalized().orthogonal() * (1.0 if _random.randf() < 0.5 else -1.0)
+			return line[piece].lerp(end, _random.randf()) + side * 1.1
+		Why.DAMP:
+			return _damp_spot(4.0, 7.0)
+		Why.GROVE:
+			# At the edge of the trees, where light still reaches, rather than below their crowns.
+			var tree := _pick(_trees)
+			return _around(Vector2(tree.x, tree.y), 1.6, 4.2)
+		Why.ROCK:
+			var rock := _pick(_rocks)
+			return _around(Vector2(rock.x, rock.y), rock.z + 0.6, rock.z + 1.5)
+	# Along the foot of the walls, where bushes soften the seam with the rock.
+	for attempt in 8:
+		var spot := _anywhere()
+		var edge := _terrain.edge_distance(spot.x, spot.y)
+		if edge > 0.78 and edge < 0.95:
+			return spot
+	return Vector2.INF
+
+
+## Whether somebody lives near enough to keep a place tidy.
+func _is_tended(spot: Vector2) -> bool:
+	if _map.buildings == null:
+		return false
+	for building in _map.buildings.all:
+		if Vector2(building.global_position.x, building.global_position.z).distance_to(spot) < building.size.length() * 0.5 + 2.5:
+			return true
+	return false
+
+
+func _grow_thicket(heart: Vector2, why: Why, wanted: int, number: int) -> void:
+	var thicket := Thicket.new()
+	thicket.heart = heart
+	thicket.why = why
+	# It stretches along what it leans on: the bank, the wall, the edge of the wood, or else along the slope.
+	var slope := _terrain.slope(heart)
+	var down := Vector2(slope.x, slope.z)
+	thicket.along = Vector2.from_angle(_random.randf() * TAU)
+	if why == Why.NEGLECT:
+		thicket.along = _nearest_hedge_way(heart)
+	elif why == Why.GROVE:
+		var tree := _nearest_of(_trees, heart)
+		thicket.along = (heart - Vector2(tree.x, tree.y)).normalized().orthogonal()
+	elif down.length() > 0.06:
+		thicket.along = down.normalized().orthogonal()
+	var half := sqrt(float(wanted)) * 0.78
+	# Dry land feeds only small bushes, and each keeps its distance to the next.
+	var thirst := 0.62 if _map.sandy_ground else 1.0
+	half /= thirst
+	thicket.reach = Vector2(half * 1.5, half * 0.8) if why != Why.NEGLECT else Vector2(half * 2.0, 0.8)
+	var thorny: bool = _random.randf() < [0.12, 0.35, 0.3, 0.1, 0.85][why]
+	var flowering := _random.randf() < 0.35
+	var color := _map.colors.bush_colors[_random.randi() % _map.colors.bush_colors.size()]
+	var before := _bushes.size()
+	for index in wanted * 3:
+		if _bushes.size() - before >= wanted:
+			break
+		# From the heart outward, the tallest first.
+		var out := sqrt((index + 0.3) / (wanted * 1.6))
+		var turn := index * 2.39996 + _random.randf_range(-0.5, 0.5)
+		var spot := heart + (thicket.along * cos(turn) * thicket.reach.x + thicket.along.orthogonal() * sin(turn) * thicket.reach.y) * out
+		var size := lerpf(1.65, 0.6, clampf(out, 0.0, 1.0)) * _random.randf_range(0.78, 1.18) * thirst
+		if not _bush_fits(spot, 0.72 * size / (thirst * thirst)) or _terrain.bareness(spot) > 0.3 or _map.sandy_ground and _terrain.clay_at(spot.x, spot.y) > 0.4:
+			continue
+		_bushes.append(spot)
+		_bush_sizes.append(size)
+		var kind := &"Bush_Common"
+		if thorny and _map.graphic_plants and _random.randf() < 0.8:
+			kind = &"Bramble"
+		elif flowering and _random.randf() < 0.7:
+			kind = &"Bush_Common_Flowers"
+		# One color leads, with others between: a whole heap of autumn leaves looks like hay.
+		var own := color if _random.randf() < (0.65 if color.h > 0.17 and color.h < 0.5 else 0.3) else _map.colors.bush_colors[_random.randi() % _map.colors.bush_colors.size()]
+		_put(kind, spot, size, own.lightened(_random.randf() * 0.08).srgb_to_linear(), 0.06)
+	if _bushes.size() - before < 2:
+		return # Nothing worth calling a thicket. What little grew stands alone.
+	thickets.append(thicket)
+	_grow_edge(thicket, number)
+
+
+## What lives around a thicket: ferns on its shaded side, broad leaves everywhere, flowers of one kind in its sun.
+func _grow_edge(thicket: Thicket, number: int) -> void:
+	var each := _map.fern_count * _map.thickets / number
+	var ferns := roundi(each * float([1.4, 0.8, 0.8, 1.7, 0.4][thicket.why]))
+	var leaves := roundi(each * float([1.0, 0.7, 0.8, 1.8, 0.7][thicket.why]))
+	for index in ferns:
+		if _ferns >= _map.fern_count:
+			break
+		var spot := _at_edge(thicket, -1.0)
+		if _fits_edge(spot):
+			_put(&"Fern_1", spot, _random.randf_range(0.6, 1.05), Color.WHITE.darkened(_random.randf() * 0.25), 0.0)
+			_ferns += 1
+	for index in leaves:
+		if _leaves >= _map.fern_count:
+			break
+		var spot := _at_edge(thicket, 0.0)
+		if _fits_edge(spot):
+			var big := _random.randf() < 0.35
+			_put(&"Plant_7_Big" if big else &"Plant_7", spot, 0.7 * _random.randf_range(0.7, 1.25), Color.WHITE.darkened(_random.randf() * 0.2), 0.0)
+			_leaves += 1
+	var kind: StringName = [&"Flower_3_Group", &"Flower_4_Group"][_random.randi() % 2]
+	for index in roundi(_map.wildflower_count * _map.thickets * 0.3 / number):
+		var spot := _at_edge(thicket, 1.0)
+		if _fits_edge(spot):
+			_put(kind, spot, _random.randf_range(0.24, 0.38), Color.WHITE, 0.0, thickets.size())
+			_flowers += 1
+
+
+## A spot just outside a thicket. `sunny` 1 keeps to the side of the sun (+Z), -1 to the shade, 0 is anywhere.
+func _at_edge(thicket: Thicket, sunny: float) -> Vector2:
+	var way := Vector2.from_angle(_random.randf() * TAU)
+	if sunny != 0.0 and way.y * sunny < 0.0 and _random.randf() < 0.85:
+		way.y = -way.y
+	var from_heart := Vector2(way.dot(thicket.along) / thicket.reach.x, way.dot(thicket.along.orthogonal()) / thicket.reach.y).length()
+	return thicket.heart + way * (_random.randf_range(0.65, 1.1) / from_heart + absf(_random.randfn(0.0, 0.55)))
+
+
+## Not inside a bush, and not on a trodden way.
+func _fits_edge(spot: Vector2) -> bool:
+	for index in _bushes.size():
+		if absf(_bushes[index].x - spot.x) < 0.7 and spot.distance_to(_bushes[index]) < 0.5 * _bush_sizes[index]:
+			return false
+	return _free(spot, 0.95, 2.9) and _terrain.bareness(spot) < 0.4
+
+
+## Meadow flowers want sun: long drifts of one kind in the open, away from trees and thickets.
+func _grow_meadow_flowers() -> void:
+	var kinds: Array[StringName] = [&"Flower_3_Group", &"Flower_4_Group", &"Flower_3_Single", &"Flower_4_Single"]
+	var wanted := roundi(_map.wildflower_count * _map.thickets)
+	var drift := 1000
+	for attempt in wanted:
+		if _flowers >= wanted:
+			break
+		var middle := _anywhere()
+		if not _free(middle, 0.88, 3.4) or _is_shaded(middle):
+			continue
+		drift += 1
+		var kind := kinds[_random.randi() % kinds.size()]
+		var along := Vector2.from_angle(_random.randf() * TAU)
+		var reach := Vector2(_random.randf_range(2.2, 4.2), _random.randf_range(0.9, 1.6))
+		for flower in _random.randi_range(18, 40):
+			var spot := middle + along * _random.randfn() * reach.x + along.orthogonal() * _random.randfn() * reach.y
+			if _free(spot, 0.92, 3.0) and _terrain.bareness(spot) < 0.4:
+				_put(kind, spot, _random.randf_range(0.24, 0.4), Color.WHITE, 0.0, drift)
+				_flowers += 1
+		for clover in 8:
+			var spot := middle + along * _random.randfn() * reach.x * 1.3 + along.orthogonal() * _random.randfn() * reach.y * 1.5
+			if _free(spot, 0.92, 3.0):
+				_put(&"Clover_1" if _random.randf() < 0.5 else &"Clover_2", spot, _random.randf_range(0.2, 0.32), Color.WHITE, 0.0)
+
+
+func _is_shaded(spot: Vector2) -> bool:
+	for tree in _trees:
+		if spot.distance_to(Vector2(tree.x, tree.y)) < 2.0 + tree.z * 2.0:
+			return true
+	return thickets.any(func(thicket: Thicket) -> bool: return thicket.heart.distance_to(spot) < thicket.reach.x + 2.0)
+
+
+func _nearest_of(from: Array[Vector3], spot: Vector2) -> Vector3:
+	var best := from[0]
+	for one in from:
+		if spot.distance_squared_to(Vector2(one.x, one.y)) < spot.distance_squared_to(Vector2(best.x, best.y)):
+			best = one
+	return best
+
+
+## Which way the nearest fence or wall runs.
+func _nearest_hedge_way(spot: Vector2) -> Vector2:
+	var way := Vector2.RIGHT
+	var least := INF
+	for line in _map.hedges:
+		for piece in line.size() - 1:
+			var away := spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, line[piece], line[piece + 1]))
+			if away < least and line[piece] != line[piece + 1]:
+				least = away
+				way = (line[piece + 1] - line[piece]).normalized()
+	return way
+
+
+## Near a bank or a shore. INF if several tries found neither.
+func _damp_spot(nearest: float, farthest: float) -> Vector2:
+	if _terrain.river != null and (_terrain.lake == null or _random.randf() < 0.5):
+		return _by_water(nearest, farthest)
+	for attempt in 12:
+		var spot := _anywhere()
+		var away := _terrain.from_water(spot.x, spot.y)
+		if away > nearest and away < farthest + 3.0:
+			return spot
+	return Vector2.INF
+
+
+## Those that stand alone.
 func _grow_bushes() -> void:
 	for attempt in _map.bush_count * 12:
 		if _bushes.size() >= _map.bush_count:
@@ -223,20 +528,20 @@ func _grow_bushes() -> void:
 			size *= _random.randf_range(0.6, 0.85)
 
 
-func _bush_fits(spot: Vector2) -> bool:
+func _bush_fits(spot: Vector2, apart: float = 0.75) -> bool:
 	if not _free(spot, 0.95, 3.6, MapLand.Growth.BUSH):
 		return false
 	for place in logs:
 		if _from_log(spot, place) < 1.0:
 			return false
 	for other in _bushes:
-		if spot.distance_to(other) < 0.75:
+		if spot.distance_to(other) < apart:
 			return false
 	return true
 
 
 func _grow_ferns() -> void:
-	for index in _map.fern_count:
+	for index in _map.fern_count - _ferns:
 		var chance := _random.randf()
 		var spot: Vector2
 		if chance < 0.35:
@@ -255,7 +560,7 @@ func _grow_ferns() -> void:
 	# Broad leaves fill the gaps between bushes and along the banks.
 	var kinds: Array[StringName] = [&"Plant_1", &"Plant_7", &"Plant_7_Big", &"Plant_1_Big", &"Plant_1"]
 	var sizes: Dictionary[StringName, float] = {&"Plant_1": 0.42, &"Plant_7": 0.7, &"Plant_7_Big": 0.7, &"Plant_1_Big": 0.2}
-	for index in _map.fern_count:
+	for index in _map.fern_count - _leaves:
 		var spot := _by_water(2.9, 5.5) if _random.randf() < 0.35 else _around(_pick_bush(), 0.5, 1.9)
 		if _free(spot, 0.95, 2.8):
 			var kind := kinds[_random.randi() % kinds.size()]
@@ -265,7 +570,7 @@ func _grow_ferns() -> void:
 ## Flowers grow in drifts of one kind, with clover between them.
 func _grow_wildflowers() -> void:
 	var kinds: Array[StringName] = [&"Flower_3_Group", &"Flower_4_Single", &"Flower_3_Single", &"Flower_4_Group"]
-	var planted := 0
+	var planted := _flowers
 	for drift in _map.wildflower_count:
 		if planted >= _map.wildflower_count:
 			break
@@ -318,10 +623,10 @@ func _shelf(at: Vector3, facing: float, size: float) -> void:
 	_places.get_or_add(&"Mushroom_Laetiporus", []).append([Transform3D(turn, at), Color.WHITE])
 
 
-func _put(plant: StringName, spot: Vector2, size: float, color: Color, sink: float) -> void:
+func _put(plant: StringName, spot: Vector2, size: float, color: Color, sink: float, drift: int = -1) -> void:
 	var turn := Basis(Vector3.UP, _random.randf() * TAU).scaled(Vector3.ONE * size)
 	var tilt := Basis(Quaternion(Vector3.UP, Vector3.UP.lerp(_terrain.slope(spot), 0.6).normalized()))
-	_places.get_or_add(plant, []).append([Transform3D(tilt * turn, _terrain.ground(spot) - Vector3.UP * sink), color])
+	_places.get_or_add(plant, []).append([Transform3D(tilt * turn, _terrain.ground(spot) - Vector3.UP * sink), color, drift])
 
 
 ## Draws every plant of one kind in a patch of land together, which is far quicker than one by one.
@@ -364,6 +669,7 @@ func _plant_all() -> void:
 func _plant_graphic() -> void:
 	var swaps: Dictionary[StringName, Array] = { # The plant, and how its size compares to the pack's.
 		&"Bush_Common": [GraphicPlants.Plant.BUSH, 1.25], &"Bush_Common_Flowers": [GraphicPlants.Plant.FLOWER_BUSH, 1.25],
+		&"Bramble": [GraphicPlants.Plant.BRAMBLE, 1.15],
 		&"Fern_1": [GraphicPlants.Plant.FERN, 1.35], &"Plant_1": [GraphicPlants.Plant.BROAD, 1.5], &"Plant_1_Big": [GraphicPlants.Plant.BROAD, 3.6],
 		&"Plant_7": [GraphicPlants.Plant.BROAD, 0.9], &"Plant_7_Big": [GraphicPlants.Plant.BROAD, 1.15],
 		&"Flower_3_Group": [GraphicPlants.Plant.DAISY, 3.2], &"Flower_3_Single": [GraphicPlants.Plant.DAISY, 2.8],
@@ -378,9 +684,11 @@ func _plant_graphic() -> void:
 			var luck := absi(hash(Vector2i(roundi(stand.origin.x * 20.0), roundi(stand.origin.z * 20.0))))
 			# Flowers of one drift share a color: it changes over about ten metres.
 			var drift := absi(hash(Vector3i(floori(stand.origin.x / 11.0), floori(stand.origin.z / 11.0), plant)))
+			if place[2] >= 0:
+				drift = absi(hash(Vector2i(place[2], _map.map_seed)))
 			var blossom := _map.colors.flower_colors[drift % _map.colors.flower_colors.size()]
 			var leaf := Color.WHITE
-			if plant <= GraphicPlants.Plant.FLOWER_BUSH:
+			if GraphicPlants.is_bush(plant):
 				leaf = _nearest_bush_color(place[1])
 			stand.basis = stand.basis.scaled_local(Vector3.ONE * float(swaps[model][1]))
 			var cell := Vector2i(floori(stand.origin.x / PATCH), floori(stand.origin.z / PATCH))
@@ -396,25 +704,53 @@ func _plant_graphic() -> void:
 		var dress := [plant, group[2], group[3]]
 		if not looks.has(dress):
 			looks[dress] = GraphicPlants.look(plant, group[2], group[3])
+			if _map.thickets > 0.0:
+				looks[dress].set_shader_parameter(&"thins", THIN_SMALL if _is_small(plant) else THIN_BUSHES)
 		var middle := Vector3((group[4].x + 0.5) * PATCH, 0.0, (group[4].y + 0.5) * PATCH)
 		var multimesh := MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		multimesh.mesh = shapes[kind]
+		multimesh.use_custom_data = _map.thickets > 0.0
 		multimesh.instance_count = groups[group].size()
+		var order := PackedFloat32Array()
+		if multimesh.use_custom_data:
+			groups[group].sort_custom(func(a: Transform3D, b: Transform3D) -> bool: return _goes_at(a) < _goes_at(b))
 		for index in groups[group].size():
 			var stand: Transform3D = groups[group][index]
 			multimesh.set_instance_transform(index, Transform3D(stand.basis, stand.origin - middle))
+			if multimesh.use_custom_data:
+				order.append(_goes_at(stand))
+				multimesh.set_instance_custom_data(index, Color(order[index], 0.0, 0.0, 0.0))
 		var patch := MultiMeshInstance3D.new()
 		patch.position = middle
 		patch.multimesh = multimesh
+		patch.name = "%s_%d" % [(GraphicPlants.Plant.find_key(plant) as String).capitalize(), get_child_count()]
 		patch.material_override = looks[dress]
 		patch.extra_cull_margin = 0.6
 		patch.layers = WaterMirror.UNREFLECTED
-		if plant > GraphicPlants.Plant.FERN:
+		if _is_small(plant):
 			patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			patch.visibility_range_end = SMALL_SIGHT + PATCH
-			_small.append(patch)
+			if _map.thickets <= 0.0:
+				patch.visibility_range_end = SMALL_SIGHT + PATCH
+				_small.append(patch)
+		if _map.thickets > 0.0:
+			var thinned := Thinned.new()
+			thinned.node = patch
+			thinned.corner = Vector2(group[4]) * PATCH
+			thinned.order = order
+			thinned.how = THIN_SMALL if _is_small(plant) else THIN_BUSHES
+			thinned.small = _is_small(plant)
+			_thinned.append(thinned)
 		add_child(patch)
+
+
+static func _is_small(plant: GraphicPlants.Plant) -> bool:
+	return plant > GraphicPlants.Plant.FERN and not GraphicPlants.is_bush(plant)
+
+
+## When a plant shrinks away as one walks off: the highest numbers go first.
+static func _goes_at(stand: Transform3D) -> float:
+	return (absi(hash(Vector2i(roundi(stand.origin.x * 50.0), roundi(stand.origin.z * 50.0)))) % 997) / 997.0
 
 
 ## Bushes vary a little in color. To draw many at once, each takes the nearest of the map's own.

@@ -17,6 +17,7 @@ ground_wear = 1.0
 rolling_wind = true
 graphic_trees = true
 graphic_plants = true
+thickets = 0.85
 far_land = "highland"
 open_country = 0.8
 calm_rock = 1.0

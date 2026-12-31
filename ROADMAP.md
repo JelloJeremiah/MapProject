@@ -132,7 +132,7 @@ The setting of the campaign is semi steampunk and futuristic first, with fantasy
 - [x] 3d. **Living water** (30 December 2026, awaiting the owner's look): real waves on lakes that boats and swimmers ride, livelier ripples on rivers, clear turquoise shallows, colorful plants, blossoms, stones and schools of fish. Not yet: waves on the far lakes seen from the valley, and the speed was not measured.
 - [x] 4. **Ground and age that know why** (31 December 2026, awaiting the owner's look). On in all three maps: soil banked against walls, damp and moss in closed corners, outer corners worn bare or wet from a downpipe, dirt splashed up walls, bare doorsteps, oil under engines and wrecks, soot around fires, stones around rocks. Setting: Ground Wear on a map. Speed not measured; Granvale opens in 7.9 s (limit 8, 7.3 before)
 - [ ] 4b. **What is left of it**: rust under leaking pipes, posters and cracks where crowds pass (needs decals or thin pictures; test that they do not disturb the outlines), and the setting in the template once the owner likes it
-- [ ] 5. **Plants in thickets**, thinning with distance as grass does
+- [x] 5. **Plants in thickets** (31 December 2026, awaiting the owner's look), on in all three maps, thinning with distance as grass does, and a new plant: brambles. Setting: Thickets on a map. Speed not measured (the owner said no speed tests); Granvale opens in 7.9 s, Tarnholm in 7.6 s (limit 8)
 - [ ] 6. **Freer water**: rivers in any direction, several on a map, rivers that reach lakes; canals and drains for towns; waves and glitter on far lakes; sun rays over water
 - [ ] 7. **Light, the rest**: richer bounced light, highlights that do not shimmer, and light from signs, furnaces and windows that colors what is near
 - [x] 8. **The real maps, with story, planning and land** (30 December 2026, awaiting the owner's look; the owner asked to apply the techniques to them, without changing Granvale's buildings). Every place has a purpose and a reason, written at the top of its script.
@@ -191,7 +191,7 @@ Chosen earlier:
 - [x] Materials: stone, rock, earth, turf, pebbles, bark
 - [x] Grass that belongs to the ground: soft turf without drawn blades, curved clumps in four kinds, no random brown patches (awaiting the owner's look)
 - [x] Grass density: `lushness` per map, three times as thick near the camera, thinning into flat turf by 70 m, grown in squares around the camera. On the owner's laptop the valley went from Low 273, Medium 123, High 86 to Low 279, Medium 116, High 79 (awaiting the owner's look)
-- [ ] The same thinning for bushes, ferns and flowers, gathered in thickets
+- [x] The same thinning for bushes, ferns and flowers, gathered in thickets
 - [ ] For multiplayer: grass bends for one character only (`grass_press`). It needs a short list of the nearest feet
 - [x] Parallax depth close up on pebbles, earth, rock and stone (awaiting the owner's look)
 - [x] Far scenery on every open map: painted woods, towns with lit windows, castles, a last ring of peaks, and distant ground that looks like windy meadow. With parallax, the valley runs at Low 262, Medium 112, High 81 (awaiting the owner's look)

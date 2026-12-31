@@ -23,6 +23,7 @@ uniform vec3 deep_color : source_color = vec3(0.07, 0.27, 0.28);
 uniform vec4 crown = vec4(0.0, 5.0, 0.0, 3.0); // Middle of the whole crown, and half its height.
 uniform vec3 blossom_color : source_color = vec3(1.0, 0.95, 0.85);
 uniform float give = 0.0; // Small plants bend away from feet and in gusts: how easily. 0 for trees.
+uniform vec4 thins = vec4(0.0); // Undergrowth thins out with distance, see THIN_SMALL in map_undergrowth.gd. 0 for trees.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
 #ifdef CUT_LEAVES
@@ -33,14 +34,27 @@ varying vec3 world_position;
 varying float upward;
 varying float high; // From the foot of the crown, 0, to its top, 1.
 
+// The share of plants still standing this far away. The same sum as `_standing` in map_undergrowth.gd.
+float standing(float away) {
+	float left = mix(1.0, thins.z, smoothstep(thins.x, thins.y, away));
+	return thins.w > 0.0 ? left * (1.0 - smoothstep(thins.w * 0.7, thins.w, away)) : left;
+}
+
 void vertex() {
-	vec3 middle = CUSTOM0.xyz;
-	float size = CUSTOM0.w;
+	float grown = 1.0;
+	if (thins.y > 0.0) {
+		// Plants shrink into the ground one by one, and those left grow a little to fill the gaps. Measured from the
+		// viewer, also while drawing shadows.
+		float left = standing(distance(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz));
+		grown = smoothstep(0.0, 0.08, left * 1.08 - INSTANCE_CUSTOM.r) * min(inversesqrt(max(left, 0.1)), 1.4);
+	}
+	vec3 middle = CUSTOM0.xyz * grown;
+	float size = CUSTOM0.w * grown;
 	vec3 clump = (MODEL_MATRIX * vec4(middle, 1.0)).xyz;
 	// A whole clump rocks slowly as one; its leaves flutter a little on top.
 	float rock = sin(TIME * 0.8 + clump.x * 0.5 + clump.z * 0.4) * 0.07 + sin(TIME * 1.7 + clump.y * 1.3 + clump.x) * 0.025;
 	float flutter = sin(TIME * 4.0 + COLOR.a * 40.0) * 0.018 * step(0.0001, dot(UV2, UV2));
-	vec3 moved = (VERTEX - middle);
+	vec3 moved = VERTEX * grown - middle;
 	// A clump the camera is inside of folds away, so it never blocks the view.
 	float open = smoothstep(size * 1.05, size * 1.7, distance(clump, CAMERA_POSITION_WORLD) / length(MODEL_MATRIX[1].xyz));
 	moved *= open;
@@ -60,10 +74,10 @@ void vertex() {
 	}
 	world_position = place.xyz;
 	vec4 seen = VIEW_MATRIX * place;
-	seen.xy += UV2 * open * length(MODEL_MATRIX[1].xyz);
+	seen.xy += UV2 * grown * open * length(MODEL_MATRIX[1].xyz);
 	// Light falls on the crown as one big shape first, and on each clump second. Clumps lit only by
 	// themselves look like a row of targets.
-	vec3 from_crown = middle + moved - crown.xyz;
+	vec3 from_crown = (middle + moved) / max(grown, 0.01) - crown.xyz;
 	vec3 form = normalize(normalize(NORMAL) * 0.6 + normalize(from_crown + vec3(0.0, 0.001, 0.0)) * 0.55);
 	high = clamp(from_crown.y / crown.w * 0.5 + 0.5, 0.0, 1.0);
 	upward = normalize(MODEL_NORMAL_MATRIX * form).y;

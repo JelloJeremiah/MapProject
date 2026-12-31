@@ -3,7 +3,7 @@ extends GraphicTree
 ## Bushes, ferns, broad leaves and flowers in the style of the graphic trees: a few clear shapes, lit the same way.
 ## MapUndergrowth plants them in place of the pack's models when a map has `graphic_plants`.
 
-enum Plant { BUSH, FLOWER_BUSH, FERN, BROAD, DAISY, BELLS, REEDS, LILY }
+enum Plant { BUSH, FLOWER_BUSH, FERN, BROAD, DAISY, BELLS, REEDS, LILY, BRAMBLE }
 
 ## Sunlit, middle, shade and deepest shade of each, unless the map's own color is used.
 const FERN_TONES: Array = ["93cf58", "559f45", "7dbf62", "4f9458"]
@@ -25,13 +25,21 @@ static func shape(plant: Plant, plant_seed: int) -> ArrayMesh:
 		Plant.BELLS: mesh = maker._bells()
 		Plant.REEDS: mesh = maker._reeds()
 		Plant.LILY: mesh = maker._lily()
+		Plant.BRAMBLE: mesh = maker._bramble()
 	maker.free()
 	return mesh
 
 
+static func is_bush(plant: Plant) -> bool:
+	return plant <= Plant.FLOWER_BUSH or plant == Plant.BRAMBLE
+
+
 static func look(plant: Plant, leaf: Color, blossom: Color) -> ShaderMaterial:
 	var tones: Array
-	if plant <= Plant.FLOWER_BUSH:
+	if is_bush(plant):
+		if plant == Plant.BRAMBLE: # Darker and duller than the bushes around it, with dark berries.
+			leaf = Color.from_hsv(leaf.h, leaf.s * 0.8, leaf.v * 0.8)
+			blossom = Color("8c2f4e")
 		if leaf.h < 0.14 or leaf.h > 0.9:
 			# Autumn bushes are dry and russet. The bright orange belongs to the trees, and a low sun adds its own.
 			leaf = Color.from_hsv(lerpf(leaf.h, 0.115, 0.5) if leaf.h < 0.5 else leaf.h, leaf.s * 0.62, leaf.v * 0.86)
@@ -42,8 +50,8 @@ static func look(plant: Plant, leaf: Color, blossom: Color) -> ShaderMaterial:
 		tones[index] = (tones[index] as Color).darkened(0.24)
 	var result := GraphicTree.leaf_look(tones, Vector4(0.0, 0.3, 0.0, 0.6))
 	result.set_shader_parameter(&"blossom_color", blossom)
-	result.set_shader_parameter(&"give", 0.15 if plant <= Plant.FLOWER_BUSH else (0.6 if plant <= Plant.BROAD else 1.0))
-	return GraphicTree.cut(result) if plant <= Plant.FLOWER_BUSH else result
+	result.set_shader_parameter(&"give", 0.15 if is_bush(plant) else (0.6 if plant <= Plant.BROAD else 1.0))
+	return GraphicTree.cut(result) if is_bush(plant) else result
 
 
 static func _tones_of(plant: Plant) -> Array:
@@ -150,6 +158,56 @@ func _bush(flowering: bool) -> ArrayMesh:
 						tool.add_vertex(place + out * 0.05)
 						tool.add_index(_corners)
 						_corners += 1
+	return tool.commit()
+
+
+## A low, tangled mound of canes that arch out and root again where they touch the ground, with berries.
+## About 2 metres wide.
+func _bramble() -> ArrayMesh:
+	_clumps.append(_ball(Vector3(0.0, 0.2, 0.0), 0.46))
+	for side in 2:
+		_clumps.append(_ball(Vector3.RIGHT.rotated(Vector3.UP, _random.randf() * TAU) * 0.42 + Vector3.UP * 0.14, 0.32))
+	var tool := _start_leaves()
+	for clump in _clumps:
+		tool.set_uv(Vector2(-1.0, 0.0))
+		_add_core(tool, clump, 0.8, 0.3, 0.25)
+	var clump := _clumps[0]
+	for cane in 15:
+		var out := Vector3.RIGHT.rotated(Vector3.UP, cane * 2.39996 + _random.randf_range(-0.3, 0.3))
+		var across := out.cross(Vector3.UP)
+		var root := out * _random.randf_range(0.0, 0.25)
+		var long := _random.randf_range(0.6, 1.15)
+		var tall := _random.randf_range(0.5, 0.95)
+		var sway := across * _random.randf_range(-0.3, 0.3)
+		var tone := _random.randf()
+		var before := root
+		for step in 11:
+			var share := (step + 1) / 11.0
+			var next := root + out * long * share + sway * share * share + Vector3.UP * tall * (3.4 * share - 3.25 * share * share)
+			for side: Vector3 in [across * 0.009, Vector3.UP * 0.009]:
+				for point: Vector3 in [before - side, before + side, next, before - side, next, next - side]:
+					tool.set_uv(Vector2(-1.0, 0.0))
+					_add_corner(tool, clump, point, (out + Vector3.UP).normalized(), Color(0.3, tone, 0.6, 0.5))
+					tool.add_index(_corners)
+					_corners += 1
+			var color := Color(_random.randf(), tone, lerpf(0.55, 1.0, clampf(next.y / 0.7, 0.0, 1.0)), _random.randf())
+			var aside := across * (0.07 if step % 2 == 0 else -0.07)
+			_add_spray(tool, clump, next + aside, (out * 0.5 + Vector3.UP + aside * 4.0).normalized(), _random.randf_range(0.1, 0.15), SPRAY_AT[Species.BIRCH], color)
+			if share > 0.35 and _random.randf() < 0.3: # A little cluster of berries.
+				for berry in 3:
+					var spin := _random.randf() * TAU
+					var middle := next - aside * 0.6 + Vector3(_random.randf_range(-0.03, 0.03), 0.03, _random.randf_range(-0.03, 0.03))
+					for side in 5:
+						for corner: Vector2 in [Vector2.ZERO, Vector2.from_angle(spin + side * TAU / 5.0), Vector2.from_angle(spin + (side + 1) * TAU / 5.0)]:
+							tool.set_uv(Vector2(3.0, 0.0))
+							tool.set_normal((out + Vector3.UP).normalized())
+							tool.set_color(color)
+							tool.set_custom(0, Color(clump.x, clump.y, clump.z, clump.w))
+							tool.set_uv2(corner * 0.022)
+							tool.add_vertex(middle)
+							tool.add_index(_corners)
+							_corners += 1
+			before = next
 	return tool.commit()
 
 
