@@ -21,6 +21,7 @@ far_woods = 0.0
 far_towns = 0
 far_castles = 0
 far_land = "badlands"
+waves = 0.5
 far_forests = 0.0
 graphic_trees = true
 graphic_plants = true

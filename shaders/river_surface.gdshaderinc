@@ -7,6 +7,16 @@
 global uniform vec3 water_sheen;
 #ifdef LAKE
 global uniform vec3 sun_way;
+#include "res://shaders/swell.gdshaderinc"
+uniform float waves = 0.0; // How high the swell is. 0 leaves the water flat.
+uniform float swell_now = 0.0;
+// Near the camera a fine sheet of water takes the place of the coarse one, so waves can lift it (MapLake).
+uniform vec4 fine_area = vec4(0.0); // Its middle and half its width. All 0 without one.
+uniform sampler2D depths : repeat_disable, filter_linear; // Metres of water on the map, for the fine sheet.
+uniform vec2 land_size = vec2(1.0);
+uniform float depth_beyond = 5.0;
+instance uniform float is_fine = 0.0;
+varying float deep_here;
 #endif
 
 const int RINGS = 32; // Same as WaterRipples.RINGS.
@@ -39,7 +49,23 @@ varying vec3 world_position;
 void vertex() {
 #ifndef LAKE
 	float lap = sin(UV.y * 2.1 - TIME * 2.6 + UV.x * 0.9) + sin(UV.y * 3.7 - TIME * 3.9 - UV.x * 1.6);
-	VERTEX.y += lap * 0.011 * choppiness;
+	// Small waves run down the current, higher where it is deeper.
+	VERTEX.y += lap * mix(0.008, 0.026, smoothstep(0.1, 0.7, COLOR.r)) * choppiness;
+#else
+	vec2 spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	deep_here = 1.0;
+	if (is_fine > 0.5) {
+		vec2 on_land = spot / land_size + 0.5;
+		bool beyond = any(lessThan(on_land, vec2(0.0))) || any(greaterThan(on_land, vec2(1.0)));
+		vec2 cells = vec2(textureSize(depths, 0));
+		deep_here = beyond ? depth_beyond : textureLod(depths, (on_land * (cells - 1.0) + 0.5) / cells, 0.0).r;
+		COLOR = vec4(clamp(deep_here, 0.0, 1.0), 0.0, 1.0, 0.0);
+		UV = spot;
+		UV2 = vec2(50.0, 0.0);
+		vec2 out_from = abs(spot - fine_area.xy) / max(fine_area.z, 1.0);
+		float lifted = 1.0 - smoothstep(0.6, 0.94, max(out_from.x, out_from.y));
+		VERTEX.y += swell_at(spot, swell_now, 1.0).z * waves * lifted * smoothstep(0.1, 1.0, COLOR.r);
+	}
 #endif
 	// Along the banks the whole edge creeps up the land and slips back.
 	vec2 place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
@@ -135,6 +161,11 @@ vec4 bow_waves(vec2 at, vec2 current) {
 
 void fragment() {
 	vec2 at = world_position.xz;
+#ifdef LAKE
+	if (is_fine > 0.5 ? deep_here < -0.6 : (fine_area.z > 0.0 && max(abs(at.x - fine_area.x), abs(at.y - fine_area.y)) < fine_area.z)) {
+		discard;
+	}
+#endif
 	vec2 current = vec2(UV2.y, -COLOR.a * TOP_CURRENT);
 	float speed = length(current);
 	float calm = COLOR.b;
@@ -161,7 +192,15 @@ void fragment() {
 	slope *= mix(0.3, 1.15, ruffled);
 	slope += (slope_of(at * 0.05 + vec2(TIME * 0.011, TIME * 0.017)) + slope_of(at * 0.031 - vec2(TIME * 0.009, -TIME * 0.008))) * mix(0.35, 0.8, ruffled) * choppiness;
 	slope *= mix(1.0, 0.45, smoothstep(30.0, 260.0, length(VERTEX)));
-	threads *= 1.0 - smoothstep(20.0, 60.0, length(VERTEX)) * 0.5;
+	threads *= mix(0.94, 0.5, smoothstep(20.0, 60.0, length(VERTEX)));
+	// The swell goes on as light and shade where the water is too far off to be lifted.
+	float lift = 0.0;
+	if (waves > 0.0) {
+		float reaching = length(VERTEX);
+		vec3 swell = swell_at(at, swell_now, 1.0 - smoothstep(60.0, 220.0, reaching)) * waves * smoothstep(0.1, 1.0, COLOR.r) * (1.0 - smoothstep(250.0, 1100.0, reaching) * 0.8);
+		slope += swell.xy * 3.0;
+		lift = swell.z / SWELL_MOST;
+	}
 #endif
 
 	// Rings spread from where the waterfall lands.
@@ -190,20 +229,28 @@ void fragment() {
 	vec3 level = normalize(mix((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, NORMAL, 0.5));
 	float grazing = 1.0 - clamp(dot(level, VIEW), 0.0, 1.0);
 	float mirror = 0.04 + 0.84 * grazing * grazing;
+#ifdef LAKE
+	// The side of a wave that leans toward the eye shows the water's own color, its back the sky.
+	if (waves > 0.0) {
+		vec3 to_eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+		mirror *= clamp(0.86 - dot(slope, normalize(to_eye.xz + 0.0001)) * 2.2, 0.25, 1.1);
+	}
+#endif
 
 	// Look through the surface. Ripples bend the view, more so in deeper water.
 	float surface = -VERTEX.z;
 	float straight = distance_at(SCREEN_UV, INV_PROJECTION_MATRIX) - surface;
 	vec2 bend = (VIEW_MATRIX * vec4(slope.x, 0.0, slope.y, 0.0)).xy * vec2(1.0, -1.0);
 	bend *= 0.3 * clamp(straight, 0.0, 0.7) / max(surface, 1.0);
-	vec2 bent_uv = clamp(SCREEN_UV + bend, vec2(0.001), vec2(0.999));
+	vec2 bent_uv = clamp(1.0 - abs(1.0 - abs(SCREEN_UV + bend)), vec2(0.001), vec2(0.999));
 	float through = distance_at(bent_uv, INV_PROJECTION_MATRIX) - surface;
 	if (through < 0.0) { // That spot is in front of the water, so do not bend toward it.
 		bent_uv = SCREEN_UV;
 		through = straight;
 	}
 	through = max(through, 0.0) * length(VERTEX) / max(surface, 0.01);
-	vec3 clear = exp(-vec3(1.5, 0.62, 0.5) * through * murk);
+	// Shallows stay clear, so plants and fish keep their colors; the murk closes in with depth.
+	vec3 clear = exp(-vec3(0.95, 0.46, 0.40) * through * murk * mix(0.42, 1.0, smoothstep(1.0, 5.5, through)));
 	vec3 bed = textureLod(picture, bent_uv, 0.0).rgb;
 	// Light gathered by the ripples dances over the bed.
 	vec3 looking = (INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz;
@@ -228,18 +275,27 @@ void fragment() {
 	foam = max(foam, smoothstep(0.35, 0.95, wake.z + (specks - 0.5) * 0.5) * 0.7);
 	foam = max(foam, smoothstep(0.45, 0.95, bow.z + (specks - 0.5) * 2.2) * 0.85);
 	foam = max(foam, smoothstep(0.4, 1.0, bow.w + (specks - 0.5) * 1.3) * 0.45);
+#ifdef LAKE
+	// A few of the highest crests break where the wind touches the water.
+	foam = max(foam, smoothstep(0.62, 1.0, lift + (specks - 0.5) * 1.1) * ruffled * 0.4 * (1.0 - smoothstep(60.0, 200.0, surface)));
+#endif
 	foam = clamp(foam, 0.0, 1.0);
 
 	// A thin sheet of water shows the dark, wet bed rather than the sky.
 	mirror *= mix(0.35, 1.0, smoothstep(0.02, 0.25, shallow));
 	float solid = 1.0 - dot(clear, vec3(0.333));
-	ALBEDO = mix(deep_color * solid * (1.0 - mirror), vec3(0.85, 0.92, 0.95), foam * 0.85);
+	// Over a near bed the light comes back out of the water, bright and turquoise.
+	vec3 body = mix(mix(deep_color, vec3(0.10, 0.62, 0.58), 0.55), deep_color, smoothstep(0.4, 3.6, through));
+	ALBEDO = mix(body * solid * (1.0 - mirror), vec3(0.85, 0.92, 0.95), foam * 0.85);
 	EMISSION = bed * clear * (1.0 - mirror) * (1.0 - foam * 0.85);
 	vec3 above = water_sheen * (1.0 + clamp(slope.x + slope.y, -0.5, 0.8));
 	if (reflection_amount > 0.0 && UV2.x < 99.5) { // The brook on the heights lies in another plane.
 		// Ripples pull the reflection about, mostly up and down, as on real water.
 		vec2 pull = (VIEW_MATRIX * vec4(slope.x, 0.0, slope.y, 0.0)).xy * vec2(0.05, 0.11);
-		vec2 seen = clamp(vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y) + pull, vec2(0.002), vec2(0.998));
+#ifdef LAKE
+		pull *= 1.0 + min(waves, 1.5) * 0.7;
+#endif
+		vec2 seen = clamp(1.0 - abs(1.0 - abs(vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y) + pull)), vec2(0.002), vec2(0.998)); // Folded back at the edges, or they smear.
 		// Capped, so the mirrored sun or moon sparkles instead of bloom swallowing whoever stands there.
 		above = mix(above, min(textureLod(reflection, seen, 0.0).rgb, vec3(1.4)), reflection_amount);
 	}
@@ -249,10 +305,15 @@ void fragment() {
 	// The sun breaks into sparks on the small waves.
 	vec2 spark = slope * 2.4 + (vec2(texture(noise, at * 0.9 + TIME * 0.05).r, texture(noise, at * 0.83 - TIME * 0.06 + 0.4).r) - 0.5) * 0.7;
 	vec3 toward = reflect(looking, normalize(vec3(-spark.x * 0.5, 1.0, -spark.y * 0.5)));
-	above += water_sheen * 5.0 * smoothstep(0.988, 0.999, dot(toward, normalize(sun_way))) * smoothstep(0.02, 0.2, normalize(sun_way).y + 0.1);
+	above += water_sheen * (waves > 0.0 ? 2.6 : 5.0) * smoothstep(waves > 0.0 ? 0.992 : 0.988, 0.999, dot(toward, normalize(sun_way))) * smoothstep(0.02, 0.2, normalize(sun_way).y + 0.1);
 #endif
 	EMISSION += above * mirror * (1.0 - foam * 0.75);
-	EMISSION += deep_color * solid * dot(water_sheen, vec3(0.5)) * (1.0 - foam);
+	EMISSION += body * solid * dot(water_sheen, vec3(0.5)) * (1.0 - foam);
+#ifdef LAKE
+	// Light shines through the crests, and the hollows between them lie darker.
+	EMISSION *= 1.0 + clamp(lift, -1.0, 1.0) * 0.26;
+	EMISSION += vec3(0.10, 0.62, 0.55) * dot(water_sheen, vec3(0.33)) * smoothstep(0.0, 0.8, lift) * 0.30 * (1.0 - foam);
+#endif
 	EMISSION += water_sheen * clamp(wake.z + bow.z * 0.35, 0.0, 1.0) * 0.55;
 	if (rainfall > 0.0) {
 		float near = 1.0 - smoothstep(10.0, 28.0, length(VERTEX));

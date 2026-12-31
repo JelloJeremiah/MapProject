@@ -80,7 +80,8 @@ func _run() -> void:
 	_player.place_at(pier.global_transform * Vector3(4.6, 1.0, -44.0))
 	await _frames(150)
 	_check("deep water makes people swim", _player.swimming)
-	_check("a swimmer floats (%.2f m deep)" % (level - _player.global_position.y), absf(level - _player.global_position.y - Player.FLOAT_DEPTH) < 0.15)
+	var wave := level + MapLake.swell_under(map.terrain, _player.global_position) # Swimmers ride the waves.
+	_check("a swimmer floats (%.2f m deep)" % (wave - _player.global_position.y), absf(wave - _player.global_position.y - Player.FLOAT_DEPTH) < 0.15)
 	_player.move_direction = -pier.global_basis.x
 	await _frames(160)
 	_player.request_jump()

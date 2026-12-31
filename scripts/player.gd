@@ -410,7 +410,7 @@ func _swim(delta: float) -> void:
 	var target := move_direction.limit_length(1.0) * (fast_swim_speed if wants_run else swim_speed)
 	var flat := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, 3.2 * delta)
 	# Whoever dives in goes under for a moment and comes up again.
-	var up := move_toward(velocity.y * (exp(-6.0 * delta) if velocity.y < 0.0 else 1.0), clampf((_sunk() - FLOAT_DEPTH) * 3.0, -1.5, 2.2), 13.0 * delta)
+	var up := move_toward(velocity.y * (exp(-6.0 * delta) if velocity.y < 0.0 else 1.0), clampf((_sunk() + MapLake.swell_under(land, global_position) - FLOAT_DEPTH) * 3.0, -1.5, 2.2), 13.0 * delta)
 	velocity = Vector3(flat.x, up, flat.z)
 	if _jump_requested_for > 0.0:
 		_jump_requested_for = 0.0

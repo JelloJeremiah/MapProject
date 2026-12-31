@@ -9,6 +9,7 @@ script = ExtResource("1")
 colors = ExtResource("colors")
 surroundings = ExtResource("sky")
 calm_meadow = true
+water_life = 1.0
 rolling_wind = true
 graphic_trees = true
 graphic_plants = true

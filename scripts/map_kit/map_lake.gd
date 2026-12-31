@@ -10,8 +10,15 @@ const SIGHT: float = 4000.0
 ## Width of the patches that say whether any of the lake is in view, in metres.
 const PATCH: float = 24.0
 
+## The fine sheet that follows the camera: its width, points across, and the steps it moves in, so its points never slide over the waves.
+const FINE: float = 96.0
+const FINE_POINTS: int = 128
+const FINE_STEP: float = 3.0
+
+var _fine: MeshInstance3D
 var _land: MapLand
 var _look: ShaderMaterial
+var _depth_picture: Image
 
 
 func build(map: GameMap) -> void:
@@ -22,6 +29,9 @@ func build(map: GameMap) -> void:
 	var water := PaintKit.add_mesh(self, _surface(), _look)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.layers = WaterMirror.UNREFLECTED
+	Swell.strength = 0.0
+	if map.waves > 0.0:
+		_add_waves(map.waves)
 	var ripples := WaterRipples.new()
 	ripples.name = "Ripples"
 	add_child(ripples)
@@ -48,6 +58,45 @@ func build(map: GameMap) -> void:
 	mirror.build(_land.lake.plane(), _look, spots, reaches)
 
 
+func _add_waves(strength: float) -> void:
+	Swell.strength = strength
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * FINE
+	plane.subdivide_width = FINE_POINTS - 1
+	plane.subdivide_depth = FINE_POINTS - 1
+	plane.custom_aabb = AABB(Vector3(-FINE * 0.5, -0.5, -FINE * 0.5), Vector3(FINE, 1.0, FINE))
+	_fine = PaintKit.add_mesh(self, plane, _look, Transform3D(Basis(), Vector3.UP * _land.lake.level))
+	_fine.name = "FineWater"
+	_fine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fine.layers = WaterMirror.UNREFLECTED
+	_fine.set_instance_shader_parameter(&"is_fine", 1.0)
+	_look.set_shader_parameter(&"waves", strength)
+	_look.set_shader_parameter(&"land_size", Vector2(_land.size_x, _land.size_z))
+	_look.set_shader_parameter(&"depth_beyond", -9.0 if _land.lake.is_pond else 5.0)
+	_look.set_shader_parameter(&"depths", ImageTexture.create_from_image(_depth_picture))
+	_look.set_shader_parameter(&"fine_area", Vector4(0.0, 0.0, FINE * 0.5, 0.0))
+
+
+func _process(delta: float) -> void:
+	Swell.now += delta
+	if _fine == null:
+		return
+	_look.set_shader_parameter(&"swell_now", Swell.now)
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var eye := camera.global_position - camera.global_basis.z * FINE * 0.3 # Mostly ahead of the eye.
+	var spot := Vector2(eye.x, eye.z).snapped(Vector2.ONE * FINE_STEP)
+	if spot != Vector2(_fine.position.x, _fine.position.z):
+		_fine.position = Vector3(spot.x, _fine.position.y, spot.y)
+		_look.set_shader_parameter(&"fine_area", Vector4(spot.x, spot.y, FINE * 0.5, 0.0))
+
+
+## How far the waves lift something that floats here.
+static func swell_under(land: MapLand, at: Vector3) -> float:
+	return Swell.height_at(at.x, at.z, land.lake.level - land.height_at(at.x, at.z)) if Swell.strength > 0.0 else 0.0
+
+
 ## Height of the water here, or WaterRipples.DRY on land.
 func surface_at(x: float, z: float) -> float:
 	return _land.lake.level if _land.lake.from_shore(x, z) < 1.0 else WaterRipples.DRY
@@ -67,6 +116,7 @@ func _surface() -> ArrayMesh:
 		var spot := Vector2(index % (columns + 1), index / (columns + 1)) * step - half
 		var is_beyond := _land.lake.is_pond and _land.lake.from_shore(spot.x, spot.y) > STEP * 1.5
 		depths[index] = -9.0 if is_beyond else level - _land.height_at(spot.x, spot.y)
+	_depth_picture = Image.create_from_data(columns + 1, rows + 1, false, Image.FORMAT_RF, depths.to_byte_array())
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_normal(Vector3.UP)

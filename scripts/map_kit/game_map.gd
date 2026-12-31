@@ -152,6 +152,10 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 @export_range(0.0, 4.0, 0.1) var river_murk: float = 0.7
 ## Size of the ripples on the river. 0 is a mirror.
 @export_range(0.0, 3.0, 0.1) var river_ripples: float = 1.0
+## Height of the waves on a lake. 1 is a light breeze, about 40 cm from trough to crest. Boats and swimmers ride them. 0 is flat.
+@export_range(0.0, 2.5, 0.1) var waves: float = 0.0
+## Colorful plants, blossoms and stones in shallow water, and schools of fish. 0 is a bare bed.
+@export_range(0.0, 2.0, 0.1) var water_life: float = 0.0
 
 var terrain: MapLand
 ## The ground's own material, for whatever should melt into it.
@@ -251,6 +255,11 @@ func _ready() -> void:
 		shallows.name = "WaterPlants"
 		add_child(shallows)
 		shallows.build(self)
+	if water_life > 0.0 and (terrain.lake != null or terrain.river != null):
+		var life := WaterLife.new()
+		life.name = "WaterLife"
+		add_child(life)
+		life.build(self)
 	if gull_count > 0:
 		var gulls := Gulls.new()
 		gulls.name = "Gulls"

@@ -253,7 +253,7 @@ func _show_boat(delta: float) -> void:
 	var roll := (sin(_time * 1.13) * 0.018 + sin(_time * 1.9 + 1.0) * 0.009) * rocking
 	frame.transform = Transform3D(
 		Basis(Vector3.BACK, roll + _heel) * Basis(Vector3.RIGHT, sin(_time * 0.87 + 2.0) * 0.012 * rocking + pace * 0.025 + surge),
-		Vector3.UP * (sin(_time * 1.3) * 0.02 + sin(_time * 0.71) * 0.015) * rocking)
+		Vector3.UP * ((sin(_time * 1.3) * 0.02 + sin(_time * 0.71) * 0.015) * rocking + MapLake.swell_under(_land, global_position)))
 	if is_sail:
 		_mast.rotation.y = lerp_angle(_mast.rotation.y, (0.32 + sin(_time * 0.6) * 0.03 if rider != null else 0.1 + sin(_time * 0.5) * 0.06) + _steer * 0.22, 1.0 - exp(-1.6 * delta))
 		_rudder.rotation.y = _steer * 0.5
