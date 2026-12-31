@@ -182,29 +182,33 @@ func _thin(eye: Vector3) -> void:
 		var standing := minf(_standing(maxf(away - RAGGED, 0.0)) * _share() * 1.08, 1.0)
 		for patch: MultiMeshInstance3D in _squares[square]:
 			var kind: int = patch.get_meta(&"kind")
-			var multimesh := _shaped(patch, away <= PLAIN_FROM)
-			if patch.multimesh != multimesh:
-				patch.multimesh = multimesh
-			multimesh.visible_instance_count = ceili(multimesh.instance_count * minf(standing / (0.3 if kind == FLOWERS else 1.0), 1.0))
-			patch.visible = multimesh.visible_instance_count > 0
+			_pick_blades(patch, kind, away)
+			var multimesh := patch.multimesh
+			var shown := ceili(multimesh.instance_count * minf(standing / (0.3 if kind == FLOWERS else 1.0), 1.0))
+			multimesh.visible_instance_count = shown
+			patch.visible = shown > 0
 
 
-## The same plants as detailed tufts or as simple blades. Never give a filled MultiMesh another mesh instead: Godot then
-## copies all its plants back from the graphics card and waits for it, and two freezes of a Radeon RX 5700 XT ended there.
-func _shaped(patch: MultiMeshInstance3D, near: bool) -> MultiMesh:
-	var title := &"near" if near else &"far"
-	if not patch.has_meta(title):
-		var kind: int = patch.get_meta(&"kind")
-		patch.set_meta(title, _planted((_near if near else _far)[kind], patch.get_meta(&"plants")))
-	return patch.get_meta(title)
+## Fine blades up close, plain ones from afar. Each has a MultiMesh of its own: giving another mesh to one that is
+## already on the graphics card makes Godot read all its plants back and wait for the card, which stutters.
+func _pick_blades(patch: MultiMeshInstance3D, kind: int, away: float) -> void:
+	if _near[kind] == _far[kind]:
+		return
+	if away <= PLAIN_FROM and not patch.has_meta(&"fine"):
+		patch.set_meta(&"fine", _multimesh(_near[kind], patch.get_meta(&"plants")))
+	elif away > PLAIN_FROM + SQUARE and patch.has_meta(&"fine"):
+		patch.remove_meta(&"fine")
+	var wanted: MultiMesh = patch.get_meta(&"fine" if away <= PLAIN_FROM else &"plain")
+	if patch.multimesh != wanted:
+		patch.multimesh = wanted
 
 
-func _planted(mesh: Mesh, plants: PackedFloat32Array) -> MultiMesh:
+func _multimesh(mesh: Mesh, plants: PackedFloat32Array) -> MultiMesh:
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
 	multimesh.use_custom_data = true
-	multimesh.mesh = mesh # Before the plants, while there is nothing to copy.
+	multimesh.mesh = mesh
 	multimesh.instance_count = plants.size() / 20
 	multimesh.buffer = plants
 	return multimesh
@@ -217,13 +221,14 @@ func _finish(job: Job) -> void:
 	var patches: Array = []
 	for kind in job.plants:
 		var patch := MultiMeshInstance3D.new()
-		patch.set_meta(&"kind", kind)
+		patch.multimesh = _multimesh(_far[kind], job.plants[kind])
+		patch.set_meta(&"plain", patch.multimesh)
 		patch.set_meta(&"plants", job.plants[kind])
-		patch.multimesh = _shaped(patch, false)
 		patch.material_override = _flower_look if kind == FLOWERS else _look
 		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		patch.custom_aabb = job.box.grow(1.5)
 		patch.layers = WaterMirror.UNREFLECTED
+		patch.set_meta(&"kind", kind)
 		add_child(patch)
 		patches.append(patch)
 	_squares[job.square] = patches
@@ -396,6 +401,7 @@ func _tuft_mesh(shape: Dictionary, detailed: bool) -> ArrayMesh:
 					tool.set_uv(Vector2(1.0, 1.0))
 					tool.add_vertex(corner)
 	tool.generate_normals()
+	tool.index() # Shared corners are worked out once instead of up to four times.
 	return tool.commit()
 
 
@@ -421,6 +427,7 @@ func _mat_mesh(detailed: bool) -> ArrayMesh:
 			tool.set_uv(Vector2(fmod(blade * 0.618, 1.0) * 0.8, point[1]))
 			tool.add_vertex(point[0])
 	tool.generate_normals()
+	tool.index() # Shared corners are worked out once instead of up to four times.
 	return tool.commit()
 
 
@@ -441,4 +448,5 @@ func _flower_mesh() -> ArrayMesh:
 				tool.set_uv(Vector2(0.5, 1.0))
 				tool.add_vertex(point)
 	tool.generate_normals()
+	tool.index() # Shared corners are worked out once instead of up to four times.
 	return tool.commit()

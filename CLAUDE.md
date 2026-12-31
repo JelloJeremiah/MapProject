@@ -119,7 +119,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - `map_kit/map_grass.gd` grows grass in squares around the camera, on other threads. `GRASS_SHAPES` describes the kinds of tuft, and a map sets only `grass_type` and `lushness`.
 - Grass thins with distance: tufts shrink away one by one and the rest widen. `standing` in `grass.gdshaderinc` and `_standing` in `map_grass.gd` must be the same sum.
 - Each square grows from the map's seed alone, so every player's computer grows the same grass and nothing about it is sent. Never use an unseeded random number for scenery.
-- Never give a filled `MultiMesh` another mesh: Godot copies all its plants back from the graphics card and waits for it (18 ms at a time in the valley, and two freezes of an RX 5700 XT ended there). Keep one `MultiMesh` for each shape and switch between them, as `_shaped` in `map_grass.gd` does.
+- Never change the `mesh` of a MultiMesh that is already filled: Godot reads it back and waits for the whole graphics card, a stutter that hits weak PCs hardest. Give each shape its own MultiMesh and swap those (`_pick_blades` in `map_grass.gd`). End meshes that are drawn many times with `SurfaceTool.index()`.
 - Grass has no `discard`, and squares beyond `PLAIN_FROM` use a simpler tuft. The far forest is one patch per `FOREST_PATCH` square.
 - `SHADOW_REACH` in `atmosphere.gd` is how far toward the sun to look for things that cast shadows. Too short, and a tall cliff's shadow comes and goes as the camera turns.
 - Bloom: a mood's `glow` is its strength and `glow_start` how bright a thing must be. Use `PaintKit.glowing` for things that should bloom. Bloom grows with size on screen, so give anything players can walk up to a low `glow_up_close` and a `halo.gdshader` sprite (see `valley_ruins.gd`), and check it from near and far.
@@ -250,6 +250,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - River close-ups to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/river_pictures.gd` (add `-- r1 r4` for only some)
 - Night glow from near, middle and far, and the moon, on one sheet (`test_output/small/glow.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/glow_pictures.gd`
 - Grass and flowers underfoot, on one sheet (`test_output/small/grass.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/grass_pictures.gd`
+- Stutter and amount of grass while running about (20 seconds, run alone; the last number is the quality): `<godot> --path . -s res://tests/grass_speed.gd -- valley 2`
 - Undergrowth on one sheet (`test_output/small/undergrowth.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/undergrowth_pictures.gd`
 - Wood, planks, metal, cloth and bone on one sheet (`test_output/small/materials_in_game.jpg`): `<godot> --path . --quit-after 2500 -s res://tests/material_pictures.gd`
 - All six fabrics on open land and the clothes of characters up close (`test_output/small/fabrics_in_game.jpg`): `<godot> --path . -s res://tests/fabric_pictures.gd -- Beatrice Yuna Jericho`
