@@ -101,6 +101,7 @@ Update it at the end of every session: tick what is done, note what the owner sa
 - Reflections on water no longer snap on and off as one looks around: the mirror stays awake whenever water is in view, and its strength grows smoothly from looking down (the bed) to looking along the surface (the world). Awaiting the owner's test.
 
 ## Start here in a new chat
+**First read `IDEAS.md`** (31 December 2026): the owner's and Claude's ideas for backgrounds, close-up detail, cel shading and easier map making, numbered to pick from. The owner wants work on the system, not on test maps, and Granvale is the only current map that matters. Three questions there still wait for an answer; nothing in it is built.
 0. Cinnjamin's next steps on `Cinn-Dev`, one at a time: (a) turns: the sides alternate, each choosing who goes next, with one move and one action each, HP seen in the fight, and the six status effects; (b) attacks from the sheet, with weapon ranges, starting with the Thornmaw's Bite; (c) grid rules: difficult ground, walking through allies, climbing by Might; (d) perhaps a guided character builder.
 The owner decided on 27 December 2026 to build things that serve every map, not only the valley. Do not fine-tune the valley unless something is broken.
 The owner was delighted that a new map takes about 100 lines, and wants other people to bring the project to their own Claude Code and make maps quickly and easily. Keep that guide working.
