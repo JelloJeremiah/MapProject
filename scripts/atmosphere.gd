@@ -364,6 +364,7 @@ func apply() -> void:
 	_effects.show_light(light, _seen.haze_color)
 	var darkness := maxf(maxf(_seen.stars, 1.0 - _place.daylight), maxf(_felt.overcast * 0.5, smoothstep(30.0, 5.0, _seen.sun_height) * 0.3))
 	get_tree().call_group(&"windows", &"set_light", light, darkness)
+	RenderingServer.global_shader_parameter_set(&"glow_air", Vector2(smoothstep(0.0, 1.0, darkness) + darkness * 0.15, _felt.rain))
 	_life.show_life(_felt.leaves * living_air, _seen.birds * _felt.birds * living_air,
 			_seen.fireflies * (1.0 - minf(_felt.rain + _felt.snow, 1.0)) * living_air, _seen.wind)
 	_life.show_light(light)

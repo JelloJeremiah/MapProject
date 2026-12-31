@@ -62,6 +62,27 @@ func finish() -> bool:
 	return true
 
 
+## Every window that light can fall out of after dark, as its place and size: those with a lamp painted behind them, and
+## clear ones with one of `lamps` in the room.
+func shining(lamps: Array[Vector3]) -> Array[Array]:
+	var found: Array[Array] = []
+	for window in _rooms:
+		if (window[2] as Color).r <= 1.0:
+			found.append(_opening(window[0]))
+	for window in _clear:
+		var place: Transform3D = window[0]
+		for lamp in lamps:
+			var inside := place.basis.z.normalized().dot(place.origin - lamp)
+			if inside > 0.3 and inside < 7.0 and absf(lamp.y - place.origin.y) < 2.2 and lamp.distance_to(place.origin) < 8.0:
+				found.append(_opening(place))
+				break
+	return found
+
+
+func _opening(place: Transform3D) -> Array:
+	return [place.orthonormalized(), Vector2(place.basis.x.length(), place.basis.y.length())]
+
+
 ## Called by Atmosphere: the light outside, and how dark it is, from 0 to 1.
 func set_light(light: Color, darkness: float) -> void:
 	_look.set_shader_parameter(&"daylight", light)

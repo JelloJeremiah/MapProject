@@ -383,11 +383,11 @@ func _grow_thicket(heart: Vector2, why: Why, wanted: int, number: int) -> void:
 	if _bushes.size() - before < 2:
 		return # Nothing worth calling a thicket. What little grew stands alone.
 	thickets.append(thicket)
-	_grow_edge(thicket, number)
+	_grow_edge(thicket, number, before)
 
 
 ## What lives around a thicket: ferns on its shaded side, broad leaves everywhere, flowers of one kind in its sun.
-func _grow_edge(thicket: Thicket, number: int) -> void:
+func _grow_edge(thicket: Thicket, number: int, first: int) -> void:
 	var each := _map.fern_count * _map.thickets / number
 	var ferns := roundi(each * float([1.4, 0.8, 0.8, 1.7, 0.4][thicket.why]))
 	var leaves := roundi(each * float([1.0, 0.7, 0.8, 1.8, 0.7][thicket.why]))
@@ -395,21 +395,21 @@ func _grow_edge(thicket: Thicket, number: int) -> void:
 		if _ferns >= _map.fern_count:
 			break
 		var spot := _at_edge(thicket, -1.0)
-		if _fits_edge(spot):
+		if _fits_edge(spot, first):
 			_put(&"Fern_1", spot, _random.randf_range(0.6, 1.05), Color.WHITE.darkened(_random.randf() * 0.25), 0.0)
 			_ferns += 1
 	for index in leaves:
 		if _leaves >= _map.fern_count:
 			break
 		var spot := _at_edge(thicket, 0.0)
-		if _fits_edge(spot):
+		if _fits_edge(spot, first):
 			var big := _random.randf() < 0.35
 			_put(&"Plant_7_Big" if big else &"Plant_7", spot, 0.7 * _random.randf_range(0.7, 1.25), Color.WHITE.darkened(_random.randf() * 0.2), 0.0)
 			_leaves += 1
 	var kind: StringName = [&"Flower_3_Group", &"Flower_4_Group"][_random.randi() % 2]
 	for index in roundi(_map.wildflower_count * _map.thickets * 0.3 / number):
 		var spot := _at_edge(thicket, 1.0)
-		if _fits_edge(spot):
+		if _fits_edge(spot, first):
 			_put(kind, spot, _random.randf_range(0.24, 0.38), Color.WHITE, 0.0, thickets.size())
 			_flowers += 1
 
@@ -423,9 +423,9 @@ func _at_edge(thicket: Thicket, sunny: float) -> Vector2:
 	return thicket.heart + way * (_random.randf_range(0.65, 1.1) / from_heart + absf(_random.randfn(0.0, 0.55)))
 
 
-## Not inside a bush, and not on a trodden way.
-func _fits_edge(spot: Vector2) -> bool:
-	for index in _bushes.size():
+## Not inside a bush of its thicket, whose bushes begin at `first`, and not on a trodden way.
+func _fits_edge(spot: Vector2, first: int) -> bool:
+	for index in range(first, _bushes.size()):
 		if absf(_bushes[index].x - spot.x) < 0.7 and spot.distance_to(_bushes[index]) < 0.5 * _bush_sizes[index]:
 			return false
 	return _free(spot, 0.95, 2.9) and _terrain.bareness(spot) < 0.4

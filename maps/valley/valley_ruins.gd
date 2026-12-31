@@ -20,7 +20,7 @@ func build(terrain: ValleyTerrain, map: ValleyMap) -> void:
 	_stone = PaintKit.paint(map.colors.stone_color, PaintKit.Surface.STONE)
 	_rune = PaintKit.glowing(map.colors.rune_color.lerp(Color(0.0, 0.8, 0.9), 0.5), 8.0)
 	_rune.set_shader_parameter(&"glow_up_close", 0.2)
-	_build_circle(map.colors.rune_color)
+	_build_circle(map, map.colors.rune_color)
 	_build_arch()
 	_build_overlook()
 	_build_tower(map)
@@ -35,7 +35,7 @@ func _ground(x: float, z: float) -> Vector3:
 	return Vector3(x, _terrain.height_at(x, z), z)
 
 
-func _build_circle(rune_color: Color) -> void:
+func _build_circle(map: ValleyMap, rune_color: Color) -> void:
 	for index in 8:
 		var angle := index * TAU / 8.0 + 0.2
 		var height := _random.randf_range(2.6, 4.2)
@@ -55,6 +55,7 @@ func _build_circle(rune_color: Color) -> void:
 			var up := turn.y * (height * 0.5 - 1.0 - mark * 0.45 - 0.2)
 			PaintKit.add_mesh(self, strip, _rune, Transform3D(turn, center + up + inward * 0.34))
 		_add_halo(self, center + turn.y * (height * 0.5 - 1.65) + inward * 0.34, rune_color, 1.3, 0.4)
+		map.add_glow(center + turn.y * (height * 0.5 - 1.65) + inward * 0.9, rune_color, 6.5, 1.7)
 	var slab := CylinderMesh.new()
 	slab.top_radius = 1.7
 	slab.bottom_radius = 1.9

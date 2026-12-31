@@ -27,6 +27,8 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 ## What years do to buildings and the ground they stand on: soil banked up against walls, damp and moss in closed corners, corners
 ## worn bare, dirt splashed up the walls, oil and soot around engines and fires, stones around rocks. 0 is none, 1 a lived-in place.
 @export_range(0.0, 1.5, 0.05) var ground_wear: float = 0.0
+## How strongly lit windows, signs and furnaces color the ground and walls near them after dark. 0 is none.
+@export_range(0.0, 2.0, 0.05) var near_glow: float = 0.0
 
 @export_group("Sound")
 ## What footsteps sound like on this map's own ground: a name such as "mud" or "metal". Leave empty to go by what the ground is made of.
@@ -174,12 +176,15 @@ var buildings: MapBuildings
 var ways: Array[PackedVector3Array] = []
 ## Where a boarded way leads from an upper door to a hill. Walls and fences laid afterward leave a gap there.
 var back_doors: PackedVector2Array = []
+## Things that glow without a halo or a lamp, for `near_glow`. Use `add_glow`.
+var glows: Array[Array] = []
 ## Fences and field walls, along which brambles grow where nobody keeps them down (`thickets`).
 var hedges: Array[PackedVector2Array] = []
 ## Oil and soot on the ground, for `ground_wear`: x, z, reach in metres and strength from 0 to 1. Use `add_stain`.
 var stains: PackedVector4Array = []
 var _shore := MapShore.new()
 var _nearby := MapNearby.new()
+var _glow := MapGlow.new()
 
 @onready var _spawn: Marker3D = $SpawnPoint
 
@@ -291,6 +296,10 @@ func _ready() -> void:
 		_nearby.lay(self, undergrowth.spots())
 	else:
 		MapNearby.clear()
+	if near_glow > 0.0 and surroundings != null and surroundings.contact_shadows + surroundings.bounced_light > 0.0:
+		_glow.lay(self, _nearby)
+	else:
+		MapGlow.clear()
 	if ground_wear > 0.0 and surroundings != null and surroundings.contact_shadows + surroundings.bounced_light > 0.0:
 		var wear := MapWear.new()
 		wear.name = "Wear"
@@ -349,6 +358,11 @@ func add_light(kind: MapLights.Kind, spot: Vector2, turn: float = 0.0, color: Co
 		terrain.keep_bare(spot, 1.5)
 		add_stain(spot, 1.5, 0.8)
 	return lights.add(kind, place, deg_to_rad(turn), color, 14.0 if roof == INF else roof - place.y)
+
+
+## Lets something that glows color what is near it. Lamps, fires, halos and windows do this by themselves.
+func add_glow(place: Vector3, color: Color, reach: float = 4.0, power: float = 1.0) -> void:
+	glows.append([place, color, reach, power])
 
 
 ## Oil below an engine, or soot around a fire. It only shows on maps with `ground_wear`.

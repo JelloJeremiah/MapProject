@@ -11,6 +11,7 @@
 global uniform float band_softness;
 global uniform float rim_strength;
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/nearby.gdshaderinc"
 global uniform float brush_strength;
 global uniform vec3 water_sheen;
 
@@ -294,6 +295,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.0;
 	ALBEDO = max(color, vec3(0.0));
 	EMISSION = max(shine, vec3(0.0)) + suit_shine(world_position);
+	EMISSION += ALBEDO * glow_at(world_position, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)) * 0.7;
 #ifdef VERTEX_PAINT
 	float real = smoothstep(0.0, 0.05, turned);
 	ALBEDO = mix(dust_color(build_place) * (0.45 + 0.4 * grain_at(build_place)), ALBEDO, real);

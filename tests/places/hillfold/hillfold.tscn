@@ -14,6 +14,7 @@ rock_count = 22
 far_tree_count = 0
 calm_meadow = true
 ground_wear = 1.0
+near_glow = 1.0
 rolling_wind = true
 graphic_trees = true
 graphic_plants = true

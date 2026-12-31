@@ -111,6 +111,18 @@ nearby_map={
 "type": "sampler2D",
 "value": ""
 }
+glow_map={
+"type": "sampler2D",
+"value": ""
+}
+glow_share={
+"type": "float",
+"value": 0.0
+}
+glow_air={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 wear_map={
 "type": "sampler2D",
 "value": ""

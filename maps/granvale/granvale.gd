@@ -479,6 +479,7 @@ func _couple_train() -> void:
 	_smoke(_engine_train, _place(funnel.at).origin, 3.2, 300.0)
 	_smoke(_engine_train, _place(funnel.at).origin + Vector3(0.0, 1.5, -5.0), 3.8, 300.0)
 	var glow := _place(_notes["loco"].glows[0].at).origin
+	_engine_train.set_meta(&"travels", true)
 	lights._add_glow(_engine_train, glow, Color(1.0, 0.75, 0.42), 5.0, 0.3)
 	add_sound("train", Vector3(0.0, 1.0, -8.0), 1.0, 95.0, _engine_train)
 	_engine_train.hide()

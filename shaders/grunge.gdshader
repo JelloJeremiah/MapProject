@@ -340,6 +340,9 @@ void fragment() {
 	band_jitter = (fine - 0.5) * 0.35;
 	cloud_shade = cloud_shadow_at(noise, place.xz, TIME) * sun_here * hole_sun;
 	EMISSION = COLOR.rgb * UV2.y * glow * mix(0.55, 1.0, smoothstep(3.0, 14.0, away));
+	if (kind != 18 && away < 160.0) {
+		EMISSION += ALBEDO * glow_at(place, normalize(facing) * (FRONT_FACING ? 1.0 : -1.0)) * mix(0.5, 1.0, COLOR.a);
+	}
 	if (kind == 18) { // The sky and the land in the glass, stronger along it than straight on.
 		vec3 back = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, normalize(NORMAL)), 0.0)).xyz;
 		float edge = 0.12 + 0.75 * pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 3.0);

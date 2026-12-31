@@ -18,6 +18,7 @@ var _tint := Color.WHITE
 var _colors: MapColors
 var _rows: Array[PackedColorArray] = []
 var _wall_rows: Array[PackedColorArray] = []
+var _steep: Array[PackedFloat32Array] = [] # Where the walls are, asked once for each metre.
 var _image: Image
 
 
@@ -31,7 +32,11 @@ func lay(map: GameMap, spots: Array[Vector3]) -> void:
 		_tint = Color(here.r / base.r, here.g / base.g, here.b / base.b)
 	_rows.resize(_land.size_z)
 	_wall_rows.resize(_land.size_z)
+	_steep.resize(_land.size_z)
+	if _land.wall_height > 0.0:
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_read_steep, _land.size_z, LandGrid.THREADS, true))
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_read_row, _land.size_z, LandGrid.THREADS, true))
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_fill_row, ceili(_land.size_z * 0.5), LandGrid.THREADS, true))
 	var bytes := PackedByteArray()
 	_image = Image.create_empty(_land.size_x, _land.size_z, false, Image.FORMAT_RGBA8)
 	for row in _land.size_z:
@@ -66,8 +71,22 @@ func tone_at(spot: Vector2) -> Color:
 	return Color(tone.r / _tint.r, tone.g / _tint.g, tone.b / _tint.b, tone.a)
 
 
+## Red is above 252 of 255 where something solid stands. MapNearby.FINE dots for each metre.
+func solid_picture() -> Image:
+	return _image
+
+
 static func clear() -> void:
 	RenderingServer.global_shader_parameter_set(&"nearby_area", Vector4.ZERO)
+
+
+func _read_steep(row: int) -> void:
+	var steep := PackedFloat32Array()
+	steep.resize(_land.size_x)
+	var z := row + 0.5 - _land.size_z * 0.5
+	for column in _land.size_x:
+		steep[column] = _land.wall_at(column + 0.5 - _land.size_x * 0.5, z)
+	_steep[row] = steep
 
 
 ## Runs on several threads, so it only reads the land and fills its own row.
@@ -78,12 +97,46 @@ func _read_row(row: int) -> void:
 	for column in _land.size_x:
 		var x := column + 0.5 - _land.size_x * 0.5
 		var height := _land.height_at(x, z)
-		var color := _land.color_at(x, z, height, 1.0, _colors).srgb_to_linear() * _tint
+		var color := Color.BLACK
+		var wall := Color(0.0, 0.5, 0.5, 0.0)
+		# Heights are needed exactly. Colors are only for soft light, so every second metre will do.
+		if row % 2 == 0 and column % 2 == 0:
+			color = _land.color_at(x, z, height, 1.0, _colors).srgb_to_linear() * _tint
+			wall = _wall_near(x, z)
 		color.a = height
 		colors.append(color)
-		walls.append(_wall_near(x, z))
+		walls.append(wall)
 	_rows[row] = colors
 	_wall_rows[row] = walls
+
+
+## Fills in the colors `_read_row` left out: the odd places of one even row, and the whole row below it.
+func _fill_row(pair: int) -> void:
+	_fill_pair(_rows, pair * 2, true)
+	_fill_pair(_wall_rows, pair * 2, false)
+
+
+func _fill_pair(rows: Array[PackedColorArray], row: int, keeps_alpha: bool) -> void:
+	var here := rows[row]
+	_fill_between(here, keeps_alpha)
+	rows[row] = here
+	if row + 1 >= rows.size():
+		return
+	var below := rows[row + 1]
+	for column in here.size():
+		var high := below[column].a
+		below[column] = here[column]
+		if keeps_alpha:
+			below[column].a = high
+	rows[row + 1] = below
+
+
+func _fill_between(line: PackedColorArray, keeps_alpha: bool) -> void:
+	for column in range(1, line.size(), 2):
+		var high := line[column].a
+		line[column] = line[column - 1].lerp(line[mini(column + 1, line.size() - 2 + line.size() % 2)], 0.5)
+		if keeps_alpha:
+			line[column].a = high
 
 
 ## Which way the nearest cliff faces, and how near it is.
@@ -96,7 +149,9 @@ func _wall_near(x: float, z: float) -> Color:
 	for index in 8:
 		var toward := Vector2.from_angle(index * TAU / 8.0)
 		for step: float in [0.25, 0.5, 1.0]:
-			var there := _land.wall_at(x + toward.x * WALL_REACH * step, z + toward.y * WALL_REACH * step)
+			var column := clampi(int(x + toward.x * WALL_REACH * step + _land.size_x * 0.5), 0, _land.size_x - 1)
+			var row := clampi(int(z + toward.y * WALL_REACH * step + _land.size_z * 0.5), 0, _land.size_z - 1)
+			var there := _steep[row][column]
 			if there > 0.35:
 				way -= toward * (1.15 - step)
 				most = maxf(most, 1.15 - step)

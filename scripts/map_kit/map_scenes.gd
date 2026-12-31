@@ -364,6 +364,7 @@ func _forge() -> void:
 	_solid(_at(-0.6, -0.45, 0.0, 0.36), Vector3(1.15, 0.84, 0.85))
 	var coals := PaintKit.glowing(Color("ff7a2c"), 1.8)
 	coals.set_shader_parameter(&"glow_up_close", 0.5)
+	_map.add_glow(_at(-0.6, -0.45, 0.0, 1.1).origin, Color("ff7a2c"), 6.0, 1.5)
 	for index in 9:
 		_round(_at(-0.6 + _random.randf_range(-0.36, 0.36), -0.45 + _random.randf_range(-0.24, 0.24), 0.0, 0.79), Vector3(0.17, 0.1, 0.15), coals if index % 2 == 0 else PaintKit.paint(Color("2a2625")))
 	_pole(_at(0.6, 0.3).origin + Vector3.DOWN * 0.1, _at(0.6, 0.3, 0.0, 0.5).origin, 0.21, OAK, 10)
@@ -465,6 +466,7 @@ func _oven() -> void:
 	_solid(_at(0.0, -0.5, 0.0, 0.7), Vector3(1.6, 1.4, 1.0))
 	var glow := PaintKit.glowing(Color("ff8a3c"), 1.4)
 	glow.set_shader_parameter(&"glow_up_close", 0.5)
+	_map.add_glow(_at(0.0, 0.45, 0.0, 0.9).origin, Color("ff8a3c"), 4.5, 1.2)
 	_round(_at(0.0, -0.06, 0.0, 1.0), Vector3(0.44, 0.34, 0.14), glow)
 	_table(_at(1.35, 0.35, 90.0), 1.3, 0.6)
 	for index in 6:

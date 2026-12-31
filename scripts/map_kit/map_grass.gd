@@ -33,6 +33,8 @@ const SHARE: Array[float] = [0.15, 0.5, 1.0]
 ## The ragged edge can carry grass this much farther.
 const RAGGED: float = 5.0
 const JOBS_AT_ONCE: int = 3
+## Grass this near the start is ready before the map shows. The few tufts farther out grow during the first seconds.
+const READY: float = 46.0
 
 
 ## Grows one square away from the main thread, so walking never stutters.
@@ -87,6 +89,9 @@ func build(map: GameMap) -> void:
 	# Everything around the start is ready before the map shows.
 	var start := (map.get_node(^"SpawnPoint") as Node3D).position
 	_plan(start, 10000)
+	for square: Vector2i in _jobs.keys():
+		if _away(square, Vector2(start.x, start.z)) > READY:
+			_jobs.erase(square)
 	var first := _jobs.values()
 	var grow_one := func(index: int) -> void: (first[index] as Job).grow()
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(grow_one, first.size(), LandGrid.THREADS, true))

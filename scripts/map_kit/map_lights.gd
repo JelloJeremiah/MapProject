@@ -28,7 +28,15 @@ class Lit:
 	var shade: float = 0.0 # How visible its shadows are.
 
 
+## A soft shine around something that glows, with or without a real light.
+class Halo:
+	var node: Node3D
+	var color: Color
+	var size: float
+
+
 var lit: Array[Lit] = []
+var halos: Array[Halo] = []
 
 var _map: GameMap
 var _random := RandomNumberGenerator.new()
@@ -287,6 +295,11 @@ func _add_glow(holder: Node3D, place: Vector3, color: Color, size: float, streng
 	var halo := PaintKit.add_mesh(holder, QuadMesh.new(), look, Transform3D(Basis(), place))
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	halo.extra_cull_margin = 6.0
+	var one := Halo.new()
+	one.node = halo
+	one.color = color
+	one.size = size
+	halos.append(one)
 
 
 func _add_post_shape(holder: StaticBody3D, radius: float, height: float) -> void:
