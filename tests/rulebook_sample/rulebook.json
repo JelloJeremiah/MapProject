@@ -34,6 +34,26 @@
      "most": 4,
      "text": "+{1} to hit in melee.",
      "melee": 1
+    },
+    {
+     "name": "Hot Temper",
+     "most": 5,
+     "text": "Action: roll your Might die and lose that much HP. If you still stand, make a free attack that deals extra damage equal to the roll plus {1}. All its damage is hot."
+    },
+    {
+     "name": "Dinner Bell",
+     "most": 3,
+     "text": "Action, 10 MP: an ally who hears you makes a free attack with +{1}, counting the higher die as 0."
+    },
+    {
+     "name": "Slap Back",
+     "most": 1,
+     "text": "After an enemy's melee attack with an even result, make a free melee attack on them, counting the higher die as 0."
+    },
+    {
+     "name": "Second Helping",
+     "most": 1,
+     "text": "After a loaf, make a free attack."
     }
    ]
   },
@@ -160,7 +180,29 @@
   {
    "name": "Cookie",
    "cost": 3,
-   "text": "One creature recovers 50 HP."
+   "text": "One creature recovers 50 HP.",
+   "reach": "near",
+   "types": [],
+   "hp": 50
+  },
+  {
+   "name": "Pepper",
+   "cost": 2,
+   "text": "Hot or cold.",
+   "reach": "far",
+   "types": [
+    "hot",
+    "cold"
+   ],
+   "damage": 10
+  },
+  {
+   "name": "Napkin",
+   "cost": 1,
+   "text": "One creature recovers from one status effect.",
+   "reach": "near",
+   "types": [],
+   "cure": 1
   }
  ],
  "kinds": {
@@ -195,6 +237,18 @@
    "sticky",
    "burnt"
   ],
+  "status_dice": {
+   "sleepy": [
+    "insight"
+   ],
+   "sticky": [
+    "dexterity"
+   ],
+   "burnt": [
+    "might",
+    "willpower"
+   ]
+  },
   "spells_from": [
    "Loaves"
   ],

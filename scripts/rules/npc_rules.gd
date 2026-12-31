@@ -12,7 +12,7 @@ const NEW_SPELL: Dictionary = {"name": "New spell", "from": "", "offensive": fal
 		"deals": false, "flat": false, "damage": 0, "type": "", "status_many": 0, "status_from": [], "statuses": [], "needs_level": 0, "needs_rank": false, "text": ""}
 const NAME: Dictionary = {}
 ## The lists of a sheet that belong to this, and what each thing in them looks like. NAME: only words.
-const LISTS: Dictionary[StringName, Dictionary] = {&"npc_skills": NEW_SKILL, &"attacks": NEW_ATTACK, &"spells": NEW_SPELL, &"vulnerable": NAME, &"species_picks": NAME}
+const LISTS: Dictionary[StringName, Dictionary] = {&"npc_skills": NEW_SKILL, &"attacks": NEW_ATTACK, &"spells": NEW_SPELL, &"vulnerable": NAME, &"species_picks": NAME, &"statuses": NAME}
 ## From weak to strong. The strongest one counts, but being vulnerable and resistant at once is neither.
 const HOW: Array[String] = ["vulnerable", "resistant", "immune", "absorbs"]
 const LOWEST_LEVEL: int = 5
@@ -249,7 +249,7 @@ static func all_attacks(sheet: CharacterSheet) -> Array[Dictionary]:
 
 
 static func _reach(sheet: CharacterSheet, kind: Dictionary) -> Vector2i:
-	return Vector2i(int(kind["reach"]) + (int(sheet.get(kind["die"])) if kind["die"] in CharacterSheet.ATTRIBUTES else 0), int(kind["least"]))
+	return Vector2i(int(kind["reach"]) + (sheet.die(kind["die"]) if kind["die"] in CharacterSheet.ATTRIBUTES else 0), int(kind["least"]))
 
 
 ## Its own words, and those of the skills that belong to it.

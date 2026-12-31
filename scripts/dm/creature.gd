@@ -32,6 +32,8 @@ var secret: bool = false:
 		_show_state()
 ## The encounter it was prepared for, or nothing.
 var encounter: String = ""
+## On whose side it fights: "hero", "foe" or "none". Without a choice, whoever belongs to the encounter is a foe, and others only stand by.
+var side: String = ""
 ## Its encounter has not started yet, so only the DM screen shows it.
 var waiting: bool = false:
 	set(value):
@@ -190,6 +192,25 @@ func strike() -> void:
 		(_model as CreatureModel).strike()
 
 
+## Shows what it does in its turn: strike, shoot, cast, use or guard.
+func show_deed(what: StringName) -> void:
+	if _model is CharacterModel:
+		(_model as CharacterModel).show_deed(what)
+	elif what in [&"strike", &"shoot", &"cast"]:
+		strike()
+
+
+func side_in(fight: String) -> Battle.Side:
+	match side:
+		"hero":
+			return Battle.Side.HEROES
+		"foe":
+			return Battle.Side.FOES
+		"none":
+			return Battle.Side.NOBODY
+	return Battle.Side.FOES if encounter == fight and fight != "" else Battle.Side.NOBODY
+
+
 func enter() -> void:
 	if _model is CreatureModel:
 		(_model as CreatureModel).enter()
@@ -198,7 +219,7 @@ func enter() -> void:
 ## Everything needed to make it again.
 func state() -> Dictionary:
 	var place := place_now()
-	return {"number": number, "kind": kind, "title": title, "secret": secret, "encounter": encounter, "facing": facing, "place": [place.x, place.y, place.z], "sheet": sheet.state()}
+	return {"number": number, "kind": kind, "title": title, "secret": secret, "encounter": encounter, "side": side, "facing": facing, "place": [place.x, place.y, place.z], "sheet": sheet.state()}
 
 
 func _physics_process(delta: float) -> void:

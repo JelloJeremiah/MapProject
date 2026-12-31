@@ -141,6 +141,26 @@ func squares_at(place: Vector3, who: Node3D, besides: Array[Creature] = []) -> V
 	return base if grid.fits(base, width_of(who), taken_by_others(who, besides)) else CombatGrid.NOWHERE
 
 
+## Squares between two people, from side to side, as movement is counted. Beside each other is 1.
+func distance(one: Node3D, other: Node3D) -> int:
+	var a := CombatGrid.base_at(goal_of(one), width_of(one))
+	var b := CombatGrid.base_at(goal_of(other), width_of(other))
+	var apart := func(from: int, wide: int, to: int, other_wide: int) -> int: return maxi(maxi(to - (from + wide - 1), from - (to + other_wide - 1)), 0)
+	return apart.call(a.x, width_of(one), b.x, width_of(other)) + apart.call(a.y, width_of(one), b.y, width_of(other))
+
+
+## Whether somebody can see somebody else. People are never in the way, only walls and hills.
+func sees(one: Node3D, other: Node3D) -> bool:
+	var space := get_world_3d().direct_space_state
+	var skipped := _people()
+	var eye := goal_of(one) + Vector3.UP * (maxf((one as Creature).tall * 0.85, 1.2) if one is Creature else 1.6)
+	for height: float in [0.85, 0.4]:
+		var spot := goal_of(other) + Vector3.UP * (maxf((other as Creature).tall, 1.2) if other is Creature else 1.8) * height
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, spot, 1, skipped)).is_empty():
+			return true
+	return false
+
+
 ## Where somebody can go in one move. See CombatGrid.within.
 func moves_of(who: Node3D) -> Dictionary[Vector2i, Vector3i]:
 	var wide := width_of(who)

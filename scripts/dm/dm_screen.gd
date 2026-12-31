@@ -11,7 +11,7 @@ signal sheet_changed
 
 const HINT: String = "WASD fly   |   Q E down, up   |   Hold right mouse to look   |   Wheel nearer, farther   |   Shift faster   |   T look down   |   G leave the DM screen\nClick or drag a box to choose   |   Shift+click adds   |   Drag, or right click, to move   |   R turn   |   F attack   |   C character sheet   |   H hide   |   Delete remove\nCtrl+C copy   |   Ctrl+V paste   |   Ctrl+A all   |   Ctrl+Z undo"
 const FIGHT_HINT: String = "Q E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   T fly freely   |   G the players' view\nClick or drag a box to choose   |   Shift+click adds   |   Drag, or right click, to move   |   R turn   |   F attack   |   C character sheet   |   H hide   |   Delete remove\nCtrl+C copy   |   Ctrl+V paste   |   Ctrl+A all   |   Ctrl+Z undo   |   Hold Shift to move past the blue squares"
-const COMBAT_HINT: String = "Drag your character onto a blue square, or click one, to go there   |   R turn it   |   C character sheet\nQ E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   G DM screen"
+const COMBAT_HINT: String = "Choose what to do in the menu, then click a target   |   Drag your character onto a blue square, or click one, to go there   |   R turn it   |   C character sheet\nQ E turn the view   |   WASD move it   |   Wheel nearer, farther   |   Hold right mouse to tilt   |   G DM screen"
 ## Mouse movement below this many pixels is still a click.
 const CLICK: float = 6.0
 const MOST_UNDO: int = 100
@@ -33,6 +33,8 @@ var piece: Player
 var camera := DmCamera.new()
 var combat := Combat.new()
 var dice := DiceTable.new()
+## Whose turn it is in a fight, and what they do with it.
+var turns := Turns.new()
 ## The encounters prepared on this map, and the one whose creatures are being put down.
 var encounters: Array[String] = []
 var encounter: String = ""
@@ -51,9 +53,13 @@ var _makes_room: bool = false
 var _cutaway := CutAway.new()
 var _tags := NameTags.new()
 var _dice_panel := DicePanel.new()
+var _dice_numbers := DiceNumbers.new()
 var _sheet := SheetPanel.new()
 var _sheet_who: Node3D # Whose sheet is open.
+var _import := SheetImport.new()
+var _import_said: Array = [] # Whom the last import was for, and what it had to say.
 var _sheets: Dictionary[String, Dictionary] = {} # What is kept of every character a player has played.
+var _when_rolled: Callable # What waits for the dice of a check.
 var _last_change: Array = [] # Whose number was changed last, which one, and when.
 var _people: Dictionary[String, String] = {}
 var _monsters: Dictionary[String, String] = {}
@@ -117,11 +123,23 @@ func build(hud: CanvasLayer, people: Dictionary[String, String], monsters: Dicti
 	_sheet.hide()
 	_sheet.closed.connect(close_sheet)
 	_sheet.changed.connect(func(field: StringName, value: Variant) -> void: change_sheet(_sheet_who, field, value))
+	add_child(_import)
+	_sheet.import_wanted.connect(func() -> void: _import.choose(_sheet_who))
+	_sheet.said_away.connect(func() -> void: _import_said = [])
+	_import.said.connect(_say_import)
+	_import.finished.connect(import_sheet)
+	_dice_numbers.dice = dice
+	hud.add_child(_dice_numbers)
 	hud.add_child(_dice_panel)
 	_dice_panel.build()
+	_dice_numbers.panel = _dice_panel.total_box()
 	_dice_panel.hide()
 	_dice_panel.wanted.connect(roll)
-	dice.rolled.connect(_dice_panel.show_result)
+	dice.rolled.connect(_dice_rolled)
+	turns.name = "Turns"
+	add_child(turns)
+	turns.build(self, hud)
+	_tags.guards = turns.is_guarding
 	_load_sheets()
 	for player in _party:
 		give_sheet(player)
@@ -169,9 +187,9 @@ func leave_map() -> void:
 	drop_held()
 	_stop_typing()
 	choose(null)
-	dice.clear()
-	_dice_panel.forget()
+	_forget_check()
 	if combat.active:
+		turns.finish()
 		combat.finish(true)
 		camera.stop_watching()
 		_cutaway.prepare(false)
@@ -238,9 +256,11 @@ func choose_player(player: Player) -> void:
 ## Walks a player's character to a square, at most as far as the blue ones reach unless the DM wants it `far`.
 func send_player(player: Player, place: Vector3, far: bool = false) -> bool:
 	var before := _snapshot()
-	if not combat.active or not combat.send(player, place, far):
+	if not combat.active or not (far or turns.may_move(player)) or not combat.send(player, place, far):
 		return false
 	_remember(before) # So undo knows about the players' moves as well.
+	if not far:
+		turns.has_moved(player)
 	return true
 
 
@@ -321,6 +341,8 @@ func send_all(these: Array[Creature], leader: Creature, place: Vector3, far: boo
 			moved = true
 	if moved:
 		_remember(before)
+		if these.size() == 1 and not far:
+			turns.has_moved(leader)
 		_changed()
 
 
@@ -334,7 +356,7 @@ func _goals_for(these: Array[Creature], leader: Creature, place: Vector3, far: b
 			goals[leader] = combat.room_near(place, leader, combat.places_of_others(these))
 			return goals
 		var base := combat.squares_at(place, leader)
-		if base != CombatGrid.NOWHERE and (far or combat.moves_of(leader).has(base)):
+		if base != CombatGrid.NOWHERE and (far or turns.may_move(leader) and combat.moves_of(leader).has(base)):
 			goals[leader] = combat.grid.place_of(base, leader.squares)
 		return goals
 	var shift := place - leader.place_now()
@@ -415,6 +437,7 @@ func paste(place: Vector3 = Vector3.INF) -> void:
 		one.title = _free_title(saved["title"])
 		one.secret = saved["secret"]
 		one.encounter = combat.title if combat.active else encounter
+		one.side = saved["side"]
 		one.facing = saved["facing"]
 		one.rotation.y = one.facing
 		var spot := place + (saved["shift"] as Vector3)
@@ -433,6 +456,7 @@ func open_sheet(who: Node3D) -> void:
 		return
 	_sheet.stop_typing()
 	_sheet_who = who
+	_show_import_said()
 	_refresh()
 	sheet_changed.emit()
 
@@ -494,6 +518,31 @@ func change_sheet(who: Node3D, field: StringName, value: Variant) -> void:
 	_changed()
 
 
+## Fills somebody's sheet from a picture made in Fultimator. One undo takes it back.
+func import_sheet(who: Node3D, picture: FultimatorPicture) -> void:
+	if picture.is_npc != sheet_of(who).is_npc:
+		_say_import(who, "This picture shows a player's character, so it fits only on the sheet of a player." if sheet_of(who).is_npc else
+				"This picture shows an NPC. Press G, choose somebody you put down, and import it on their sheet.")
+		return
+	change_sheet(who, &"import", picture.sheet.state())
+	if who is Creature and picture.title != "":
+		(who as Creature).title = picture.title
+		_changed()
+	var words := "%s is imported. Ctrl+Z on the DM screen takes it back." % picture.title
+	if not picture.doubts.is_empty():
+		words += "\nPlease check:\n- " + "\n- ".join(picture.doubts)
+	_say_import(who, words)
+
+
+func _say_import(who: Node3D, words: String) -> void:
+	_import_said = [who, words]
+	_show_import_said()
+
+
+func _show_import_said() -> void:
+	_sheet.say(_import_said[1] if _import_said.size() == 2 and is_same(_import_said[0], _sheet_who) else "", _import.is_reading())
+
+
 ## Gives a player the sheet of the character they play: the one kept from before, or a new one.
 func give_sheet(player: Player) -> void:
 	var title := character_of(player)
@@ -521,15 +570,105 @@ func _keep_sheets() -> void:
 ## Throws dice, such as {20: 1, 6: 2}, onto the ground in the middle of the view.
 ## Secret ones, and what they show, are only ever seen on the DM screen.
 func roll(wanted: Dictionary[int, int], secret: bool = false) -> void:
+	if _when_rolled.is_valid(): # The dice of a check are still on their way.
+		return
 	var people: Array[RID] = _people_here()
-	dice.throw(wanted, camera.focus(), camera, people, secret and open)
-	_dice_panel.show_rolling(wanted, dice.is_secret)
+	dice.throw(wanted, _dice_spot(), camera, people, secret and open)
+	_dice_panel.show_rolling(dice.is_secret)
 	_refresh()
+
+
+## Throws the two dice of a check, and calls `then` with what they show. The table sees them unless they are secret.
+func roll_check(sides: Array[int], title: String, secret: bool, then: Callable) -> void:
+	var wanted: Dictionary[int, int] = {}
+	for one in sides:
+		wanted[one] = wanted.get(one, 0) + 1
+	_when_rolled = then
+	dice.throw(wanted, _dice_spot(), camera, _people_here(), secret)
+	_dice_panel.show_check(title, secret)
+	_refresh()
+
+
+## Level ground that can be seen close to the middle of the screen, because the numbers are read from the dice.
+## In a fight it is also beside everybody, if there is room.
+func _dice_spot() -> Vector3:
+	var screen := get_viewport().get_visible_rect().size
+	var people := _people_here()
+	var middle := camera.focus()
+	var in_the_way: Array[Vector2] = []
+	if camera.tactical:
+		for one: Node3D in _tags.creatures + _tags.party:
+			if one.visible:
+				in_the_way.append(camera.unproject_position(one.global_position + Vector3.UP * 0.8))
+	var best := middle
+	var most := -INF
+	for down: float in [0.5, 0.56, 0.44, 0.62, 0.38]:
+		for across: float in [0.5, 0.42, 0.58, 0.34, 0.66]:
+			var spot := screen * Vector2(across, down)
+			var room := 1.0
+			for one in in_the_way:
+				room = minf(room, one.distance_to(spot) / (screen.y * 0.22))
+			var worth := room * 3.0 - Vector2(across - 0.5, down - 0.5).length()
+			if worth <= most:
+				continue
+			var hit := _look(spot, people)
+			if hit.is_empty() or (hit["normal"] as Vector3).y < 0.85 or camera.global_position.distance_to(hit["position"]) > (300.0 if camera.tactical else 70.0):
+				continue
+			if camera.tactical and absf((hit["position"] as Vector3).y - middle.y) > 1.5: # A roof, or the foot of a cliff.
+				continue
+			best = hit["position"]
+			most = worth
+	return best
+
+
+func _dice_rolled(rolls: Array[Vector2i]) -> void:
+	if not _when_rolled.is_valid():
+		_dice_panel.show_result(rolls)
+		return
+	var then := _when_rolled
+	_when_rolled = Callable()
+	then.call(rolls)
+
+
+func show_outcome(title: String, rolls: Array[Vector2i], bonus: int, lines: Array[Dictionary], secret: bool) -> void:
+	_dice_panel.show_outcome(title, rolls, bonus, lines, secret)
+
+
+func shows_result() -> bool:
+	return _dice_panel.has_result()
+
+
+func _forget_check() -> void:
+	_when_rolled = Callable()
+	dice.clear()
+	_dice_panel.forget()
+
+
+func party() -> Array[Player]:
+	return _party
+
+
+func tags() -> NameTags:
+	return _tags
+
+
+## The DM's hand goes to whoever has the turn, unless it is busy.
+func choose_turn(who: Node3D) -> void:
+	if _held != null or _dragging or not open:
+		return
+	if who is Creature:
+		choose(who as Creature)
+	else:
+		choose_player(who as Player)
 
 
 func undo() -> void:
 	if _held != null or _dragging:
 		drop_held()
+		return
+	if _when_rolled.is_valid(): # Nothing has come of it yet, so only the roll is called off.
+		_forget_check()
+		turns.call_off()
 		return
 	if _undo.is_empty():
 		return
@@ -613,6 +752,7 @@ func begin_combat(title: String) -> bool:
 		_refresh()
 		return false
 	_before = {"table": before, "party": places}
+	turns.begin()
 	_undo.clear() # Undo never reaches back past the start. "Put everything back" does.
 	choose(null)
 	var middle := combat.grid.middle
@@ -634,7 +774,9 @@ func end_combat() -> void:
 	drop_held()
 	var title := combat.title
 	piece = null
+	_forget_check()
 	combat.finish()
+	turns.finish()
 	camera.stop_watching()
 	_cutaway.prepare(false)
 	for creature in creatures:
@@ -651,7 +793,9 @@ func end_combat() -> void:
 func call_off_combat() -> void:
 	drop_held()
 	piece = null
+	_forget_check()
 	combat.finish()
+	turns.finish()
 	camera.stop_watching()
 	_cutaway.prepare(false)
 	_undo.clear()
@@ -683,6 +827,8 @@ func _do_encounter(what: StringName) -> void:
 			end_combat()
 		&"back":
 			call_off_combat()
+		&"free":
+			turns.set_free(not turns.free)
 
 
 ## The list of encounters steps aside for the Tab menu, which opens in the same corner.
@@ -743,7 +889,7 @@ func _show_squares() -> void:
 	_until_reach -= 1
 	if _until_reach <= 0 or who == null or is_walking:
 		_until_reach = 8
-		_reach = combat.moves_of(who) if who != null and who != _held and not is_walking else ({} as Dictionary[Vector2i, Vector3i])
+		_reach = combat.moves_of(who) if who != null and who != _held and not is_walking and not turns.is_aiming() and turns.may_move(who) else ({} as Dictionary[Vector2i, Vector3i])
 		combat.grid.show_reach(_reach, 1 if who == null else Combat.width_of(who))
 	var there := CombatGrid.NOWHERE if who == null else combat.squares_at(point_under(_mouse), who)
 	if who != null and who != _held and not (open and Input.is_key_pressed(KEY_SHIFT)) and not _reach.has(there):
@@ -827,7 +973,11 @@ func _mouse_pressed(event: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_LEFT:
 			_mouse = event.position
 			_stop_typing()
-			if event.pressed:
+			if event.pressed and turns.is_aiming():
+				var on := _look(_mouse).get("collider") as Node3D
+				if on is Creature or on is Player:
+					turns.press_on(on)
+			elif event.pressed:
 				_dragged = 0.0
 				var player := player_under(_mouse) if _held == null and combat.active else null
 				if player != null and (open or player == _own_piece()):
@@ -906,7 +1056,9 @@ func _let_go(shift: bool) -> void:
 
 
 func _right_clicked() -> void:
-	if _held != null or _dragging:
+	if turns.is_aiming():
+		turns.put_back()
+	elif _held != null or _dragging:
 		drop_held()
 	elif piece != null or not open:
 		send_player(_own_piece(), point_under(_mouse), open and Input.is_key_pressed(KEY_SHIFT))
@@ -920,6 +1072,9 @@ func _key_pressed(event: InputEventKey) -> bool:
 		return true
 	if _sheet.is_typing(): # Whatever the sheet has no use for does nothing here either.
 		return false
+	if event.is_action(&"release_mouse") and turns.is_aiming():
+		turns.put_back()
+		return true
 	if camera.tactical and (event.is_action(&"dm_down") or event.is_action(&"dm_up")):
 		camera.turn_quarter(-1 if event.is_action(&"dm_down") else 1)
 		return true
@@ -1009,6 +1164,15 @@ func _do(what: StringName) -> void:
 					_remember()
 				for creature in picked:
 					creature.encounter = joined
+				_changed()
+		&"side":
+			if chosen != null:
+				var fight := combat.title if combat.active else chosen.encounter
+				var next: String = ["foe", "none", "hero"][chosen.side_in(fight)]
+				if chosen != _held:
+					_remember()
+				for creature in picked:
+					creature.side = next
 				_changed()
 		&"remove":
 			remove_all(picked)
@@ -1154,7 +1318,7 @@ func _table() -> Array:
 
 
 func _snapshot() -> Dictionary:
-	var all := {"creatures": _table(), "encounters": encounters.duplicate(), "sheets": _party.map(func(player: Player) -> Array: return [character_of(player), player.sheet.state()])}
+	var all := {"creatures": _table(), "encounters": encounters.duplicate(), "sheets": _party.map(func(player: Player) -> Array: return [character_of(player), player.sheet.state()]), "battle": turns.battle.state()}
 	if combat.active: # Outside of a fight players walk about by themselves, and nothing puts them back.
 		var places: Array[Vector3] = []
 		for player in _party:
@@ -1194,6 +1358,7 @@ func _restore(all: Dictionary) -> void:
 		creature.facing = saved["facing"]
 		creature.secret = saved["secret"]
 		creature.encounter = saved.get("encounter", "")
+		creature.side = saved.get("side", "")
 		var place := Vector3(saved["place"][0], saved["place"][1], saved["place"][2])
 		if not creature.place_now().is_equal_approx(place):
 			creature.put_at(place)
@@ -1207,6 +1372,8 @@ func _restore(all: Dictionary) -> void:
 		for index in _party.size():
 			if combat.goal_of(_party[index]).distance_to(all["party"][index]) > 0.1:
 				combat.put_player(_party[index], all["party"][index])
+	if all.has("battle"):
+		turns.battle.apply(all["battle"])
 	for number in here:
 		if here[number] in picked:
 			choose(null)
@@ -1239,11 +1406,13 @@ func _refresh() -> void:
 		creature.mark(open, creature in picked)
 		if counts.has(creature.encounter) and creature != _held:
 			counts[creature.encounter] += 1
-	_fights.show_all(counts, encounter, combat.title, _note)
+	_fights.show_all(counts, encounter, combat.title, _note, turns.free)
 	_fights.visible = open and not _makes_room
 	_panel.visible = open
-	_tags.visible = open
-	_panel.show_chosen(picked, "" if combat.active else encounter, not _copied.is_empty(), combat.active)
+	_tags.visible = watching
+	_tags.fighting = combat.active
+	_tags.is_dm = open
+	_panel.show_chosen(picked, "" if combat.active else encounter, not _copied.is_empty(), combat.title)
 	_tags.piece = piece
 	for player in _party:
 		combat.mark_player(player, player == _own_piece() if not open else player == piece)
@@ -1253,7 +1422,10 @@ func _refresh() -> void:
 		sheet_changed.emit()
 	if _sheet_who != null:
 		_sheet.show_sheet((_sheet_who as Creature).title if _sheet_who is Creature else character_of(_sheet_who as Player), sheet_of(_sheet_who), open)
+	turns.refresh()
 	_dice_panel.visible = watching
+	_dice_numbers.visible = watching
+	_dice_panel.put_under(turns.is_on())
 	_dice_panel.show_for(open)
 	dice.visible = open or not dice.is_secret
 	_panel.show_view(("Fly freely" if camera.tactical else "Tactics view") if combat.active else ("Fly freely" if camera.top_down else "Look down"))

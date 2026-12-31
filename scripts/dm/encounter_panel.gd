@@ -4,7 +4,7 @@ extends PanelContainer
 
 signal chosen(title: String)
 signal title_typed(title: String)
-## One of: "new", "go", "delete", "begin", "end", "back".
+## One of: "new", "go", "delete", "begin", "end", "back", "free".
 signal asked(what: StringName)
 
 const WIDTH: float = 280.0
@@ -18,6 +18,7 @@ var _begin: Button
 var _about: Label
 var _fighting: Label
 var _note: Label
+var _free: CheckButton
 
 
 func build() -> void:
@@ -53,16 +54,22 @@ func build() -> void:
 	_fight = _add_rows(rows)
 	_add_title(_fight, "Combat")
 	_fighting = _add_words(_fight, "")
+	_free = CheckButton.new()
+	_free.text = "Move freely, without turns"
+	_free.focus_mode = Control.FOCUS_NONE
+	_free.pressed.connect(func() -> void: asked.emit(&"free"))
+	_fight.add_child(_free)
 	_add_button(_fight, "End combat", &"end")
 	_add_button(_fight, "Put everything back", &"back").tooltip_text = "Ends combat and returns everybody to where they were before it started."
 	_note = _add_words(rows, "")
 
 
 ## `counts` gives each encounter how many are in it. `current` is the one being prepared, `fought` the one being fought.
-func show_all(counts: Dictionary[String, int], current: String, fought: String, note: String) -> void:
+func show_all(counts: Dictionary[String, int], current: String, fought: String, note: String, free: bool = false) -> void:
 	_prepare.visible = fought == ""
 	_fight.visible = fought != ""
-	_fighting.text = "%s\nEverybody moves from square to square. Creatures you add now join in." % fought
+	_fighting.text = "%s\nCreatures you add now join in. Hold Shift to move anybody at any time." % fought
+	_free.set_pressed_no_signal(free)
 	for old in _list.get_children():
 		_list.remove_child(old)
 		old.queue_free()

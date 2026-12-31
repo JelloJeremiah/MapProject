@@ -76,8 +76,19 @@ for where, line in lines("items"):
         book["armor" if what == "armor" else "shields"].append({"type": what, "name": name, "cost": int(cost), "fixed": int(fixed), "defense": int(defense),
                                                                "magic_defense": int(magic), "initiative": int(initiative), "martial": bool(martial)})
     elif what == "supply":
-        _, name, cost, text = parts(where, line, 4)
-        book["supplies"].append({"name": name, "cost": int(cost), "text": text})
+        if line.count("|") == 3: # From before it could say what the game does by itself.
+            line += "|"
+        _, name, cost, text, gives = parts(where, line, 5)
+        now = {"name": name, "cost": int(cost), "text": text, "reach": "", "types": []}
+        for word in gives.split():
+            key, _, value = word.partition("=")
+            if word in ("near", "far"):
+                now["reach"] = word
+            elif value:
+                now[key] = int(value)
+            else:
+                now["types"].append(word)
+        book["supplies"].append(now)
     elif what == "kind":
         _, name, reach, die, least, text = parts(where, line, 6)
         book["kinds"][name] = {"reach": int(reach), "die": die, "least": int(least), "text": text}
@@ -89,7 +100,7 @@ def numbers(text):
     return {key: int(value) for key, value in (one.split("=") for one in text.split())}
 
 
-npcs = {"types": [], "statuses": [], "spells_from": [], "arrays": [], "species": {}, "ranks": [], "villains": [], "villain_uses": [],
+npcs = {"types": [], "statuses": [], "status_dice": {}, "spells_from": [], "arrays": [], "species": {}, "ranks": [], "villains": [], "villain_uses": [],
         "skills": [], "spells": [], "qualities": [], "starts": {}}
 HOW = ("vulnerable", "resistant", "immune", "absorbs")
 
@@ -106,6 +117,13 @@ for where, line in lines("npcs"):
     rest = rest[:-1].rstrip()
     if what in ("types", "statuses", "spells from"):
         npcs[what.replace(" ", "_")] = [part.strip() for part in rest.split("|")]
+    elif what == "status":
+        name, dice = parts(where, rest, 2)
+        known(where, [name], "statuses")
+        for attribute in dice.split():
+            if attribute not in ("dexterity", "insight", "might", "willpower"):
+                sys.exit(f"{where}: {attribute} is not an Attribute")
+        npcs["status_dice"][name] = dice.split()
     elif what == "array":
         name, dice = parts(where, rest, 2)
         npcs["arrays"].append({"name": name, "dice": sorted(map(int, dice.split()), reverse=True)})

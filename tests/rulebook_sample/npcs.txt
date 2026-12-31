@@ -1,5 +1,8 @@
 types | blunt | hot | cold | sour
 statuses | sleepy | sticky | burnt
+status | sleepy | insight
+status | sticky | dexterity
+status | burnt | might willpower
 spells from | Loaves
 array | Even | 8 8 8 8
 array | Lopsided | 10 8 8 6
