@@ -182,12 +182,32 @@ func _thin(eye: Vector3) -> void:
 		var standing := minf(_standing(maxf(away - RAGGED, 0.0)) * _share() * 1.08, 1.0)
 		for patch: MultiMeshInstance3D in _squares[square]:
 			var kind: int = patch.get_meta(&"kind")
-			var multimesh := patch.multimesh
+			var multimesh := _shaped(patch, away <= PLAIN_FROM)
+			if patch.multimesh != multimesh:
+				patch.multimesh = multimesh
 			multimesh.visible_instance_count = ceili(multimesh.instance_count * minf(standing / (0.3 if kind == FLOWERS else 1.0), 1.0))
-			var mesh := _far[kind] if away > PLAIN_FROM else _near[kind]
-			if multimesh.mesh != mesh:
-				multimesh.mesh = mesh
 			patch.visible = multimesh.visible_instance_count > 0
+
+
+## The same plants as detailed tufts or as simple blades. Never give a filled MultiMesh another mesh instead: Godot then
+## copies all its plants back from the graphics card and waits for it, and two freezes of a Radeon RX 5700 XT ended there.
+func _shaped(patch: MultiMeshInstance3D, near: bool) -> MultiMesh:
+	var title := &"near" if near else &"far"
+	if not patch.has_meta(title):
+		var kind: int = patch.get_meta(&"kind")
+		patch.set_meta(title, _planted((_near if near else _far)[kind], patch.get_meta(&"plants")))
+	return patch.get_meta(title)
+
+
+func _planted(mesh: Mesh, plants: PackedFloat32Array) -> MultiMesh:
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.use_custom_data = true
+	multimesh.mesh = mesh # Before the plants, while there is nothing to copy.
+	multimesh.instance_count = plants.size() / 20
+	multimesh.buffer = plants
+	return multimesh
 
 
 func _finish(job: Job) -> void:
@@ -196,20 +216,14 @@ func _finish(job: Job) -> void:
 	_jobs.erase(job.square)
 	var patches: Array = []
 	for kind in job.plants:
-		var multimesh := MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.use_colors = true
-		multimesh.use_custom_data = true
-		multimesh.mesh = _far[kind]
-		multimesh.instance_count = job.plants[kind].size() / 20
-		multimesh.buffer = job.plants[kind]
 		var patch := MultiMeshInstance3D.new()
-		patch.multimesh = multimesh
+		patch.set_meta(&"kind", kind)
+		patch.set_meta(&"plants", job.plants[kind])
+		patch.multimesh = _shaped(patch, false)
 		patch.material_override = _flower_look if kind == FLOWERS else _look
 		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		patch.custom_aabb = job.box.grow(1.5)
 		patch.layers = WaterMirror.UNREFLECTED
-		patch.set_meta(&"kind", kind)
 		add_child(patch)
 		patches.append(patch)
 	_squares[job.square] = patches

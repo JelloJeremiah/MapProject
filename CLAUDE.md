@@ -119,6 +119,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - `map_kit/map_grass.gd` grows grass in squares around the camera, on other threads. `GRASS_SHAPES` describes the kinds of tuft, and a map sets only `grass_type` and `lushness`.
 - Grass thins with distance: tufts shrink away one by one and the rest widen. `standing` in `grass.gdshaderinc` and `_standing` in `map_grass.gd` must be the same sum.
 - Each square grows from the map's seed alone, so every player's computer grows the same grass and nothing about it is sent. Never use an unseeded random number for scenery.
+- Never give a filled `MultiMesh` another mesh: Godot copies all its plants back from the graphics card and waits for it (18 ms at a time in the valley, and two freezes of an RX 5700 XT ended there). Keep one `MultiMesh` for each shape and switch between them, as `_shaped` in `map_grass.gd` does.
 - Grass has no `discard`, and squares beyond `PLAIN_FROM` use a simpler tuft. The far forest is one patch per `FOREST_PATCH` square.
 - `SHADOW_REACH` in `atmosphere.gd` is how far toward the sun to look for things that cast shadows. Too short, and a tall cliff's shadow comes and goes as the camera turns.
 - Bloom: a mood's `glow` is its strength and `glow_start` how bright a thing must be. Use `PaintKit.glowing` for things that should bloom. Bloom grows with size on screen, so give anything players can walk up to a low `glow_up_close` and a `halo.gdshader` sprite (see `valley_ruins.gd`), and check it from near and far.

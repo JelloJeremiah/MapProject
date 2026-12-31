@@ -52,6 +52,8 @@ During testing, the RX 5700 XT stopped answering several times. Every crash seen
 
 It has not happened in the tests since these changes, but that does not prove it is fixed. If the game crashes, start it with `Play safely.bat` and keep `safe_log.txt`.
 
+On 30 December 2026 the same card froze twice more, on Low in the safe start (Direct3D 12). Both times the game stopped where the grass changed between detailed and simple tufts, which made it copy plants back from the graphics card and wait. Grass no longer does that: thinning it while walking in the valley went from about 17.7 to 0.7 milliseconds, with exactly the same plants. Whether that was the cause or only the place where a freeze was noticed is not known yet. If it freezes again, see where `safe_log.txt` ends.
+
 ## If more speed is needed
 Approximate savings on High from what is left. The tool that measured these switched the old, slower shadows back on partway through (since fixed), so measure again before relying on them:
 
