@@ -259,6 +259,7 @@ Use the `new-character` skill (`.claude/skills/new-character/SKILL.md`) for any 
 - Buildings inside and out, on one sheet (`test_output/small/buildings.jpg`): `<godot> --path . --quit-after 6000 -s res://tests/building_pictures.gd` (add `-- granvale`, and numbers for only some views)
 - Check that the light stays steady as the camera turns, after changing the sun or shadows: `<godot> --path . -s res://tests/turning.gd -- granvale valley` (exit code 0 = steady; add 0, 1 or 2 for a quality)
 - What each effect costs, by switching them off in turn (run alone): `<godot> --path . -s res://tests/cost.gd -- quality=2` (its top lines list more options)
+- Why a graphics card freezes: `Find the crash.bat` (a number after it picks a choice without asking, and `$env:SAFE_EXTRA="--quit-after 700"` ends it by itself). It passes `find_crash` and `without=shadows,paint,plants,particles,sky` to `scripts/crash_finder.gd`; new costly effects get a name in `EFFECTS` there. Reports go to `crash_reports/`, not in Git
 - On the RX 5700 XT computer, add `--rendering-driver d3d12` before `-s` in every command that opens a window
 - Speed at each quality (run alone): `<godot> --path . --quit-after 20000 -s res://tests/speed.gd` (add `-- river` for only the river, `-- map granvale valley` for other maps)
 

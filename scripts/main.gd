@@ -48,6 +48,10 @@ func _ready() -> void:
 	_panel.map_chosen.connect(change_map)
 	_panel.remember_defaults(_atmosphere)
 	_atmosphere.start()
+	if CrashFinder.wanted(): # From "Find the crash.bat".
+		var finder := CrashFinder.new()
+		add_child(finder)
+		finder.watch(self, _atmosphere)
 	_maps = find_maps()
 	_characters = find_characters()
 	_panel.character_chosen.connect(change_character)
