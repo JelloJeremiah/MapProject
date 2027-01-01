@@ -25,3 +25,6 @@ art/characters/*/new_head/plain_head.jpg
 
 # Rulebooks, for private use only: never upload them
 /rules/
+
+# Downloaded bodies the bases were made from
+characters/Base Models/

@@ -124,7 +124,7 @@ def main():
     body.modifiers.new('Soft', 'SUBSURF').render_levels = 1; body.modifiers[0].levels = 0
     top = max(v.co.z for v in body.data.vertices); print('height', round(top, 3), 'heads', round(top/(top-CHIN), 2), 'points', sum(len(x.data.vertices) for x in bpy.data.objects))
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'male_base.blend'))
+    bpy.data.libraries.write(os.path.join(HERE, 'male_base.blend'), {bpy.context.scene}, compress=True)      # a full save would also store this computer's user name
 
 
 main()

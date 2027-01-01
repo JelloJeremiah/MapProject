@@ -1,4 +1,4 @@
-"""Zeke's hair for his new head: the same ~190 strands laid by hand for the first Zeke (art/characters/zeke/hair_strands.py), grown anew over this skull,
+"""Zeke's hair for his new head: about 190 strands laid by hand, grown over this skull,
 and hung on bones that swing by themselves. shape.py runs it in Blender, after the clothes.
 Places: az = way round the head (0 front, 90 his left), phi = degrees down from the swirl. Metres, z up, front is -y."""
 import bpy, os, math, numpy as np

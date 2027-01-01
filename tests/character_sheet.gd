@@ -9,10 +9,11 @@ func _run() -> void:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate(); root.add_child(main)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; (main.get_node("Hud") as CanvasLayer).hide()
 	main.get_node("Atmosphere").call("set_quality",2); main.get_node("Atmosphere").call("set_weather",0,true); main.get_node("Atmosphere").call("set_mood",1,true)
+	main.set("_characters", main.call("find_characters", true)) # Also the bases, which the menu leaves out.
 	main.call("change_character",who)
 	var player: Node3D = main.get_node("Player"); var cam := Camera3D.new(); root.add_child(cam); cam.fov = 35.0
 	if main.get("_character") != who:
-		print("No character called '%s'. The menu has: %s" % [who, ", ".join((main.call("find_characters") as Dictionary).keys())])
+		print("No character called '%s'. The menu has: %s" % [who, ", ".join((main.call("find_characters", true) as Dictionary).keys())])
 		quit(1)
 		return
 	var sheet := Image.create(1950, 1950, false, Image.FORMAT_RGB8)

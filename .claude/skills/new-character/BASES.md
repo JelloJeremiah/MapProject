@@ -1,0 +1,67 @@
+# How we make characters now: dress a finished body
+
+Decided on 1 January 2027. The body is no longer built for each person. Four finished bodies are ready, with our skeleton, hands, feet, a built face with its expressions, and plain underclothes. You give one of them a face, hair and clothes. The owner called the first person made this way "a massive step forward" over the same person built from scratch.
+
+| Base | For |
+|---|---|
+| `base_man` | grown men; broad shoulders over a narrow waist |
+| `base_lad` | slighter or younger men |
+| `base_woman`, `base_lady` | grown women; look at both and take the closer figure |
+
+They are not in the Tab menu, because nobody plays them. To see one: `<godot> --path . -s res://tests/character_sheet.gd -- "Base Man"`, then open `test_output/small/character_base_man.jpg`.
+
+Everything needed is in the project: `characters/base_<x>/` is the version the game draws, and `art/characters/bases/work/<x>.blend` the whole body to dress, with no cloth in the way. Use the sculpting route in `SKILL.md` (steps 2 and 3) only for somebody none of the four fits: a child, a giant, a creature, somebody very heavy.
+
+The example is `art/characters/zeke`. Its `README.md` says which file changes what.
+
+## The steps
+
+1. **Pictures.** The four-sided drawing (step 1 of `SKILL.md`) gives proportions and clothes. It is not a guide to style. Ask for one more picture that shows the hair they really want.
+2. **Start from the base.**
+   - Copy `characters/base_<x>/` to `characters/<name>/` without the `.import` files, and rename the scene to `<name>.tscn`.
+   - Copy `art/characters/bases/<x>/planes.json` to `art/characters/<name>/planes.json`.
+   - Copy `art/characters/zeke/build/` and `fabric.json` beside it. In `build/shape.py`, the line that loads `bases/work/man.blend` names the base; `build/hair.py` names `base_man` as well.
+   - Do not run `make.py dress`: it copies the older kind of build folder, which makes its own body.
+3. **Face.** Everybody gets a face of their own in `planes.json`, or people on one base look like siblings. Read `HEADS.md`. Settle it on the bare head, from the front, the side and far away: `<kit> face <name>`.
+4. **Hair: big shapes first.** See below.
+5. **Clothes.** See below. Work in live Blender with `shape.py` alone (10 seconds a look). Nothing goes into the game yet.
+6. **Into the game once:** `<kit> outfit <name>` (2 minutes), then `build/scalp.py` if the hair is dark and the skin light, then Godot's import.
+7. **Look and test once**, as in step 5 of `SKILL.md`: standing, walking, running, jumping, and with every habit that moves the arms.
+
+## Clothes that fit
+
+- **Cut cloth to the body that is there.** `Form` in `build/garments.py` feels all around a chest, a leg or an arm. A garment starts from that surface, adds its own room, bridges hollows (`hull`), hangs, and only then gets folds. Never draw a garment from a table of sizes beside the body.
+- **Let the body show.** Throat, chest, hands and knees are the body's own skin, and a hole in the cloth is a real hole with that skin behind it. Skin hidden under cloth is removed at the end.
+- **Cloth follows the skin below it.** It asks that skin which bones to follow (`asks`). Cloth under a strap or over a belt takes the weights of that strap or belt, or one sinks into the other (`w_strap`).
+- **Shoulders of a jacket are the hard part.** They must lie on the real shoulder muscle: body and sleeve become one softened form (`melt`), pushed out from the muscle by a small pad (`PAD`, `CORNER`), with the muscle's own weights (`on_shoulder`). Otherwise they cave in when the arms hang, and look small and round.
+- **Judge shoulders with the arms hanging, beside the bare body.** In the pose with the arms out everything looks right.
+- **From collar to shoulder there is one even slope.** Padding beside the neck makes a bump that is seen at once.
+- **A centimetre counts.** On the grown man, shoulders 25 cm from the middle were too small, 28 too broad, and 27 right. Change one number, compare, stop.
+- **Say where a hem ends on the body** ("at the hips"), and check it from the front, the side and in a leap. The lower back of a jacket follows the hips, or the belt comes through.
+- **A figure that is wrong for everybody is changed on the base** (`torso` in `make_base.py`), never with thicker clothes. Whoever wears that base is then built again.
+
+## Hair
+
+Compared side by side, the two best heads of hair here have one thing in common: large, clear shapes first, and detail that follows them.
+
+| Result | How it was made |
+|---|---|
+| Jericho, very good | Sculpted whole from his picture. The shape was kept exactly, and `hair_detail.py` added shaded sides and light strokes along each spike |
+| Beatrice, very good | Broad locks placed by hand from her drawing and corrected until the outline matched from every side. Each lock has a dark edge, a shaded side and one crisp light |
+| Yuna, weaker | The same way, but never corrected against the drawing. All locks are equally wide and soft: "noodles" |
+| Zeke, weaker | About 190 thin strands on the skull, all one brown, with no large shapes to carry them |
+
+So:
+1. Get the outline right from the front, side and back, as if cut from black paper.
+2. Divide it into 8 to 15 large masses of different sizes: fringe, sides, crown, back. Overlap them and let few be alike.
+3. Only then split the ends and add a few thin locks along the same flow.
+4. Paint each mass with a darker root, a shaded side and one crisp light, never one flat color.
+5. Lay it over the picture and correct it at least twice. That round is what made the difference.
+
+For short or shaggy hair, sculpting the whole figure from a picture of the wanted hairstyle and keeping that hair is the route to try first. It worked for Jericho. Putting such hair on one of these bases has not been tried yet: say so, and write down here how it went.
+
+## Changing or adding a base
+
+`art/characters/bases/make_base.py` makes the bases from downloaded bodies, and its first lines hold the commands. The downloads themselves are not in the project, so only the project's owner can run it. Everybody else can dress the finished ones.
+
+Save a Blender file that is meant for the project with `bpy.data.libraries.write`, as `make_base.py` does. A normal save stores the user name of the computer in it.

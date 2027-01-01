@@ -96,8 +96,13 @@ static func find_maps() -> Dictionary[String, String]:
 
 
 ## Characters work the same way, in characters/.
-static func find_characters() -> Dictionary[String, String]:
+## The bare bodies named base_... are for building characters, not for playing, so only tests ask for them (with_bases).
+static func find_characters(with_bases := false) -> Dictionary[String, String]:
 	var found := _scenes_in("res://characters")
+	if not with_bases:
+		for title: String in found.keys():
+			if title.begins_with("Base "):
+				found.erase(title)
 	var ordered: Dictionary[String, String] = {DEFAULT_CHARACTER: found[DEFAULT_CHARACTER]}
 	ordered.merge(found) # The default comes first in the menu.
 	return ordered

@@ -40,3 +40,7 @@ Each of these was built, looked at and thrown away or replaced. If one seems lik
 | Making a man's face by turning the kit's numbers (`forehead`, `eyes_in`, `lids`, `outline`) after each remark | Skull too low, eyes too close, a blank middle, features that look "glued on" | A head measured from its own pictures: `HEADS.md` |
 | Enlarging a small head without looking from the side | The face moved forward over the neck and stuck out "like a snout" | `head_back`, `face_depth` and a flatter lower `profile`, judged in the side view with hair |
 | A high, tight turtleneck under a tall jacket collar | Neck and collar became one tube, "like a giraffe" | An open collared shirt that shows throat and collarbones |
+| A whole new body modeled for each person (the first Zeke) | Slow, and every figure had its own faults. On a finished body the same person was "a massive step forward" | `BASES.md` |
+| Hair from about 190 thin strands, all one color | No large shapes: it looks cheap beside sculpted hair or a few broad locks | Big masses first, then detail: Hair in `BASES.md` |
+| A jacket's shoulders shaped with the arms held out | They caved in once the arms hung: small, round shoulders | Lay them on the real muscle with its own weights, and judge them with the arms down |
+| Padding between neck and shoulder | A bump beside the neck | One even slope from collar to shoulder |

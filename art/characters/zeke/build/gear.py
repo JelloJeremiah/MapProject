@@ -37,4 +37,4 @@ back = bat('spine_03__bat', BAT0, BU)
 R = lambda n: at[n + '_r']; knuckles = (R('index_01') + R('middle_01') + R('ring_01') + R('pinky_01')) / 4; across = unit(R('index_01') - R('pinky_01')); along = unit(knuckles - R('hand')); palm = np.cross(along, across); palm = palm if palm @ (R('thumb_02') - knuckles) > 0 else -palm
 grip = R('hand') + (knuckles - R('hand')) * .92 + palm * .026; hand = bat('hand_r__bat', grip - across * .165, across)
 bpy.ops.object.select_all(action='DESELECT'); back.select_set(True); hand.select_set(True); bpy.context.view_layer.objects.active = back
-bpy.ops.export_scene.gltf(filepath=GAME + '/characters/zeke/gear.glb', use_selection=True, export_materials='EXPORT', export_animations=False, export_image_format='NONE'); print('LOOK bat', len(back.data.vertices), 'palm', palm.round(2), 'across', across.round(2))
+bpy.ops.export_scene.gltf(filepath=GAME + '/characters/' + os.path.basename(H) + '/gear.glb', use_selection=True, export_materials='EXPORT', export_animations=False, export_image_format='NONE'); print('LOOK bat', len(back.data.vertices), 'palm', palm.round(2), 'across', across.round(2))

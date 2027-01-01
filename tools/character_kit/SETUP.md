@@ -18,6 +18,8 @@ Run `python tools/character_kit/make.py check` to see what is missing. If someth
   Read VRoid Studio's terms before sharing or selling what you make. The plain face is not part of this project, so it is never uploaded.
 
 ## Needed only for sculpting: an NVIDIA graphics card with 8 GB or more
+Characters made on one of the finished bodies, the usual way, do not need this (see `BASES.md` in the `new-character` skill).
+
 Someone without one can have a friend run the `sculpt` step.
 1. **ComfyUI**, the portable Windows version for NVIDIA: https://github.com/comfyanonymous/ComfyUI/releases. Unpack it anywhere with 20 GB free.
 2. In its template list, open the **TRELLIS.2** image-to-3D template and let it download its models (about 8.5 GB). The kit expects these file names:

@@ -26,13 +26,15 @@ Claude follows the guide in `.claude/skills/new-map/SKILL.md`: it copies a small
 
 1. Give Claude Code a full-body picture of your character and say "make this character".
 2. Claude gives you words to paste into Gemini (or another image AI) together with your picture. It draws the character from four sides. Save that drawing and hand it to Claude.
-3. Claude sculpts, paints and rigs them, checks them in the game, and tells you when to look. Press **F5**, press **Tab** and click their name under **Character**.
+3. Claude gives one of four finished bodies their face, hair and clothes, checks them in the game, and tells you when to look. Press **F5**, press **Tab** and click their name under **Character**.
 
-This needs some free programs once: see `tools/character_kit/SETUP.md`. The sculpting step also needs an NVIDIA graphics card with 8 GB. If you do not have one, a friend who does can run that step for you.
+This needs some free programs once: see `tools/character_kit/SETUP.md`. Only somebody whose figure fits none of the finished bodies has to be sculpted. That step also needs an NVIDIA graphics card with 8 GB; a friend who has one can run it for you.
+
+How it works, step by step: `.claude/skills/new-character/BASES.md`.
 
 Want a better face, richer clothes or livelier expressions? Ask Claude "which other modeling skills could help?". It knows eight free ones and installs those you choose.
 
-`Zeke` is unfinished and open to anyone: `art/characters/zeke/README.md` says how to change him.
+`Zeke` is the first one made this way, and open to anyone: `art/characters/zeke/README.md` says how to change him.
 
 To share a character, copy their folder from `characters/` into someone else's copy of the project.
 

@@ -3,6 +3,7 @@ expressions, a closed body and plain underclothes. Hair, clothes and gear go on 
 blender -b --factory-startup --python-exit-code 1 -P make_base.py -- man       (or woman, lad, lady; 5 seconds each)
 Then: <python> tools/character_kit/finish_head.py characters/base_man art/characters/bases/man      (delete body_unfinished.glb there first)
 For men also: <python> tools/character_kit/face_maps.py characters/base_man/body.glb man      Then import.
+face_zeke.glb beside this file holds the built face and the skeleton for the men; the women's come from Beatrice's body_unfinished.glb.
 It saves work/<name>.blend (the whole body without underclothes, to dress) and characters/base_<name>/body.glb with its pictures."""
 import bpy, os, sys, shutil, numpy as np
 from mathutils import Matrix, Vector
@@ -64,7 +65,7 @@ def broaden(V, shoulders, lats, chest, back, arms, neck):
 if 'torso' in T: V = broaden(V, **T['torso'])
 
 # ---- 2. our skeleton, moved to its joints
-bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f"{GAME}/art/characters/{T['head']}/body_unfinished.glb")
+bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=next(f for f in (f"{HERE}/face_{T['head']}.glb", f"{GAME}/art/characters/{T['head']}/body_unfinished.glb") if os.path.exists(f)))
 arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE'); face = bpy.data.objects['Face']
 for o in list(bpy.data.objects):
     if o not in (arm, face): bpy.data.objects.remove(o)
@@ -148,7 +149,8 @@ def add(name, V, F, W, uv, material, uv2=None):
         g = o.vertex_groups.new(name=n); [g.add([int(i)], float(w[i, c]), 'REPLACE') for i in np.flatnonzero(w[:, c] > .003)]
     o.parent = arm; o.modifiers.new('Armature', 'ARMATURE').object = arm; return o
 full = add('Skin', V[from_], at_, W[from_], U, 'BodySkin'); full.data.validate()
-bpy.ops.wm.save_as_mainfile(filepath=f'{HERE}/work/{NAME}.blend', compress=True); bpy.data.objects.remove(full)
+os.makedirs(f'{HERE}/work', exist_ok=True); bpy.data.libraries.write(f'{HERE}/work/{NAME}.blend', {bpy.context.scene}, compress=True)      # a full save would also store this computer's user name
+bpy.data.objects.remove(full)
 # the skin that shows, sunk a little where cloth begins
 Vs, Ws, Us, Ns, deep, Fs, _ = cut(V[from_], at_, SINK - covered[from_], W[from_], U, N[from_], covered[from_]); Vs -= Ns * (np.clip(deep / SINK, 0, 1) * .006)[:, None]; skin = add('Skin', Vs, Fs, Ws, Us, 'BodySkin'); skin.data.normals_split_custom_set_from_vertices((Ns / np.linalg.norm(Ns, axis=1, keepdims=True)).tolist())
 parts = []; base = 0
