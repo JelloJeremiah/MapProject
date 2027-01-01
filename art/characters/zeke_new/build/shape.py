@@ -12,7 +12,7 @@ W = H_ + '/work'; GAME = os.path.dirname(os.path.dirname(os.path.dirname(H_))); 
 CREAM, LINING, SHIRT, JEANS, BELT, BLACK, BOOT, SOLE, STRAP, SKIN = 'e6e0d3', '8f8a88', '26252a', '45607c', '5a3d2f', '2a292e', '37322f', '1f1c1c', '3a2f2b', 'f3cfb6'
 
 # ---- taste
-BROAD = .020      # how much further out each shoulder lies than on the plain base
+BROAD = .012      # how much further out each shoulder lies than on the plain base
 BELT_Z = 1.098
 HEM_Z = 1.150      # the jacket's lower edge
 EDGE_AT = [(1.10, .128), (1.16, .124), (1.24, .114), (1.35, .098), (1.44, .084), (1.52, .068), (1.57, .060)]      # the open front: height, how far from the middle
@@ -209,7 +209,7 @@ if globals().get('STOP') == 'legs': raise SystemExit
 
 # ---- the short white jacket, worn open: it hangs from chest and shoulder blades, not from the waist
 T_JK = Form(felt(no_arm, .013), trunk_mid, FRONT, LEFT, Z_, hull=1., soft=3); _c = int(np.searchsorted(Z_, 1.375))
-for i in range(_c - 1, -1, -1): T_JK.R[i] = np.maximum(T_JK.R[i], T_JK.R[i + 1] * .9982)
+for i in range(_c - 1, -1, -1): T_JK.R[i] = np.maximum(T_JK.R[i], T_JK.R[i + 1] * .9958)
 T_JK.smooth(4)
 # its own bones, coat0_1, coat0_2 and so on, which the game swings by itself. Angles: 0 front, 90 his left
 COAT, COAT_Z = [46, 76, 108, 150, 210, 252, 284, 314], (1.375, 1.262, HEM_Z)

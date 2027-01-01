@@ -11,8 +11,10 @@ SOURCE = GAME + '/characters/Base Models/prev.blend'
 # ---- taste. rig: whose body it is in the file. head: whose face it wears. size: how large that head is, chosen so that everyone is about 6.5 heads tall, hair included. tall: times the height
 # boots: how high they reach, for bodies that come in heels.
 # hem and waist: heights of the shorts, as shares of the leg and the trunk. skin: a tint over the face's own tone
+# torso: a stronger V than the download has (the owner's wish, 1 January 2027). shoulders: metres further out on each side; lats: metres more at the side of the ribs;
+#   chest and back: how much deeper, as a share; arms: how much thicker, fading out to the wrist; neck: how much wider. The waist, hips and hands stay
 BASES = {
-    'man':   dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42),
+    'man':   dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42, torso=dict(shoulders=.028, lats=.011, chest=.09, back=.11, arms=.13, neck=.07)),
     'lad':   dict(rig='Art_Lad', head='zeke', size=.99, tall=1.0, hem=.66, waist=.42),
     'woman': dict(rig='Art_Lady', head='beatrice', size=1.074, tall=1.0, hem=.72, waist=.42, boots=.205),
     'lady':  dict(rig='Art_Maid', head='beatrice', size=1.054, tall=1.0, hem=.72, waist=.42, boots=.17)}
@@ -43,6 +45,23 @@ W /= np.maximum(W.sum(1, keepdims=True), 1e-9); F = np.array(F)
 col = {n: i for i, n in enumerate(order)}
 if (V[F[:, 0]] * np.cross(V[F[:, 1]], V[F[:, 2]])).sum() < 0: F, UV = F[:, ::-1].copy(), UV[:, ::-1].copy()      # one of them comes inside out
 UV = (UV - UV.reshape(-1, 2).min(0)) / np.ptp(UV.reshape(-1, 2), axis=0) * .98 + .01      # all of it on one picture
+
+def broaden(V, shoulders, lats, chest, back, arms, neck):
+    """A stronger upper body: skin and joints move together, growing from nothing at the waist."""
+    ease = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(np.clip((x - a) / (b - a), 0, 1)); limb = ('upperarm', 'lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb'); V = V.copy(); z, x0 = V[:, 2].copy(), V[:, 0].copy(); S, lo, hi, nk = joint['upperarm_l'], joint['spine_01'][2], joint['spine_03'][2], joint['neck_01'][2]
+    arm = {s: sum(W[:, col[n]] for n in order if n.split('_')[0] in limb and n.endswith('_' + s)) for s in 'lr'}; a = np.clip(arm['l'] + arm['r'], 0, 1); grow = ease(lo + .02, hi + .05, z) * (1 - .6 * ease(nk - .01, nk + .05, z)) * (z < joint['Head'][2] + .1)
+    out = np.clip(abs(x0) / S[0], 0, 1); side = shoulders * out * grow + lats * np.exp(-((z - hi - .005) / .065) ** 2) * ease(.07, .14, abs(x0)) + neck * abs(x0) * ease(nk - .03, nk + .02, z) * (z < joint['Head'][2] + .1); side = side * (1 - a) + shoulders * a; mid = .012
+    V[:, 1] += np.where(V[:, 1] < mid, chest, back) * (V[:, 1] - mid) * grow * (1 - a) * (1 - ease(nk - .05, nk, z)); g = np.sign(x0)
+    for s, k in (('l', 1), ('r', -1)):      # thicker around the arm's own line
+        A, B, C = (joint[f'{n}_{s}'] for n in ('upperarm', 'lowerarm', 'hand')); best = np.full(len(V), 9.); shift = np.zeros_like(V)
+        for P, Q, t0 in ((A, B, 0.), (B, C, 1.)): d = Q - P; t = ((V - P) @ d) / (d @ d); u = np.clip(t, 0, 1); off = V - P - u[:, None] * d; far = np.linalg.norm(off, axis=1); m = far < best; best[m] = far[m]; shift[m] = (off * (arms * (1 - ease(.9, 1.85, t0 + u)))[:, None])[m]
+        V += shift * arm[s][:, None]
+    V[:, 0] += g * side
+    for p in (joint, tip):
+        for n in p:
+            if n.split('_')[0] in limb: p[n] = p[n] + np.array((shoulders if n.endswith('_l') else -shoulders, 0, 0))
+    return V
+if 'torso' in T: V = broaden(V, **T['torso'])
 
 # ---- 2. our skeleton, moved to its joints
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f"{GAME}/art/characters/{T['head']}/body_unfinished.glb")
