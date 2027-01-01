@@ -5,6 +5,7 @@ A second Zeke, built on Base Man beside the first (`art/characters/zeke`), so th
 | To change | Edit | Then run |
 |---|---|---|
 | Clothes, strap, shoulders | the taste settings at the top of `build/shape.py`; where the jeans are torn: `build/tears.py` | see below |
+| The jacket: length, shoulders | `HEM_Z`, `PAD`, `CORNER`, `FILL` in `build/shape.py` | see below |
 | A broader or slimmer upper body | `torso` of the man in `art/characters/bases/make_base.py`, for everybody on that base; only his shoulders: `BROAD` in `build/shape.py` | `make_base.py` as its first lines say, then see below |
 | Colors, seams, wear | `build/paint.py` | the same |
 | Hair | `build/hair.py` (the lists of strands) | the same, then `build/scalp.py` |

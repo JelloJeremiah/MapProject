@@ -14,7 +14,8 @@ CREAM, LINING, SHIRT, JEANS, BELT, BLACK, BOOT, SOLE, STRAP, SKIN = 'e6e0d3', '8
 # ---- taste
 BROAD = .012      # how much further out each shoulder lies than on the plain base
 BELT_Z = 1.098
-HEM_Z = 1.150      # the jacket's lower edge
+HEM_Z = 1.020      # the jacket's lower edge: at his hips, over the belt (the owner's wish, 1 January 2027)
+PAD, CORNER, FILL = .010, .009, .013      # how far the jacket lies off his shoulder muscles, and how much more a light pad adds at the shoulder's corner, so it stays square. FILL: cloth bridging the dip between neck and shoulder
 EDGE_AT = [(1.10, .128), (1.16, .124), (1.24, .114), (1.35, .098), (1.44, .084), (1.52, .068), (1.57, .060)]      # the open front: height, how far from the middle
 V_LOW, V_TOP, V_WIDE = 1.392, 1.525, .050      # where the shirt's opening begins, and how far from the middle its edge is at the collar
 
@@ -77,7 +78,7 @@ def w_jeans(p):      # like the legs, but the hems lie on the boots and hang fro
 NN = np.empty(len(BP) * 3, np.float32); NAKED.data.vertices.foreach_get('normal', NN); NN = NN.reshape(-1, 3).astype(float); FC = [tuple(p.vertices) for p in NAKED.data.polygons]
 def felt(keep, ease=0.): q = BP + NN * (ease(BP) if callable(ease) else np.full(len(BP), ease))[:, None]; return BVHTree.FromPolygons([tuple(p) for p in q], [f for f in FC if all(keep[i] for i in f)])
 trunk_mid = lambda z: np.stack([np.zeros(len(z)), np.interp(z, [.95, 1.10, 1.30, 1.45, 1.55, 1.62], [.018, .008, .006, .030, .048, .046]), z], -1)
-FRONT, LEFT = (0, -1, 0), (1, 0, 0); no_arm = ~on_arm; Z_ = np.arange(1.03, 1.625, .005)
+FRONT, LEFT = (0, -1, 0), (1, 0, 0); no_arm = ~on_arm; Z_ = np.arange(.96, 1.625, .005)
 T_SH = Form(felt(no_arm, .0035), trunk_mid, FRONT, LEFT, Z_, hull=.55, soft=3)
 T_IN = Form(felt(no_arm, 0), trunk_mid, FRONT, LEFT, Z_, hull=0, soft=0)
 def on_chest(a, z, out=0.): q = T_SH.at(a, z, out); return q[..., 0], q[..., 1]      # the shirt's surface, or so far outside it
@@ -207,39 +208,48 @@ def laces():
 laces()
 if globals().get('STOP') == 'legs': raise SystemExit
 
-# ---- the short white jacket, worn open: it hangs from chest and shoulder blades, not from the waist
-T_JK = Form(felt(no_arm, .013), trunk_mid, FRONT, LEFT, Z_, hull=1., soft=3); _c = int(np.searchsorted(Z_, 1.375))
+# ---- the white jacket, worn open: it hangs from chest and shoulder blades and ends at the hips, with room for belt and jeans
+T_JK = Form(felt(no_arm, lambda p: .013 + .021 * step(1.20, 1.11, p[:, 2])), trunk_mid, FRONT, LEFT, Z_, hull=1., soft=3); _c = int(np.searchsorted(Z_, 1.375))
 for i in range(_c - 1, -1, -1): T_JK.R[i] = np.maximum(T_JK.R[i], T_JK.R[i + 1] * .9958)
 T_JK.smooth(4)
 # its own bones, coat0_1, coat0_2 and so on, which the game swings by itself. Angles: 0 front, 90 his left
-COAT, COAT_Z = [46, 76, 108, 150, 210, 252, 284, 314], (1.375, 1.262, HEM_Z)
+COAT, COAT_Z = [46, 76, 108, 150, 210, 252, 284, 314], (1.375, 1.210, HEM_Z)
+def w_strap(p):
+    out = _trunk(p); zero = np.zeros(len(p))
+    for k in [k for k in out if k.startswith(('upperarm', 'clavicle', 'neck'))]: out['spine_03'] = out.get('spine_03', zero) + out.pop(k)
+    hips = .92 * step(1.215, 1.105, p[:, 2]) * step(.015, .070, p[:, 1]); out = {k: v * (1 - hips) for k, v in out.items()}; out['pelvis'] = out.get('pelvis', zero) + hips; return out
 def w_jacket(p):
     z = p[:, 2]; out = _jacket(p); zero = np.zeros(len(p)); low = out.pop('pelvis', zero) + out.pop('spine_01', zero)
     for k in [k for k in out if k.startswith(('thigh', 'lowerarm', 'hand', 'Head'))]: low = low + out.pop(k)
-    out['spine_02'] = out.get('spine_02', zero) + low; free = step(1.410, 1.235, z) * .95 * (1 - .60 * step(.05, .11, p[:, 1])) * (1 - sum(out.get(k, zero) for k in ('upperarm_l', 'upperarm_r'))); second = step(1.300, 1.175, z)      # the back is held down by strap and bat, the fronts hang free
+    out['spine_02'] = out.get('spine_02', zero) + low; low_ = step(1.15, 1.05, z) * .55; held = np.exp(-(((p - (0, .012, 1.381)) @ np.array((.855, 0, .519))) / .050) ** 2) * (p[:, 0] > 0); above = (p[:, 0] > 0) * (((p - (0, .012, 1.381)) @ np.array((.855, 0, .519))) > 0); free = step(1.410, 1.235, z) * .95 * (1 - .5 * low_) * (1 - .92 * held) * (1 - .55 * above) * (1 - .60 * step(.05, .11, p[:, 1])) * (1 - sum(out.get(k, zero) for k in ('upperarm_l', 'upperarm_r'))); second = step(1.270, 1.110, z); out['spine_02'] = out['spine_02'] - low * low_; out['pelvis'] = low * low_      # the back is held down by strap and bat, the fronts hang free
     out = {k: v * (1 - free) for k, v in out.items()}; a = np.clip(np.degrees(np.arctan2(p[:, 0], -p[:, 1] + .01)) % 360, COAT[0], COAT[-1])
     for i in range(len(COAT)):
         near = np.maximum(0, np.where(a <= COAT[i], 1 - (COAT[i] - a) / (COAT[i] - COAT[i - 1] if i else 99), 1 - (a - COAT[i]) / (COAT[i + 1] - COAT[i] if i < len(COAT) - 1 else 99))); near = near * near * (3 - 2 * near); out[f'coat{i}_1'] = free * near * (1 - second); out[f'coat{i}_2'] = free * near * second
-    return out
+    tight = 1 - step(.030, .085, abs((p - (0, .012, 1.381)) @ np.array((.855, 0, .519)))); under = w_strap(p)      # the strap holds it down: there both move as one
+    out = {k: out.get(k, 0) * (1 - tight) + under.get(k, 0) * tight for k in {*out, *under}}; hips = .92 * step(1.215, 1.105, z) * step(.015, .070, p[:, 1])      # behind, its lower edge rides on the belt, or belt and seat come through when he leaps
+    out = {k: v * (1 - hips) for k, v in out.items()}; out['pelvis'] = out.get('pelvis', 0) + hips; return on_shoulder(p, out)
+_skin = asks(np.ones(len(BP), bool), .012, 12)
+def on_shoulder(p, w):      # on top of the shoulder cloth goes exactly where the muscle below it goes, or it caves in when the arm hangs
+    q = np.stack([abs(p[:, 0]), p[:, 1], p[:, 2]], 1); t = (q - S0) @ U; m = step(-.035, .015, (q - S0) @ sx) * step(.095, .135, q[:, 0]) * (1 - step(.11, .19, t)); s = _skin(p); return {k: w.get(k, 0) * (1 - m) + s.get(k, 0) * m for k in {*w, *s}}
 def w_sleeve(p):      # near the shoulder like the jacket, then along the arm alone
-    w = w_jacket(p); q = p * (1, 1, 1); t = (q - S0) @ U; on_ = step(.01, .09, t); el = step(L1 - .050, L1 + .050, t); k = {n: v * (1 - on_) for n, v in w.items()}; k['upperarm_l'] = k.get('upperarm_l', 0) + on_ * (1 - el); k['lowerarm_l'] = on_ * el; return k
+    w = w_jacket(p); q = p * (1, 1, 1); t = (q - S0) @ U; on_ = step(.01, .09, t); el = step(L1 - .050, L1 + .050, t); k = {n: v * (1 - on_) for n, v in w.items()}; k['upperarm_l'] = k.get('upperarm_l', 0) + on_ * (1 - el); k['lowerarm_l'] = on_ * el; return on_shoulder(p, k)
 bpy.context.view_layer.objects.active = arm; arm.hide_set(False); arm.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); eb = arm.data.edit_bones
 for i_, a_ in enumerate(COAT):
     ring_ = [V(T_JK.at(math.radians(a_), z_)) for z_ in COAT_Z]; last = eb['spine_02']
     for k_ in (0, 1): b = eb.new(f'coat{i_}_{k_ + 1}'); b.head, b.tail, b.parent, last = ring_[k_], ring_[k_ + 1], last, b
 bpy.ops.object.mode_set(mode='OBJECT')
-J_Z = lambda z: np.interp(z, [1.12, 1.33, 1.45, 1.57], [HEM_Z, 1.300, 1.410, 1.53])      # heights drawn for the first Zeke's jacket
+J_Z = lambda z: np.interp(z, [1.12, 1.33, 1.45, 1.57], [HEM_Z + .03, 1.285, 1.410, 1.53])      # heights drawn for the first Zeke's jacket
 J_FOLDS = [(a, J_Z(b), c, J_Z(d), w, h) for a, b, c, d, w, h in [(128, 1.44, 146, 1.33, .012, .006), (112, 1.40, 134, 1.27, .011, .006), (150, 1.30, 176, 1.24, .012, .005), (70, 1.43, 56, 1.33, .011, .006), (84, 1.41, 66, 1.27, .012, .007), (40, 1.44, 58, 1.49, .012, .004), (100, 1.36, 88, 1.22, .012, .006)]]; J_FOLDS += [(-a, b - .012, -c + 6, d + .010, w, h * .9) for a, b, c, d, w, h in J_FOLDS]
 FLUTES = [(47, 6, .005), (74, 7, .008), (92, 6, .010), (109, 8, .009), (131, 7, .007), (158, 10, .005)]      # soft folds that thin cloth hangs in: angle, how wide, how deep at the hem
 def jacket():
-    m = 201; zs = np.r_[np.linspace(HEM_Z, 1.425, 62), np.linspace(1.430, 1.500, 18), np.linspace(1.503, 1.566, 24)]; G = np.zeros((len(zs), m, 3))
+    m = 201; zs = np.r_[np.linspace(HEM_Z, 1.425, 88), np.linspace(1.430, 1.500, 18), np.linspace(1.503, 1.566, 24)]; G = np.zeros((len(zs), m, 3))
     for i, z in enumerate(zs):
         P = T_JK.at(np.linspace(0, math.pi, 500), np.full(500, z)); x, y = P[:, 0], P[:, 1]; xe = min(float(edge_x(z)), x.max() * .84); k = max(1, int(np.argmax(x > xe))); x, y = np.r_[xe, x[k:]], np.r_[np.interp(xe, x[k - 1:k + 1], y[k - 1:k + 1]), y[k:]]; s_ = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))]; t = np.linspace(0, s_[-1], m // 2 + 1); h = np.stack([np.interp(t, s_, x), np.interp(t, s_, y), np.full(len(t), z)], 1); h[-1, 0] = 0; G[i] = np.vstack([h[:-1], h[::-1] * (-1, 1, 1)])
-    q = G * (1, 1, 0) - (0, .012, 0); ang = np.degrees(np.arctan2(q[..., 0], -q[..., 1])); z = G[..., 2]; near_ = np.abs(G[..., 0]) - edge_x(z); f = folds(np.radians(ang), z, J_FOLDS, .15) * step(0, .035, near_); low = step(1.38, 1.16, z); wave = np.zeros(z.shape)
+    q = G * (1, 1, 0) - (0, .012, 0); ang = np.degrees(np.arctan2(q[..., 0], -q[..., 1])); z = G[..., 2]; near_ = np.abs(G[..., 0]) - edge_x(z); f = folds(np.radians(ang), z, J_FOLDS, .15) * step(0, .035, near_); low = step(1.36, 1.07, z); wave = np.zeros(z.shape)
     for g in (1, -1):
         for a_, w_, h_ in FLUTES: c_ = a_ + (3 if g < 0 else 0) + 4 * np.sin(z * 14 + a_); d_ = ang * g - c_; wave += h_ * (np.exp(-(d_ / w_) ** 2) - .45 * np.exp(-((d_ - 1.5 * w_) / w_) ** 2)) * low
     front_ = G[..., 1] < .01; lap = step(.055, 0, near_) * front_; G = G + unit(q) * (f + wave)[..., None]; G[..., 1] -= .020 * lap * step(1.43, 1.18, z); G[..., 0] += np.sign(G[..., 0]) * .010 * step(.022, 0, near_) * front_ * step(1.48, 1.27, z)      # the open edges swing forward and turn out
-    G[..., 2] += (-.014 * lap - .30 * wave + .004 * np.sin(np.radians(ang) * 3.1 + .8)) * step(1.27, 1.15, z); sheet(G, 'jacket', CREAM, w_jacket, thick=.0028, inside=LINING, hide=lambda c, k: k == 2 and c[2] > 1.34 and abs(c[0]) > .125); return G
+    G[..., 2] += (-.014 * lap - .30 * wave + .004 * np.sin(np.radians(ang) * 3.1 + .8)) * step(HEM_Z + .12, HEM_Z, z); sheet(G, 'jacket', CREAM, w_jacket, thick=.0028, inside=LINING, hide=lambda c, k: k == 2 and c[2] > 1.34 and abs(c[0]) > .125); return G
 JG = jacket(); JT = tree_of('jacket')
 def on(name_tree, x, z, back=False): h = name_tree.ray_cast(V((x, .5 if back else -.5, z)), V((0, -1 if back else 1, 0))); return np.array(h[0]), (lambda n: n if n[1] * (1 if back else -1) > 0 else -n)(np.array(h[1]))
 # chest and hip pockets: a black strip in a sewn frame, with a small zip pull
@@ -278,7 +288,17 @@ def melt():      # one closed, softened body made of both; the two are then laid
     for o in (u, w): bpy.context.scene.collection.objects.link(o); o.select_set(True)
     bpy.context.view_layer.objects.active = u; bpy.ops.object.join(); k = u.modifiers.new('r', 'REMESH'); k.mode = 'VOXEL'; k.voxel_size = .0045; bpy.ops.object.modifier_apply(modifier='r')
     P = points(u).copy(); near_ = np.array([max(0., 1 - abs(dist(TA, p) - dist(TB, p)) / MELT) if p[0] > .08 and p[2] > 1.18 else 0. for p in P]); near_ = np.minimum(1, near_ * 1.6); E = np.array([e.vertices[:] for e in u.data.edges]); cnt = np.bincount(E.ravel(), minlength=len(P))[:, None]
-    for _ in range(110): s_ = np.zeros_like(P); np.add.at(s_, E[:, 0], P[E[:, 1]]); np.add.at(s_, E[:, 1], P[E[:, 0]]); P = P + (s_ / np.maximum(cnt, 1) - P) * (near_ * .6)[:, None]
+    skin = BVHTree.FromPolygons([tuple(p) for p in BP], FC); corner = S0 + sx * .050 + np.array((.012, 0, 0))
+    def zone(p): return step(.084, .115, p[:, 0]) * step(1.34, 1.40, p[:, 2]) * (1 - step(.10, .17, (p - S0) @ U))
+    zo = zone(P); near_ = np.maximum(near_, zo); up_ = np.nonzero(zo > .02)[0]
+    def push():      # never closer to the shoulder than its padding
+        for i in up_:
+            c, n, _, _ = skin.find_nearest(V(P[i])); c, n = np.array(c), np.array(n); have = (P[i] - c) @ n; want = PAD + CORNER * math.exp(-((np.linalg.norm(P[i] - corner)) / .052) ** 2)
+            if have < want: P[i] += n * (want - have) * zo[i]
+    for it in range(118):
+        if it % 8 == 0 and it < 112: push()
+        s_ = np.zeros_like(P); np.add.at(s_, E[:, 0], P[E[:, 1]]); np.add.at(s_, E[:, 1], P[E[:, 0]]); P += (s_ / np.maximum(cnt, 1) - P) * (near_ * .6)[:, None]
+    u.data.vertices.foreach_set('co', P.astype(np.float32).ravel()); u.data.update(); nv = np.empty(len(P) * 3, np.float32); u.data.vertices.foreach_get('normal', nv); nv = nv.reshape(-1, 3); P += nv * (FILL * np.exp(-((P[:, 0] - .130) / .036) ** 2) * step(.25, .85, nv[:, 2]) * zo)[:, None]
     u.data.vertices.foreach_set('co', P.astype(np.float32).ravel()); u.data.update(); TU = tree(u); nv = np.empty(len(P) * 3, np.float32); u.data.vertices.foreach_get('normal', nv); nv = nv.reshape(-1, 3); kd = KDTree(len(P)); [kd.insert(V(p), i) for i, p in enumerate(P)]; kd.balance()
     for o, _ in PARTS:
         if o['of'] not in ('jacket', 'sleeve_l'): continue
@@ -286,13 +306,13 @@ def melt():      # one closed, softened body made of both; the two are then laid
         for p in points(o):
             g = 1. if p[0] > 0 else -1.; q = np.array(p) * (g, 1, 1)
             if q[0] < .08 or q[2] < 1.17: new.append(p); continue
-            in_, own = -dist(other, q), dist(mine, q); h = max(0., 1 - abs(own + in_) / (MELT * 1.05))
+            in_, own = -dist(other, q), dist(mine, q); h = max(0., 1 - abs(own + in_) / (MELT * 1.05), float(zone(q[None])[0]))
             if h <= 0 or in_ > .045: new.append(p); continue
             c = TU.find_nearest(V(q))[0]; n = np.mean([nv[i] for _, i, _ in kd.find_n(c, 4)], 0); n = n / max(np.linalg.norm(n), 1e-6); goal = np.array(c) + n * (min(own, 0.) - min(max(in_, 0.) * .6, .012)); s_ = min(1., h * 3); s_ = s_ * s_ * (3 - 2 * s_); new.append((q + (goal - q) * s_) * (g, 1, 1))
         o.data.vertices.foreach_set('co', np.array(new, np.float32).ravel()); o.data.update()
     for o in (a_, b_, u): bpy.data.objects.remove(o)
 melt(); ST = tree_of('sleeve_l'); CU = tree_of('cuff_l'); JT = tree_of('jacket')
-pocket('chest', .137, 1.385, .029, .0056, 6, .0042); pocket('hip', .146, 1.245, .030, .0078, 60, .0042); pocket('back', .068, 1.415, .050, .0066, 0, .0032, True)
+pocket('chest', .137, 1.385, .029, .0056, 6, .0042); pocket('hip', .150, 1.215, .030, .0078, 64, .0042); pocket('back', .068, 1.415, .050, .0066, 0, .0032, True)
 cuff_ = band('cuff_strap_l', CU, arm_c(np.array(S_END + .024)), U, sx, .0088, .0028, BLACK, 'leather', w_sleeve, True, n=40, reach=.12, tight=2, arc=(-150, 95))
 for k_, a_ in enumerate((88, -142)): p, d = cuff_(a_); done(turned([(0, .0042), (.5, .0044), (1, .0026)], p - d * .001, p + d * .0017, 10), f'snap{k_}_l', None, STEEL, 'metal', None, weights=w_sleeve)
 COL = np.radians(np.linspace(44, 316, 113)); COL_W = np.degrees(np.minimum(COL, 2 * math.pi - COL)); w_col = lambda p: (lambda n: {'spine_03': 1 - n, 'neck_01': n})(.35 * step(1.55, 1.61, p[:, 2]))
@@ -343,25 +363,21 @@ def loop_of(name, P, n, k):      # a closed band, n steps round and k points acr
         for l, (a, b) in zip(p.loop_indices, q): L_[l].uv = ((b + k * (far_j and b == 0)) / k, (a + n * (far_i and a == 0)) / n)
     return o
 def strap():
-    trees = (JT, ST, SH, LEGS); c0 = np.array((.0, .012, 1.381)); dn = unit(np.array((.262, 0, -.432))); ax = unit(np.cross(dn, (0, 1, 0))); n = 110; A = np.arange(n) * 2 * math.pi / n; D = np.cos(A)[:, None] * np.array((0, -1., 0)) + np.sin(A)[:, None] * dn; r = np.full(n, np.nan); cap = np.full(n, 9.)
+    trees = (JT, ST, SH, LEGS); c0 = np.array((.0, .012, 1.381)); dn = unit(np.array((.262, 0, -.432))); ax = unit(np.cross(dn, (0, 1, 0))); n = 110; A = np.arange(n) * 2 * math.pi / n; D = np.cos(A)[:, None] * np.array((0, -1., 0)) + np.sin(A)[:, None] * dn; r = np.full(n, np.nan); edge_ = np.full((n, 3), np.nan)
     for i in range(n):
-        for s in (-.8, 0, .8):
+        for j_, s in enumerate((-.8, 0, .8)):
             o = c0 + ax * s * .019
             for k, t in enumerate(trees):
                 if k == 1 and D[i][0] > .3: continue      # not around the left arm
                 h = t.ray_cast(V(o + D[i] * .5), V(-D[i]), .5)
-                if k == 0 and D[i] @ dn > .02 and D[i][1] < .12:      # under the left front, and only below its hem out to the back
-                    if h[0]: cap[i] = min(cap[i], .5 - h[3] - .0115)
-                    continue
-                if h[0]: r[i] = np.nanmax([r[i], .5 - h[3]])
+                if h[0]: edge_[i, j_] = np.nanmax([edge_[i, j_], .5 - h[3]])
+    lean = np.clip(np.nan_to_num((edge_[:, 2] - edge_[:, 0]) / (1.6 * .019)), -2.2, 2.2)      # how the surface below slants across the strap: it lies flat on a flank too
+    for _ in range(20): lean = lean * .5 + (np.roll(lean, 1) + np.roll(lean, -1)) * .25
+    flat_ = 1 / np.sqrt(1 + lean ** 2); r = np.nanmax(edge_ - lean[:, None] * np.array((-.8, 0, .8)) * .019, 1)
     ok = np.isfinite(r); r = np.interp(np.arange(n), np.nonzero(ok)[0], r[ok]); xy = np.stack([np.cos(A), np.sin(A)], 1)
     for _ in range(60):      # pulled tight, like a rope: it bridges every hollow
         a, b = np.roll(np.arange(n), 1), np.roll(np.arange(n), -1); s = math.sin(A[1]) * 1; chord = r[a] * r[b] * math.sin(2 * A[1]) / np.maximum((r[a] + r[b]) * math.sin(A[1]), 1e-6); r = np.maximum(r, chord)
-    r = np.minimum(r, cap); r = np.minimum(r, (np.roll(r, 1) + np.roll(r, -1)) / 2 + .002); r = r + .0030; prof = [(-1, -.003), (-1, .0034), (-.86, .0046), (.86, .0046), (1, .0034), (1, -.003)]; k = 6; P = [c0 + D[i] * (r[i] + h) + ax * w * .0190 for i in range(n) for w, h in prof]; done(loop_of('strap', P, n, k), 'strap', None, STRAP, 'leather', None, both=False, weights=w_strap); return c0, dn, ax, D, r, A
-def w_strap(p):
-    out = _trunk(p); zero = np.zeros(len(p))
-    for k in [k for k in out if k.startswith(('upperarm', 'clavicle', 'neck'))]: out['spine_03'] = out.get('spine_03', zero) + out.pop(k)
-    return out
+    r = np.maximum(r, np.convolve(np.r_[r[-3:], r, r[:3]], np.ones(7) / 7, 'valid')) + .0058; prof = [(-1, -.003), (-1, .0034), (-.86, .0046), (.86, .0046), (1, .0034), (1, -.003)]; k = 6; P = [c0 + D[i] * r[i] + ((D[i] - ax * lean[i]) * h + (ax + D[i] * lean[i]) * w * .0190) * flat_[i] for i in range(n) for w, h in prof]; done(loop_of('strap', P, n, k), 'strap', None, STRAP, 'leather', None, both=False, weights=w_strap); return c0, dn, ax, D, r, A
 c0, dn, ax, SD, SR, SA = strap(); i_ = int(np.argmin(abs(np.degrees(SA) - 14))); q = c0 + SD[i_] * (SR[i_] + .0045); frame_piece('strap_buckle', q, SD[i_] * (1, 1, .2), ax, .0165, .0245, .0050, .0056, STEEL, w_strap)
 # the two leather holders the bat rests in, and where it lies: from its knob above the right shoulder to its end at the left hip
 BAT0, BAT1 = np.array((-.165, .206, 1.670)), np.array((.170, .190, .985)); BU = unit(BAT1 - BAT0)
