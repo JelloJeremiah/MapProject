@@ -58,7 +58,17 @@ So:
 4. Paint each mass with a darker root, a shaded side and one crisp light, never one flat color.
 5. Lay it over the picture and correct it at least twice. That round is what made the difference.
 
-For short or shaggy hair, sculpting the whole figure from a picture of the wanted hairstyle and keeping that hair is the route to try first. It worked for Jericho. Putting such hair on one of these bases has not been tried yet: say so, and write down here how it went.
+For short or shaggy hair, sculpting the whole figure from a picture of the wanted hairstyle and keeping that hair is the route to try first. It worked for Jericho. Jericho's own sculpted hair now sits on two of the bases (see below): head and hair moved over together as one piece, so nothing had to be refitted. Sculpting new hair for a base's own head has still not been tried: say so, and write down here how it went.
+
+## Moving somebody finished onto a base
+
+For a character who already has good clothes, hair and a face of their own. Tried on 1 January 2027 with Jericho (`jericho_man`, `jericho_lad`) and Beatrice (`beatrice_woman`, `beatrice_lady`), and awaiting the owner's verdict.
+
+- `art/characters/bases/refit.py` does it. The old build runs unchanged, then every point moves by the measured difference between the old figure and the base. Head, hair and face come over whole, only scaled and set on the new neck.
+- Copy `art/characters/jericho_man/build/` (long coat, bare hands) or `beatrice_woman/build/` (short jacket, gloves, gear). The numbers that fit one person to one base are at the top of `shape.py`. A second base needs only a folder with its own name and numbers, as `jericho_lad` shows.
+- Copy the pictures and the scene from the old character's folder, without `.import` files, then `<kit> poses <name>` and `<kit> outfit <name>`.
+- What hangs free (a coat below the belt) must not follow knees, crotch or chest. Stiff things (pads, plates, pouches, buckles) move as one piece. The side of a jacket keeps clear of the arm's movement (`body`), or it tears at the armpit. A tight top is laid anew over the new chest (`cloth`).
+- The base's skeleton must be called `Armature` in the finished file, or the character stands with the arms out and nothing moves.
 
 ## Changing or adding a base
 

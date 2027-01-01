@@ -1,0 +1,21 @@
+{
+ "red": {
+  "parts": [
+   "trousers_l",
+   "cargo*",
+   "loop*"
+  ]
+ },
+ "green": {
+  "parts": [
+   "top"
+  ]
+ },
+ "blue": {
+  "parts": [
+   "arm_band",
+   "thigh_strap*",
+   "pouch*"
+  ]
+ }
+}
