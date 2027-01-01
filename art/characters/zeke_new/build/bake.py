@@ -23,7 +23,7 @@ if ARG[0] == 'layout':
         groups['Skin' if o['kind'] == 'skin' else 'Metal' if o['kind'] == 'metal' else 'Body'].append(o)
     json.dump(names, open(W + '/outfit_parts.json', 'w'))
     def pick(*obs): bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]
-    SIZE = dict(jacket=(.90, .58), sleeve_l=(.40, .54), cuff_l=(.36, .10), jeans_l=(.50, 1.09), jeans_r=(.50, 1.09), hem_l=(.44, .02), hem_r=(.44, .02), shirt=(.74, .50), shirt_collar=(.50, .12), collar=(.55, .11), shaft_l=(.20, .08), strap=(.055, 1.05), holder_top=(.07, .14), holder_low=(.07, .22))
+    SIZE = dict(jacket=(.90, .58), sleeve_l=(.40, .54), cuff_l=(.36, .10), jeans_l=(.50, 1.09), jeans_r=(.50, 1.09), hem_l=(.44, .02), hem_r=(.44, .02), shirt=(.74, .50), shirt_collar=(.50, .12), collar=(.55, .11), shaft_l=(.20, .08), strap=(.115, 1.05), holder_top=(.07, .14), holder_low=(.07, .22))
     for n in ('Body', 'Metal', 'Skin'):
         flat = []
         for o in groups[n]:

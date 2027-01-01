@@ -12,10 +12,10 @@ W = H_ + '/work'; GAME = os.path.dirname(os.path.dirname(os.path.dirname(H_))); 
 CREAM, LINING, SHIRT, JEANS, BELT, BLACK, BOOT, SOLE, STRAP, SKIN = 'e6e0d3', '8f8a88', '26252a', '45607c', '5a3d2f', '2a292e', '37322f', '1f1c1c', '3a2f2b', 'f3cfb6'
 
 # ---- taste
-BROAD = .012      # how much further out each shoulder lies than on the plain base
+BROAD = .000      # how much further out each shoulder lies than on the plain base
 BELT_Z = 1.098
 HEM_Z = 1.020      # the jacket's lower edge: at his hips, over the belt (the owner's wish, 1 January 2027)
-PAD, CORNER, FILL = .010, .009, .013      # how far the jacket lies off his shoulder muscles, and how much more a light pad adds at the shoulder's corner, so it stays square. FILL: cloth bridging the dip between neck and shoulder
+PAD, CORNER = .006, .002      # how far the jacket lies off his shoulder muscles, and how much more a light pad adds at the shoulder's corner, so it stays square
 EDGE_AT = [(1.10, .128), (1.16, .124), (1.24, .114), (1.35, .098), (1.44, .084), (1.52, .068), (1.57, .060)]      # the open front: height, how far from the middle
 V_LOW, V_TOP, V_WIDE = 1.392, 1.525, .050      # where the shirt's opening begins, and how far from the middle its edge is at the collar
 
@@ -298,7 +298,6 @@ def melt():      # one closed, softened body made of both; the two are then laid
     for it in range(118):
         if it % 8 == 0 and it < 112: push()
         s_ = np.zeros_like(P); np.add.at(s_, E[:, 0], P[E[:, 1]]); np.add.at(s_, E[:, 1], P[E[:, 0]]); P += (s_ / np.maximum(cnt, 1) - P) * (near_ * .6)[:, None]
-    u.data.vertices.foreach_set('co', P.astype(np.float32).ravel()); u.data.update(); nv = np.empty(len(P) * 3, np.float32); u.data.vertices.foreach_get('normal', nv); nv = nv.reshape(-1, 3); P += nv * (FILL * np.exp(-((P[:, 0] - .130) / .036) ** 2) * step(.25, .85, nv[:, 2]) * zo)[:, None]
     u.data.vertices.foreach_set('co', P.astype(np.float32).ravel()); u.data.update(); TU = tree(u); nv = np.empty(len(P) * 3, np.float32); u.data.vertices.foreach_get('normal', nv); nv = nv.reshape(-1, 3); kd = KDTree(len(P)); [kd.insert(V(p), i) for i, p in enumerate(P)]; kd.balance()
     for o, _ in PARTS:
         if o['of'] not in ('jacket', 'sleeve_l'): continue
@@ -317,7 +316,7 @@ cuff_ = band('cuff_strap_l', CU, arm_c(np.array(S_END + .024)), U, sx, .0088, .0
 for k_, a_ in enumerate((88, -142)): p, d = cuff_(a_); done(turned([(0, .0042), (.5, .0044), (1, .0026)], p - d * .001, p + d * .0017, 10), f'snap{k_}_l', None, STEEL, 'metal', None, weights=w_sleeve)
 COL = np.radians(np.linspace(44, 316, 113)); COL_W = np.degrees(np.minimum(COL, 2 * math.pi - COL)); w_col = lambda p: (lambda n: {'spine_03': 1 - n, 'neck_01': n})(.35 * step(1.55, 1.61, p[:, 2]))
 def collar():      # it stands, and falls open in front
-    foot = np.interp(COL_W, [44, 90, 180], [1.524, 1.553, 1.560]); tall = np.interp(COL_W, [44, 60, 110, 180], [.042, .046, .050, .052]); flare = np.interp(COL_W, [44, 80, 180], [.015, .016, .009]); low = T_JK.at(COL, foot, .0006); neck = T_IN.at(COL, np.full(len(COL), 1.560), .0255); rows = []
+    foot = np.interp(COL_W, [44, 90, 180], [1.526, 1.565, 1.567]); tall = np.interp(COL_W, [44, 60, 110, 180], [.041, .040, .038, .045]); flare = np.interp(COL_W, [44, 80, 180], [.015, .016, .009]); low = T_JK.at(COL, foot, .0006); neck = T_IN.at(COL, np.full(len(COL), 1.560), .0255); rows = []
     for t in np.linspace(0, 1, 13): k = float(step(0, .45, np.array(t))); o_ = unit((neck - (0, .046, 0)) * (1, 1, 0)); q = neck + o_ * (flare * t)[:, None]; r = low + (q - low) * k; r[:, 2] = foot + tall * t; rows.append(r)
     R = np.array(rows); sheet(R, 'collar', CREAM, w_col, thick=.0030, inside=LINING, centre=(0, .045, 1.56)); return R
 CG = collar(); CT = tree_of('collar')
