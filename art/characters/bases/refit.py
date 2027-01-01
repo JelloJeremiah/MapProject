@@ -90,7 +90,11 @@ class Refit:
         low = int(np.searchsorted(s.Z, fit['hang'])); s.mid2[:low] = s.mid2[low] + s.mid0[:low] - s.mid0[low]; c, high = np.cos(TH)[None], int(np.searchsorted(s.Z, s.zS - .04)); whole = Rc + out - s.mid2[:, None] * c; Bb = whole[low:high].copy()      # from the chest to the hips it hangs over the hollow of the back and the waist instead of following it
         for k in (30, 24, 18, 12, 8, 5, 3, 2, 1, 2, 4, 8, 1):
             if 2 * k < len(Bb): Bb[k:-k] = np.maximum(Bb[k:-k], (Bb[:-2 * k] + Bb[2 * k:]) / 2)
-        out[low:high] += (Bb - whole[low:high]) * fit.get('bridge', .7); out[:low] = out[low]; s.outer = blur(out, 4, 8)
+        out[low:high] += (Bb - whole[low:high]) * fit.get('bridge', .7); out[:low] = out[low]
+        if 'straight' in fit:      # a man's coat: front and sides keep the line it had from the waist up, plus this much, and are never pushed out. Beside the armpit the rays meet the start of the arm, which is no chest: that made a swelling like breasts
+            need = np.where(zz < s.zS - .12, blur(Rw, 2, 3) + .012, -9); cap = np.maximum(Rc + fit['straight'] + shift * a2 * up, need); off_ = np.minimum(TH, 2 * math.pi - TH)[None]; mine = step(.75, 1.25, off_) * (1 - step(1.75, 2.3, off_)) * step(fit['hang'], fit['hang'] + .12, zz) * (1 - step(s.zS - .02, s.zS + .02, zz))
+            out = lerp(out, np.minimum(out, cap - Rc), mine); ribs = (s.zA + fit['hang']) / 2 + .02; out = np.maximum(out - .013 * np.exp(-((zz - ribs) / .085) ** 2) * (1 - step(.9, 1.4, off_)), np.minimum(out, Ro + s.inner + .010 - Rc)); s.inner = lerp(s.inner, np.minimum(s.inner, Rc + blur(out, 4, 8) - .010 - Ro), mine)
+        s.outer = blur(out, 4, 8)
         if 'close' in fit:      # its hem still has to clear the trousers where it ends up
             worn = hull(blur(Ro + s.inner, 2, 2)); under = np.stack([np.interp(no, nz, worn[:, j]) for j in range(N)], 1) + (s.mid2 - np.interp(no, nz, back))[:, None] * c + fit['hem_room'] - Rc; lack = blur(np.maximum(under - s.outer, 0)[zz[:, 0] < fit['hang']].max(0)[None], 6, 0); s.outer = s.outer + lack * (1 - step(fit['hang'] - .04, fit['hang'] + .26, zz))      # all of the lower jacket goes out a little, so it hangs straight and no corner flicks up
         # a leg

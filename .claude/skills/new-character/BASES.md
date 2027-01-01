@@ -71,7 +71,8 @@ For a character who already has good clothes, hair and a face of their own. Trie
 - A base's figure is not the character's. Compare the widths at chest, waist and hips with the old figure first. `like=(.5, 1.05)` goes half the way back to the old one (5% larger, because the base is taller), `leg_like` does the same for the legs.
 - A jacket keeps the air it had around a fuller body, and then floats on a slim one. `close` is the share of that air that stays (.55 for Beatrice), `hem_room` how far the hem clears the trousers.
 - Check proportions in numbers before any cloth: hip height as a share of chin height (Jericho .61, the download .66), width between the shoulder joints (Beatrice 28 cm, the download 19), head against body. The owner saw the difference at once: "squished", "bobble head". Such faults are mended on the base with `build` in `make_base.py` (longer trunk, shorter legs, more width), not with cloth. The woman and the lady have it since 1 January 2027; the man Zeke wears does not.
-- Jericho uses `man_slim`: the man with a longer trunk and wide but not thick shoulders. `man_slim` exists only to dress (`bases/work/man_slim.blend`). Thick cloth adds bulk too: `grow`, `leg_ease` and `room` say how much.
+- Jericho uses `man_slim`: the man with a longer trunk and wide but not thick shoulders.
+- A man's coat takes `straight` in the numbers for `refit.py`: its sides fall straight from under the arms and its front is eased in at the ribs. Without it the coat swelled at the armpit, and the owner saw breasts. Judge a chest with the arms hanging (`make.py poses`), beside the original in the same pose. `man_slim` exists only to dress (`bases/work/man_slim.blend`). Thick cloth adds bulk too: `grow`, `leg_ease` and `room` say how much.
 - The base's skeleton must be called `Armature` in the finished file, or the character stands with the arms out and nothing moves.
 
 ## Changing or adding a base

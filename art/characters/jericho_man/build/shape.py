@@ -11,7 +11,7 @@ def trunk(z): T, e = (T_, .86) if z > 1.03 else (H_2, .88); return oval(a_, *(np
 def coat_line(z): x, y, _ = section(min(max(z, .62), 1.5)); return np.r_[x, -x[::-1]], np.r_[y, y[::-1]]
 def leg_line(z): xi, xo, yf, yb = (table(LEG, z, k) for k in (1, 2, 3, 4)); return oval(a_, (xo - xi) / 2, yf, yb, .90, (xi + xo) / 2)
 def sleeve_line(t): return np.cos(a_) * np.interp(t, SL[:, 0], SL[:, 1]) + np.interp(t, SL[:, 0], SL[:, 3]), np.sin(a_) * np.interp(t, SL[:, 0], SL[:, 2])
-R = refit.Refit(at, BODY, dict(trunk=trunk, mid=lambda z: float(np.interp(z, [.78, 1.0, 1.3, 1.5], [.012, -.008, .0, .028])), coat=coat_line, leg=leg_line, sleeve=sleeve_line, marks=dict(hem=.66, crotch=.800, belt=1.016, shoulder=1.417, top=1.462, neck=1.49, chin=1.5499), new=dict(hem=SIZE_['hem'], crotch=SIZE_['crotch'], belt=SIZE_['belt'], chin=CHIN1[2]), ease=.009, least=.018, grow=.35, bridge=.45, hang=.95, leg_ease=(.008, .008, .006), cuff=.285, hold=.385, split=(.795, .86), room=.009, keep=.93, soft=(40, 12)))
+R = refit.Refit(at, BODY, dict(trunk=trunk, mid=lambda z: float(np.interp(z, [.78, 1.0, 1.3, 1.5], [.012, -.008, .0, .028])), coat=coat_line, leg=leg_line, sleeve=sleeve_line, marks=dict(hem=.66, crotch=.800, belt=1.016, shoulder=1.417, top=1.462, neck=1.49, chin=1.5499), new=dict(hem=SIZE_['hem'], crotch=SIZE_['crotch'], belt=SIZE_['belt'], chin=CHIN1[2]), ease=.009, least=.018, grow=.35, bridge=.45, straight=.0, hang=.95, leg_ease=(.008, .008, .006), cuff=.285, hold=.385, split=(.795, .86), room=.009, keep=.93, soft=(40, 12)))
 INNER, BOOTS = ('shirt', 'belt'), ('boot_l', 'toecap_l', 'sole_edge_l', 'heel_l', 'tread_l', 'shaft_l', 'boot_cuff_l')
 def how(n):
     if n == 'headgear': return 'head'

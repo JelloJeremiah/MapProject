@@ -18,7 +18,7 @@ SOURCE = GAME + '/characters/Base Models/prev.blend'
 #   hips, waist, ribs, knee: times the width there
 BASES = {
     'man':   dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42, torso=dict(shoulders=.028, lats=.011, chest=.09, back=.11, arms=.13, neck=.07)),
-    'man_slim': dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42, to_dress=True, build=dict(hip=.960), torso=dict(shoulders=.026, lats=.006, chest=.0, back=.02, arms=.0, neck=.03)),      # the man with a longer trunk, and wide but not thick. Only work/man_slim.blend is made
+    'man_slim': dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42, to_dress=True, build=dict(hip=.960), torso=dict(shoulders=.026, lats=-.010, chest=-.004, back=.02, arms=.0, neck=.03)),      # the man with a longer trunk, and wide but not thick. Only work/man_slim.blend is made
     'lad':   dict(rig='Art_Lad', head='zeke', size=.99, tall=1.0, hem=.66, waist=.42),
     'woman': dict(rig='Art_Lady', head='beatrice', size=1.074, tall=1.0, hem=.72, waist=.42, boots=.205, build=dict(hip=.945, hips=1.15, waist=1.16, ribs=1.13, knee=1.07), torso=dict(shoulders=.034, lats=.006, chest=.0, back=.04, arms=.08, neck=.10)),
     'lady':  dict(rig='Art_Maid', head='beatrice', size=1.054, tall=1.0, hem=.72, waist=.42, boots=.17, build=dict(hip=.910, hips=1.13, waist=1.15, ribs=1.13, knee=1.07), torso=dict(shoulders=.030, lats=.006, chest=.0, back=.04, arms=.08, neck=.08))}
