@@ -4,7 +4,7 @@ import sys, os
 MY = os.path.dirname(os.path.abspath(__file__)).replace('\\', '/'); ALL = os.path.dirname(os.path.dirname(MY)); WHO = os.path.basename(os.path.dirname(MY)).split('_')[1]; sys.path.insert(0, ALL + '/bases'); sys.modules.pop('refit', None); import refit
 _mine = __file__; __file__ = ALL + '/jericho/build/shape.py'; exec(compile(open(__file__, encoding='utf-8').read(), __file__, 'exec')); __file__ = _mine; W = os.path.dirname(MY) + '/work'
 # ---- where things are on this body, in metres: his waist, where the legs part, the chin with its front, and how large his head is on it
-SIZE_ = dict(man=dict(hem=.685, belt=1.098, crotch=.963, chin=(0, -.0589, 1.5893), head=1.03))[WHO]
+SIZE_ = dict(man=dict(hem=.675, belt=1.030, crotch=.880, chin=(0, -.0589, 1.5893), head=1.03))[WHO]
 CHIN0, CHIN1, HEAD = np.array((0, -.0892, 1.5499)), np.array(SIZE_['chin']), SIZE_['head']; to_head = lambda p: (p - CHIN0) * HEAD + CHIN1
 BODY = refit.Body('man_slim'); a_ = np.linspace(0, 2 * math.pi, 240, endpoint=False); T_, H_2 = even(TORSO, 90), even(HIPS, 70)
 def trunk(z): T, e = (T_, .86) if z > 1.03 else (H_2, .88); return oval(a_, *(np.interp(z, T[:, 0], T[:, k]) for k in (1, 2, 3)), e)

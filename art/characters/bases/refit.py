@@ -71,7 +71,7 @@ class Refit:
         back = np.array(back); k = np.isfinite(back); back = np.interp(nz, nz[k], back[k])
         for _ in range(30): e = np.pad(back, 1, 'edge'); back = (e[:-2] + e[1:-1] * 2 + e[2:]) / 4
         s.mid1 = back; line = lambda z: np.stack([0 * z, np.interp(z, nz, back), z], -1); Rn = Form(trunk, line, (0, -1, 0), (1, 0, 0), nz, n=N, hull=0, soft=1).R; no = s.M(s.Z, 0 * s.Z, True); Rw = Form(trunk, line, (0, -1, 0), (1, 0, 0), no, n=N, hull=0, soft=1).R; s.mid2 = np.interp(no, nz, back); like, size = fit.get('like', (0, 1)); far = (like * (1 - step(s.zA - .02, s.zS - .04, s.Z)))[:, None]
-        if like: Rn, Rw = [np.maximum(lerp(q, blur(Ro, 2, 2) * size, far), q) for q in (Rn, Rw)]      # part of the way back to the character's own, fuller figure
+        if like: Rn, Rw = [lerp(q, blur(Ro, 2, 2) * size, far) for q in (Rn, Rw)]      # part of the way back to the character's own figure, fuller or slimmer
         a2 = np.sin(TH) ** 2; zz = s.Z[:, None]; up = step(s.zA, s.zS - .01, zz); nk = step(s.zS + .035, m['neck'], zz); shift = (B['upperarm_l'][0] - A['upperarm_l'][0]) * fit.get('follow', 1.)
         raw = Rn + fit['ease'] - Ro; neck = (Rn - Ro)[-1:].mean(); raw = np.where(zz > s.zS - .02, np.minimum(raw, .012), raw); s.inner = blur(raw, *fit.get('soft', (1, 2)))
         if 'cloth' in fit:      # a tight top: it bridges the hollow of the chest where skin does not

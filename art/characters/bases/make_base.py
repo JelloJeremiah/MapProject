@@ -14,12 +14,14 @@ SOURCE = GAME + '/characters/Base Models/prev.blend'
 # hem and waist: heights of the shorts, as shares of the leg and the trunk. skin: a tint over the face's own tone
 # torso: a stronger V than the download has (the owner's wish, 1 January 2027). shoulders: metres further out on each side; lats: metres more at the side of the ribs;
 #   chest and back: how much deeper, as a share; arms: how much thicker, fading out to the wrist; neck: how much wider. The waist, hips and hands stay
+# build: the downloads have very long legs, short trunks and, the women, tiny shoulders (the owner, 1 January 2027: "squished", "bobble head"). hip: new height of the hip joints in metres, while chin and shoulders stay;
+#   hips, waist, ribs, knee: times the width there
 BASES = {
     'man':   dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42, torso=dict(shoulders=.028, lats=.011, chest=.09, back=.11, arms=.13, neck=.07)),
-    'man_slim': dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42, to_dress=True),      # the man as downloaded, before torso. Only work/man_slim.blend is made
+    'man_slim': dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42, to_dress=True, build=dict(hip=.960), torso=dict(shoulders=.026, lats=.006, chest=.0, back=.02, arms=.0, neck=.03)),      # the man with a longer trunk, and wide but not thick. Only work/man_slim.blend is made
     'lad':   dict(rig='Art_Lad', head='zeke', size=.99, tall=1.0, hem=.66, waist=.42),
-    'woman': dict(rig='Art_Lady', head='beatrice', size=1.074, tall=1.0, hem=.72, waist=.42, boots=.205),
-    'lady':  dict(rig='Art_Maid', head='beatrice', size=1.054, tall=1.0, hem=.72, waist=.42, boots=.17)}
+    'woman': dict(rig='Art_Lady', head='beatrice', size=1.074, tall=1.0, hem=.72, waist=.42, boots=.205, build=dict(hip=.945, hips=1.15, waist=1.16, ribs=1.13, knee=1.07), torso=dict(shoulders=.034, lats=.006, chest=.0, back=.04, arms=.08, neck=.10)),
+    'lady':  dict(rig='Art_Maid', head='beatrice', size=1.054, tall=1.0, hem=.72, waist=.42, boots=.17, build=dict(hip=.910, hips=1.13, waist=1.15, ribs=1.13, knee=1.07), torso=dict(shoulders=.030, lats=.006, chest=.0, back=.04, arms=.08, neck=.08))}
 TOP, SHORTS, BOOTS = (.16, .17, .20), (.25, .27, .32), (.20, .13, .10)      # colors of the underclothes
 THICK = .0035; SINK = .012      # how far cloth stands off the skin; how far the skin reaches under it
 NAME = sys.argv[-1]; T = BASES[NAME]; OUT = f'{GAME}/characters/base_{NAME}'; KEEP = f'{HERE}/{NAME}'
@@ -63,6 +65,22 @@ def broaden(V, shoulders, lats, chest, back, arms, neck):
         for n in p:
             if n.split('_')[0] in limb: p[n] = p[n] + np.array((shoulders if n.endswith('_l') else -shoulders, 0, 0))
     return V
+def proportion(V, hip, hips=1., waist=1., ribs=1., knee=1.):
+    """Longer trunk over shorter legs, and more or less width. Skin and joints move together; arms, shoulders, neck and head stay at their height."""
+    limb = ('upperarm', 'lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb'); z_ = lambda n: joint[n][2]; ft, kn, h0, sh = z_('foot_l'), z_('calf_l'), z_('thigh_l'), z_('upperarm_l'); r = (hip - ft) / (h0 - ft); rise = sh - h0
+    X = np.array((-1., 0, ft, kn, h0, h0 + rise * .5, sh, 3.)); Y = np.array((-1., 0, ft, ft + (kn - ft) * r, hip, hip + (sh - hip) * .5, sh, 3.)); fine = np.arange(-.2, 2.2, .005); soft = np.interp(fine, X, Y) - fine
+    for _ in range(60): soft[1:-1] = (soft[:-2] + 2 * soft[1:-1] + soft[2:]) / 4
+    up = lambda z: z + np.interp(z, fine, soft); wz = np.array((0, ft, kn, h0, h0 + rise * .42, h0 + rise * .8, sh - .01, sh + .03)); ws = np.interp(fine, wz, (1, 1, knee, hips, waist, ribs, 1 + (ribs - 1) * .5, 1))
+    for _ in range(40): ws[1:-1] = (ws[:-2] + 2 * ws[1:-1] + ws[2:]) / 4
+    wide = lambda z: np.interp(z, fine, ws); ls = [joint[n] for n in ('foot_l', 'calf_l', 'thigh_l', 'spine_02', 'spine_03', 'neck_01')]; ls.sort(key=lambda q: q[2]); mid = lambda z: np.interp(z, [q[2] for q in ls], [q[1] for q in ls])
+    a = np.clip(sum(W[:, col[n]] for n in order if n.split('_')[0] in limb), 0, 1)
+    def go(p): z = p[:, 2]; s = wide(z); return np.stack([p[:, 0] * s, mid(z) + (p[:, 1] - mid(z)) * (1 + (s - 1) * .5 * (z > ft)), up(z)], 1)
+    V = V * a[:, None] + go(V) * (1 - a[:, None])
+    for p in (joint, tip):
+        for n in p:
+            if n.split('_')[0] not in limb and 'clavicle' not in n: q = go(np.array([p[n]]))[0]; p[n] = q if n.startswith(('thigh', 'calf', 'foot', 'ball')) else np.array((p[n][0], p[n][1], q[2]))
+    print('LOOK heights', {k: round(float(up(k)), 3) for k in (.848, .871, .880, .891, .963, .975, 1.010, 1.098, 1.200, 1.240)}); return V
+if 'build' in T: V = proportion(V, **T['build'])
 if 'torso' in T: V = broaden(V, **T['torso'])
 
 # ---- 2. our skeleton, moved to its joints
