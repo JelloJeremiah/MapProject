@@ -116,7 +116,7 @@ def main():
     if step == 'dress':
         if os.path.exists(HERE + '/build'): stop(f'{name} already has a build folder')
         if not os.path.exists(HERE + '/body_unfinished.glb'): stop(f'run "make.py build {name}" first: the garments go on its skeleton')
-        shutil.copytree(GAME + '/art/characters/beatrice/build', HERE + '/build', ignore=shutil.ignore_patterns('__pycache__')); print(f'Now change the tables in {HERE}/build/shape.py, then: make.py poses {name}'); return
+        shutil.copytree(GAME + '/art/characters/beatrice/first', HERE + '/build', ignore=shutil.ignore_patterns('__pycache__', '*.glb')); print(f'Now change the tables in {HERE}/build/shape.py, then: make.py poses {name}'); return
     if step == 'fabric':
         if not os.path.exists(HERE + '/fabric.json'): stop('write ' + HERE + '/fabric.json first. The top of fabric.py says how')
         python('fabric.py', name); settle(OUT); return

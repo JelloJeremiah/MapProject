@@ -62,10 +62,10 @@ For short or shaggy hair, sculpting the whole figure from a picture of the wante
 
 ## Moving somebody finished onto a base
 
-For a character who already has good clothes, hair and a face of their own. Tried on 1 January 2027 with Jericho and Beatrice on two bases each. The owner had the lad and the lady removed and at first preferred the originals ("too bulky", a waist "pencil thin", a jacket "floating around her body"). After the changes below the new Jericho replaced the old one; `beatrice_woman` is still a test.
+For a character who already has good clothes, hair and a face of their own. Tried on 1 January 2027 with Jericho and Beatrice on two bases each. The owner had the lad and the lady removed and at first preferred the originals ("too bulky", a waist "pencil thin", a jacket "floating around her body"). After the changes below the new Jericho and Beatrice replaced the old ones.
 
 - `art/characters/bases/refit.py` does it. The old build runs unchanged, then every point moves by the measured difference between the old figure and the base. Head, hair and face come over whole, only scaled and set on the new neck.
-- Keep the finished outfit's own scripts in a folder `first/` and copy `art/characters/jericho/build/` (long coat, bare hands; its `shape.py` runs `first/shape.py` and then refits) or `beatrice_woman/build/` (short jacket, gloves, gear). The numbers that fit one person to one base are at the top of `shape.py`. A second base needs its own folder, name and numbers.
+- Keep the finished outfit's own scripts in a folder `first/` and copy `art/characters/jericho/build/` (long coat, bare hands; its `shape.py` runs `first/shape.py` and then refits) or `art/characters/beatrice/build/` (short jacket, gloves, gear). The numbers that fit one person to one base are at the top of `shape.py`. A second base needs its own folder, name and numbers.
 - Copy the pictures and the scene from the old character's folder, without `.import` files, then `<kit> poses <name>` and `<kit> outfit <name>`.
 - What hangs free (a coat below the belt) must not follow knees, crotch or chest. Stiff things (pads, plates, pouches, buckles) move as one piece. The side of a jacket keeps clear of the arm's movement (`body`), or it tears at the armpit. A tight top is laid anew over the new chest (`cloth`).
 - A base's figure is not the character's. Compare the widths at chest, waist and hips with the old figure first. `like=(.5, 1.05)` goes half the way back to the old one (5% larger, because the base is taller), `leg_like` does the same for the legs.

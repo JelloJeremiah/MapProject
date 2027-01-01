@@ -3,7 +3,7 @@ expressions, a closed body and plain underclothes. Hair, clothes and gear go on 
 blender -b --factory-startup --python-exit-code 1 -P make_base.py -- man       (or woman, lad, lady; 5 seconds each)
 Then: <python> tools/character_kit/finish_head.py characters/base_man art/characters/bases/man      (delete body_unfinished.glb there first)
 For men also: <python> tools/character_kit/face_maps.py characters/base_man/body.glb man      Then import.
-face_zeke.glb beside this file holds the built face and the skeleton for the men; the women's come from Beatrice's body_unfinished.glb.
+face_zeke.glb beside this file holds the built face and the skeleton for the men; face_beatrice.glb the same for the women (Beatrice herself stands on the woman now, so never take it from her).
 It saves work/<name>.blend (the whole body without underclothes, to dress) and characters/base_<name>/body.glb with its pictures."""
 import bpy, os, sys, shutil, numpy as np
 from mathutils import Matrix, Vector
