@@ -256,6 +256,7 @@ How new characters are made (since 1 January 2027, the owner's idea, and their v
 - Screenshots to `test_output/`: `<godot> --path . --quit-after 6000 -s res://tests/screenshots.gd` (add `-- 2 6` for only some)
 - Character close-ups to `test_output/`: `<godot> --path . --quit-after 2000 -s res://tests/character_pictures.gd` (add a name such as `-- Ranger` to choose who)
 - One sheet of a character's face, hand, front, back, walk and run (`test_output/small/character_<name>.jpg`): `<godot> --path . -s res://tests/character_sheet.gd -- Ranger`
+- Every small habit of a character and three jumps on one sheet (`test_output/small/habits_<name>.jpg`, 50 seconds), after changing a body: `<godot> --path . -s res://tests/habit_pictures.gd -- "Zeke Test"`
 - Faces with the sun on different sides, by day, sunset and night, on one sheet (`test_output/small/faces.jpg`): `<godot> --path . --quit-after 4000 -s res://tests/face_pictures.gd -- Yuna Beatrice` (add `flat` to compare with the unpainted face)
 - Heads as the camera walks around them (`test_output/small/turn.jpg`, 20 seconds; add `close`, or angles such as `45 60 90`): `<godot> --path . -s res://tests/face_turn.gd -- Yuna Jericho`
 - How smoothly long hair swings (exit code 0 = smooth): `<godot> --headless --path . --fixed-fps 144 -s res://tests/sway_test.gd -- Beatrice` (run it at 60 too)
