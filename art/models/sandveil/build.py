@@ -79,7 +79,8 @@ if LIVE:
     for o in list(scene.objects): bpy.data.objects.remove(o, do_unlink=True)
     clear()
 else: bpy.ops.wm.read_factory_settings(use_empty=True)
-before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=GAME + '/characters/jericho/body.glb'); mine = [o for o in bpy.data.objects if o not in before]
+import subprocess, tempfile; WEARER = tempfile.mkdtemp() + '/jericho.glb'; open(WEARER, 'wb').write(subprocess.run(['git', '-C', GAME, 'show', '3105c17:characters/jericho/body.glb'], capture_output=True, check=True).stdout)      # Jericho's first body, out of Git: he has had another since 1 January 2027, and this skirt is cut to the first
+before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=WEARER); mine = [o for o in bpy.data.objects if o not in before]
 arm = next(o for o in mine if o.type == 'ARMATURE'); face, skull = (next(o for o in arm.children if o.name.startswith(n)) for n in ('Face', 'Skull'))
 for o in mine:
     if o not in (arm, face, skull): bpy.data.objects.remove(o, do_unlink=True)

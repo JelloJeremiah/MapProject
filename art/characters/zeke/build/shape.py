@@ -2,7 +2,8 @@
 skin. Everything he wears is cut over it: garments.Form feels where the body is, and each garment adds its own room, weight and folds.
 In Blender, live:  exec(open(r'<this file>').read(), {'__file__': r'<this file>'})    It empties the open scene first. STOP='legs' before it ends early.
 Alone: blender -b --factory-startup --python-exit-code 1 -P shape.py        Then bake.py, paint.py and rig.py: "make.py outfit zeke".
-Needs art/characters/bases/work/man.blend (make_base.py -- man). Metres; x is his left, y points backward, z up, soles at 0."""
+Needs art/characters/bases/work/man_first.blend (make_base.py -- man_first), the man with his first, longer legs: every height below is measured on him. The last step of make.py
+(bases/reproportion.py with proportions.json) then gives the finished Zeke the longer trunk and stronger legs he has in the game. Metres; x is his left, y points backward, z up, soles at 0."""
 import sys, os
 B_ = os.path.dirname(os.path.abspath(__file__)).replace('\\', '/'); H_ = os.path.dirname(B_); sys.path.insert(0, B_)
 for k in ('shapes', 'garments', 'tears', 'hair'): sys.modules.pop(k, None)
@@ -23,7 +24,7 @@ V_LOW, V_TOP, V_WIDE = 1.392, 1.525, .050      # where the shirt's opening begin
 for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 for k in (bpy.data.meshes, bpy.data.materials, bpy.data.armatures):
     for m in list(k): k.remove(m)
-with bpy.data.libraries.load(os.path.dirname(H_) + '/bases/work/man.blend') as (a_, b_): b_.objects = list(a_.objects)
+with bpy.data.libraries.load(os.path.dirname(H_) + '/bases/work/man_first.blend') as (a_, b_): b_.objects = list(a_.objects)
 scene = bpy.context.scene
 for o in b_.objects: scene.collection.objects.link(o)
 arm = next(o for o in b_.objects if o.type == 'ARMATURE'); arm.name = 'Armature'; NAKED = next(o for o in b_.objects if o.type == 'MESH' and 'kin' in o.name and not o.name.startswith('Face')); NAKED.name = 'Naked'; face = next(o for o in b_.objects if o.type == 'MESH' and o.name.startswith('Face')); face.name = 'Face'

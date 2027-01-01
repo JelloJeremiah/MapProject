@@ -12,9 +12,10 @@ The first character dressed on a finished body (Base Man). In the game: F5, Tab,
 | Scar, tan | `scar.py`, then hand its `skin.png` on as `skin_no_scalp.png` | `scar.py`, then `build/scalp.py` |
 | Moves, habits, jumps | `moves/` | the first lines of `make_moves.py` say how |
 | Face, mood | `planes.json` | `make.py face zeke` |
+| How long his legs are, how strong hips and legs | `proportions.json`, which is laid over the finished figure. Heights in `build/shape.py` are from before that | `make.py face zeke` |
 | Bat | `BAT0`, `BAT1` in `build/shape.py`, its look in `build/gear.py` | the first lines of `gear.py` say how |
 
-Look first, in an open Blender (10 seconds): `exec(open(r'<shape.py>').read(), {'__file__': r'<shape.py>'})`. Then once: `make.py outfit zeke` (1:45), `python build/scalp.py`, and Godot's import. It starts from `art/characters/bases/work/man.blend`, which is in the project.
+Look first, in an open Blender (10 seconds): `exec(open(r'<shape.py>').read(), {'__file__': r'<shape.py>'})`. Then once: `make.py outfit zeke` (1:45), `python build/scalp.py`, and Godot's import. It starts from `art/characters/bases/work/man_first.blend`, which is in the project, and ends with `proportions.json`.
 
 How it works: `Form` in `build/garments.py` feels all around the body, a leg or an arm. Each garment starts from that surface, adds its own room, bridges hollows (`hull`), hangs, and only then gets folds. Cloth asks the skin below it which bones to follow (`asks`). Throat, hands and knees are the body's own skin; the holes in the jeans are real holes.
 

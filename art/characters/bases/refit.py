@@ -1,7 +1,7 @@
 """Cuts the clothes of a character who already has a build folder anew for one of the finished bodies, and gives that body their head.
 The approved outfit is built as it always is (their own shape.py). Then every piece is moved by what was measured: how far the old figure and the
 new body each lie from the middle line, all around a trunk, a leg and an arm. So each garment keeps its design and its own room above the skin.
-Skin that shows (throat, belly, hands) is the new body's own. Used by art/characters/jericho_man/build/shape.py and the others like it.
+Skin that shows (throat, belly, hands) is the new body's own. Used by art/characters/jericho/build/shape.py (his first outfit is in first/ beside it) and the others like it.
 Metres; x is the character's left, y points backward, z up, soles at 0."""
 import sys, os, math
 ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace('\\', '/'); sys.path.insert(0, ART + '/zeke/build')

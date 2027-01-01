@@ -1,6 +1,6 @@
 """Zeke's bat: scuffed metal, with a worn reddish grip. Saves characters/zeke/gear.glb with the bat twice: on his back (spine_03__bat) and in his
 right hand (hand_r__bat), which shows only while a habit holds it. Places come from BAT0 and BAT1 in shape.py. After "make.py outfit zeke":
-blender -b --factory-startup --python-exit-code 1 work/outfit.blend -P gear.py"""
+blender -b --factory-startup --python-exit-code 1 work/outfit.blend -P gear.py        and then "make.py face zeke", which fits the bat to his proportions."""
 import bpy, os, math, numpy as np
 from mathutils import Vector as V
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace('\\', '/'); GAME = os.path.dirname(os.path.dirname(os.path.dirname(H)))

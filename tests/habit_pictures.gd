@@ -1,6 +1,6 @@
 extends SceneTree
 ## Every small habit of a character from the front, at two moments each, then three jumps, on one sheet. For hands that miss or sink in.
-## Usage: <godot> --path . -s res://tests/habit_pictures.gd -- "Zeke Test"      Look at test_output/small/habits_<name>.jpg (about 50 seconds).
+## Usage: <godot> --path . -s res://tests/habit_pictures.gd -- Zeke      Look at test_output/small/habits_<name>.jpg (about 50 seconds).
 
 const SIZE := 330
 const ACROSS := 8

@@ -53,6 +53,7 @@ def finish(name, out):
     if planes.get('like') == 'man': python('face_maps.py', out + '/body.glb', 'man')
     if os.path.exists(here + '/fabric.json'): print('fabric'); python('fabric.py', name)
     if os.path.exists(here + '/hair.json'): print('hair detail'); python('hair_detail.py', out, here + '/hair.json', here + '/work')
+    if os.path.exists(here + '/proportions.json'): print('proportions'); python('../../art/characters/bases/reproportion.py', name)      # last: it changes only body.glb and gear.glb, and everything above starts from the unfinished ones
 def settle(out):
     """Godot's import, with the settings characters need."""
     if not PATHS['godot']: return

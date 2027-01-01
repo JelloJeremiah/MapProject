@@ -16,8 +16,10 @@ SOURCE = GAME + '/characters/Base Models/prev.blend'
 #   chest and back: how much deeper, as a share; arms: how much thicker, fading out to the wrist; neck: how much wider. The waist, hips and hands stay
 # build: the downloads have very long legs, short trunks and, the women, tiny shoulders (the owner, 1 January 2027: "squished", "bobble head"). hip: new height of the hip joints in metres, while chin and shoulders stay;
 #   hips, waist, ribs, knee: times the width there
+# legs: the same for the man, after torso: hip, and how many times wider hips, thighs and so on get, to carry his broad chest (the owner: "a strong body on string bean legs")
 BASES = {
-    'man':   dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42, torso=dict(shoulders=.028, lats=.011, chest=.09, back=.11, arms=.13, neck=.07)),
+    'man':   dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42, torso=dict(shoulders=.028, lats=.011, chest=.09, back=.11, arms=.13, neck=.07), legs=dict(hip=.960, hips=1.15, thighs=1.18, knees=1.15, calves=1.16, feet=1.05, waist=1.07)),
+    'man_first': dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42, torso=dict(shoulders=.028, lats=.011, chest=.09, back=.11, arms=.13, neck=.07), to_dress=True),      # the man before he got longer in the trunk and stronger in the legs: Zeke's clothes are cut on him (art/characters/zeke/build)
     'man_slim': dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42, to_dress=True, build=dict(hip=.960), torso=dict(shoulders=.026, lats=-.010, chest=-.004, back=.02, arms=.0, neck=.03)),      # the man with a longer trunk, and wide but not thick. Only work/man_slim.blend is made
     'lad':   dict(rig='Art_Lad', head='zeke', size=.99, tall=1.0, hem=.66, waist=.42),
     'woman': dict(rig='Art_Lady', head='beatrice', size=1.074, tall=1.0, hem=.72, waist=.42, boots=.205, build=dict(hip=.945, hips=1.15, waist=1.16, ribs=1.13, knee=1.07), torso=dict(shoulders=.034, lats=.006, chest=.0, back=.04, arms=.08, neck=.10)),
@@ -82,6 +84,11 @@ def proportion(V, hip, hips=1., waist=1., ribs=1., knee=1.):
     print('LOOK heights', {k: round(float(up(k)), 3) for k in (.848, .871, .880, .891, .963, .975, 1.010, 1.098, 1.200, 1.240)}); return V
 if 'build' in T: V = proportion(V, **T['build'])
 if 'torso' in T: V = broaden(V, **T['torso'])
+if 'legs' in T:      # by proportions.py, the same sum that reproportion.py uses on finished characters. Its y is up and its z forward
+    sys.path.insert(0, HERE); from proportions import Proportions, LIMB; up_ = lambda p: np.asarray(p)[..., (0, 2, 1)] * (1, 1, -1); back_ = lambda p: p[..., (0, 2, 1)] * (1, -1, 1); P_ = Proportions({n: up_(p) for n, p in joint.items()}, **T['legs']); a_ = np.clip(sum(W[:, col[n]] for n in order if n.split('_')[0] in LIMB), 0, 1)[:, None]; V = V * a_ + back_(P_.go(up_(V))) * (1 - a_)
+    for p in (joint, tip):
+        for n in p:
+            if n.split('_')[0] not in LIMB: p[n] = back_(P_.go(up_(p[n])[None]))[0]
 
 # ---- 2. our skeleton, moved to its joints
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=next(f for f in (f"{HERE}/face_{T['head']}.glb", f"{GAME}/art/characters/{T['head']}/body_unfinished.glb") if os.path.exists(f)))
