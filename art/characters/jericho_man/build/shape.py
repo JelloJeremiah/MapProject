@@ -1,17 +1,17 @@
 """Jericho on one of the finished bodies. His outfit is built by art/characters/jericho/build/shape.py, unchanged; here it is cut anew for the other body (bases/refit.py).
-"make.py poses jericho_man" for a look, "make.py outfit jericho_man" into the game. jericho_lad uses this same file with its own numbers."""
+"make.py poses jericho_man" for a look, "make.py outfit jericho_man" into the game. He wears man_slim: the man before his upper body was broadened."""
 import sys, os
 MY = os.path.dirname(os.path.abspath(__file__)).replace('\\', '/'); ALL = os.path.dirname(os.path.dirname(MY)); WHO = os.path.basename(os.path.dirname(MY)).split('_')[1]; sys.path.insert(0, ALL + '/bases'); sys.modules.pop('refit', None); import refit
 _mine = __file__; __file__ = ALL + '/jericho/build/shape.py'; exec(compile(open(__file__, encoding='utf-8').read(), __file__, 'exec')); __file__ = _mine; W = os.path.dirname(MY) + '/work'
 # ---- where things are on this body, in metres: his waist, where the legs part, the chin with its front, and how large his head is on it
-SIZE_ = dict(man=dict(hem=.685, belt=1.098, crotch=.963, chin=(0, -.0589, 1.5893), head=1.03), lad=dict(hem=.625, belt=.994, crotch=.867, chin=(0, -.0475, 1.4646), head=.96))[WHO]
+SIZE_ = dict(man=dict(hem=.685, belt=1.098, crotch=.963, chin=(0, -.0589, 1.5893), head=1.03))[WHO]
 CHIN0, CHIN1, HEAD = np.array((0, -.0892, 1.5499)), np.array(SIZE_['chin']), SIZE_['head']; to_head = lambda p: (p - CHIN0) * HEAD + CHIN1
-BODY = refit.Body(WHO); a_ = np.linspace(0, 2 * math.pi, 240, endpoint=False); T_, H_2 = even(TORSO, 90), even(HIPS, 70)
+BODY = refit.Body('man_slim'); a_ = np.linspace(0, 2 * math.pi, 240, endpoint=False); T_, H_2 = even(TORSO, 90), even(HIPS, 70)
 def trunk(z): T, e = (T_, .86) if z > 1.03 else (H_2, .88); return oval(a_, *(np.interp(z, T[:, 0], T[:, k]) for k in (1, 2, 3)), e)
 def coat_line(z): x, y, _ = section(min(max(z, .62), 1.5)); return np.r_[x, -x[::-1]], np.r_[y, y[::-1]]
 def leg_line(z): xi, xo, yf, yb = (table(LEG, z, k) for k in (1, 2, 3, 4)); return oval(a_, (xo - xi) / 2, yf, yb, .90, (xi + xo) / 2)
 def sleeve_line(t): return np.cos(a_) * np.interp(t, SL[:, 0], SL[:, 1]) + np.interp(t, SL[:, 0], SL[:, 3]), np.sin(a_) * np.interp(t, SL[:, 0], SL[:, 2])
-R = refit.Refit(at, BODY, dict(trunk=trunk, mid=lambda z: float(np.interp(z, [.78, 1.0, 1.3, 1.5], [.012, -.008, .0, .028])), coat=coat_line, leg=leg_line, sleeve=sleeve_line, marks=dict(hem=.66, crotch=.800, belt=1.016, shoulder=1.417, top=1.462, neck=1.49, chin=1.5499), new=dict(hem=SIZE_['hem'], crotch=SIZE_['crotch'], belt=SIZE_['belt'], chin=CHIN1[2]), ease=.009, least=.022, hang=.95, leg_ease=(.016, .014, .010), cuff=.285, hold=.385, split=(.795, .86), room=.013, keep=.97, soft=(40, 12)))
+R = refit.Refit(at, BODY, dict(trunk=trunk, mid=lambda z: float(np.interp(z, [.78, 1.0, 1.3, 1.5], [.012, -.008, .0, .028])), coat=coat_line, leg=leg_line, sleeve=sleeve_line, marks=dict(hem=.66, crotch=.800, belt=1.016, shoulder=1.417, top=1.462, neck=1.49, chin=1.5499), new=dict(hem=SIZE_['hem'], crotch=SIZE_['crotch'], belt=SIZE_['belt'], chin=CHIN1[2]), ease=.009, least=.018, grow=.35, bridge=.45, hang=.95, leg_ease=(.008, .008, .006), cuff=.285, hold=.385, split=(.795, .86), room=.009, keep=.93, soft=(40, 12)))
 INNER, BOOTS = ('shirt', 'belt'), ('boot_l', 'toecap_l', 'sole_edge_l', 'heel_l', 'tread_l', 'shaft_l', 'boot_cuff_l')
 def how(n):
     if n == 'headgear': return 'head'

@@ -16,13 +16,14 @@ SOURCE = GAME + '/characters/Base Models/prev.blend'
 #   chest and back: how much deeper, as a share; arms: how much thicker, fading out to the wrist; neck: how much wider. The waist, hips and hands stay
 BASES = {
     'man':   dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42, torso=dict(shoulders=.028, lats=.011, chest=.09, back=.11, arms=.13, neck=.07)),
+    'man_slim': dict(rig='Art_Male', head='zeke', size=1.05, tall=1.0, hem=.66, waist=.42, to_dress=True),      # the man as downloaded, before torso. Only work/man_slim.blend is made
     'lad':   dict(rig='Art_Lad', head='zeke', size=.99, tall=1.0, hem=.66, waist=.42),
     'woman': dict(rig='Art_Lady', head='beatrice', size=1.074, tall=1.0, hem=.72, waist=.42, boots=.205),
     'lady':  dict(rig='Art_Maid', head='beatrice', size=1.054, tall=1.0, hem=.72, waist=.42, boots=.17)}
 TOP, SHORTS, BOOTS = (.16, .17, .20), (.25, .27, .32), (.20, .13, .10)      # colors of the underclothes
 THICK = .0035; SINK = .012      # how far cloth stands off the skin; how far the skin reaches under it
 NAME = sys.argv[-1]; T = BASES[NAME]; OUT = f'{GAME}/characters/base_{NAME}'; KEEP = f'{HERE}/{NAME}'
-for d in (OUT, KEEP, HERE + '/work'): os.makedirs(d, exist_ok=True)
+for d in ((HERE + '/work',) if T.get('to_dress') else (OUT, KEEP, HERE + '/work')): os.makedirs(d, exist_ok=True)
 
 BONES = {'Root_M': 'pelvis', 'Spine1_M': 'spine_01', 'Spine2_M': 'spine_02', 'Chest_M': 'spine_03', 'Neck_M': 'neck_01', 'Head_M': 'Head', 'Main': 'root'}
 for S, s in (('L', 'l'), ('R', 'r')):
@@ -150,6 +151,7 @@ def add(name, V, F, W, uv, material, uv2=None):
     o.parent = arm; o.modifiers.new('Armature', 'ARMATURE').object = arm; return o
 full = add('Skin', V[from_], at_, W[from_], U, 'BodySkin'); full.data.validate()
 os.makedirs(f'{HERE}/work', exist_ok=True); bpy.data.libraries.write(f'{HERE}/work/{NAME}.blend', {bpy.context.scene}, compress=True)      # a full save would also store this computer's user name
+if T.get('to_dress'): print('LOOK', NAME, 'only to dress'); sys.stdout.flush(); os._exit(0)
 bpy.data.objects.remove(full)
 # the skin that shows, sunk a little where cloth begins
 Vs, Ws, Us, Ns, deep, Fs, _ = cut(V[from_], at_, SINK - covered[from_], W[from_], U, N[from_], covered[from_]); Vs -= Ns * (np.clip(deep / SINK, 0, 1) * .006)[:, None]; skin = add('Skin', Vs, Fs, Ws, Us, 'BodySkin'); skin.data.normals_split_custom_set_from_vertices((Ns / np.linalg.norm(Ns, axis=1, keepdims=True)).tolist())

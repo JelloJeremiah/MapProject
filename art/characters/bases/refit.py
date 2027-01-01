@@ -56,7 +56,7 @@ class Limb:      # an arm: its bones as one line, and two directions across it
 
 class Refit:
     def __init__(s, old_at, body, fit):
-        """fit: what only the character's own tables know. trunk(z) and leg(z): the old outline at a height as x, y; coat(z): the outer garment's; sleeve(t): the old sleeve across (up, forward);
+        """fit: what only the character's own tables know. like: (share, size), how far the new figure goes back to the old one's fullness; close: how much of a jacket's air is left. trunk(z) and leg(z): the old outline at a height as x, y; coat(z): the outer garment's; sleeve(t): the old sleeve across (up, forward);
         marks: old heights of crotch, belt, chest (or None), shoulder top, chin; new: the same on the body where they cannot be measured; room: how far sleeves keep off the arm."""
         s.o, s.b, s.fit = old_at, body, fit; A, B = old_at, body.at; s.A0, s.A1 = Limb(A), Limb(B); m, nw = fit['marks'], fit['new']
         top = body.all.ray_cast(V((B['upperarm_l'][0], B['upperarm_l'][1], 2.)), V((0, 0, -1)))[0].z; c = [(0, 0), (.055, .055), (A['foot_l'][2], B['foot_l'][2]), (A['calf_l'][2], B['calf_l'][2]), (m['crotch'], nw['crotch']), (m['belt'], nw['belt'])] + ([(m['chest'], nw['chest'])] if m.get('chest') else []) + [(A['upperarm_l'][2], B['upperarm_l'][2])]
@@ -70,7 +70,8 @@ class Refit:
         for z, c0, r in zip(nz, s.mid0, Ro): h = trunk.ray_cast(V((0.02, .5, z)), V((0, -1, 0))); back.append((h[0].y if h[0] else np.nan) - r[N // 2])
         back = np.array(back); k = np.isfinite(back); back = np.interp(nz, nz[k], back[k])
         for _ in range(30): e = np.pad(back, 1, 'edge'); back = (e[:-2] + e[1:-1] * 2 + e[2:]) / 4
-        s.mid1 = back; line = lambda z: np.stack([0 * z, np.interp(z, nz, back), z], -1); Rn = Form(trunk, line, (0, -1, 0), (1, 0, 0), nz, n=N, hull=0, soft=1).R; no = s.M(s.Z, 0 * s.Z, True); Rw = Form(trunk, line, (0, -1, 0), (1, 0, 0), no, n=N, hull=0, soft=1).R; s.mid2 = np.interp(no, nz, back)
+        s.mid1 = back; line = lambda z: np.stack([0 * z, np.interp(z, nz, back), z], -1); Rn = Form(trunk, line, (0, -1, 0), (1, 0, 0), nz, n=N, hull=0, soft=1).R; no = s.M(s.Z, 0 * s.Z, True); Rw = Form(trunk, line, (0, -1, 0), (1, 0, 0), no, n=N, hull=0, soft=1).R; s.mid2 = np.interp(no, nz, back); like, size = fit.get('like', (0, 1)); far = (like * (1 - step(s.zA - .02, s.zS - .04, s.Z)))[:, None]
+        if like: Rn, Rw = [np.maximum(lerp(q, blur(Ro, 2, 2) * size, far), q) for q in (Rn, Rw)]      # part of the way back to the character's own, fuller figure
         a2 = np.sin(TH) ** 2; zz = s.Z[:, None]; up = step(s.zA, s.zS - .01, zz); nk = step(s.zS + .035, m['neck'], zz); shift = (B['upperarm_l'][0] - A['upperarm_l'][0]) * fit.get('follow', 1.)
         raw = Rn + fit['ease'] - Ro; neck = (Rn - Ro)[-1:].mean(); raw = np.where(zz > s.zS - .02, np.minimum(raw, .012), raw); s.inner = blur(raw, *fit.get('soft', (1, 2)))
         if 'cloth' in fit:      # a tight top: it bridges the hollow of the chest where skin does not
@@ -81,11 +82,17 @@ class Refit:
                     if h[0] and .4 - h[3] > .03: Rt[i, j] = .4 - h[3]
             bust = step(m['chest'] - .09, m['chest'] - .05, zz) * (1 - step(s.zS - .05, s.zS, zz)); s.inner = lerp(s.inner, blur(Rn, 1, 1) + fit['ease'] - Ro, bust)      # two chests of different form: the old one is taken away exactly, or its shape stays as dents
             new = blur(np.maximum(blur(lerp(Rn, hull(Rn), .7), 6, 5), Rn), 3, 2) + fit['ease'] + room; s.cloth = blur(lerp(s.inner, new - Rt, bust), 2, 2)
-        wide = blur(hull(Rw), 3, 5) - blur(hull(Ro), 3, 5); least = hull(Rw) + fit['least'] - Rc; wide = np.where(wide > 0, np.maximum(wide * fit.get('grow', .6), np.minimum(least, wide)), wide * fit.get('shrink', .4)); side = wide * (1 - a2) + shift * a2; side = np.maximum(side, np.where(zz < s.zS - .03, least, -9)); out = wide * (1 - up) + side * up; out = out * (1 - nk) + neck * nk
+        s.Ro, s.Rc = Ro, Rc
+        wide = blur(hull(Rw), 3, 5) - blur(hull(Ro), 3, 5); least = hull(Rw) + fit['least'] - Rc
+        if 'close' in fit: wide = blur(np.maximum(hull(Rw) + np.maximum(Rc - hull(Ro), 0) * fit['close'], hull(Rw) + fit['least']) - Rc, 3, 5)      # a jacket nearer to the body: this share of the air it had
+        else: wide = np.where(wide > 0, np.maximum(wide * fit.get('grow', .6), np.minimum(least, wide)), wide * fit.get('shrink', .4))
+        side = wide * (1 - a2) + shift * a2; side = np.maximum(side, np.where(zz < s.zS - .03, least, -9)); out = wide * (1 - up) + side * up; out = out * (1 - nk) + neck * nk
         low = int(np.searchsorted(s.Z, fit['hang'])); s.mid2[:low] = s.mid2[low] + s.mid0[:low] - s.mid0[low]; c, high = np.cos(TH)[None], int(np.searchsorted(s.Z, s.zS - .04)); whole = Rc + out - s.mid2[:, None] * c; Bb = whole[low:high].copy()      # from the chest to the hips it hangs over the hollow of the back and the waist instead of following it
         for k in (30, 24, 18, 12, 8, 5, 3, 2, 1, 2, 4, 8, 1):
             if 2 * k < len(Bb): Bb[k:-k] = np.maximum(Bb[k:-k], (Bb[:-2 * k] + Bb[2 * k:]) / 2)
         out[low:high] += (Bb - whole[low:high]) * fit.get('bridge', .7); out[:low] = out[low]; s.outer = blur(out, 4, 8)
+        if 'close' in fit:      # its hem still has to clear the trousers where it ends up
+            worn = hull(blur(Ro + s.inner, 2, 2)); under = np.stack([np.interp(no, nz, worn[:, j]) for j in range(N)], 1) + (s.mid2 - np.interp(no, nz, back))[:, None] * c + fit['hem_room'] - Rc; lack = blur(np.maximum(under - s.outer, 0)[zz[:, 0] < fit['hang']].max(0)[None], 6, 0); s.outer = s.outer + lack * (1 - step(fit['hang'] - .04, fit['hang'] + .26, zz))      # all of the lower jacket goes out a little, so it hangs straight and no corner flicks up
         # a leg
         pl = body.P[(body.P[:, 0] > 0) & (body.armful < .1)]; lz = np.arange(B['foot_l'][2], nw['crotch'] - .01, .01); cen = []
         for z in lz: q = pl[abs(pl[:, 2] - z) < .03]; cen.append(((q[:, 0].min() + q[:, 0].max()) / 2, (q[:, 1].min() + q[:, 1].max()) / 2) if len(q) > 5 else (np.nan, np.nan))
@@ -94,6 +101,7 @@ class Refit:
         s.axis1 = lambda z: np.stack([np.interp(z, lz, cen[:, 0]), np.interp(z, lz, cen[:, 1]), z], -1); s.LZ = np.arange(fit['cuff'], m['crotch'] + .05, .006); ax = np.array([((x.min() + x.max()) / 2, (y.min() + y.max()) / 2) for x, y in map(fit['leg'], s.LZ)]); ft = A['foot_l']
         zo = np.r_[0, ft[2] + .03, s.LZ]; xo = np.r_[ft[0], ft[0], ax[:, 0]]; yo = np.r_[ft[1], ft[1], ax[:, 1]]; s.axis0 = lambda z: np.stack([np.interp(z, zo, xo), np.interp(z, zo, yo), z], -1)
         Lo = np.array([rays(*fit['leg'](z), *c) for z, c in zip(s.LZ, ax)]); half = lambda c, D, reach: np.where(D[:, 0] < -1e-4, np.minimum(reach, (c[0] - .0004) / np.maximum(-D[:, 0], 1e-4)), reach); leg = body.felt((body.P[:, 0] > -.0005) & (body.armful < .1)); nl = s.M(s.LZ, 0 * s.LZ); G = Form(leg, s.axis1, (0, -1, 0), (1, 0, 0), nl, n=N, hull=.5, soft=2, limit=half, reach=.24)
+        if like: G.R = np.maximum(G.R, np.minimum(lerp(G.R, Lo * size, fit.get('leg_like', like)), np.where(np.sin(TH) < -1e-4, (s.axis1(nl)[:, :1] - .0004) / np.maximum(-np.sin(TH), 1e-4), 9)))
         s.Dleg = blur(G.R + np.interp(s.LZ, [fit['cuff'], A['calf_l'][2], m['crotch']], fit['leg_ease'])[:, None] - Lo, 2, 3); yaw = lambda q: math.atan2(q['ball_l'][0] - q['foot_l'][0], -(q['ball_l'][1] - q['foot_l'][1])); s.yaw = yaw(B) - yaw(A); ln = lambda q: np.linalg.norm((q['ball_l'] - q['foot_l'])[:2]); s.foot = float(np.clip(ln(B) / ln(A), .97, fit.get('foot', 1.06)))
         # an arm
         s.T = np.arange(.0, s.A0.L2 + .05, .006); So = np.array([(lambda u, w: rays(w, -u, 0, 0))(*fit['sleeve'](t)) for t in s.T]); arm = body.felt((body.P[:, 0] > 0) & (body.armful > .2)); tn = s.along(s.T); E = Form(arm, s.A1.mid, s.A1.sx, s.A1.sy, np.maximum(tn, .05), n=N, hull=1., soft=4, reach=.16); s.Darm = blur(np.maximum(E.R + fit['room'], So * fit['keep']) - So, 4, 6); s.bare_arm = E

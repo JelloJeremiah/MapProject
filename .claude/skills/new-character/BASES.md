@@ -62,12 +62,15 @@ For short or shaggy hair, sculpting the whole figure from a picture of the wante
 
 ## Moving somebody finished onto a base
 
-For a character who already has good clothes, hair and a face of their own. Tried on 1 January 2027 with Jericho (`jericho_man`, `jericho_lad`) and Beatrice (`beatrice_woman`, `beatrice_lady`), and awaiting the owner's verdict.
+For a character who already has good clothes, hair and a face of their own. Tried on 1 January 2027 with Jericho and Beatrice on two bases each. The owner had the lad and the lady removed and still preferred the originals to `jericho_man` ("too bulky") and `beatrice_woman` (waist "pencil thin", jacket "floating around her body"). Both were changed after that and await a second verdict.
 
 - `art/characters/bases/refit.py` does it. The old build runs unchanged, then every point moves by the measured difference between the old figure and the base. Head, hair and face come over whole, only scaled and set on the new neck.
-- Copy `art/characters/jericho_man/build/` (long coat, bare hands) or `beatrice_woman/build/` (short jacket, gloves, gear). The numbers that fit one person to one base are at the top of `shape.py`. A second base needs only a folder with its own name and numbers, as `jericho_lad` shows.
+- Copy `art/characters/jericho_man/build/` (long coat, bare hands) or `beatrice_woman/build/` (short jacket, gloves, gear). The numbers that fit one person to one base are at the top of `shape.py`. A second base needs its own folder, name and numbers.
 - Copy the pictures and the scene from the old character's folder, without `.import` files, then `<kit> poses <name>` and `<kit> outfit <name>`.
 - What hangs free (a coat below the belt) must not follow knees, crotch or chest. Stiff things (pads, plates, pouches, buckles) move as one piece. The side of a jacket keeps clear of the arm's movement (`body`), or it tears at the armpit. A tight top is laid anew over the new chest (`cloth`).
+- A base's figure is not the character's. Compare the widths at chest, waist and hips with the old figure first. `like=(.5, 1.05)` goes half the way back to the old one (5% larger, because the base is taller), `leg_like` does the same for the legs.
+- A jacket keeps the air it had around a fuller body, and then floats on a slim one. `close` is the share of that air that stays (.55 for Beatrice), `hem_room` how far the hem clears the trousers.
+- Jericho uses `man_slim`, the man before his upper body was broadened for Zeke. It exists only to dress (`bases/work/man_slim.blend`). Thick cloth adds bulk too: `grow`, `leg_ease` and `room` say how much.
 - The base's skeleton must be called `Armature` in the finished file, or the character stands with the arms out and nothing moves.
 
 ## Changing or adding a base

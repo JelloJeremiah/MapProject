@@ -1,10 +1,10 @@
 """Beatrice on one of the finished bodies. Her outfit is built by art/characters/beatrice/build/shape.py, unchanged; here it is cut anew for the other body (bases/refit.py).
-"make.py poses beatrice_woman" for a look, "make.py outfit beatrice_woman" into the game. beatrice_lady uses this same file with its own numbers."""
+"make.py poses beatrice_woman" for a look, "make.py outfit beatrice_woman" into the game."""
 import sys, os
 MY = os.path.dirname(os.path.abspath(__file__)).replace('\\', '/'); ALL = os.path.dirname(os.path.dirname(MY)); WHO = os.path.basename(os.path.dirname(MY)).split('_')[1]; sys.path.insert(0, ALL + '/bases'); sys.modules.pop('refit', None); import refit
 _mine = __file__; __file__ = ALL + '/beatrice/build/shape.py'; exec(compile(open(__file__, encoding='utf-8').read(), __file__, 'exec')); __file__ = _mine; W = os.path.dirname(MY) + '/work'
 # ---- where things are on this body, in metres: hem of the jacket, belt, where the legs part, the fullest place of the chest; and how her head was enlarged and moved for it (make_base.py)
-SIZE_ = dict(woman=dict(hem=.880, belt=1.010, crotch=.891, chest=1.240, head=1.074, shift=(0, .060865, -.036438)), lady=dict(hem=.848, belt=.975, crotch=.871, chest=1.200, head=1.054, shift=(0, .050437, -.058601)))[WHO]
+SIZE_ = dict(woman=dict(hem=.880, belt=1.010, crotch=.891, chest=1.240, head=1.074, shift=(0, .060865, -.036438)))[WHO]
 HEAD, SHIFT = SIZE_['head'], np.array(SIZE_['shift']); to_head = lambda p: p * HEAD + SHIFT
 f_ = points(OLD['Face']); CHIN_Z = float(f_[(abs(f_[:, 0]) < .012) & (f_[:, 1] < -.055), 2].min()); zs_ = np.linspace(1.08, 1.22, 57); CHEST_Z = float(zs_[int(np.argmin([torso_at(np.radians(np.linspace(0, 50, 30)), np.full(30, z))[1].min() for z in zs_]))]); print('LOOK chin', round(CHIN_Z, 3), 'chest', round(CHEST_Z, 3))
 BODY = refit.Body(WHO); a_r = np.linspace(0, 2 * math.pi, 240, endpoint=False); H_2, J_2 = even(HIPS, 60), even(JACKET, 120); mid_ = lambda z: float(np.interp(z, [.72, .9, 1.1, 1.3, 1.4], [-.005, -.03, -.018, .0, -.004]))
@@ -12,7 +12,7 @@ def trunk(z): return torso_at(a_r, np.full(240, z), 0., .026) if z > .925 else o
 def coat_line(z): return oval(a_r, *(np.interp(z, J_2[:, 0], J_2[:, k]) for k in (1, 2, 3)), .84)
 def leg_line(z): xi, xo, yf, yb = (table(LEG, z, k) for k in (1, 2, 3, 4)); return oval(a_r, (xo - xi) / 2, yf, yb, .90, (xi + xo) / 2)
 def sleeve_line(t): r = np.interp(t / KS, [q[0] for q in SLEEVE[:-2]], [q[1] for q in SLEEVE[:-2]]); return np.cos(a_r) * r, np.sin(a_r) * r
-R = refit.Refit(at, BODY, dict(trunk=trunk, cloth=(tree_of('top'), .0045), mid=mid_, coat=coat_line, leg=leg_line, sleeve=sleeve_line, marks=dict(hem=.758, crotch=.730, belt=.903, chest=CHEST_Z, shoulder=1.259, top=1.305, neck=1.335, chin=CHIN_Z), new=dict(hem=SIZE_['hem'], crotch=SIZE_['crotch'], belt=SIZE_['belt'], chest=SIZE_['chest'], chin=float(to_head(np.array((0, 0, CHIN_Z)))[2])), ease=.0015, soft=(12, 5), drop=.016, follow=.45, least=.020, hang=.87, bridge=.35, leg_ease=(.014, .012, .005), cuff=.205, hold=.34, split=(.722, .775), room=.014, keep=.93, foot=1.02))
+R = refit.Refit(at, BODY, dict(trunk=trunk, cloth=(tree_of('top'), .0045), mid=mid_, coat=coat_line, leg=leg_line, sleeve=sleeve_line, marks=dict(hem=.758, crotch=.730, belt=.903, chest=CHEST_Z, shoulder=1.259, top=1.305, neck=1.335, chin=CHIN_Z), new=dict(hem=SIZE_['hem'], crotch=SIZE_['crotch'], belt=SIZE_['belt'], chest=SIZE_['chest'], chin=float(to_head(np.array((0, 0, CHIN_Z)))[2])), ease=.0015, soft=(12, 5), drop=.016, follow=.45, least=.016, hang=.87, bridge=.2, like=(.5, 1.05), close=.55, leg_like=.2, hem_room=.012, leg_ease=(.014, .012, .005), cuff=.205, hold=.34, split=(.715, .83), room=.010, keep=.84, foot=1.02))
 def how(n):
     if n in ('skin', 'belt'): return 'inner'
     if n == 'top': return 'cloth'
