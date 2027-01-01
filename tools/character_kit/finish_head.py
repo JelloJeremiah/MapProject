@@ -178,7 +178,7 @@ for name, p in face.items():
         by = get(t['POSITION']).astype(float); look = looks[i_] if looks else ''
         if look == 'blink': by *= less
         if look == 'smirk' and name == 'Face_skin' and taste.get('smooth'):      # both lips move together, or the line between them breaks
-            m = (np.abs(P[:, 0]) < .0125) & (np.abs(P[:, 1] - EY + .667 * D) < .0012) & (P[:, 2] > .08); w = np.exp(-((P[m, 0][:, None] - P[m, 0][None]) / .0012) ** 2); fix = (w @ by[m]) / w.sum(1, keepdims=True) - by[m]; far = np.linalg.norm(P[:, None] - P[m][None], axis=-1); by += fix[far.argmin(1)] * np.exp(-(far.min(1) / .004) ** 2)[:, None]
+            m = (np.abs(P[:, 0]) < .0125) & (np.abs(P[:, 1] - EY + .667 * D) < .0012) & (P[:, 2] > P[:, 2].max() - .025); w = np.exp(-((P[m, 0][:, None] - P[m, 0][None]) / .0012) ** 2); fix = (w @ by[m]) / w.sum(1, keepdims=True) - by[m]; far = np.linalg.norm(P[:, None] - P[m][None], axis=-1); by += fix[far.argmin(1)] * np.exp(-(far.min(1) / .004) ** 2)[:, None]
         moved = placed(start + by) - Q; moved[:, 1] = np.where((name == 'Face_brow') & bool(taste['brow_ridge'] or taste.get('smooth')) & (moved[:, 1] < 0), moved[:, 1] * .55, moved[:, 1]); moved[np.abs(moved) < 1e-6] = 0; t['POSITION'] = put(moved)
     T = tris(p); n = np.zeros_like(Q); f = np.cross(Q[T[:, 1]] - Q[T[:, 0]], Q[T[:, 2]] - Q[T[:, 0]]); [np.add.at(n, T[:, k], f) for k in range(3)]; set_light(p, clean(Q, unit(n), T, .004))
 levels = (0, -.25, -.5, -.65, -.8, -.9, -.96); across = widths(get(face['Face_skin']['attributes']['POSITION']).astype(float), levels); print('LOOK outline', dict(zip(levels, across.round(3).tolist())))
@@ -213,7 +213,7 @@ for m, p, n in parts:
     if n.startswith('Face_') or n == 'Glow': continue
     P = get(p['attributes']['POSITION']).astype(float); T = tris(p); T = T[(P[T][:, :, 1].max(1) > CHIN - .15 * D) & (np.abs(P[T][:, :, 0]).max(1) < 2.2 * D)]
     if len(T) and n not in ('NeckSkin', 'BodySkin'): others.append(P[T])
-others = np.concatenate(others)
+others = np.concatenate(others or [np.array([[1., EY, 1.], [1., EY + 1e-4, 1.], [1., EY, 1.0001]])[None]])      # a bare base has nothing on its head: one speck, far to the side
 def strike(o, d, A):
     """How far each ray goes before the first of the triangles."""
     best = np.full(len(d), 9.); e1, e2 = A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]; s = o - A[:, 0]; q = np.cross(s, e1)
