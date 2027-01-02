@@ -135,6 +135,9 @@ func _draw_land(towns: Array[Vector2]) -> void:
 		&"soil_color": colors.earth_color.lerp(colors.dry_grass_color, 0.5)})
 	for patch in colors.patches():
 		look.set_shader_parameter(patch, colors.patches()[patch])
+	if _map.calm_meadow:
+		look.set_shader_parameter(&"painted_fields", _map.painted_fields)
+		look.set_shader_parameter(&"field_picture", PaintKit.FIELD)
 	var mirrored: ShaderMaterial = null
 	if _land.lake != null and not _land.lake.is_pond:
 		mirrored = look.duplicate()

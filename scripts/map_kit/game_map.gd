@@ -84,6 +84,9 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 @export_range(0.0, 1.5, 0.05) var wave_strength: float = 1.0
 ## Soft shine of the sun along bent blades.
 @export_range(0.0, 2.0, 0.05) var grass_shine: float = 1.0
+## Grass painted on the ground beyond the last real blades and on the far land, tuft by tuft, so fields run on to the horizon.
+## 0 is off, 1 is clear. Needs `calm_meadow`.
+@export_range(0.0, 1.0, 0.05) var painted_fields: float = 0.0
 
 @export_group("Far scenery")
 ## A grown landscape around the map: a name from art/far_land: "alps", "highland", "lakeland" (a long lake to the north) or "badlands" (dry, with mesas). Plains, lakes, rivers, mountains and forests
@@ -433,6 +436,8 @@ func _build_ground() -> void:
 		settings[&"rim_amount"] = 0.0
 		settings.merge(colors.patches())
 		settings[&"wave_strength"] = wave_strength
+		settings[&"painted_fields"] = painted_fields
+		settings[&"field_picture"] = PaintKit.FIELD
 		if broken_rock: # Steep bare ground breaks like the cliffs beside it.
 			settings.merge({&"crag_form": RockForm.FORM, &"crag_lean": RockForm.LEAN, &"crag_kind": rock_kind, &"crag_dip": rock_dip,
 				&"crag_loose": true, &"crag_size": RockForm.WALL_SIZE, &"moss_color": colors.moss_color})

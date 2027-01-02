@@ -10,6 +10,7 @@
 #endif
 #ifdef CALM_MEADOW
 #include "res://shaders/graphic_meadow.gdshaderinc"
+#include "res://shaders/painted_fields.gdshaderinc"
 #endif
 
 global uniform float brush_strength;
@@ -428,12 +429,17 @@ void fragment() {
 				color *= mix(0.8, 1.12, smoothstep(20.0, 75.0, distance_to_eye));
 				// Where the real grass thins out, the ground takes over its look: tufted light and dark,
 				// and the same gusts that bend the blades keep rolling into the distance (see grass.gdshader).
+#ifdef CALM_MEADOW
+				float old_tufts = 1.0 - painted_fields; // Painted fields draw real tufts there.
+#else
+				const float old_tufts = 1.0;
+#endif
 				float meadow = smoothstep(22.0, 60.0, distance_to_eye) * (1.0 - max(UV.x, max(UV.y, UV2.x)));
 				if (meadow > 0.0) {
 					vec2 ground = world_position.xz;
 					float tufts = texture(noise, ground * vec2(0.31, 0.19)).r + texture(noise, ground * vec2(0.055, 0.041) + 0.3).r - 1.0;
 					float gust = texture(noise, ground * 0.012 - vec2(TIME * 0.035, TIME * -0.05)).r;
-					color *= 1.0 + tufts * vec3(0.55, 0.5, 0.35) * meadow;
+					color *= 1.0 + tufts * vec3(0.55, 0.5, 0.35) * meadow * old_tufts;
 #ifndef CALM_MEADOW
 					color += color * vec3(0.4, 0.32, 0.08) * smoothstep(0.5, 0.85, gust) * meadow * min(wind_strength, 1.5);
 #endif
@@ -568,8 +574,13 @@ void fragment() {
 		vec2 bent = way - vec2(wind.x * 0.5, 0.0); // Gusts push the clumps over a little.
 		float small = texture(noise, bent * vec2(0.09, 0.16)).r - 0.5;
 		float large = texture(noise, bent * vec2(0.021, 0.034) + 0.4).r - 0.5;
-		float tufts = small * 1.1 * (1.0 - smoothstep(120.0, 320.0, distance_to_eye)) + large * 0.9 * (1.0 - smoothstep(500.0, 1300.0, distance_to_eye));
+		float tufts = small * 1.1 * (1.0 - smoothstep(120.0, 320.0, distance_to_eye)) * (1.0 - painted_fields) + large * 0.9 * (1.0 - smoothstep(500.0, 1300.0, distance_to_eye));
 		color *= 1.0 + tufts * vec3(0.85, 0.75, 0.6) * farther;
+	}
+	float painted = smoothstep(24.0, 58.0, distance_to_eye) * calm * painted_fields;
+	if (painted > 0.0) {
+		vec3 ray = (world_position - CAMERA_POSITION_WORLD) / distance_to_eye;
+		color *= mix(vec3(1.0), field_tone(world_position.xz, ray, world_normal, distance_to_eye, 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y), wind.x), painted);
 	}
 #endif
 	float bare_metal = 0.0;

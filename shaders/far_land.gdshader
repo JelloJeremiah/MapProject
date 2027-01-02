@@ -7,6 +7,7 @@ render_mode cull_disabled;
 #include "res://shaders/graphic_light.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
 #include "res://shaders/graphic_meadow.gdshaderinc"
+#include "res://shaders/painted_fields.gdshaderinc"
 #include "res://shaders/far_air.gdshaderinc"
 
 uniform vec3 rock_color : source_color = vec3(0.45, 0.42, 0.45);
@@ -130,6 +131,13 @@ void fragment() {
 	vec3 normal = normalize(vec3(tilt.x, upness, tilt.y));
 
 	vec3 meadow = grass_color * far_meadow_tone(noise, at) * (1.0 + small * 0.12 * near_enough);
+	float open = painted_fields * (1.0 - bare) * (1.0 - white);
+	if (open > 0.0) { // The same painted grass as on the map itself, so there is no line between the two.
+		vec3 spot = vec3(at.x, base + height, at.y);
+		vec3 ray = normalize(spot - CAMERA_POSITION_WORLD);
+		vec3 drawn = field_tone(at, ray, normal, away, 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y), 0.3);
+		meadow *= mix(vec3(1.0), drawn, open * (1.0 - smoothstep(1400.0, 3200.0, away)));
+	}
 	meadow = mix(meadow, high_color * (1.0 + fine * 0.3), smoothstep(200.0, 480.0, height + fine * 160.0) * 0.75);
 	// Layers in the rock, bent and broken, and washes of warm and cool.
 	float layers = texture(noise, vec2(0.13, (height + wide * 210.0 + fine * 50.0) * 0.0105)).r - 0.5;

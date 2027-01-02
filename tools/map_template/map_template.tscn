@@ -13,6 +13,7 @@ tree_count = 12
 rock_count = 18
 far_tree_count = 0
 calm_meadow = true
+painted_fields = 1.0
 waves = 1.0
 water_life = 1.0
 rolling_wind = true

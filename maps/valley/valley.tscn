@@ -9,6 +9,7 @@ script = ExtResource("1")
 colors = ExtResource("colors")
 surroundings = ExtResource("sky")
 calm_meadow = true
+painted_fields = 1.0
 ground_wear = 1.0
 edge_wear = 1.0
 near_glow = 1.0

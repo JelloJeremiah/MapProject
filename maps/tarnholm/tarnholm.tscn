@@ -14,6 +14,7 @@ tree_count = 260
 rock_count = 90
 far_tree_count = 700
 calm_meadow = true
+painted_fields = 1.0
 ground_wear = 1.0
 edge_wear = 1.0
 near_glow = 1.0

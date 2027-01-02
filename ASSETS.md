@@ -79,6 +79,9 @@ Made for this project by `art/models/dice/build.py`, in Blender.
 ## Broken rock (`art/materials/crag.png`, `crag_lean.png`, `crag_shape.png`)
 Made for this project by `tools/material_kit/make_crags.py`.
 
+## Distant grass (`art/field.png`)
+Made for this project by `tools/material_kit/make_field.py`.
+
 ## Harbor pieces and boats (`props/harbor/`)
 Made for this project by `art/models/harbor/build.py`, in Blender.
 
