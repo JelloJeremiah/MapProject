@@ -1,7 +1,7 @@
 """Paints Otto's clothes: characters/otto/paint.png, body.png (throat and hands) and metal.png (its see-through channel says how shiny). Everything is drawn here, from where
 each dot sits on him (bake.py). Clean color, one crisp tone of shade, thin seams.   python -I paint.py [cloth] [skin] [metal]"""
 import sys, json, os; sys.path.append(os.environ.get('OPENCV_FOLDER', 'D:/ComfyUI-3D/opencv'))
-import cv2, numpy as np
+import cv2, numpy as np; from scipy.spatial import cKDTree
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace('\\', '/'); W = H + '/work/'; OUT = os.path.dirname(os.path.dirname(os.path.dirname(H))) + '/characters/' + os.path.basename(H); NAMES = json.load(open(W + 'outfit_parts.json'))
 hx = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)], np.float32)
 def step(a, b, x): q = np.clip((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q)
@@ -14,6 +14,8 @@ def noise(p, size, seed):
     return out
 def segment(px, pz, a, b): a, b = np.array(a, float), np.array(b, float); d = b - a; t = np.clip(((px - a[0]) * d[0] + (pz - a[1]) * d[1]) / (d @ d), 0, 1); return np.hypot(px - a[0] - t * d[0], pz - a[1] - t * d[1])
 def path(px, pz, P): return np.minimum.reduce([segment(px, pz, P[i], P[i + 1]) for i in range(len(P) - 1)])
+def near(p, where, edge, most=.03):      # how far those dots of where are from the nearest dot of edge, in metres
+    d = np.full(len(p), most, np.float32); d[where] = cKDTree(p[edge][::3]).query(p[where], distance_upper_bound=most, workers=4)[0].clip(0, most); return d
 class Sheet:
     def __init__(s, name):
         m = {k: np.load(f'{W}map_{name}_{k}.npy') for k in ('at', 'facing', 'tint', 'tag', 'along', 'ao')}; s.n = m['at'].shape[0]; s.on = m['tag'][..., 3] > .5; s.p = m['at'][s.on][:, :3]; s.nor = m['facing'][s.on][:, :3]; s.c = m['tint'][s.on][:, :3].astype(np.float32); t = m['tag'][s.on]; s.part = np.round(t[:, 0]).astype(np.int32); s.edge = np.round(t[:, 1]).astype(np.int32); s.right = t[:, 2] > .5; s.uv = m['along'][s.on][:, :2]
@@ -32,7 +34,7 @@ class Sheet:
 
 
 TWEED = ('jacket', 'sleeve_l', 'sleeve_end_l', 'lapel_l', 'lapel_r', 'collar', 'flap_l', 'flap_r', 'welt_l')
-HERRING, CHECK = .45, .50      # how clearly the herringbone and the thin check on the tweed can be seen
+HERRING, CHECK, ROLL = .45, .50, .9      # how clearly the herringbone and the thin check on the tweed can be seen, and the painted light and shade on lapels and collar
 def cloth():
     s = Sheet('Body'); p, x, y, z = s.p, s.x, s.y, s.z; X = p[:, 0]; nx, ny, up = s.nor.T; U, L = s.uv.T; side = np.where(s.right, -1., 1.); big, mid = noise(p, .055, 1), noise(p, .022, 4); front = ny < 0; inside = s.edge == 2; ink = np.zeros(len(p), np.float32)
     turn = s.fold(70); lit = .10 * up + 1.15 * (s.ao - .97) + .62 * turn + .04 * (big - .5) + .03 * (mid - .5)
@@ -51,9 +53,13 @@ def cloth():
     seam(X, back * 1., .0015); seam(X - .004, back & (z < 1.00), .0030); seam(x - np.interp(z, [.85, 1.10, 1.30, 1.44], [.088, .070, .088, .150]), back & (z < 1.44), .0013); seam(y - .018, ja & (nx * side > .55) & (z < 1.31), .0012); seam(x - np.interp(z, [1.00, 1.14, 1.31], [.140, .128, .134]), ja & front & (z > 1.0) & (z < 1.31), .0012)
     seam((z - .850) - .011, ja * 1., .0010); seam((np.abs(U - .5) - .495) * .98, ja & (z < 1.14), .0011, z); seam((U - .93) * .060, lap * 1., .0010, L * .4); seam((L - .895) * .085, (s.of('collar') & ~inside) * 1., .0010, X + y); seam((np.abs(U - .5) - .20) * .36, sl & (L > .12), .0011); el = s.of('elbow_l')
     s.put('3a2519', tw * (1 - step(.40, .62, s.ao)) * .55)
+    # ---- lapels and collar: light along the roll, shade in the hollow behind it, and a clear shadow under every edge, so they stand off his chest in any light
+    col = s.of('collar') & ~inside; roll = 1 - step(.055, .085, np.abs(U - .24 - .03 * np.sin(z * 31))); hollow = step(.50, .56, U + .02 * np.sin(z * 43)) * (1 - step(.84, .88, U)); s.put('a98361', lap * roll * ROLL * .8); s.put('4a3128', lap * hollow * ROLL * .6)
+    s.put('a98361', col * (1 - step(.07, .10, np.abs(L - .38))) * ROLL * .6); s.put('4a3128', col * step(.62, .67, L) * (1 - step(.88, .92, L)) * ROLL * .5)
+    d_ = near(p, ja & (z > 1.08) | lap, (col & (L > .97)) | (lap & (U > .965)), .03); d_[lap] = near(p, lap, col & (L > .97), .03)[lap]; s.put('3b2620', (ja | lap) * (1 - step(.0085, .0105, d_)) * ROLL * .85); s.put('50382f', (ja | lap) * (1 - step(.014, .017, d_)) * ROLL * .45)
     tones(el, '38231a', '281912', '654532', '7a573f'); s.put('7a573f', el * (s.edge == 1) * .5)
     # ---- shirt and quill: white, with cool shade
-    wh = s.of('shirt', 'shirt_collar', 'shirt_cuff_l') & ~inside; tones(wh, 'b9c1d0', '8d96ab', 'f6f7f8', 'ffffff', (-.100, -.070, -.30, -.24, .060, .085, .130, .155)); sc = s.of('shirt_collar') & (s.edge == 0); s.put('98a1b5', wh * (1 - step(.35, .68, s.ao)) * .6); seam((L - .955) * .11, sc * 1., .0009, X + y); seam((L - .30) * .05, s.of('shirt_cuff_l') * 1., .0009, X + y)
+    wh = s.of('shirt', 'shirt_collar', 'shirt_cuff_l') & ~inside; tones(wh, 'b9c1d0', '8d96ab', 'f6f7f8', 'ffffff', (-.100, -.070, -.30, -.24, .060, .085, .130, .155)); sc = s.of('shirt_collar') & (s.edge == 0); s.put('98a1b5', wh * (1 - step(.35, .68, s.ao)) * .6); seam((L - .955) * .11, sc * 1., .0009, X + y); d_ = near(p, s.of('shirt') & ~inside, sc & (L > .97), .03); s.put('8f99ae', s.of('shirt') * (1 - step(.0065, .0085, d_)) * .9); s.put('ffffff', sc * (1 - step(.05, .09, np.abs(L - .33))) * .8); s.put('cdd4e0', sc * step(.60, .66, L + .03 * np.sin(X * 90)) * (1 - step(.86, .90, L)) * .7); seam((L - .30) * .05, s.of('shirt_cuff_l') * 1., .0009, X + y)
     q = s.of('quill', 'quill_down*'); tones(q, 'c2c6d0', 'a0a5b4', 'fbfaf6', 'ffffff', (-.14, -.09, -.4, -.3, .05, .08, .12, .15)); barb = (L * 11) % 1; qv = s.of('quill'); s.put('a9adba', qv * (barb > .80) * (.35 + .45 * step(.2, .9, U))); s.put('c2c6d0', qv * (1 - step(.02, .22, U)) * .7)
     # ---- the tie: satin, with a slanting shine and thin darker stripes
     ti = s.of('tie', 'tie_knot') & ~inside; tones(ti, '741426', '520c1d', 'bf3236', 'd8504a', (-.13, -.09, -.34, -.28, .050, .075, .120, .150)); a = ((X * .75 + z) / .0165) % 1; s.put('7d1624', ti * (a < .22) * .55); s.put('c98b3a', ti * (np.abs(a - .28) < .035) * .65)

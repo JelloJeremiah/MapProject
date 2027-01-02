@@ -4,7 +4,7 @@ A doctor and alchemist, dressed on `man_slim` (Jericho's lean body). In the game
 
 | To change | Edit | Then run |
 |---|---|---|
-| Clothes, tie, goggles, holder | the taste settings at the top of `build/shape.py`; further down `SHIRT_TIP`, `SHIRT_LEAF` (shirt collar), `NOTCH`, `LAPEL_TIP`, `COLLAR_TIP` (jacket collar), `VEST_LAP`, `VEST_LIFT` (how far the vest overlaps) | all, below |
+| Clothes, tie, goggles, holder | the taste settings at the top of `build/shape.py`; further down `SHIRT_TIP`, `SHIRT_FOLD`, `SHIRT_DROP`, `SHIRT_RUN`, `SHIRT_ROLL` (shirt collar), `NOTCH`, `LAPEL_TIP`, `COLLAR_TIP`, `LAPEL_ROLL`, `COLLAR_FOLD`, `COLLAR_LEAF`, `COLLAR_ROLL` (lapels and jacket collar; their painted light is `ROLL` in `build/paint.py`), `VEST_LAP`, `VEST_LIFT` (how far the vest overlaps) | all, below |
 | His proportions: length of trunk and legs, width of hips, waist and legs | `proportions.json` (`trunk` is how much his shoulders come down, `hip` the height of his hip joints, both in metres) | all, below |
 | His frame: shoulders, chest, hem, legs | `BROAD`, `PAD`, `CHEST_ROOM`, `HIP_ROOM`, `FLARE`, `LEG_ROOM`, `FRONT_HIPS` (how much the jacket's front goes with the hips) at the top of `build/shape.py`; `build/live_clothes.py` shows him live in Blender in his real stance beside Jericho and measures both | all, below |
 | Colors, tweed, seams | `build/paint.py` (`HERRING`, `CHECK`) | all, below |
