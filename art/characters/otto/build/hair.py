@@ -114,6 +114,8 @@ def panel(inner,outer,deep=.1,corner=2,n=60,m=12,ridge=.16):
     parts.append((P.reshape(-1,3),np.array([t for i in range(n-1) for j in range(m) for t in ((i*c+j,i*c+j+1,(i+1)*c+j+1),(i*c+j,(i+1)*c+j+1,(i+1)*c+j))]),np.stack([np.tile((len(parts)%STRIPS+u)/(STRIPS+1),n),np.repeat(.24+.76*f,c)],1),0.,mid[-1]))      # .24: past the dark roots of the picture
 # ======== the front, traced from the front picture, point by point ========
 t=traced
+t_near,SWING=t,.75      # how far the front locks swing out from his face below the M, in cm. Seen from the front nothing moves
+t=lambda x,y,h,*b: t_near(x,y,h+SWING*float(ease(440,600,y))*(1-.35*float(ease(640,760,y))),*b)
 # front locks in order from below to above: the outer ones first, the edge of each sheet last. (points of the picture, height in cm), width in cm, how dark
 # ---- his right (left in the picture)
 strand([t(584,262,.9),t(520,222,1.9),t(425,222,2.1),t(320,300,2.2),t(262,400,2.2,.030),t(246,490,2.0,.040),t(228,560,1.9,.046),t(246,640,1.7,.042),t(228,700,1.7,.046)],3.9,.10,ridge=.20,root=.35)
@@ -132,7 +134,7 @@ strand([t(486,455,1.5),t(474,500,1.2),t(461,550,.95),t(464,612,.8),t(492,672,.7)
 panel([t(594,452,1.0),t(624,384,2.0),t(660,338,2.7),t(736,402,2.6),t(762,500,2.0),t(732,590,1.4),t(742,655,1.2),t(800,703,1.1),t(874,690,1.2)],[t(596,372,.9),t(636,310,2.0),t(690,282,2.6),t(794,352,2.6),t(832,470,2.2),t(800,585,1.6),t(798,640,1.4),t(828,684,1.2),t(875,688,1.2)],.05,corner=0)
 panel([t(592,512,.7),t(622,462,1.6),t(655,406,2.6),t(684,470,1.9),t(686,545,1.2),t(654,610,.9),t(668,655,.7),t(728,690,.6),t(754,730,.6)],[t(594,440,1.1),t(626,376,2.1),t(664,330,2.9),t(734,420,2.5),t(744,530,1.7),t(706,612,1.1),t(716,650,.9),t(750,682,.7),t(756,729,.6)],.14,corner=2)
 # ---- the dark roots between the M and the hairline, with the small point of hair in the middle
-for k,x in enumerate((462,484,506,528,549,569,586,600,616,636,656,676,696,712)): strand([t(x,536+4*(k%2)+9*(abs(x-592)<22),.05),t(x+(592-x)*.16,512,.35),t(x+(592-x)*.34,480,.6),t(x+(592-x)*.5,440,.8)],1.25,.92,root=.7,full=.3,ridge=.12,gap=.0006,keel=.02)
+for k,x in enumerate((462,484,506,528,549,569,586,600,616,636,656,676,696,712)): strand([t_near(x,536+4*(k%2)+9*(abs(x-592)<22),.05),t_near(x+(592-x)*.16,512,.35),t_near(x+(592-x)*.34,480,.6),t_near(x+(592-x)*.5,440,.8)],1.25,.92,root=.7,full=.3,ridge=.12,gap=.0006,keel=.02)
 # ---- the tufts on the crown, as in the picture
 for pts,w,d in (([(588,300,.8),(562,236,1.3),(522,198,1.5),(486,200,1.4),(446,228,1.2)],2.0,.15),([(590,290,.8),(588,226,1.4),(612,186,1.8),(650,182,1.8),(682,202,1.5),(692,232,1.3)],1.7,.0),([(590,300,.8),(575,234,1.4),(560,200,1.7),(535,192,1.6),(500,210,1.3)],1.6,.3),([(592,285,.8),(640,222,1.4),(700,204,1.6),(762,214,1.6),(798,248,1.4)],1.9,.1)): strand([t(*q) for q in pts],w,d,ridge=.26,root=.4)
 # ======== crown, sides and back, after the three-quarter picture ========
@@ -144,22 +146,29 @@ def fall(way,width,deep,phase,amp=.75,turns=1.9,flick=(.9,1.0,.5),h=1.7,**k):
         P.append(p+n*.01*(.5+(h-.5)*min(f[i]/.25,1)-.5*f[i]+.28*g*math.cos(z)+flick[1]*e)+s*.01*(amp*g*math.sin(z)+flick[0]*e)+np.array((0,0,.01*flick[2]*e)))
     strand(P,width,deep,root=.4,**k)
 r=lambda k:(k*.618)%1
-# ---- the neck: short locks, curling out
-for k,a in enumerate(range(112,252,13)): fall([(a,86),(a+2,106),(a+1,122),(a+(5 if k%2 else -4),135+9*r(k))],2.4,.35*(k%2),.1+.06*k,amp=.45,turns=1.4,flick=((.8 if k%2 else -.7),.8,.3),h=.8,ridge=.24)
-# ---- the middle of the back
-for k,a in enumerate(range(104,262,17)): fall([(a,50),(a+4,76),(a+1,100),(a+(6 if k%2 else -5),114+14*r(k))],3.9,.10+.22*(k%2),.3+.05*k,flick=((1.2 if k%2 else -1.1),.8,.6),h=1.2,ridge=.22)
-# ---- over and behind the ears
-for s in (1,-1):
-    for k,(a,e) in enumerate(((84,92),(98,103),(112,117))): fall([(s*(a-22),46),(s*(a-8),66),(s*(a-2),82),(s*a,e)],3.4,.08+.2*(k%2),.2+.1*k+(.5 if s<0 else 0),amp=.6,turns=1.5,flick=(s*(.9 if k%2 else -.8),.5,.5),h=1.15,ridge=.22)
-# ---- the crown, in two layers of broad waves
-for k,a in enumerate((96,122,148,174,200,226,252)): fall([(a*.8+36,10),(a,34),(a+5,60),(a+(7 if k%2 else -6),82+12*r(k+2))],4.6,.02+.24*(k%2),.05+.07*k,amp=.85,flick=((1.3 if k%2 else -1.2),.9,.8),h=1.6,ridge=.20)
-for s in (1,-1):
-    for k,(a,e) in enumerate(((66,78),(84,88))): fall([(s*30,16),(s*(a-8),36),(s*a,58),(s*(a+6),e)],4.2,.05+.2*(k%2),.15+.1*k+(.5 if s<0 else 0),amp=.7,turns=1.7,flick=(s*(1.0 if k else -.9),.5,.6),h=1.5,ridge=.20)
-for k,(a,b,e) in enumerate(((70,118,56),(-62,-112,52),(178,186,58),(140,150,46),(-120,-140,62))): fall([(a,6),(b*.9+a*.1,24),(b,42),(b+8*(1 if k%2 else -1),e)],2.6,.0,.3*k,amp=.7,flick=((1.5 if k%2 else -1.5),.9,.9),h=1.9,ridge=.26)      # a few loose ones on top, flicking away
+def fray(way,width,deep,out,up=.6,to=.8,leave=.45,h=1.5,wave=.45,phase=0.,**k):
+    """A broad wedge that follows the head, leaves it at `leave` of its length and ends in a point in the air, as Jericho's do. out, up, to: how far the tip stands away, lifts and turns aside, in cm"""
+    q=curve(np.array([(*v,0) for v in way],float),16); f=np.linspace(0,1,16); P=[]
+    for i in range(16):
+        p,n=place(q[i,0],hang(q[i,1])); s=np.cross(n,(0,0,1.)); s=unit(s) if np.linalg.norm(s)>.05 else np.array((1.,0,0)); e=max(0,(f[i]-leave)/(1-leave))
+        P.append(p+n*.01*(.5+(h-.5)*min(f[i]/.3,1)+out*e**1.5)+s*.01*(wave*min(f[i]/.3,1)*math.sin(2*math.pi*(1.25*f[i]+phase))+to*e**1.7)+np.array((0,0,.01*up*e**2.6)))
+    strand(P,width,deep,**{**dict(root=.5,full=.42,tip=.80,ridge=.22),**k})
+# ======== four layers from the neck up. Each ends in the air above the one below it, every tip at a height and a distance of its own
+for k,a in enumerate(range(106,256,15)): fray([(a,84),(a+2,102),(a+2,118),(a+(7 if k%2 else -6),130+14*r(k))],3.3,.30*(k%2)+.1,1.3+1.3*r(k+3),up=.5+.6*r(k),to=.9 if k%2 else -.8,h=.9,phase=.2*k)
+for k,a in enumerate(range(100,266,20)): fray([(a,54),(a+3,76),(a+1,96),(a+(9 if k%2 else -7),104+15*r(k+1))],4.7,.10+.20*(k%2),2.0+1.5*r(k+4),up=.5+.8*r(k),to=1.3 if k%2 else -1.1,h=1.4,phase=.27*k)
+for s in (1,-1):      # over and behind the ears
+    for k,(a,e) in enumerate(((86,88),(101,99),(116,112))): fray([(s*(a-22),42),(s*(a-9),62),(s*(a-2),78),(s*(a+5),e)],4.0,.08+.2*(k%2),1.7+.7*r(k+(3 if s<0 else 0)),up=.7,to=s*(1.3-.4*k),h=1.5,phase=.3*k+(.5 if s<0 else 0))
+for k,a in enumerate(range(96,280,27)): fray([(a*.9+18,30),(a+3,50),(a+1,68),(a+(9 if k%2 else -8),76+15*r(k+2))],5.2,.04+.22*(k%2),2.5+1.6*r(k+1),up=.7+.7*r(k+2),to=1.5 if k%2 else -1.4,h=1.9,wave=.65,phase=.31*k)
+for k,a in enumerate((70,100,128,154,180,206,234,262,-70)): fray([(a*.6+70 if a>0 else -40,8),(a,26),(a+4,46),(a+(8 if k%2 else -8),62+15*r(k+3))],4.8,.02+.22*(k%2),1.2+1.3*r(k+2),up=.3+.6*r(k),to=1.4 if k%2 else -1.3,leave=.5,h=1.9+.6*r(k+1),wave=.7,phase=.37*k)
+for k,(a,b,e,o) in enumerate(((150,122,84,2.6),(200,214,92,3.0),(170,172,66,1.9))): fray([(a,12),(b*.7+a*.3,34),(b,56),(b+10*(1 if k%2 else -1),e)],2.2,.0,o,up=1.3,to=1.7 if k%2 else -1.7,leave=.55,h=2.5,wave=.7,phase=.4*k,ridge=.28)      # a few loose ones that fly away
 
-# ---- the curls in front of the ears: short on his left, where the long curl of the front hangs; on his right four that wave together down to the cheekbone
-for k,(a,e,w,b) in enumerate(((72,104,3.0,0),(63,117,2.5,.12))): fall([(a-14,40),(a-3,62),(a+1,86),(a-1,e)],w,b,.10+.12*k,amp=.62,turns=2.0,flick=((.9 if k%2 else -.8),.25,.4),h=1.35,ridge=.24)
-for k,(a,e,w,b) in enumerate(((74,114,3.1,.22),(66,126,3.2,.0),(57,136,3.1,.16),(48,126,2.5,.0))): fall([(-(a-16),40),(-(a-5),60),(-(a+2),84),(-(a+1),110),(-(a-2),e)],w,b,.55+.07*k,amp=.95,turns=2.3,flick=((1.1 if k%2 else -.8),.5,.7),h=1.7,ridge=.26,tip=.52)
+# ---- a few on the very top, rising and falling over like loops, or the crown is flat
+for k,(a,b,e,h) in enumerate(((150,120,40,2.5),(190,214,44,2.8),(60,160,34,2.3),(-50,-120,42,2.6),(20,70,40,2.2))): fray([(a,1),(b*.6+a*.4,11),(b,24),(b+12*(1 if k%2 else -1),e)],2.9,.0+.18*(k%2),.5,up=-.1,to=1.0 if k%2 else -1.0,leave=.6,h=h,wave=.6,phase=.3*k,ridge=.26,root=.35)
+
+# ---- the curls in front of the ears: three shorter ones on his left, where the long curl of the front hangs; on his right four that wave together down to the cheekbone
+strand([around(30,44,1.0),around(46,62,1.0),around(54,80,.8),around(56,94,.7),around(63,106,.9)],3.6,.25,ridge=.2,root=.5)      # under the long curl, or the temple shows through
+for k,(a,e,w,b) in enumerate(((78,112,3.0,.10),(69,126,2.9,0),(60,113,2.6,.14))): fall([(a-14,40),(a-3,62),(a+1,86),(a-1,e)],w,b,.10+.12*k,amp=.62,turns=2.0,flick=((1.1 if k%2 else -1.0),.9,.6),h=1.9,ridge=.24)
+for k,(a,e,w,b) in enumerate(((74,114,3.1,.22),(66,126,3.2,.0),(57,136,3.1,.16),(48,126,2.5,.0))): fall([(-(a-16),40),(-(a-5),60),(-(a+2),84),(-(a+1),110),(-(a-2),e)],w,b,.55+.07*k,amp=.95,turns=2.3,flick=((1.2 if k%2 else -.9),1.1+.4*(k%2),.8),h=2.2,ridge=.26,tip=.52)
 print('LOOK hair', len(parts), 'locks')
 CHAINS = [112, 146, 180, 214, 248]; SIDE = 100; _step = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))      # only the hair at the back swings, and a little
 def into_blender(arm):

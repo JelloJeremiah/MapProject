@@ -8,6 +8,7 @@ const MOST_TREMBLE := 1.0 ## In millimetres.
 
 var _places: Array[PackedVector3Array] = []
 var _tips := PackedInt32Array()
+var _reach := 0.0 ## How far beyond its last joint a short lock is measured.
 var _skeleton: Skeleton3D
 var _recording := false
 var _coat := false
@@ -36,6 +37,13 @@ func _run() -> void:
 		if (called.begins_with("coat") and called.ends_with("_2")) if _coat else (called.begins_with("hair_tail") and called.ends_with("_4")):
 			_tips.append(bone)
 			_places.append(PackedVector3Array())
+	if _tips.is_empty(): # Short hair has no tails: measure the ends of its locks instead.
+		_reach = 0.045
+		for bone in _skeleton.get_bone_count():
+			var called := _skeleton.get_bone_name(bone)
+			if called.begins_with("hair_") and called.ends_with("_2"):
+				_tips.append(bone)
+				_places.append(PackedVector3Array())
 	swinger.modification_processed.connect(_record)
 	var smooth := true
 	for run: bool in [false, true]:
@@ -75,4 +83,4 @@ func _record() -> void:
 	if _recording:
 		var head := _skeleton.get_bone_global_pose(_skeleton.find_bone("spine_02" if _coat else "Head")).affine_inverse()
 		for i in _tips.size():
-			_places[i].append(head * (_skeleton.get_bone_global_pose(_tips[i]) * Vector3(0.0, 0.15 if _coat else 0.0, 0.0)))
+			_places[i].append(head * (_skeleton.get_bone_global_pose(_tips[i]) * Vector3(0.0, 0.15 if _coat else _reach, 0.0)))
