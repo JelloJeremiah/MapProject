@@ -209,6 +209,13 @@ void fragment() {
 			look_at = vec2(on_wall.x, 2.0 - on_wall.y) * 0.5;
 		}
 	}
+#ifdef EDGE_STRIP
+	if (plastered && broken_off > 0.5) { // Plaster that broke off an edge bares the same brick as its holes do.
+		kind = 6;
+		plastered = false;
+		tint = bare_tint;
+	}
+#endif
 	bool shared = SHARED[kind] >= 0;
 	bool turned = kind == 4 || kind == 5; // The shared grain runs up the picture, and on these models along it.
 	float sheet = shared ? float(SHARED[kind]) + FROM_SHARED : float(kind);
@@ -381,7 +388,9 @@ void fragment() {
 		bool metal = breaks == 1;
 		// What comes to light where a piece is gone.
 		vec3 core = color;
-		if (kind == 6) {
+		if (breaks == 2 && kind == 6) { // The brick behind plaster, whether it broke here or was bare already.
+			core = color;
+		} else if (kind == 6) {
 			core = vec3(0.40, 0.185, 0.11) * (0.95 + facet * 1.3); // Raw brick is paler than its weathered face.
 		} else if (breaks == 2) { // The wall behind the plaster.
 			core = vec3(0.30, 0.20, 0.15) * (0.9 + (texture(noise, on_wall * 1.9).r - 0.5) * 0.9);

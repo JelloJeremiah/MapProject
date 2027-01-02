@@ -10,6 +10,7 @@ colors = ExtResource("colors")
 surroundings = ExtResource("sky")
 calm_meadow = true
 ground_wear = 1.0
+edge_wear = 1.0
 near_glow = 1.0
 water_life = 1.0
 rolling_wind = true

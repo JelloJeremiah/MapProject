@@ -97,6 +97,7 @@ var _looks: Dictionary[String, Material] = {}
 var _weave: PaintKit.Fabric = PaintKit.Fabric.LINEN # How the next cloth is woven.
 var _body := StaticBody3D.new()
 var _fit := WallFit.new() # Where plaster meets timber, windows and corners.
+var _strips: EdgeStrips # Worn edges of stone and brick, on maps with `edge_wear`.
 var _sides_here: Array[WallFit.WallSide] = [] # Of the wall being raised now.
 var _shared: int = -1 # The side a wing has in common with its house. It has no wall of its own there.
 var _lean_tos: Array[Dictionary] = []
@@ -107,6 +108,8 @@ var _is_attic: bool = false # While building what lies close under a roof.
 
 func set_up(map: GameMap, spot: Vector2, turn: float, plan: Vector2, kind: Style) -> void:
 	_map = map
+	if map.edge_wear > 0.0:
+		_strips = EdgeStrips.new()
 	_random.seed = map.map_seed + roundi(spot.x * 31.0 + spot.y * 57.0)
 	size = plan
 	if part_of != null:
@@ -412,6 +415,10 @@ func finish() -> void:
 	for look in _tools:
 		PaintKit.add_mesh(self, _tools[look].commit(), look)
 	_tools.clear()
+	var worn := _strips.make() if _strips != null else null
+	if worn != null:
+		TownModels.lay_edges(self, worn, _map.buildings.edge_look(), Transform3D.IDENTITY, position)
+	_strips = null
 
 
 ## Whether nothing has been added to its one box.
@@ -1137,6 +1144,8 @@ func _prism(frame: Transform3D, x: float, thick: float, span: float, rise: float
 	if _parts != null and not dry and surface == PaintKit.Surface.METAL:
 		var way := signf(x)
 		_parts.clad_gable(frame * Vector3(x + thick * 0.5 * way, 0.0, 0.0), frame.basis.x * way, span, rise)
+	if _strips != null and not dry: # The wall below goes on into the gable, so no edge lies open there.
+		_strips.add(frame * Transform3D(Basis(), Vector3(x, 0.1, 0.0)), Vector3(thick, 0.3, span), color, EdgeStrips.COVER)
 	_face(tool, [a[0], a[1], a[2]], -frame.basis.x)
 	_face(tool, [b[0], b[1], b[2]], frame.basis.x)
 	_sides_here.clear()
@@ -1228,6 +1237,8 @@ func _put(line: Transform3D, at: Vector3, plan: Vector3, color: Color, surface: 
 func _add(place: Transform3D, plan: Vector3, color: Color, surface: PaintKit.Surface, grain: int = -1, dry: bool = false, line: Transform3D = Transform3D.IDENTITY) -> void:
 	if surface != PaintKit.Surface.PLASTER:
 		_fit.add_thing(place, plan)
+	if _strips != null and not dry:
+		_strips.add(place, plan, color, surface)
 	if surface == PaintKit.Surface.WOOD:
 		var beams := _tool(_look(surface, -1, dry))
 		Timber.add(beams, place, plan, color, grain)

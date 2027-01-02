@@ -7,6 +7,7 @@ var all: Array[MapBuilding] = []
 
 var _map: GameMap
 var _models: TownModels
+var _edge_look: ShaderMaterial
 var _quarters: Array[Array] = [] # Middle and reach, and the style there.
 
 
@@ -34,6 +35,14 @@ func town_models() -> TownModels:
 		_models = TownModels.new()
 		_models.build(_map)
 	return _models
+
+
+## The material of worn edges on houses made from boxes (EdgeStrips).
+func edge_look() -> ShaderMaterial:
+	if _edge_look == null:
+		_edge_look = TownModels.edges_like(TownModels.plain_look(), _map.edge_wear)
+		_edge_look.set_shader_parameter(&"soot", 0.0)
+	return _edge_look
 
 
 ## Whether houses at a place are whole models, which bring their own rooms, sheds and furniture.

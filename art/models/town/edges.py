@@ -67,7 +67,8 @@ def lay(o, model, looks, ground=True):
             if deep < LEAST: continue
             mid = (a + b) / 2
             if ground and mid.z < .02: continue
-            if tree.ray_cast(mid - into * .03 + n * .02, -n, .045)[3] is not None: continue       # The wall goes on.
+            on = tree.ray_cast(mid - into * .03 + n * .02, -n, .065)
+            if on[3] is not None and (on[3] < .045 or on[1].dot(n) > .55): continue                # The wall goes on, or only bends gently: nothing breaks off there.
             if tree.ray_cast(mid + into * .03 + n * .03, -into, .08)[3] is not None: continue      # Another rises here: an inner corner.
             hit = tree.ray_cast(mid + into * min(.04, deep / 2) + n * .012, n, 30)                 # Under something, or inside it.
             if hit[3] is not None and (hit[3] < .06 or hit[1].dot(n) > .05): continue

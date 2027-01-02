@@ -117,12 +117,34 @@ func look_of(style: BuildStyle) -> ShaderMaterial:
 ## clean ones too: the owner's choice.
 func edge_look_of(style: BuildStyle) -> ShaderMaterial:
 	if not _edge_looks.has(style):
-		var look := look_of(style).duplicate() as ShaderMaterial
-		look.shader = EDGES
-		look.set_shader_parameter(&"edges", EDGE_MARKS)
-		look.set_shader_parameter(&"edge_wear", _map.edge_wear)
-		_edge_looks[style] = look
+		_edge_looks[style] = edges_like(look_of(style), _map.edge_wear)
 	return _edge_looks[style]
+
+
+## The material of sooty models, as in Granvale.
+static func plain_look() -> ShaderMaterial:
+	return PaintKit.bare_material(GRUNGE, {&"rim_amount": 0.3, &"colors": GRUNGE_COLORS, &"bumps": GRUNGE_BUMPS, &"heights": GRUNGE_HEIGHTS,
+			&"shared_surfaces": PaintKit.SURFACES, &"shared_bumps": PaintKit.BUMPS, &"fabrics": PaintKit.FABRICS, &"noise": PaintKit.NOISE})
+
+
+## The material of strips that lie on walls drawn with `look`, a material of shaders/grunge.gdshader.
+static func edges_like(look: ShaderMaterial, wear: float) -> ShaderMaterial:
+	var worn := look.duplicate() as ShaderMaterial
+	worn.shader = EDGES
+	worn.set_shader_parameter(&"edges", EDGE_MARKS)
+	worn.set_shader_parameter(&"edge_wear", wear)
+	return worn
+
+
+## Lays the strips of one building over it. `spot` is where it stands on the map, and decides how much it has been through.
+static func lay_edges(parent: Node3D, strips: Mesh, look: ShaderMaterial, place: Transform3D, spot: Vector3) -> void:
+	var laid := PaintKit.add_mesh(parent, strips, look, place)
+	laid.name = "WornEdges"
+	laid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	laid.layers = WaterMirror.UNREFLECTED
+	laid.lod_bias = 16.0 # Simpler versions would leave the wall.
+	laid.visibility_range_end = EDGES_SEEN + strips.get_aabb().size.length() * 0.5
+	laid.set_instance_shader_parameter(&"age", absi(hash(Vector2(spot.x, spot.z).round())) % 100 / 100.0)
 
 
 # --- Putting them down ---
@@ -135,14 +157,7 @@ func raise(file: String, title: String, place: Transform3D, style: BuildStyle, p
 	drawn.name = title.to_pascal_case()
 	var worn := mesh(file, title + "_edges") if _map.edge_wear > 0.0 else null
 	if worn != null:
-		var strips := PaintKit.add_mesh(parent, worn, edge_look_of(style), place)
-		strips.name = "WornEdges"
-		strips.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		strips.layers = WaterMirror.UNREFLECTED
-		strips.lod_bias = 16.0 # Simpler versions would leave the wall.
-		strips.visibility_range_end = EDGES_SEEN + worn.get_aabb().size.length() * 0.5
-		var spot := (within * place).origin
-		strips.set_instance_shader_parameter(&"age", absi(hash(Vector2(spot.x, spot.z).round())) % 100 / 100.0)
+		lay_edges(parent, worn, edge_look_of(style), place, (within * place).origin)
 	var list: Dictionary = notes(file)[title]
 	var world := within * place
 	for one: Dictionary in list.get("solids", []):

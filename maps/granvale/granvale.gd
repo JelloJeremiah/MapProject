@@ -11,6 +11,7 @@ const GRUNGE_COLORS: CompressedTexture2DArray = preload("res://art/grunge/grunge
 const GRUNGE_BUMPS: CompressedTexture2DArray = preload("res://art/grunge/grunge_bumps.jpg")
 const GRUNGE_HEIGHTS: CompressedTexture2DArray = preload("res://art/grunge/grunge_heights.png")
 const MECHANIC: String = "res://characters/beatrice/beatrice.tscn"
+const WORN: Array[String] = ["vehicles", "shops", "homes", "bridge", "wreckage", "street"] ## Files with worn edges beside them (art/models/granvale/worn.py).
 const LONG := 30.0 # Models longer than this are drawn in lengths.
 const LENGTH := 16.0
 const SKY_GLOW: Shader = preload("res://maps/granvale/sky_glow.gdshader")
@@ -98,6 +99,8 @@ const LEAKS: Dictionary[String, float] = {"pickup": 2.6, "van": 2.6, "armored_tr
 var _meshes: Dictionary[String, Mesh] = {}
 var _notes: Dictionary[String, Dictionary] = {}
 var _grunge: ShaderMaterial
+var _grunge_edges: ShaderMaterial
+var _edges: Dictionary[String, Array] = {} # Strips of each model, long ones in lengths.
 var _city_look: ShaderMaterial
 var _ship_look: ShaderMaterial
 var _traffic_look: ShaderMaterial
@@ -135,9 +138,12 @@ func _build_landmarks() -> void:
 	_random.seed = map_seed
 	_grunge = PaintKit.bare_material(GRUNGE, {&"rim_amount": 0.3, &"colors": GRUNGE_COLORS, &"bumps": GRUNGE_BUMPS, &"heights": GRUNGE_HEIGHTS,
 			&"shared_surfaces": PaintKit.SURFACES, &"shared_bumps": PaintKit.BUMPS, &"fabrics": PaintKit.FABRICS, &"noise": PaintKit.NOISE})
+	_grunge_edges = TownModels.edges_like(_grunge, edge_wear)
 	_solids.name = "Solids"
 	for file: String in ["props", "works", "town_cities", "town_street", "vehicles", "shops", "homes", "bridge", "wreckage", "street", "city"]:
 		_open(file)
+		if edge_wear > 0.0 and file in WORN:
+			_open_edges(file)
 	for shop in SHOPS:
 		_open_shop(shop[0], shop[1], shop[2], shop[3], shop[4])
 	for thing in THINGS:
@@ -209,6 +215,13 @@ func _open(file: String) -> void:
 	var lists: Dictionary = (load(folder + file + ".json") as JSON).data
 	for title: String in lists:
 		_notes[title] = lists[title]
+
+
+func _open_edges(file: String) -> void:
+	var scene := (load(MODELS + file + "_edges.glb") as PackedScene).instantiate()
+	for found: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		_edges[String(found.name).trim_suffix("_edges")] = _in_lengths(found.mesh)
+	scene.free()
 
 
 ## Places are written as twelve numbers: the three axes, then the spot.
@@ -293,6 +306,8 @@ func add_model(title: String, place: Transform3D, shop: GranvaleShop = null, rea
 		_draw(piece, _grunge, Transform3D.IDENTITY, drawn).visibility_range_end = reach
 	if title == "coach":
 		drawn.set_instance_shader_parameter(&"carriage", -1.0) # Nobody has lit a lamp in the wrecked one for years.
+	for strips: Mesh in _edges.get(title, []):
+		TownModels.lay_edges(self, strips, _grunge_edges, place, place.origin)
 	var notes: Dictionary = _notes.get(title, {})
 	for one: Dictionary in notes.get("solids", []):
 		add_block(place * _place(one.at), one.size)
