@@ -17,7 +17,7 @@ PAD, CORNER = .0045, .0038      # the light padding in the shoulders of a suit j
 CHEST_ROOM, HIP_ROOM, FLARE = .0170, .0330, .0085      # the jacket: how far it stands off the chest and off the hips, and how much wider it gets toward the hem with every half centimetre
 FRONT_HIPS = .68      # how much the front of the jacket follows hips and waist instead of the ribs. Less, and vest and belt come through it in a full stride
 LEG_ROOM = .0095      # how much wider the trousers are than close ones
-EDGE_AT = [(.85, .135), (.92, .112), (1.00, .098), (1.08, .091), (1.16, .089), (1.35, .090), (1.44, .082), (1.52, .068), (1.57, .060)]      # the open front: height, how far from the middle. The corners below are cut round
+EDGE_AT = [(.85, .135), (.92, .112), (1.00, .098), (1.08, .091), (1.16, .089), (1.35, .090), (1.44, .082), (1.500, .0715), (1.515, .078), (1.57, .090)]      # the open front: height, how far from the middle. Above the seam of the lapels it steps back under the collar
 V_LOW, V_TOP, V_WIDE = 1.512, 1.545, .020      # the shirt's collar button
 VEST_LOW, VEST_TOP, VEST_WIDE = 1.205, 1.50, .074      # the V of the vest
 D_Z = ([0, .099, .608, 1.045, 1.166, 1.262, 1.358, 1.474, 2], [0, .098, .563, .963, 1.106, 1.221, 1.337, 1.474, 2]); DZ = lambda z: np.interp(z, *D_Z); ZD = lambda z: np.interp(z, D_Z[1], D_Z[0])      # from heights on the taller-legged man (Zeke's) to the same place on this one, and back
@@ -105,19 +105,30 @@ def strip(L, r, n=3): L = np.asarray(L, float); t = unit(np.gradient(L, axis=0))
 
 # ---- shirt: only its front is ever seen, between the vest and the collar
 def shirt():
-    A, Z = round_(np.r_[np.linspace(1.18, V_LOW, 50), np.linspace(V_LOW + .004, 1.552, 14)], v_edge, T_SH); G = T_SH.at(A, Z); f = folds(A, Z, [(-30, 1.47, -12, 1.40, .010, .004), (30, 1.46, 13, 1.39, .010, .004), (-26, 1.42, -10, 1.36, .010, .003), (27, 1.41, 11, 1.35, .010, .003)], .12); f[:, 0] = f[:, -1] = 0
+    A, Z = round_(np.r_[np.linspace(1.18, V_LOW, 50), np.linspace(V_LOW + .004, 1.530, 8)], v_edge, T_SH); G = T_SH.at(A, Z); f = folds(A, Z, [(-30, 1.47, -12, 1.40, .010, .004), (30, 1.46, 13, 1.39, .010, .004), (-26, 1.42, -10, 1.36, .010, .003), (27, 1.41, 11, 1.35, .010, .003)], .12); f[:, 0] = f[:, -1] = 0
     G = G + unit((G - T_SH.mid(Z.ravel()).reshape(G.shape)) * (1, 1, 0)) * f[..., None]; sheet(G, 'shirt', SHIRT, spine, thick=.0016, inside='c9ccd2', centre=(0, .01, 1.33), hide=lambda c, k: k == 2 and c[2] < V_LOW - .02 or abs(c[0]) > .100 or c[2] < 1.50 and (abs(c[0]) > .105 or c[1] > .05))
 def smoother(R, times=10):      # along a collar, its ends kept
     for _ in range(times): R[:, 1:-1] = R[:, 1:-1] * .5 + (R[:, :-2] + R[:, 2:]) * .25
     return R
-def shirt_collar():      # stiff, with long points, a little open above the tie
-    A_ = np.radians(np.linspace(11, 349, 131)); w = np.degrees(np.minimum(A_, 2 * math.pi - A_)); n = len(A_); top = np.interp(w, [11, 30, 75, 120, 180], [1.540, 1.550, 1.573, 1.588, 1.593]); long_ = np.interp(w, [11, 22, 36, 62, 100, 180], [.060, .082, .070, .046, .040, .040]); rows = []; root = top - .030
-    low = np.stack([*on_chest(A_, root, .0015), root], -1); neck = T_NK.at(A_, top, .0080); roll = np.stack([neck[:, 0], neck[:, 1], top], -1)
-    for t in np.linspace(0, 1, 6): rows.append(low + (roll - low) * t + (0, 0, .002 * math.sin(math.pi * t)))
-    for t in np.linspace(0, 1, 16)[1:]:
-        lie = T_SH.fall(A_, root + .016, long_ * t, .0085); k = float(step(0, .5, np.array(t))); out = roll + unit(roll * (1, 1, 0) - (0, .046, 0)) * .0070 * min(1, t * 5); out[:, 2] = top - long_ * t * .9 + .0025 * math.sin(math.pi * min(1, t * 5)); rows.append(out + (lie - out) * k)
-    R = smoother(np.array(rows)); spread = np.linspace(0, 1, len(rows)) ** 1.3; R[:, :, 0] += np.sign(np.sin(A_)) * step(40, 16, w) * .020 * spread[:, None]      # the points turn away from the knot
-    sheet(R, 'shirt_collar', SHIRT, spine, thick=.0024, inside='c9ccd2', centre=(0, .045, 1.50))
+def lifted(P, tree, gap, form=T_SH, times=3):      # cloth that lies on other cloth: no point closer to it than gap
+    P = P.copy(); Q = P.reshape(-1, 3); mid = form.mid(Q[:, 2])
+    for _ in range(times):
+        for i, p in enumerate(Q):
+            q, n, _k, far = tree.find_nearest(V(p))
+            if q is None or far > .05: continue
+            n = np.array(n); n = n if n @ (p - mid[i]) > 0 else -n; d = (p - np.array(q)) @ n
+            if d < gap: Q[i] = p + n * (gap - d)
+    return P
+def pushed(P, form, gap, most=.02):      # the same against a Form, straight outward
+    z = P[..., 2].ravel(); q = P.reshape(-1, 3) - form.mid(z); r = np.hypot(q[:, 0], q[:, 1]); need = np.clip(form.r(np.arctan2(q[:, 0], -q[:, 1]) % (2 * math.pi), z) + gap - r, 0, most); return P + (q * (1, 1, 0) / np.maximum(r, 1e-6)[:, None] * need[:, None]).reshape(P.shape)
+def on_form(form, x, z, out=0.): a = np.linspace(0, math.pi / 2, 300); q = form.at(a, np.full(300, z), out); return np.array([np.interp(abs(x), np.maximum.accumulate(q[:, 0]), q[:, k]) for k in range(3)]) * (math.copysign(1, x), 1, 1)      # the place on it that is seen from the front at x, z
+SHIRT_TIP, SHIRT_LEAF = (.058, 1.468), .035      # the collar's points: how far from the middle, how high; and how wide the collar is behind
+def shirt_collar():      # stands close round the neck. Its two leaves meet over the knot and run down into long sharp points, each front edge one straight line
+    A_ = np.radians(np.linspace(4, 356, 149)); w = np.degrees(np.minimum(A_, 2 * math.pi - A_)); sg = np.sign(np.sin(A_))[:, None] * (1, 0, 0) + (0, 1, 1); top = np.interp(w, [4, 25, 50, 90, 130, 180], [1.5375, 1.5490, 1.5630, 1.5800, 1.5910, 1.5950]); F = T_NK.at(A_, top, np.interp(w, [4, 50, 180], [.0110, .0080, .0075]))
+    E = T_SH.fall(A_, top - .012, np.full(len(A_), SHIRT_LEAF), .0062); tip = on_form(T_SH, *SHIRT_TIP, .0060); turn = 72; E1 = np.array([np.interp(turn, w[:75], E[:75, k]) for k in range(3)]); s = np.clip((w - 4) / (turn - 4), 0, 1)[:, None]; E = np.where(s < 1, (tip + (E1 - tip) * s + (0, 0, -.006) * np.sin(math.pi * s)) * sg, E)
+    out = unit((F - (0, .046, 0)) * (1, 1, 0)); rows = [F * (1, 1, 0) + (0, 0, 1) * (top - .030 * (1 - k))[:, None] - out * .0026 * (1 - k ** 3) for k in np.linspace(0, 1, 6)[:-1]]
+    for k in np.linspace(0, 1, 18): rows.append(pushed(F + (E - F) * k + out * (.0052 * math.sin(math.pi * k) ** .55 + .0006), T_SH, .0045 * min(1, k * 5)))
+    R = np.array(rows); R[5:] = smoother(R[5:], 3); sheet(R, 'shirt_collar', SHIRT, spine, thick=.0022, inside='c9ccd2', centre=(0, .045, 1.50))
 shirt(); shirt_collar(); SH = tree_of('shirt')
 def seen(T, x, z, back=False): h = T.ray_cast(V((x, .5 if back else -.5, z)), V((0, -1 if back else 1, 0))); n = np.array(h[1]); return np.array(h[0]), n if n[1] * (1 if back else -1) > 0 else -n
 
@@ -133,16 +144,25 @@ def tie():
 tie()
 
 # ---- the vest: black, gold along its edges, five buttons, two points below
-def vest():
-    zs = np.r_[np.linspace(1.000, VEST_LOW, 60), np.linspace(VEST_LOW + .004, 1.535, 52)]; out = lambda z: .0062 + .0060 * step(1.10, 1.00, z); A, Z = round_(zs, vest_edge, T_SH, .0062); G = T_SH.at(A, Z, out(Z)); G[..., 1] -= .0055 * np.exp(-(G[..., 0] / .050) ** 4) * (G[..., 1] < 0) * step(1.16, 1.22, Z) * step(1.40, 1.33, Z); f = folds(A, Z, [(-62, 1.13, -18, 1.10, .010, .0035), (60, 1.14, 18, 1.105, .010, .0035), (-50, 1.18, -14, 1.16, .009, .0028), (50, 1.19, 14, 1.165, .009, .0028)], .12); f[:, 0] = f[:, -1] = 0
-    G = G + unit((G - T_SH.mid(Z.ravel()).reshape(G.shape)) * (1, 1, 0)) * (f + .0016 * (np.sin(np.radians(0) + A) > 0) * step(0, .010, G[..., 0]) * step(.030, .012, G[..., 0]) * (G[..., 1] < 0) * (Z < VEST_LOW))[..., None]
-    ax = np.abs(G[..., 0]); G[..., 2] -= step(1.065, 1.000, Z) * (G[..., 1] < .02) * .030 * np.interp(ax, [0, .012, .040, .125, .16], [.25, .45, 1, .1, 0])
-    sheet(G, 'vest', VEST, spine, thick=.0024, inside='5b2c30', centre=(0, .01, 1.25), hide=lambda c, k: c[2] > 1.10 and (abs(c[0]) > edge_x(c[2]) + .036 or c[1] > .05) or c[2] <= 1.10 and (abs(c[0]) > edge_x(c[2]) + .030 or c[1] > .02) or k == 2 and 1.02 < c[2] < VEST_LOW - .02); return G
-VG = vest(); VT = tree_of('vest')
+VEST_LAP, VEST_LIFT = .014, .0036      # his left front lies so far over the right one, and so high above it
+vest_x = lambda z: -VEST_LAP + (VEST_WIDE + VEST_LAP) * np.clip((np.asarray(z, float) - VEST_LOW + .016) / (VEST_TOP - VEST_LOW + .016), 0, 1.2) ** .74      # the front edge of each half: straight down past the middle, then the V
+def vest():      # two fronts, buttoned one over the other
+    zs = np.r_[np.linspace(1.000, VEST_LOW - .020, 56), np.linspace(VEST_LOW - .017, 1.535, 60)]; out = lambda z: .0062 + .0060 * step(1.10, 1.00, z); both_ = []
+    for g, name in ((1, 'vest'), (-1, 'vest_under')):
+        m = 74; A = np.zeros((len(zs), m)); fine = np.linspace(-math.pi / 2, math.pi / 2, 600)
+        for i, z in enumerate(zs): a0 = float(np.interp(vest_x(z), np.maximum.accumulate(T_SH.at((g * fine) % (2 * math.pi), np.full(600, z), out(z))[..., 0] * g), fine)); A[i] = g * np.r_[a0 + np.linspace(0, .16, 14)[:-1], np.linspace(a0 + .16, math.pi, m - 13)]
+        A = A % (2 * math.pi); Z = np.broadcast_to(zs[:, None], A.shape); G = T_SH.at(A, Z, out(Z)); G[..., 1] -= .0055 * np.exp(-(G[..., 0] / .050) ** 4) * (G[..., 1] < 0) * step(1.16, 1.22, Z) * step(1.40, 1.33, Z)
+        f = folds(A, Z, [(-62, 1.13, -18, 1.10, .010, .0035), (60, 1.14, 18, 1.105, .010, .0035), (-50, 1.18, -14, 1.16, .009, .0028), (50, 1.19, 14, 1.165, .009, .0028)], .12); d = G[..., 0] * g + VEST_LAP; f = f * step(.004, .030, G[..., 0] * g - vest_x(Z)) + (VEST_LIFT * step(.052, .030, d) * step(VEST_LOW + .05, VEST_LOW, Z) if g > 0 else 0)
+        G = G + unit((G - T_SH.mid(Z.ravel()).reshape(G.shape)) * (1, 1, 0)) * f[..., None]; G[..., 2] -= step(1.065, 1.000, Z) * (G[..., 1] < .02) * .027 * np.interp(d, [0, .010, .034, .046, .135, .17], [.10, .30, .96, 1, .1, 0])      # each half ends in a point of its own
+        sheet(G, name, VEST, spine, thick=.0024, inside='5b2c30', centre=(0, .01, 1.25), hide=lambda c, k: c[2] > 1.10 and (abs(c[0]) > edge_x(c[2]) + .036 or c[1] > .05) or c[2] <= 1.10 and (abs(c[0]) > edge_x(c[2]) + .030 or c[1] > .02) or k == 2 and 1.02 < c[2] < VEST_LOW - .05); both_.append(G)
+    return both_
+VG, VR = vest(); VT = tree_of('vest', 'vest_under')
 def piping(name, E, r=.0017, colour=GOLD): done(strip(E, r, 6), name, None, colour, 'metal', None, both=False, weights=spine)
-i_ = np.nonzero(VG[:, 0, 2] > VEST_LOW)[0]; E_ = VG[i_]; piping('vest_line', np.vstack([E_[::-1, -1] * (1, 1, 1), E_[1:, 0]]) + (0, -.0016, 0)); k_ = np.nonzero((VG[0, :, 1] < .0))[0]; E_ = VG[0][np.r_[k_[k_ > 66], k_[k_ <= 66]]]; piping('vest_hem', E_ + (0, -.0016, .0008))
-for i, z in enumerate((1.183, 1.132, 1.081, 1.030)):
+def hem(G): k_ = np.nonzero(G[0, :, 1] < 0)[0]; return G[0][k_]
+piping('vest_line', np.vstack([hem(VG)[::-1], VG[1:, 0]]) + (0, -.0014, 0)); _r = VR[VR[:, 0, 2] > VEST_LOW - .012][:, 0]; piping('vest_line2', _r + (0, -.0014, 0)); piping('vest_hem', hem(VR) + (0, -.0014, 0))      # gold runs along every edge, so one sees which half lies on top
+for i, z in enumerate((1.180, 1.130, 1.080, 1.030)):
     p, d = seen(VT, 0, z); done(turned([(0, .0070), (.45, .0082), (.75, .0080), (.80, .0055), (1, .0050)], p - d * .001, p + d * .0038, 16), f'button{i}', None, GOLD, 'metal', None, both=False, weights=spine)
+    h = [seen(VT, x, z) for x in np.linspace(-.0115, -.004, 5)]; done(strip([a + b * .0004 for a, b in h], .0008, 6), f'buttonhole{i}', None, '8a6a35', 'cloth', None, both=False, weights=spine)
 BOX = lambda a, b: [(-a, b), (a, b), (a, -b), (-a, -b)]; tilted = lambda q, deg: [(a * math.cos(math.radians(deg)) - b * math.sin(math.radians(deg)), a * math.sin(math.radians(deg)) + b * math.cos(math.radians(deg))) for a, b in q]
 p, d = seen(VT, .066, 1.092); patch('vest_pocket_l', VT, tilted(BOX(.024, .0055), 8), p, -d, (1, 0, 0), (0, 0, 1), .0030, '2f2e37', 'cloth', spine, .0010, True, rows=(.8, .4), smooth=2)
 # the chain of his watch: from the third button to the pocket, in two bows
@@ -252,7 +272,7 @@ def jacket():
         for a_, w_, h_ in FLUTES: c_ = a_ + (4 if g < 0 else 0) + 3 * np.sin(z * 12 + a_); d_ = ang * g - c_; wave += h_ * (np.exp(-(d_ / w_) ** 2) - .45 * np.exp(-((d_ - 1.5 * w_) / w_) ** 2)) * low
     front_ = G[..., 1] < .01; lap = step(.060, 0, near_) * front_; G = G + unit(q) * (f + wave)[..., None]; G[..., 1] -= .012 * lap * step(1.20, 1.00, z)
     split = np.exp(-np.abs(G[..., 0]) / .012) * (G[..., 1] > .05) * step(1.00, .90, z); G[..., 1] += .006 * split      # the vent behind
-    G[..., 2] += (.004 * np.sin(np.radians(ang) * 3.1 + .8) - .25 * wave) * step(HEM_Z + .12, HEM_Z, z); sheet(G, 'jacket', TWEED, w_jacket, thick=.0032, inside=LINING, hide=lambda c, k: k == 2 and c[2] > 1.10 and abs(c[0]) > .118); return G
+    G[..., 2] += (.004 * np.sin(np.radians(ang) * 3.1 + .8) - .25 * wave) * step(HEM_Z + .12, HEM_Z, z); sheet(G, 'jacket', TWEED, w_jacket, thick=.0032, inside=LINING, hide=lambda c, k: k == 2 and c[2] > 1.10 and abs(c[0]) > .118 or c[2] > 1.515 and math.hypot(c[0], c[1] - .046) < .098 and c[2] > 1.515 + .030 * step(.070, .110, c[1])); return G
 JG = jacket(); JT = tree_of('jacket')
 
 # sleeves: cut over the real arm, a little room inside, folds at the elbow and pushed up at the wrist
@@ -315,28 +335,38 @@ c = arm_mid(np.array(S_END + .010)); dr = unit(-sy * .5 + sx * .9); h = CU.ray_c
 q = arm_mid(np.array(L1 + .004)); back_ = -sy; h = ST.ray_cast(V(q + back_ * .2), V(-back_), .3); patch('elbow_l', ST, [(math.cos(a) * .030, math.sin(a) * .056) for a in np.linspace(0, 2 * math.pi, 22, endpoint=False)], h[0], sy, sx, U, .0026, SUEDE, 'leather', w_sleeve, .0012, True, rows=(.85, .62, .36, .15), smooth=3)
 
 # ---- lapels with a notch, and the collar they meet
-T_LAP = [(0, .090, 1.120), (.12, .099, 1.165), (.35, .114, 1.255), (.60, .129, 1.345), (.80, .141, 1.412), (.86, .1435, 1.428), (.90, .124, 1.436), (1, .084, 1.474)]      # its outer edge: how far up the roll, x, z. The last but one is the notch
+NOTCH, LAPEL_TIP, COLLAR_TIP, GORGE = (.120, 1.450), (.147, 1.437), (.138, 1.471), 1.503      # where collar and lapel part, the corners of both, and how high on the rolled edge their seam begins
+T_LAP = [(0, .090, 1.120), (.12, .099, 1.165), (.35, .114, 1.255), (.60, .129, 1.345), (.80, .142, 1.414), (.86, *LAPEL_TIP), (.90, *NOTCH), (1, .0735, GORGE - .003)]      # its outer edge: how far up the roll, x, z
 def lapels():
     for g in (1, -1):
         G = []; tt = np.unique(np.r_[np.linspace(0, .86, 44), np.linspace(.86, 1, 9)])
         for t in tt:
             z0 = 1.120 + .385 * t; a = np.array((float(edge_x(z0)) + .0010, z0)); b = np.array([np.interp(t, [r[0] for r in T_LAP], [r[k] for r in T_LAP]) for k in (1, 2)]); row = []
             for s in np.linspace(0, 1, 15):
-                x, z = a + (b - a) * s; h = JT.ray_cast(V((g * x, -.5, z)), V((0, 1, 0))); y = h[0].y if h[0] else np.nan; row.append((g * x, y - .0042 - .0065 * math.sin(math.pi * min(1, s * 1.15 + .12)) * step(0, .25, t) * (1 - .55 * s), z))
+                x, z = a + (b - a) * s; h = JT.ray_cast(V((g * x, -.5, z)), V((0, 1, 0))); y = h[0].y if h[0] else np.nan; row.append((g * x, y - .0042 * (.1 + .9 * step(0, .12, t)) - .0065 * math.sin(math.pi * min(1, s * 1.15 + .12)) * step(0, .25, t) * (1 - .55 * s), z))
             G.append(row)
         G = np.array(G); bad = ~np.isfinite(G[..., 1]); G[..., 1][bad] = np.interp(np.nonzero(bad.ravel())[0], np.nonzero(~bad.ravel())[0], G[..., 1].ravel()[~bad.ravel()]); G[..., 1] = np.minimum(G[..., 1], np.pad(G[..., 1], ((1, 1), (0, 0)), 'edge')[2:] + .004)
         for _ in range(4): e = np.pad(G[..., 1], ((1, 1), (1, 1)), 'edge'); G[..., 1] = G[..., 1] * .4 + (e[:-2, 1:-1] + e[2:, 1:-1] + e[1:-1, :-2] + e[1:-1, 2:]) * .15
-        back = G[:, :1].copy(); back[..., 1] += .0075; back[..., 0] += g * .0012; G = np.concatenate([back, G], 1); sheet(G, 'lapel_' + ('l' if g > 0 else 'r'), TWEED, w_jacket, thick=.0030, inside='5f432f', centre=(g * .10, .10, 1.3))
+        back = G[:, :1].copy(); back[..., 1] += .0075 * step(0, .14, tt)[:, None]; back[..., 0] += g * .0012; G = np.concatenate([back, G], 1); sheet(G, 'lapel_' + ('l' if g > 0 else 'r'), TWEED, w_jacket, thick=.0030, inside='5f432f', centre=(g * .10, .10, 1.3))
 lapels()
 COL = np.radians(np.linspace(38, 322, 121)); COL_W = np.degrees(np.minimum(COL, 2 * math.pi - COL)); w_col = lambda p: (lambda n, w: {**{k: v * (1 - n) for k, v in w.items()}, 'neck_01': w.get('neck_01', 0) * (1 - n) + n})(.30 * step(1.55, 1.60, p[:, 2]), w_jacket(p))
-def collar():      # it stands close behind the shirt's collar and falls over
-    top = np.interp(COL_W, [38, 60, 90, 130, 180], [1.512, 1.542, 1.566, 1.578, 1.580]); long_ = np.interp(COL_W, [38, 48, 62, 90, 130, 180], [.060, .060, .056, .050, .046, .046]); root = top - .026; low = T_JK.at(COL, root, -.0010); neck = T_NK.at(COL, np.minimum(top, 1.575), .0185); roll = np.stack([neck[:, 0], neck[:, 1], top], -1); fr = step(70, 42, COL_W)[:, None]; flat_ = T_JK.at(COL, top - .004, .0045); roll = roll * (1 - fr) + flat_ * fr; rows = []
-    hs = np.linspace(1.50, 1.60, 101); far_ = np.linalg.norm((roll - T_JK.mid(top))[:, :2], axis=1) + .011; start = np.array([hs[np.nonzero(T_JK.r(np.full(101, a_), hs) >= r_)[0][-1]] if (T_JK.r(np.full(101, a_), hs) >= r_).any() else 1.52 for a_, r_ in zip(COL, far_)]); start = start * (1 - fr[:, 0]) + (root + .014) * fr[:, 0]      # where the jacket's shoulder meets the neck: it lies down from there
-    low = np.stack([roll[:, 0] * .97, .046 + (roll[:, 1] - .046) * .97, np.minimum(root, start)], -1) * (1 - fr) + (low - (0, 0, .004)) * fr
-    for t in np.linspace(0, 1, 5): rows.append(low + (roll - low) * t)
-    for t in np.linspace(0, 1, 15)[1:]:
-        lie = T_JK.fall(COL, start, long_ * t, .0078 + .0030 * fr[:, :1].T[0]); k = float(step(0, .55, np.array(t))); out = roll + unit(roll * (1, 1, 0) - (0, .046, 0)) * .0075 * min(1, t * 5); out[:, 2] = top - long_ * t * .9 + .0025 * math.sin(math.pi * min(1, t * 5)); rows.append(out + (lie - out) * k)
-    sheet(smoother(np.array(rows), 14), 'collar', TWEED, w_col, thick=.0030, inside='5f432f', centre=(0, .045, 1.52))
+def collar():      # from the seam with the lapels round the neck, close behind the shirt's collar, and folded over
+    n_ = len(COL); turn = 82; s = np.clip((COL_W - 38) / (turn - 38), 0, 1); sg = np.sign(np.sin(COL))[:, None] * (1, 0, 0) + (0, 1, 1); LT, SC = tree_of('jacket', 'lapel_l', 'lapel_r'), tree_of('shirt_collar'); top = np.interp(COL_W, [38, turn, 110, 140, 180], [1.545, 1.5600, 1.5710, 1.5780, 1.5800]); F = T_NK.at(COL, np.minimum(top, 1.578), np.interp(COL_W, [38, 90, 180], [.0165, .0155, .0135])); F[:, 2] = top; half = slice(0, n_ // 2 + 1)
+    place = lambda x, z, lift: (lambda h: np.array((x, h[0].y - lift, z)) if h[0] else on_form(T_JK, x, z, lift))(LT.ray_cast(V((x, -.5, z)), V((0, 1, 0)))); F1 = np.array([np.interp(turn, COL_W[half], F[half, k]) for k in range(3)]); F2 = np.array([np.interp(turn + 14, COL_W[half], F[half, k]) for k in range(3)])
+    R0 = place(float(edge_x(GORGE)) + .0015, GORGE, .0045); R1 = on_form(T_JK, .0665, 1.530, .0060); c_ = curve([R0, R1, F1, F2], 200); stop = int(np.argmin(np.linalg.norm(c_ - F1, axis=1))); run = np.array([[np.interp(q, np.linspace(0, 1, stop + 1), c_[:stop + 1, k]) for k in range(3)] for q in s]); F = np.where(s[:, None] < 1, run * sg, F)
+    F = smoother(lifted(F, SC, .0045, T_NK)[None], 12)[0]; F = lifted(F, SC, .0040, T_NK)      # over the shirt's collar, never through it
+    hs = np.linspace(1.50, 1.60, 101); far_ = np.linalg.norm((F - T_JK.mid(F[:, 2]))[:, :2], axis=1) + .011; start = np.array([hs[np.nonzero(T_JK.r(np.full(101, a_), hs) >= r_)[0][-1]] if (T_JK.r(np.full(101, a_), hs) >= r_).any() else 1.52 for a_, r_ in zip(COL, far_)]); E = T_JK.fall(COL, start, np.full(n_, .043), .0045)
+    E1, E2 = (np.array([np.interp(q, COL_W[half], E[half, k]) for k in range(3)]) for q in (turn, turn + 14)); tip = place(*COLLAR_TIP, .0060); c_ = curve([tip, tip + (E1 - tip) * .5 + (.006, -.004, .006), E1, E2], 200); stop = int(np.argmin(np.linalg.norm(c_ - E1, axis=1))); run = np.array([[np.interp(q, np.linspace(0, 1, stop + 1), c_[:stop + 1, k]) for k in range(3)] for q in s]); E = np.where(s[:, None] < 1, run * sg, E)
+    notch = place(*NOTCH, .0060); out = unit((F - (0, .046, 0)) * (1, 1, 0)); rows = [F - out * .0016 * (1 - k) - (0, 0, .007 * (1 - k)) for k in np.linspace(0, 1, 5)[:-1]]
+    for k in np.linspace(0, 1, 17):
+        line_ = F + (E - F) * k; seam_ = R0 + (notch - R0) * (k / .72) if k < .72 else notch + (tip - notch) * (k - .72) / .28; line_ = line_ + (seam_ - (R0 + (tip - R0) * k)) * sg * (1 - step(0, .30, s))[:, None]
+        line_ = line_ + unit(out + (0, 0, .5)) * (.0062 * math.sin(math.pi * k) ** .6 * (.35 + .65 * step(0, .8, s)))[:, None]; near_ = lifted(line_, LT, .0030 * min(1, k * 4), T_JK); behind = pushed(line_, T_JK, .0032 * min(1, k * 4), .012); g_ = step(.70, .95, s)[:, None]; rows.append(lifted(near_ * (1 - g_) + behind * g_, SC, .0040, T_NK) if k else line_)      # in front it lies on the lapels; behind, on the smooth form of his shoulders
+    R = np.array(rows); R[4:] = smoother(R[4:], 3); g_ = step(.75, 1, s)[None, :, None]; B_2 = smoother((R + R[:, ::-1] * (-1, 1, 1)) / 2, 90); R = R * (1 - g_) + B_2 * g_
+    n_, m_ = JG.shape[:2]; whole = BVHTree.FromPolygons([tuple(p) for p in JG.reshape(-1, 3)], [(i * m_ + j, i * m_ + j + 1, (i + 1) * m_ + j + 1, (i + 1) * m_ + j) for i in range(n_ - 1) for j in range(m_ - 1)])      # the jacket as one surface, without its cut edges
+    for _ in range(3):      # laid down on it, smoothed, and laid down again
+        for i in range(9, len(R)): a_ = (step(.55, .75, s) * min(1, (i - 8) / 4))[:, None]; R[i] = R[i] * (1 - a_) + lifted(R[i], whole, .0042, T_JK, 2) * a_
+        B_2 = smoother(R.copy(), 5); a_ = step(.60, .85, s)[None, :, None]; R = R * (1 - a_) + B_2 * a_
+    sheet(R, 'collar', TWEED, w_col, thick=.0030, inside='5f432f', centre=(0, .045, 1.50))
 collar()
 
 # ---- pockets: flaps at the hips, and a welt on his chest with a white quill in it
@@ -344,16 +374,22 @@ held = lambda p0, w=w_jacket: (lambda p: {k: np.full(len(p), float(v[0])) for k,
 for g, nm in ((1, 'l'), (-1, 'r')):
     a_ = math.radians(64 * g); d = np.array((math.sin(a_), -math.cos(a_), 0)); h = JT.ray_cast(V(np.array((0, .01, 1.005)) + d * .5), V(-d), .5); ax = np.array((math.cos(a_), math.sin(a_), 0)); patch('flap_' + nm, JT, tilted([(-.056, .022), (.056, .022), (.056, -.018), (.050, -.024), (-.050, -.024), (-.056, -.018)], -6 * g), h[0], -d, ax, (0, 0, 1.), .0075, TWEED, 'cloth', w_jacket, .0016, rows=(.9, .75, .55, .35, .15), smooth=1)
 d = unit(np.array((.42, -.90, 0))); WELT = np.array((.143, 0, 1.335)); h = JT.ray_cast(V(WELT * (1, 0, 1) - d * -.5 + (0, .0, 0)), V(-d), .8); WELT = np.array(h[0]); ax = np.array((.90, .42, 0)); patch('welt_l', JT, tilted(BOX(.026, .0078), 8), WELT, -d, ax, (0, 0, 1.), .0066, TWEED, 'cloth', w_jacket, .0012, False, rows=(.8, .4), smooth=0)
-def quill():
-    base = WELT + d * .0048 + np.array((0, 0, -.004)); way = [base, base - ax * .004 + d * .011 + (0, 0, .045), base - ax * .006 + d * .019 + (0, 0, .090), base - ax * .001 + d * .027 + (0, 0, .132), base + ax * .012 + d * .036 + (0, 0, .165)]; L_ = curve(way, 46); t = unit(np.gradient(L_, axis=0)); sd = unit(ax - t * (t @ ax)[:, None]); o_ = np.cross(sd, t); o_ = o_ * np.sign((o_ @ d))[:, None]; f = np.linspace(0, 1, 46); w = .0205 * np.clip(np.sin(math.pi * np.clip(f * .96 + .02, 0, 1)), 0, 1) ** .55 * (1 - .25 * f); rng = np.random.default_rng(5); rows = []
-    nick = np.ones((46, 2)); 
-    for k in (9, 17, 24, 33, 39): nick[k, k % 2] = .62
-    for i in range(46): rows.append([L_[i] + sd[i] * s * w[i] * (nick[i, int(s > 0)] if abs(s) > .8 else 1) - t[i] * abs(s) * .010 + o_[i] * (.0030 * (1 - abs(s)) - .0035 * s * s + .0012 * math.sin(i * .9 + s * 2)) for s in np.linspace(-1, 1, 9)])
-    sheet(np.array(rows), 'quill', 'f4f3ee', held(WELT), thick=.0009, inside='dfe0e2', centre=tuple(WELT - d * .2 + (0, 0, .08))); done(strip(L_ + o_ * .0036, np.interp(f, [0, 1], [.0016, .0005]), 6), 'quill_stem', None, 'd8cdb4', 'cloth', None, both=False, weights=held(WELT))
+def w_quill(p): a_, b_, k = held(WELT)(p), w_jacket(p), .85 * step(WELT[2], WELT[2] + .07, p[:, 2]); return {n: a_.get(n, 0) * (1 - k) + b_.get(n, 0) * k for n in {*a_, *b_}}      # its foot is held by the pocket, the rest lies on the chest and goes with it
+def quill():      # a goose quill: a shaft, and on both sides barbs that sweep up and part into tufts
+    base = WELT + d * .0062 + np.array((0, 0, -.006)); way = [base, base - ax * .003 + d * .014 + (0, 0, .050), base - ax * .007 + d * .024 + (0, 0, .100), base - ax * .004 + d * .032 + (0, 0, .150), base + ax * .007 + d * .038 + (0, 0, .192)]; L_ = curve(way, 120); t = unit(np.gradient(L_, axis=0)); sd = unit(ax - t * (t @ ax)[:, None]); o_ = np.cross(sd, t); o_ = o_ * np.sign(o_ @ d)[:, None]; f = np.linspace(0, 1, 120); at_ = lambda M_, q: np.array([np.interp(q, f, M_[:, k]) for k in range(3)])
+    wide = lambda q: np.clip((q - .07) / .24, 0, 1) ** .65 * np.clip(1 - np.clip((q - .34) / .67, 0, 1) ** 2.4, 0, 1) ** .8
+    for g, W_w, cuts in ((-1, .0330, (.085, .40, .69, .985)), (1, .0225, (.085, .53, .985))):      # the broad side lies toward his chest
+        for a, b in zip(cuts[:-1], cuts[1:]):
+            rows = []
+            for k in np.linspace(0, 1, 23):
+                q = a + (b - a) * k; part = math.exp(-k / .10) * (a > .1) - math.exp(-(1 - k) / .10) * (b < .98); th = math.radians(36 + 30 * q + 6 * part); l = W_w * float(wide(q)) / math.cos(math.radians(36 + 30 * q)) * (1 - .10 * abs(part)) + .0012; p0, t0, s0, n0 = (at_(M_, q) for M_ in (L_, t, sd, o_)); rows.append([p0 + (s0 * g * math.cos(th + .30 * u * u) + t0 * math.sin(th + .30 * u * u)) * l * u + n0 * (.0012 - .0052 * u * u + .0006 * math.sin(k * 9 + g)) for u in np.linspace(0, 1, 9)])
+            sheet(np.array(rows), 'quill', 'f4f3ee', w_quill, thick=.0007, inside='dfe0e2', centre=tuple(WELT - d * .3 + (0, 0, .09)))
+    for k, (q, g, l) in enumerate(((.070, -1, .016), (.085, 1, .013), (.100, -1, .019))): p0, t0, s0, n0 = (at_(M_, q) for M_ in (L_, t, sd, o_)); done(strip([p0 + s0 * g * l * u + t0 * l * (.15 * u + .5 * u * u) + n0 * .003 * math.sin(3 * u) for u in np.linspace(0, 1, 7)], np.linspace(.0011, .0003, 7), 5), f'quill_down{k}', None, 'eceae4', 'cloth', None, both=False, weights=w_quill)      # down at its foot
+    done(strip(L_[::3] + o_[::3] * .0016, np.interp(f[::3], [0, .3, 1], [.0021, .0017, .0005]), 7), 'quill_stem', None, 'd8cdb4', 'cloth', None, both=False, weights=w_quill)
 quill()
 
 # ---- the goggles on his chest: two brass cups with leather behind them, held by a strap around the neck
-FRONTS = tree_of('tie', 'vest', 'shirt', 'tie_knot'); CZ = 1.372; chest_y = min(seen(FRONTS, x, CZ + z)[0][1] for x in (0, .02, .045, .065) for z in (-.02, 0, .02)); on_chest_ = held((0, chest_y, CZ), spine)
+FRONTS = tree_of('tie', 'vest', 'vest_under', 'shirt', 'tie_knot'); CZ = 1.372; chest_y = min(seen(FRONTS, x, CZ + z)[0][1] for x in (0, .02, .045, .065) for z in (-.02, 0, .02)); on_chest_ = held((0, chest_y, CZ), spine)
 def goggles():
     a = unit(np.array((.24, -1, -.20))); c0 = np.array((.0445, chest_y - .002, CZ)); up = unit(np.array((0, 0, 1.)) - a * a[2]); sd = np.cross(up, a); sd = sd if sd[0] > 0 else -sd; D_ = .046; P = [(0, .0305), (.02, .0335), (.16, .0350), (.17, .0372), (.27, .0374), (.28, .0352), (.46, .0345), (.47, .0362), (.56, .0362), (.57, .0340), (.76, .0328), (.77, .0362), (.96, .0362), (1.0, .0348), (1.0, .0305), (.90, .0300)]
     done(turned(P, c0, c0 + a * D_, 36), 'cup_l', None, GOLD, 'metal', None, weights=on_chest_); done(turned([(0, .0295), (.3, .0355), (.7, .0355), (1, .0300)], c0 - a * .004, c0 + a * .006, 30), 'cup_pad_l', None, '231a18', 'leather', None, weights=on_chest_)
@@ -366,8 +402,8 @@ def goggles():
     return e + sd * .004, sd
 ST0, _ = goggles()
 def strap():      # up over vest and collar bones, then under the jacket's collar
-    T = tree_of('vest', 'shirt', 'shirt_collar'); P = [ST0]
-    for x, z in ((.0790, 1.402), (.0730, 1.428), (.0690, 1.456), (.0665, 1.484), (.0650, 1.510), (.0640, 1.532)): h = T.ray_cast(V((x, -.5, z)), V((0, 1, 0))); P.append(np.array(h[0]) + (0, -.0040, 0) if h[0] else P[-1] + (-.003, .012, .025))
+    T = tree_of('vest', 'vest_under', 'shirt'); P = [ST0]
+    for x, z in ((.0800, 1.402), (.0815, 1.430), (.0830, 1.458), (.0840, 1.486), (.0840, 1.510)): h = T.ray_cast(V((x, -.5, z)), V((0, 1, 0))); P.append(np.array(h[0]) + (0, -.0040, 0) if h[0] else P[-1] + (-.003, .012, .025))
     L_ = curve(P, 40); t = unit(np.gradient(L_, axis=0)); o_ = np.tile((.25, -.85, .35), (40, 1)); o_ = unit(o_ - (o_ * t).sum(1)[:, None] * t); s_ = np.cross(t, o_); done(loft([[p + b * x * .0078 + n * h for x, h in ((-1, -.001), (-1, .0024), (-.8, .0032), (.8, .0032), (1, .0024), (1, -.001))] for p, n, b in zip(L_, o_, s_)]), 'goggle_strap_l', None, STRAP, 'leather', None, weights=lambda p: (lambda k, a_, b_: {n: a_.get(n, 0) * (1 - k) + b_.get(n, 0) * k for n in {*a_, *b_}})(step(1.39, 1.43, p[:, 2]), on_chest_(p), spine(p)))
 strap()
 
