@@ -2,7 +2,7 @@
 a shaded side with a thin dark edge, and old gold where the curls end. The last column is the plain hair underneath.   python hair_paint.py"""
 import sys, os; sys.path.append(os.environ.get('OPENCV_FOLDER', 'D:/ComfyUI-3D/opencv')); import cv2, numpy as np
 OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../../../characters/otto/hair.png'; N, H = 9, 1024; WIDE = 200
-ROOT, DEEP, BASE, LIGHT, TIP = (np.array(c, float) for c in ((58, 36, 28), (74, 46, 34), (100, 63, 44), (148, 100, 68), (150, 112, 62)))
+ROOT, DEEP, BASE, LIGHT, TIP = (np.array(c, float) for c in ((48, 31, 26), (62, 40, 32), (84, 54, 42), (128, 86, 62), (150, 112, 64)))
 ease = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(np.clip((x - a) / (b - a), 0, 1)); mix = lambda im, c, k: im * (1 - k[..., None]) + c * k[..., None]; cols = []
 for n in range(N):
     r = np.random.default_rng(30 + n); f, u = np.meshgrid(np.linspace(0, 1, H), np.linspace(0, 1, WIDE), indexing='ij'); q = (u - .06) / .80; im = np.tile(BASE, (H, WIDE, 1))

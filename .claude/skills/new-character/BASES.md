@@ -12,7 +12,7 @@ They are not in the Tab menu, because nobody plays them. To see one: `<godot> --
 
 Everything needed is in the project: `characters/base_<x>/` is the version the game draws, and `art/characters/bases/work/<x>.blend` the whole body to dress, with no cloth in the way. Use the sculpting route in `SKILL.md` (steps 2 and 3) only for somebody none of the four fits: a child, a giant, a creature, somebody very heavy.
 
-For hair in big masses, and somebody dressed on `man_slim` from the start, see `art/characters/otto`. After dressing anybody, compare head and neck with a finished character side by side: a wide jacket makes the head look small and the neck long (`head_size`, `head_down` in `planes.json`).
+For hair in big masses, and somebody dressed on `man_slim` from the start, see `art/characters/otto`. After dressing anybody, compare head and neck with a finished character side by side: the base's head is rather too big than too small (`head_size`, `head_down` in `planes.json`; Otto has .94 and .026).
 
 The example is `art/characters/zeke`. Its `README.md` says which file changes what.
 

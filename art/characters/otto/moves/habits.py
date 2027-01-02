@@ -14,7 +14,7 @@ fetch = [low(.3), up(.6), inside(1.0, SOFT), inside(1.25, GRIP), hold(1.75, (-.1
 def away(t): return [hold(t, (-.190, -.270, 1.310)), inside(t + .5, GRIP), inside(t + .75, SOFT), up(t + 1.15), low(t + 1.5)]
 def swirl(t, n, p, r=.022, beat=.62): return [hold(round(t + beat * i / 6, 3), (p[0] + r * cos(pi * i / 3), p[1] + r * sin(pi * i / 3), p[2]), .22 * cos(pi * i / 3)) for i in range(n * 6 + 1)]
 fold = [low(.4), (1.0, 'spine_03', (-.200, -.270, 1.170), (.6, -.5, .2), (.1, .6, .8), (-1, .3, -.6), SOFT), (1.4, 'spine_03', (-.040, -.255, 1.185), (.94, .10, .12), (-.1, .45, .88), (-1, .2, -.6), (26, 30, 34, 38, 4))]      # the other arm, folded below the elbow
-finger = lambda t, x=0., z=0.: (t, 'Head', (.072 + x, -.150, 1.462 + z), (-.34, .24, .91), (-.75, .60, -.25), (1, -.1, -1), (4, 58, 66, 72, 16))
+finger = lambda t, x=0., z=0.: (t, 'Head', (.072 + x, -.136, 1.464 + z), (-.34, .24, .91), (-.75, .60, -.25), (1, -.1, -1), (4, 58, 66, 72, 16))
 HABITS = {
  # ---- thinking, as in his drawing: a finger at his lips, the other arm folded below
  'think': dict(length=8.6, when=['stand'], chance=1.5, after=3, looks=[(1.4, 'focus', .8, .5, 4.6, .6)], head=[(1.3, (6, 4, 6)), (3.6, (14, 5, 3)), (5.6, (-6, 4, 7)), (7.2, (0, 2, 3))], chest=[(1.3, (4, 0, 2)), (7.0, (3, 0, 2))],

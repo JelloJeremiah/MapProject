@@ -15,6 +15,7 @@ PLANES = dict(eyes_wide=1.10, eyes_tall=1.22,      # times as large
     jaw_corner=0., puff=0., brow_ridge=0.,      # how far the jaw drops below the ear; how much soft cheek goes; how far the brow stands out
     brow_down=0., brow_thick=1., eyes_tilt=0., lash=1., mouth_wide=1., iris=0.,
     brow_flat=0., lids=0., mouth_down=0., eyes_in=0., forehead=1., crease=0,
+    hair_form=.07,      # how much each lock of hair is lit by its own round shape. Near 0 all hair is one smooth form (sculpted hair); .4 for hair built of big separate locks, or it goes flat
     head_size=1., head_down=0., head_back=0., face_depth=1.)      # head_back: metres the whole head moves back over the neck; face_depth: how deep the face is from ear to nose, times as much (hair stays, so the fringe hangs further over the brow), for a face that sticks out like a snout. head_size: the whole head with its hair, times as large, for a head too small for the body (adults here are 6.3 to 6.7 heads tall, hair included); head_down: metres it sinks toward the shoulders, for a neck too tall.
 #           #      # eyes_in: how far the eyes move toward the nose (with smooth only); forehead: how tall the head is above the brows, times as much.
 #           # crease: 1 draws the fold of the eyelid as one thin line, because the game turns its soft shadow into a dark lump. the resting mood. brow_flat: 0 keeps the slope, .4 is about level; lids: how far the eyes are closed at rest, .3 looks bored; mouth_down: corners of the mouth, .02 is a lot
@@ -251,7 +252,7 @@ for m, p, n in parts:
     if n == 'Hair':
         cell = .02; box = np.floor(P / cell).astype(int); keys, at = np.unique(box, axis=0, return_inverse=True); at = at.ravel(); mean = np.zeros((len(keys), 3)); np.add.at(mean, at, P); count = np.bincount(at)[:, None]; mean /= count; full_ = np.sqrt(count); heart = np.zeros_like(P)
         for i in range(0, len(P), 2000): w = bell(np.linalg.norm(P[i:i + 2000, None] - mean[None], axis=2), .055) * full_.T; heart[i:i + 2000] = w @ mean / w.sum(1, keepdims=True)      # measured at every point, or the light shows steps
-        on_head = 1 - ease(1.05, 1.5, np.linalg.norm((P - HEART) / R, axis=1))[:, None]; puff = unit(unit((P - HEART) / R ** 2 * R.mean() ** 2) * on_head + unit(P - heart) * (1 - on_head)); smooth = unit(puff * .93 + smooth * .07)
+        on_head = 1 - ease(1.05, 1.5, np.linalg.norm((P - HEART) / R, axis=1))[:, None]; puff = unit(unit((P - HEART) / R ** 2 * R.mean() ** 2) * on_head + unit(P - heart) * (1 - on_head)); k_ = taste['hair_form']; smooth = unit(puff * (1 - k_) + smooth * k_)
     set_light(p, smooth)
 
 # ---- 4. the shadow of fringe, hood and goggles on the face, for a light from the left, ahead and the right (R, G, B)
