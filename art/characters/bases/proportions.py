@@ -3,10 +3,11 @@ Points here are x: his left, y: up, z: forward, in metres, soles at 0."""
 import numpy as np
 LIMB = ('upperarm', 'lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb', 'clavicle')      # these stay where they are
 class Proportions:
-    def __init__(s, at, hip, hips=1., thighs=1., knees=1., calves=1., feet=1., waist=1.):
-        """at: where the joints are. hip: new height of the hip joints. The rest: how many times wider each part gets; nothing changes from the ribs up."""
-        ft, kn, h0, sh = (at[n][1] for n in ('foot_l', 'calf_l', 'thigh_l', 'upperarm_l')); r = (hip - ft) / (h0 - ft); rise = sh - h0; s.ft = ft
-        X = (-1., 0, ft, kn, h0, h0 + rise * .5, sh, 3.); Y = (-1., 0, ft, ft + (kn - ft) * r, hip, hip + (sh - hip) * .5, sh, 3.); s.fine = np.arange(-.2, 2.2, .005); s.soft = np.interp(s.fine, X, Y) - s.fine
+    def __init__(s, at, hip, hips=1., thighs=1., knees=1., calves=1., feet=1., waist=1., trunk=0.):
+        """at: where the joints are. hip: new height of the hip joints. The rest: how many times wider each part gets; nothing changes from the ribs up.
+        trunk: how much shorter the trunk gets, in metres. Shoulders, arms, neck and head come down by that, as they are."""
+        ft, kn, h0, sh = (at[n][1] for n in ('foot_l', 'calf_l', 'thigh_l', 'upperarm_l')); r = (hip - ft) / (h0 - ft); rise = sh - h0; s.ft = ft; s.trunk = trunk
+        X = (-1., 0, ft, kn, h0, h0 + rise * .5, sh, 3.); Y = (-1., 0, ft, ft + (kn - ft) * r, hip, hip + (sh - trunk - hip) * .5, sh - trunk, 3. - trunk); s.fine = np.arange(-.2, 2.2, .005); s.soft = np.interp(s.fine, X, Y) - s.fine
         for _ in range(60): s.soft[1:-1] = (s.soft[:-2] + 2 * s.soft[1:-1] + s.soft[2:]) / 4
         s.slope = 1 + np.gradient(s.soft, s.fine)
         # everything spreads from the middle, so the legs grow thicker and stand apart by the same amount. Front to back grows a little more than half as much, feet not at all

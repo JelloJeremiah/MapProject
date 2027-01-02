@@ -11,9 +11,10 @@ AIR, MOST = .006, .03      # metres of air that nobody notices, and the share of
 def hairline(path):
     a = os.path.abspath(path).replace('\\', '/').split('/'); art = '/'.join(a[:-3] + ['art', 'characters', a[-2]]); f = art + '/work/hairline.npz'
     if not os.path.exists(f): return None
-    h = np.load(f); p = json.load(open(art + '/planes.json')) if os.path.exists(art + '/planes.json') else {}; joint = np.array(next(o for o in bpy.data.objects if o.type == 'ARMATURE').data.bones['Head'].matrix_local.translation); r = math.radians(3); up, ahead = np.array((0, math.sin(r), math.cos(r))), np.array((0, -math.cos(r), math.sin(r)))
+    trunk = json.load(open(art + '/proportions.json')).get('trunk', 0) if os.path.exists(art + '/proportions.json') else 0      # how far the whole head came down with the shoulders
+    h = np.load(f); p = json.load(open(art + '/planes.json')) if os.path.exists(art + '/planes.json') else {}; joint = np.array(next(o for o in bpy.data.objects if o.type == 'ARMATURE').data.bones['Head'].matrix_local.translation) + (0, 0, trunk); r = math.radians(3); up, ahead = np.array((0, math.sin(r), math.cos(r))), np.array((0, -math.cos(r), math.sin(r)))
     def inside(c):      # finish_head.py made the head larger or smaller afterward: back to the size it was drawn in
-        q = joint + (np.array(c) + (0, -p.get('head_back', 0), p.get('head_down', 0)) - joint) / p.get('head_size', 1); e = (q - h['C']) / h['S']; e /= np.linalg.norm(e)
+        q = joint + (np.array(c) + (0, -p.get('head_back', 0), p.get('head_down', 0) + trunk) - joint) / p.get('head_size', 1); e = (q - h['C']) / h['S']; e /= np.linalg.norm(e)
         return math.degrees(math.acos(np.clip(e @ up, -1, 1))) < np.interp(abs(math.degrees(math.atan2(e[0], e @ ahead))), h['lx'], h['ly']) - 1
     return inside
 def look(path):

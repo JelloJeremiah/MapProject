@@ -1,6 +1,7 @@
 """Otto's potions: three vials in the holder on his left thigh (thigh_l__vials), and a round flask for his right hand (hand_r__flask), which shows only while a habit holds it.
 Saves characters/otto/gear.glb. What glows has the material Glow; its color is glow_color on his scene. After "make.py outfit otto":
-blender -b --factory-startup --python-exit-code 1 work/outfit.blend -P gear.py"""
+blender -b --factory-startup --python-exit-code 1 work/outfit.blend -P gear.py
+Its last line fits them to his proportions (proportions.json), as the build did with his body."""
 import bpy, bmesh, os, math, numpy as np
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace('\\', '/'); GAME = os.path.dirname(os.path.dirname(os.path.dirname(H)))
 unit = lambda a: np.asarray(a, float) / np.linalg.norm(a); arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE'); at = {b.name: np.array(b.head_local) for b in arm.data.bones}
@@ -29,3 +30,4 @@ ball = [(B - B * math.cos(a), B * math.sin(a)) for a in np.linspace(.02, math.pi
 flask.turned(grip - across * .128, across, [(d, r, 'Glow' if d < level else RIM if d < level + .004 else GLASS) for d, r in ball] + [(.110, rn, GLASS), (.150, rn, BRASS), (.150, .0135, BRASS), (.157, .0135, BRASS), (.157, .0095, CORK), (.176, .0112, CORK2), (.176, .0002, CORK2)], 28); flask = flask.save('hand_r__flask')
 bpy.ops.object.select_all(action='DESELECT'); vials.select_set(True); flask.select_set(True); bpy.context.view_layer.objects.active = vials
 bpy.ops.export_scene.gltf(filepath=GAME + '/characters/otto/gear.glb', use_selection=True, export_materials='EXPORT', export_animations=False, export_image_format='NONE'); print('LOOK potions', len(vials.data.vertices), len(flask.data.vertices), 'palm', palm.round(2), 'across', across.round(2))
+import sys, runpy; sys.argv = ['reproportion.py', 'otto']; runpy.run_path(os.path.dirname(H) + '/bases/reproportion.py')

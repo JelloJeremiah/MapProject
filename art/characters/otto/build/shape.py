@@ -10,11 +10,12 @@ W = H_ + '/work'; GAME = os.path.dirname(os.path.dirname(os.path.dirname(H_))); 
 TWEED, LINING, SHIRT, TIE, VEST, WOOL, BELT, SUEDE, BOOT, SOLE, GOLD, GLASS, STRAP, SKIN = '7d5b41', '5a2a2c', 'eceef0', 'a3202a', '24232a', '3c3a42', '4a3026', '4b3022', '4f3223', '241b18', 'c9952f', 'c3d3d6', '3b271f', 'f3cfb6'
 
 # ---- taste
-BROAD = -.016      # how much further out each shoulder lies than on the plain base. Jericho has the same body with 0, but a long coat that is as wide at the knee as at the shoulders; a short jacket needs narrower ones
+BROAD = .006      # how much further out each shoulder lies than on the plain base. Jericho has the same body with 0, but a long coat that is as wide at the knee as at the shoulders; narrower ones (-.016) made him look squeezed
 BELT_Z = .962
 HEM_Z = .865      # the jacket's lower edge: it just covers the seat
-PAD, CORNER = .0025, .0030      # the light padding in the shoulders of a suit jacket
+PAD, CORNER = .0045, .0038      # the light padding in the shoulders of a suit jacket
 CHEST_ROOM, HIP_ROOM, FLARE = .0170, .0330, .0085      # the jacket: how far it stands off the chest and off the hips, and how much wider it gets toward the hem with every half centimetre
+FRONT_HIPS = .68      # how much the front of the jacket follows hips and waist instead of the ribs. Less, and vest and belt come through it in a full stride
 LEG_ROOM = .0095      # how much wider the trousers are than close ones
 EDGE_AT = [(.85, .135), (.92, .112), (1.00, .098), (1.08, .091), (1.16, .089), (1.35, .090), (1.44, .082), (1.52, .068), (1.57, .060)]      # the open front: height, how far from the middle. The corners below are cut round
 V_LOW, V_TOP, V_WIDE = 1.512, 1.545, .020      # the shirt's collar button
@@ -229,7 +230,7 @@ def w_jacket(p):
     out = {k: v * (1 - free) for k, v in out.items()}; a = np.clip(np.degrees(np.arctan2(p[:, 0], -p[:, 1] + .01)) % 360, COAT[0], COAT[-1])
     for i in range(len(COAT)):
         near = np.maximum(0, np.where(a <= COAT[i], 1 - (COAT[i] - a) / (COAT[i] - COAT[i - 1] if i else 99), 1 - (a - COAT[i]) / (COAT[i + 1] - COAT[i] if i < len(COAT) - 1 else 99))); near = near * near * (3 - 2 * near); out[f'coat{i}_1'] = free * near * (1 - second); out[f'coat{i}_2'] = free * near * second
-    hips = .75 * step(1.19, 1.06, z) * step(.015, .070, p[:, 1]) * (1 - .55 * step(1.02, .93, z)); out = {k: v * (1 - hips) for k, v in out.items()}; out['pelvis'] = out.get('pelvis', 0) + hips; return on_shoulder(p, out)
+    back_ = step(.015, .070, p[:, 1]); hips = .75 * step(1.19, 1.06, z) * back_ * (1 - .55 * step(1.02, .93, z)); front = FRONT_HIPS * step(1.31, 1.17, z) * (1 - .7 * step(1.03, .95, z)) * (1 - back_); waist = front * step(1.11, 1.21, z); hips = hips + front; out = {k: v * (1 - hips) for k, v in out.items()}; out['pelvis'] = out.get('pelvis', 0) + hips - waist; out['spine_01'] = waist; return on_shoulder(p, out)
 _skin = asks(np.ones(len(BP), bool), .012, 12)
 def on_shoulder(p, w):      # on top of the shoulder cloth goes exactly where the muscle below it goes, or it caves in when the arm hangs
     q = np.stack([abs(p[:, 0]), p[:, 1], p[:, 2]], 1); t = (q - S0) @ U; m = step(-.035, .015, (q - S0) @ sx) * step(.095, .135, q[:, 0]) * (1 - step(.11, .19, t)); s = _skin(p); return {k: w.get(k, 0) * (1 - m) + s.get(k, 0) * m for k in {*w, *s}}
@@ -257,8 +258,8 @@ JG = jacket(); JT = tree_of('jacket')
 # sleeves: cut over the real arm, a little room inside, folds at the elbow and pushed up at the wrist
 S_FOLDS = [(a, b * .92, c, d * .92, w * 1.1, h * .55) for a, b, c, d, w, h in [(100, 0.07, 175, 0.115, 0.0126, 0.0100), (75, 0.14, 150, 0.172, 0.0117, 0.0100), (-100, 0.1, -170, 0.13, 0.0126, 0.0110), (60, 0.215, 140, 0.232, 0.0117, 0.0120), (170, 0.205, 240, 0.226, 0.0108, 0.0120), (150, 0.25, 95, 0.275, 0.0117, 0.0125), (200, 0.265, 268, 0.288, 0.0117, 0.0115), (20, 0.29, 85, 0.322, 0.0117, 0.0115), (-15, 0.325, -85, 0.302, 0.0117, 0.0115), (105, 0.345, 170, 0.368, 0.0117, 0.0115), (-110, 0.355, -175, 0.38, 0.0117, 0.0115), (30, 0.395, 100, 0.418, 0.0108, 0.0115), (-30, 0.41, -100, 0.425, 0.0108, 0.0105), (110, 0.432, 200, 0.445, 0.009, 0.0090), (-60, 0.15, -140, 0.185, 0.011, 0.009), (160, 0.31, 230, 0.335, 0.011, 0.009), (10, 0.18, 70, 0.205, 0.011, 0.008), (-160, 0.255, -100, 0.28, 0.011, 0.01)]]
 S_END = L2 - .020; TS = np.linspace(-.080, S_END + .004, 84); _at = np.arange(.03, L2 + .012, .006)
-SLF = Form(felt((BP[:, 0] > 0) & (arm_all > .2) & ((_t - S0) @ U < L2 + .03), .0070), arm_mid, sx, sy, _at, hull=1., soft=5, reach=.16)
-SLF.R = np.maximum(SLF.R, 1 / np.sqrt((np.cos(np.arange(SLF.n) * 2 * math.pi / SLF.n)[None] / np.interp(_at, [.05, .25, L2], [.046, .044, .0395])[:, None]) ** 2 + (np.sin(np.arange(SLF.n) * 2 * math.pi / SLF.n)[None] / np.interp(_at, [.05, .25, L2], [.053, .049, .0430])[:, None]) ** 2)); SLF.smooth(3)
+SLF = Form(felt((BP[:, 0] > 0) & (arm_all > .2) & ((_t - S0) @ U < L2 + .03), .0085), arm_mid, sx, sy, _at, hull=1., soft=5, reach=.16)
+SLF.R = np.maximum(SLF.R, 1 / np.sqrt((np.cos(np.arange(SLF.n) * 2 * math.pi / SLF.n)[None] / np.interp(_at, [.05, .25, L2], [.049, .0465, .0410])[:, None]) ** 2 + (np.sin(np.arange(SLF.n) * 2 * math.pi / SLF.n)[None] / np.interp(_at, [.05, .25, L2], [.057, .052, .0450])[:, None]) ** 2)); SLF.smooth(3)
 arm_c = lambda t: arm_mid(t)
 _ts = np.linspace(.10, -.10, 81); _dir = np.array([unit(lerp(U, unit(np.array((1., -.06, -.34))), float(step(.10, -.015, k)))) for k in _ts]); _mid = arm_mid(np.array(.10)) + np.vstack([np.zeros(3), np.cumsum(-(_dir[1:] + _dir[:-1]) / 2 * .0025, 0)])      # near the shoulder the sleeve turns in toward the chest
 def tube_arm(ts, As, grow):

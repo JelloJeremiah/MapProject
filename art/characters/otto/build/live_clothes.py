@@ -14,6 +14,20 @@ def stand(arm, pose):      # only the directions of the bones, so it fits should
         else: now[b.name] = usual
         b.matrix_basis = usual.inverted() @ now[b.name]
     bpy.context.view_layer.update()
+def proportion(arm, objects, want):      # the same sum as the last step of the build, bases/reproportion.py
+    sys.path.insert(0, GAME + '/art/characters/bases'); sys.modules.pop('proportions', None); from proportions import Proportions, LIMB
+    game = lambda p: np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1); back = lambda p: np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1); limb = lambda n: n.split('_')[0] in LIMB
+    T = Proportions({b.name: game(np.array([b.head_local[:]]))[0] for b in arm.data.bones}, **want); drop = np.array((0, 0, -T.trunk))
+    for o in objects:
+        me = o.data; p = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', p); p = p.reshape(-1, 3); names = {g.index: limb(g.name) for g in o.vertex_groups}; w = np.array([sum(g.weight for g in v.groups if names[g.group]) / max(sum(g.weight for g in v.groups), 1e-9) for v in me.vertices])[:, None]
+        new = back(T.go(game(p))) * (1 - w) + (p + drop) * w
+        if me.shape_keys:
+            for k in me.shape_keys.key_blocks: q = np.zeros(p.size); k.data.foreach_get('co', q); k.data.foreach_set('co', (q.reshape(-1, 3) + new - p).ravel())
+        me.vertices.foreach_set('co', new.ravel()); me.update()
+    bpy.context.view_layer.objects.active = arm; arm.hide_set(False); bpy.ops.object.mode_set(mode='EDIT')
+    for b in arm.data.edit_bones: b.use_connect = False
+    for b in arm.data.edit_bones: h = np.array([b.head[:]]); d = Vector((h + drop if limb(b.name) else back(T.go(game(h))))[0] - h[0]); b.head, b.tail = b.head + d, b.tail + d
+    bpy.ops.object.mode_set(mode='OBJECT')
 def shoot(who, objects, kind):
     s = bpy.context.scene; c = bpy.data.objects.get('look') or bpy.data.objects.new('look', bpy.data.cameras.new('look'))
     if c.name not in s.collection.objects: s.collection.objects.link(c)
@@ -33,12 +47,20 @@ def widths(objects):
     return out
 def guest(path):
     old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path); new = [o for o in bpy.data.objects if o not in old]; return next(o for o in new if o.type == 'ARMATURE'), [o for o in new if o.type == 'MESH' and not o.name.startswith('Ico')]
-def compare(others=('jericho', 'before')):
+def q0(o): q = np.zeros(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', q); return q.reshape(-1, 3)
+def compare(others=('jericho', 'before'), want=None):
     pose = json.load(open(H + '/poses.json'))['stand_0']; sys.argv = ['blender', '--', 'layout']; e = {'__file__': B + '/bake.py', '__name__': '__main__'}; exec(compile(open(B + '/bake.py', encoding='utf-8').read(), B + '/bake.py', 'exec'), e)      # shape.py, joined and tied to the bones
     arm = next(o for o in bpy.context.scene.objects if o.type == 'ARMATURE'); mine = [o for o in bpy.context.scene.objects if o.type == 'MESH' and (o.name.endswith('_new') or o.name in ('Face', 'Hair'))]
     for o in mine:
         m = next((q for q in o.modifiers if q.type == 'ARMATURE'), None) or o.modifiers.new('Armature', 'ARMATURE'); m.object = arm; m.show_render = m.show_viewport = True
         if 'tint' in o.data.attributes: o.data.color_attributes.active_color = o.data.color_attributes['tint']; o.data.color_attributes.render_color_index = o.data.color_attributes.active_color_index
+    taste = json.load(open(H + '/planes.json')); J = np.array((0, .033, 1.640))      # finish_head.py sets the head so afterwards
+    for o in mine:
+        if o.name in ('Face', 'Hair'):
+            for at in [k.data for k in o.data.shape_keys.key_blocks] if o.data.shape_keys else [o.data.vertices]: q = np.zeros(len(at) * 3); at.foreach_get('co', q); at.foreach_set('co', (J + (q.reshape(-1, 3) - J) * taste['head_size'] - (0, 0, taste['head_down'])).ravel())
+            if o.data.shape_keys: o.data.vertices.foreach_set('co', (J + (q0(o) - J) * taste['head_size'] - (0, 0, taste['head_down'])).ravel())
+    if want is None and os.path.exists(H + '/proportions.json'): want = json.load(open(H + '/proportions.json'))
+    if want: proportion(arm, mine, want)
     stand(arm, pose); shoot('now', mine, 'VERTEX'); out = {'now': widths(mine)}
     for who in others:
         a, m = guest(f'{W}/before_body.glb' if who == 'before' else f'{GAME}/characters/{who}/body.glb'); stand(a, pose); shoot(who, m, 'TEXTURE'); out[who] = widths(m)
