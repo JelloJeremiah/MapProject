@@ -27,6 +27,9 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 ## What years do to buildings and the ground they stand on: soil banked up against walls, damp and moss in closed corners, corners
 ## worn bare, dirt splashed up the walls, oil and soot around engines and fires, stones around rocks. 0 is none, 1 a lived-in place.
 @export_range(0.0, 1.5, 0.05) var ground_wear: float = 0.0
+## Chips, cracks, rust, welds and rivets along the edges of whole modeled buildings (styles with a `town`), on rich and poor ones
+## alike. 0 is none, 1 a lived-in place.
+@export_range(0.0, 1.5, 0.05) var edge_wear: float = 0.0
 ## How strongly lit windows, signs and furnaces color the ground and walls near them after dark. 0 is none.
 @export_range(0.0, 2.0, 0.05) var near_glow: float = 0.0
 

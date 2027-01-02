@@ -9,7 +9,7 @@ const MOST: int = 8 # Holes at a time: the fighters nearest to the middle of the
 const SHADERS: Array[String] = ["res://shaders/paint.gdshader", "res://shaders/fabric.gdshader", "res://shaders/window.gdshader",
 	"res://shaders/window_clear.gdshader", "res://shaders/leaves.gdshader", "res://shaders/graphic_leaves.gdshader",
 	"res://shaders/graphic_leaves_cut.gdshader",
-	"res://shaders/graphic_bark.gdshader", "res://shaders/graphic_ground.gdshader", "res://shaders/grunge.gdshader",
+	"res://shaders/graphic_bark.gdshader", "res://shaders/graphic_ground.gdshader", "res://shaders/grunge.gdshader", "res://shaders/grunge_edges.gdshader",
 	"res://shaders/sand_ground.gdshader", "res://shaders/cliff.gdshader"]
 const SWITCH: String = "\n#define CUTAWAY\n"
 

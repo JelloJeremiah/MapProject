@@ -10,6 +10,9 @@ const GRUNGE: Shader = preload("res://shaders/grunge.gdshader")
 const GRUNGE_COLORS: CompressedTexture2DArray = preload("res://art/grunge/grunge_color.jpg")
 const GRUNGE_BUMPS: CompressedTexture2DArray = preload("res://art/grunge/grunge_bumps.jpg")
 const GRUNGE_HEIGHTS: CompressedTexture2DArray = preload("res://art/grunge/grunge_heights.png")
+const EDGES: Shader = preload("res://shaders/grunge_edges.gdshader")
+const EDGE_MARKS: CompressedTexture2DArray = preload("res://art/grunge/edges.png")
+const EDGES_SEEN: float = 40.0 ## Metres from the nearest wall where chips and rust have faded out, as EDGE_TO in the shader.
 const PROP_CELL: float = 32.0 ## Small things this close together are drawn as one.
 const PROPS_SEEN: float = 42.0
 const TURNS_SEEN: float = 45.0
@@ -29,6 +32,7 @@ var lamps: PackedVector2Array = []
 var _map: GameMap
 var _meshes: Dictionary[String, Dictionary] = {}
 var _looks: Dictionary[BuildStyle, ShaderMaterial] = {}
+var _edge_looks: Dictionary[BuildStyle, ShaderMaterial] = {}
 var _props: Dictionary[Array, Array] = {} # Kind, square and look, to where and in what color.
 var _solids := StaticBody3D.new()
 var _spinning: Array[MeshInstance3D] = []
@@ -109,6 +113,18 @@ func look_of(style: BuildStyle) -> ShaderMaterial:
 	return _looks[style]
 
 
+## The same material for the strips along the edges of a building (art/models/town/edges.py). Every style is worn alike,
+## clean ones too: the owner's choice.
+func edge_look_of(style: BuildStyle) -> ShaderMaterial:
+	if not _edge_looks.has(style):
+		var look := look_of(style).duplicate() as ShaderMaterial
+		look.shader = EDGES
+		look.set_shader_parameter(&"edges", EDGE_MARKS)
+		look.set_shader_parameter(&"edge_wear", _map.edge_wear)
+		_edge_looks[style] = look
+	return _edge_looks[style]
+
+
 # --- Putting them down ---
 
 ## One model with everything that belongs to it. `parent` holds it, `body` its solid parts, both in the world's own metres
@@ -117,6 +133,16 @@ func raise(file: String, title: String, place: Transform3D, style: BuildStyle, p
 	var look := look_of(style)
 	var drawn := PaintKit.add_mesh(parent, mesh(file, title), look, place)
 	drawn.name = title.to_pascal_case()
+	var worn := mesh(file, title + "_edges") if _map.edge_wear > 0.0 else null
+	if worn != null:
+		var strips := PaintKit.add_mesh(parent, worn, edge_look_of(style), place)
+		strips.name = "WornEdges"
+		strips.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		strips.layers = WaterMirror.UNREFLECTED
+		strips.lod_bias = 16.0 # Simpler versions would leave the wall.
+		strips.visibility_range_end = EDGES_SEEN + worn.get_aabb().size.length() * 0.5
+		var spot := (within * place).origin
+		strips.set_instance_shader_parameter(&"age", absi(hash(Vector2(spot.x, spot.z).round())) % 100 / 100.0)
 	var list: Dictionary = notes(file)[title]
 	var world := within * place
 	for one: Dictionary in list.get("solids", []):
@@ -242,11 +268,11 @@ func _process(delta: float) -> void:
 
 ## Lamps and signs are brighter after dark.
 func set_night(stars: float) -> void:
-	for look: ShaderMaterial in _looks.values():
+	for look: ShaderMaterial in _looks.values() + _edge_looks.values():
 		look.set_shader_parameter(&"glow", lerpf(0.8, 1.25, clampf(stars, 0.0, 1.0)))
 
 
 ## Glass mirrors the air of the hour.
 func set_air(color: Color, _thick: float) -> void:
-	for look: ShaderMaterial in _looks.values():
+	for look: ShaderMaterial in _looks.values() + _edge_looks.values():
 		look.set_shader_parameter(&"sky_color", color)

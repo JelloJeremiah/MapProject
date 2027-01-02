@@ -7,6 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.pat
 import bpy
 from mathutils import Vector as V, Matrix as M
 SEEN = {"plate": "8a8a84", "corrugated": "b0aca4", "rust": "7a5440", "iron": "5a5650", "planks": "9a8468", "wood": "9a8468", "brick": "b0705a", "plaster": "e0d4bc", "stone": "b0a898", "concrete": "bcb8b0", "canvas": "c8c0b0", "glass": "ffe8c0", "brass": "c8a860", "blocks": "c8bca8", "old_plaster": "d8c8a8", "slate": "6a7078", "copper": "bcd0c4", "shell": "ffffff", "pane": "ffffff", "leaf": "ffffff"}
+WORN = ("steam", "brass", "future") # Sets whose edges are worn: see edges.py.
 def picture(name, done, models, lin, looks):
     """Plain shaded shapes, for judging form before the game sees them."""
     sc = bpy.context.scene; x = 0.; row = 0.; far = 0.; deep = 0.; tops = []
@@ -52,11 +53,14 @@ def make(name, only=(), shown=False):
     for m in models: o = m.finish(); o.name = m.name; done.append(o)
     from check import fights
     bad = [(m.name, *f) for m, o in zip(models, done) for f in [fights(o, near=.0002)] if f[0]]
+    from edges import lay
+    worn = [e for e in (lay(o, m, kit.LOOKS) for m, o in zip(models, done)) if e] if name in WORN else []
     if not only:
-        bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in done]
+        bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in done + worn]
         with contextlib.redirect_stdout(io.StringIO()): bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), use_selection=True, export_format="GLB", export_materials="PLACEHOLDER", export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_animations=False)
         json.dump({m.name: {**{k: v for k, v in m.notes.items() if v}, **ground_plan(m)} for m in models}, open(os.path.join(OUT, name + ".json"), "w"), separators=(",", ":"), default=lambda v: round(v, 4))
     print("TOWN", name, [(m.name, m.tris, len(m.notes["windows"])) for m in models], "took", round(time.time() - began, 1)); print("FACES IN THE SAME PLACE:", str(bad)[:700] or "none")
+    for e in worn: bpy.data.objects.remove(e)
     if shown: picture(name, done, models, kit.lin, kit.LOOKS)
 if __name__ == "__main__":
     words = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []; only = [w[5:].split(",") for w in words if w.startswith("only=")]
