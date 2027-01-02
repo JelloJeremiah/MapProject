@@ -44,6 +44,8 @@ The example is `art/characters/zeke`. Its `README.md` says which file changes wh
 
 ## Hair
 
+**Shape hair live through the Blender MCP**, lock by lock against the picture. The scripts below seat it, fill it and measure it; they are not the way to find its style (Otto took seven versions that way).
+
 **Hair is grown from the scalp, never laid over it** (the owner, 1 January 2027, after three rejected versions: "hair should be built from the scalp, thats the entire point"). In this order:
 1. Draw the hairline first (`LOW`), then a solid body of hair on the real skin: nothing at the hairline and the parting, thickest away from them. All volume comes from this.
 2. Every lock starts in the skin, lies on that body and is filled down into it. A front row roots in the hairline itself. Only past the hairline may hair hang free, a few millimetres from the face.

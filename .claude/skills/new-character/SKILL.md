@@ -40,7 +40,7 @@ The project's taste, learned the hard way. Check every character against it befo
 - **Measure, then change.** When something looks off, measure it in the references and in the model, and change that number. Do not pile up small bumps by feel.
 - **One part at a time**, shown early. Keep what the person already likes.
 
-Work live when you can: if the Blender MCP plugin answers, run `tools/character_kit/blender/show_head.py` in the open Blender (its first lines say how). The plugin needs "Allow Online Access" in Blender's preferences, or Blender started with `--online-mode`. The kit works without it too.
+Always model live through the Blender MCP plugin (a rule from the project's owner: shapes made blind by scripts came out clearly worse, hair above all). Change one part, look from the picture's own angle, correct it. To begin, run `tools/character_kit/blender/show_head.py` in the open Blender (its first lines say how). The plugin needs "Allow Online Access" in Blender's preferences, or Blender started with `--online-mode`. If it does not answer, get it running, or tell the person before going on without it. Only finished builds (paint, rig, export) run without a window.
 
 Characters can be private. Never commit, push or upload someone's character, or put them in an outside service, unless that person says so.
 

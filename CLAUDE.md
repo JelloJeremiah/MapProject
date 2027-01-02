@@ -14,6 +14,9 @@ The owner wants work that serves every map, not only the valley, in the order gi
 3. The character: Quaternius hooded ranger (built, awaiting the owner's test)
 4. Hidden combat grid data for the map (walkable, height, cover), from `MapLand.height_at` and `can_stand`
 
+## Modeling in Blender: always live, through MCP
+A standing rule from the owner (2 January 2027: "ALWAYS use mcp for blender"; they see a large difference in quality). Everything whose shape is being designed or changed, such as hair, faces, clothes, props, buildings and monsters, is modeled in the open Blender through the Blender MCP tools: change one part, look at it from the angle of the reference, correct it, go on. Never design shapes with scripts run without a window and judged from a finished picture; that is how Otto's hair took seven versions. If the MCP does not answer, get it running (start Blender with `--online-mode`) or tell the owner before going on: never fall back silently. Running a finished build again without a window, to paint, rig or export, is fine, and what was shaped live is written back into the build files so it can be built again.
+
 ## Making a map
 Use the `new-map` skill (`.claude/skills/new-map/SKILL.md`). It covers the whole job and touches only `maps/<name>/`. Other people use this project with their own Claude Code to make maps, so keep that guide, `README.md`, `tools/new_map.gd` and `tests/map_check.gd` correct whenever the kit changes. The notes about "the owner" below describe the project's owner, who may not be the person asking.
 
