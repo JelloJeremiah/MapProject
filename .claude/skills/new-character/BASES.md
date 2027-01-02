@@ -49,9 +49,12 @@ The example is `art/characters/zeke`. Its `README.md` says which file changes wh
 2. Every lock starts in the skin, lies on that body and is filled down into it. A front row roots in the hairline itself. Only past the hairline may hair hang free, a few millimetres from the face.
 3. Never type the height of a lock by hand. More volume means a thicker body, not locks that stand higher.
 4. `make.py face` ends with a line AIR (`tools/character_kit/hair_air.py`): if it says FLOATS, it is not finished. Then look from below in the game: `face_turn.gd -- <Name> below`. Eye level hides the gap.
-5. A fringe needs depth of its own, or it looks pasted on the forehead (the owner: "too flat"). Its locks arch forward out of the hairline and come back toward the brow (`BANGS`, about 1 to 2 cm), solid at the root so no gap shows from below. Few and broad, no two alike, with dark roots and a darker layer beneath (`deep`), and `hair_form` in `planes.json` well above its usual .07 (Otto .72).
+5. Bring the hairline down. The bases have tall foreheads, and games in this style cover them: about 4 cm above the brows in front (`LOW` 80), not 6 (the owner found this).
+6. Build hair in broad sheets, never lock by lock (`sheet` in Otto's `hair.py`): the locks of a sheet lie side by side, overlap and wave TOGETHER, and part only at their ends. Locks that each have a wave of their own look like "spaghetti" and "wriggling worms". Count the big shapes in the picture first (Otto: two sheets from a parting, three curls beside each eye, one twist on the forehead) and build only those.
+7. Seen from the side, the front goes out from the roots and back in to the brow (`PROFILE`), but only 1 to 2 cm (`BANGS`). At 3.6 cm it was "way too far ahead of his face"; lying on the skin it was "too flat".
+8. Put the game beside the person's picture, from the picture's own angle, in every round. Three rounds went wrong because only the last complaint was fixed and the picture was not looked at again.
 
-Copy `grown`, `skin`, `lock` and `shell` from `art/characters/otto/build/hair.py`. Yuna, Zeke, Jericho and Beatrice are older and all say FLOATS.
+Copy `grown`, `skin`, `lock`, `sheet` and `shell` from `art/characters/otto/build/hair.py`. Yuna, Zeke, Jericho and Beatrice are older and all say FLOATS.
 
 
 Compared side by side, the two best heads of hair here have one thing in common: large, clear shapes first, and detail that follows them.

@@ -3,7 +3,7 @@ It GROWS OUT OF THE SCALP, in this order (the owner rejected hair that hovered o
 1. grown(): a solid body of hair on the real skin. It is nothing at the hairline and at the parting and thickens away from them (THICK). This is where the volume comes from, never from air.
 2. lock(): every lock starts in the skin, lies on that body and is filled down into it. Only past the hairline does it hang free, a few millimetres from the face.
 3. hair_air.py in the character kit measures the finished head and says FLOATS if anybody could see air under the hair, also from below.
-Each lock in MASSES and CURLS is a line of places on the head: (az, phi, rank). az = way round the head (0 front, 90 his left), phi = degrees down from the crown,
+Each lock is a line of places on the head, and most come in broad sheets (sheet) whose locks wave together: (az, phi, rank). az = way round the head (0 front, 90 his left), phi = degrees down from the crown,
 rank = which locks lie over which (.01 lowest, .04 highest). It is not a height: heights are worked out.
 wave = (how far it swings from side to side, how many times, where it starts). The color is hair_paint.py: every lock has a strip of that picture to itself."""
 import bpy, os, math, numpy as np
@@ -14,7 +14,8 @@ C = np.array((0, .045, 1.738)); S = np.array((.080, .106, .112)); rng = np.rando
 LONG = 1.14      # how far everything below the temples hangs down
 THICK = ([0, 45, 75, 110, 180], [.0135, .0120, .0075, .0090, .0115])      # how thick the body of hair is when it is full grown, by the way round the head: front, temples, sides, back. In metres
 GROWS = 15.      # within how many degrees from the hairline it gets there
-BANGS = (.0110, .0215)      # how far the locks of the fringe arch out over the forehead: the flattest and the boldest. They are solid at the root, so no gap shows below them
+BANGS = (.011, .017)      # how far the front stands off the forehead where it is fullest, in metres: the flattest lock and the boldest. At .036 it stuck out like a visor
+PROFILE = ([-40, -26, -14, -4, 8, 22, 40, 60], [.05, .28, .66, .95, 1., .62, .25, 0])      # the fringe seen from the side, as in a drawing: degrees from the hairline (below 0 is on the forehead), and how much of BANGS. OUT from the roots, farthest above the brow, then back IN to it
 OVER, FREE = .0030, .0045      # how much higher the uppermost locks lie than the lowest, and how far from the skin they hang past the hairline
 side = lambda az: abs((az + 180) % 360 - 180)
 def plain_head():      # the finished head of the base: face, closed skull and neck
@@ -54,8 +55,8 @@ def place(az, phi):      # a place on the head; below its widest line the hair h
 hang = lambda phi: phi if phi < 62 else 62 + (phi - 62) * LONG
 def curve(q, n):
     q = np.asarray(q, float); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; at = np.interp(np.linspace(0, L[-1], n), L, np.arange(len(q))); i = np.clip(at.astype(int), 0, len(q) - 2); u = (at - i)[:, None]; e = np.vstack([2 * q[0] - q[1], q, 2 * q[-1] - q[-2]]); a, b, c, d = e[i], e[i + 1], e[i + 2], e[i + 3]; return .5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u ** 2 + (3 * b - a - 3 * c + d) * u ** 3)
-LOW = ([0, 10, 25, 42, 58, 68, 78, 90, 104, 120, 180], [68, 68, 71, 79, 88, 112, 98, 92, 112, 129, 136]); low = lambda s: float(np.interp(s, *LOW))      # the hairline
-P_ = 15      # the parting, on his left
+LOW = ([0, 10, 25, 42, 58, 68, 78, 90, 104, 120, 180], [80, 80, 81, 85, 93, 112, 98, 92, 112, 129, 136]); low = lambda s: float(np.interp(s, *LOW))      # the hairline. In front it is about 4 cm above the brows, 2 lower than the head's own: these heads have tall foreheads, and every game in this style brings the hair down over them
+P_ = 9      # the parting, a little to his left
 ease = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
 def grown(az, phi):      # how thick the body of hair is here: nothing at the hairline, little at the parting
     s = low(side(az)) - phi; d = math.radians(side(az - P_)) * math.sin(math.radians(min(phi, 90))) * .10; part = .80 * math.exp(-(d / .0065) ** 2) * float(ease(8, 20, phi)) * (side(az - P_) < 90)
@@ -75,14 +76,14 @@ def lock(way, width, wave=(.006, 1.5, 0.), thick=.30, root=.55, full=.45, point=
     for i in range(n):      # down onto the real skin, wherever there is some below it
         if inside[i] > -22 or Ph[i] < 86: X[i], O[i] = skin(X[i], O[i])
     for _ in range(4): X[1:-1] = .25 * X[:-2] + .5 * X[1:-1] + .25 * X[2:]; O = unit(np.vstack([O[:1], .25 * O[:-2] + .5 * O[1:-1] + .25 * O[2:], O[-1:]]))
-    arch = puff * ease(13, -7, inside) * (1 - .62 * ease(-9, -40, inside))      # forward out of the hairline, then back toward the brow
-    out = ease(3, -9, inside); high = np.maximum(body + rank, out * (FREE + rank * .8)) * ease(-.02, .11, f) + arch * ease(.0, .16, f) - .0012 * (1 - ease(0, .06, f)); X = X + O * high[:, None]      # out: 1 where it hangs free
+    arch = puff * np.interp(inside, *PROFILE); arch = np.convolve(np.pad(arch, 3, 'edge'), np.ones(7) / 7, 'valid')
+    out = ease(3, -9, inside); high = np.maximum(body + rank, out * (FREE + rank * .8)) * ease(-.02, .11, f) + arch * ease(.0, .24, f) - .0012 * (1 - ease(0, .06, f)); X = X + O * high[:, None]      # out: 1 where it hangs free
     T = unit(np.gradient(X, axis=0)); O = unit(O - (O * T).sum(1)[:, None] * T); W = np.cross(T, O)
-    amp, times, at = wave; amp = amp * WAVY; tip = np.array(tip) * HOOK; r = np.clip((f - .12) / .5, 0, 1) ** 1.1; q = 2 * math.pi * (times * f + at); g = np.clip((f - .68) / .32, 0, 1) ** 1.7; bob = amp * r * (.16 + .30 * out) * (1 + np.cos(q)) * .7
+    amp, times, at = wave; amp = amp * WAVY; tip = np.array(tip) * HOOK; r = np.clip((f - .10) / .75, 0, 1) ** .9; q = 2 * math.pi * (times * f + at); g = np.clip((f - .68) / .32, 0, 1) ** 1.7; bob = amp * r * (.16 + .30 * out) * (1 + np.cos(q)) * .7
     X = X + W * (amp * r * np.sin(q) + tip[0] * g)[:, None] + O * (bob + tip[1] * g)[:, None] + np.array((0, 0, 1.)) * (tip[2] * g ** 1.5)[:, None]
     D = past_ears(clear(X, .0008 + (gap - .0008) * np.clip(f * 6 - .3, 0, 1))) - X
     for _ in range(6): D[1:-1] = .25 * D[:-2] + .5 * D[1:-1] + .25 * D[2:]
-    X = X + D; T = unit(np.gradient(X, axis=0)); O = unit(O - (O * T).sum(1)[:, None] * T); W = np.cross(T, O); t = np.clip(f / full, 0, 1); keel = np.maximum((1 - out) * (high - body + bob + .0025), (high + bob - .0005) * ease(-21, -8, inside) * (puff > 0))      # how far down it is filled, into the body of hair
+    X = X + D; T = unit(np.gradient(X, axis=0)); O = unit(O - (O * T).sum(1)[:, None] * T); W = np.cross(T, O); t = np.clip(f / full, 0, 1); keel = np.maximum((1 - out) * (high - body + bob + .0025), (high + bob - .0005) * ease(-11, -2, inside) * (puff > 0))      # how far down it is filled, into the body of hair
     w = width / 2 * np.where(f < full, root + (1 - root) * t * t * (3 - 2 * t), np.clip((1 - f) / (1 - full), 0, 1) ** point); w = np.maximum(w * (1 + .10 * np.sin(q * 1.0 + 1)), .0002); a = 2 * np.pi * np.arange(m + 1) / m
     up = np.where(np.sin(a) > 0, 1.1 * np.abs(np.sin(a)) ** .8, .35 * np.sin(a)) + .10 * np.cos(3 * a) * (np.sin(a) > 0)      # rounded outside with a soft ridge, flat inside
     down = np.where(np.sin(a) < 0, -np.sin(a), 0)[None] * np.maximum(keel, 0)[:, None]
@@ -104,50 +105,31 @@ def shell(n=34, m=120):      # the body of hair itself, from the skin outward
     P = (P + unit(N) * G[..., None]).reshape(-1, 3); inner = np.repeat(np.arange(n) < n - 2, m + 1); P[inner] = clear(P[inner], .0006)
     SHADES.append(np.full(len(P), .55)); parts.append((P, np.array([t for i in range(n - 1) for j in range(m) for a, b, c, d in ((i * (m + 1) + j, i * (m + 1) + j + 1, (i + 1) * (m + 1) + j + 1, (i + 1) * (m + 1) + j),) for t in ((a, b, c), (a, c, d))]), np.array(U), .55, C))
 shell()
-WAVY, HOOK = 1.65, 1.65      # how deep all waves are, and how far the tips curl away
-MASSES = [      # way, width, wave, tip
-    # ---- behind and below first: the neck, short and close, curling out
-    *[([(a, 82, .005), (a + s * 3, 104, .010), (a + s * 2, 121, .010), (a + s * 6, 135 + 4 * (k % 3), .007)], .028, (.0045, 1.3, k * .31), (s * .007, .009, .006)) for k, a in enumerate(range(112, 250, 14)) for s in ((1 if k % 2 else -1),)],
-    *[([(a, 56, .012), (a + 5 * s, 82, .021), (a - 3 * s, 103, .020), (a + 5 * s, 119 + 5 * (k % 2), .013)], .042, (.0062, 1.5, k * .37), (s * .010, .013, .008)) for k, a in enumerate(range(110, 260, 20)) for s in ((-1 if k % 2 else 1),)],
-    # ---- over the ears
-    *[([(s * (a - 16), 44, .012), (s * (a - 5), 70, .022), (s * a, 88, .021), (s * (a + 5), e, .013)], w, (.0060, 1.4, k * .41 + (.2 if s > 0 else 0)), (-s * .006, .012, .008)) for s in (1, -1) for k, (a, e, w) in enumerate(((112, 114, .038), (97, 101, .034), (83, 97, .032)))],
-    # ---- the back of the head, from the crown
-    *[([(a * .9 + 18, 5 + 5 * (k % 3), .019), (a, 32, .027), (a + 6 * s, 60, .027), (a - 4 * s, 86 + 9 * (k % 2), .019)], .056, (.0075, 1.35, k * .29), (s * .012, .014, .006)) for k, a in enumerate((112, 138, 164, 190, 216, 244)) for s in ((1 if k % 2 else -1),)],
-    ([(70, 9, .018), (150, 4, .022), (200, 22, .027), (212, 50, .027), (206, 76, .020)], .046, (.0060, 1.3, .2), (.010, .012, .006)),      # two that lie across the crown, where all the others begin
-    ([(-60, 14, .020), (-120, 9, .024), (-172, 24, .029), (-194, 50, .028), (-186, 74, .020)], .044, (.0060, 1.3, .7), (-.010, .012, .006)),
-    # ---- his right side: the great wave that rises from the parting and falls back over the temple
-    ([(P_ - 20, 6, .017), (-44, 20, .030), (-76, 44, .031), (-95, 74, .024), (-102, 95, .016)], .056, (.0075, 1.4, .10), (-.008, .014, .008)),
-    ([(P_ + 1, 19, .017), (-26, 28, .035), (-62, 50, .034), (-80, 80, .027), (-84, 104, .018)], .056, (.0080, 1.5, .55), (.008, .014, .008)),
-    ([(P_ - 3, 31, .016), (-18, 37, .039), (-48, 56, .038), (-66, 85, .029), (-70, 116, .021)], .052, (.0080, 1.6, .15), (-.010, .014, .006)),
-    ([(P_ + 2, 42, .012), (-6, 43, .040), (-32, 58, .042), (-50, 87, .031), (-55, 118, .024), (-51, 137, .018)], .046, (.0075, 1.9, .65), (.009, .010, .005)),
-    # ---- his left side, shorter and falling in front of the temple
-    ([(P_ + 30, 8, .017), (58, 22, .028), (83, 47, .029), (98, 76, .023), (103, 97, .016)], .054, (.0075, 1.4, .6), (.008, .014, .008)),
-    ([(P_ - 1, 23, .016), (46, 31, .031), (70, 55, .032), (84, 85, .025), (87, 107, .017)], .050, (.0075, 1.5, .1), (-.008, .014, .007)),
-    ([(P_ + 3, 36, .015), (34, 40, .036), (55, 62, .037), (67, 91, .029), (67, 120, .022)], .046, (.0078, 1.6, .7), (.010, .012, .005)),
-]
-CURLS = [
-    ([(P_, 50, .008), (-2, 49, .036), (-21, 64, .042), (-35, 89, .032), (-41, 115, .024), (-36, 135, .019)], .032, (.0074, 2.1, .2), (-.008, .008, .006)),      # the curl beside his right eye
-    ([(P_ + 1, 44, .008), (6, 50, .036), (-6, 66, .042), (-10, 84, .036), (-3, 100, .028)], .046, (.0070, 1.7, .45), (.012, .008, .006)),      # one that falls over his forehead
-    ([(P_, 52, .006), (16, 60, .028), (8, 76, .032), (9, 93, .025)], .022, (.0056, 1.5, .1), (-.010, .007, .006)),
-    ([(P_, 46, .008), (-6, 52, .036), (-24, 67, .040), (-27, 88, .033), (-20, 108, .025)], .030, (.0070, 1.7, .9), (.010, .008, .006)),
-    ([(P_ - 1, 54, .005), (5, 54, .024), (-9, 65, .034), (-20, 84, .028), (-25, 101, .022)], .018, (.0050, 1.6, .7), (.008, .006, .006)),
-    ([(P_ + 1, 48, .008), (26, 49, .034), (40, 69, .038), (48, 96, .030), (47, 120, .024), (41, 140, .019)], .032, (.0074, 2.1, .7), (.008, .008, .006)),      # and the one beside his left
-    ([(P_ + 1, 54, .005), (23, 57, .022), (32, 77, .030), (35, 97, .023)], .016, (.0048, 1.5, .1), (-.008, .006, .005)),
-    ([(-46, 58, .038), (-65, 85, .037), (-66, 112, .027), (-72, 134, .018)], .019, (.0065, 1.7, .4), (-.007, .012, .007)),
-    ([(50, 58, .035), (65, 85, .035), (63, 110, .026), (68, 131, .018)], .018, (.0065, 1.7, .9), (.007, .012, .007)),
-    ([(-12, 22, .036), (-52, 34, .044), (-84, 62, .039), (-99, 86, .032)], .022, (.0062, 1.6, .5), (-.006, .012, .007)),      # loose ones along the outline
-    ([(36, 22, .032), (66, 36, .041), (91, 62, .037), (104, 86, .031)], .021, (.0062, 1.6, .0), (.006, .012, .007)),
-    *[([(a, 24, .030), (a + 8 * s, 50, .038), (a + 3 * s, 76, .033), (a + 11 * s, 100, .024)], .020, (.0065, 1.7, a * .013), (s * .010, .018, .012)) for a, s in ((124, 1), (150, -1), (178, 1), (206, -1), (234, 1))],
-    *[([(s * 65, 84, .004), (s * 68, 112, .005), (s * 69, 132, .004)], .012, (.0015, 1., .2), (0, .001, 0)) for s in (1, -1)],      # sideburns
-]
-FRONT_ROW = [      # rooted in the hairline itself: (where, how far down over the forehead, width, which way, how far to the side). Few and broad, no two alike
-    (13, 9, .026, -1, 13), (4, 24, .040, -1, 17), (-8, 34, .046, -1, 20), (-21, 22, .040, -1, 21), (-33, 30, .037, -1, 17), (-47, 22, .032, -1, 16), (19, 12, .028, 1, 13), (29, 28, .042, 1, 15), (43, 19, .033, 1, 16)]
-for k, (a, e, w, s, go) in enumerate(FRONT_ROW):
-    h = low(abs(a)); lock([(a, h + 1, .010), (a + .15 * go * s, h - 5, .014), (a + .55 * go * s, h + .15 * e, .020), (a + .95 * go * s, h + .62 * e, .020), (a + .90 * go * s, h + e, .014)], w, (.0042, .9, k * .37), tip=(-s * .009, .008, .005), thick=.36, puff=BANGS[0] + (BANGS[1] - BANGS[0]) * .45 * (k * .618 % 1), deep=.66)
-def fringe(way):      # the bold locks that fall over the forehead from the parting
-    past = [q for q in way if low(side(q[0])) < hang(q[1])]; return bool(past) and side(past[0][0]) < 64 and side(way[0][0] - P_) < 40
-for k, (w_, width, wave, tip) in enumerate(MASSES): lock(w_, width, wave, tip=tip, puff=(BANGS[0] + (BANGS[1] - BANGS[0]) * (.35 + .65 * (k * .618 % 1))) * fringe(w_), deep=.12 + .22 * (k % 2))
-for k, (w_, width, wave, tip) in enumerate(CURLS): lock(w_, width, wave, tip=tip, thick=.40, point=.62, puff=(BANGS[1] * (.80 + .35 * (k * .618 % 1))) * fringe(w_))
+WAVY, HOOK = 1.25, 1.2      # how deep all waves are, and how far the tips curl away
+def sheet(first, last, count, width, wave, tips, ends=(0,), puff=0., thick=.20, rank=.018, drift=.05):
+    """One broad sheet of hair between two lines on the head. Its locks lie side by side, overlap and wave TOGETHER, and part only at their ends: hair with a wave of its own in every lock looks like worms."""
+    A, Z = np.array(first, float), np.array(last, float); order = sorted(range(count), key=lambda k: k % 2)
+    for k in order:
+        u = k / max(count - 1, 1); w = A * (1 - u) + Z * u; w[-1, 1] += ends[k % len(ends)]; w[-2, 1] += ends[k % len(ends)] * .5; amp, times, at = wave
+        lock([(a, p, rank + .007 * (k % 2)) for a, p in w], width * (1 + .16 * math.sin(k * 2.4)), (amp, times, at + drift * k), thick=thick, root=.62, full=.40, point=.62, tip=tips[k % len(tips)], puff=puff * (BANGS[0] + (BANGS[1] - BANGS[0]) * (k % 2)), deep=.10 + .26 * (k % 2 == 0))
+# ---- the neck and the back, short and close
+sheet([(112, 82), (114, 104), (114, 119), (117, 133)], [(248, 82), (246, 104), (246, 119), (243, 133)], 10, .032, (.0040, 1.3, .1), ((.008, .007, .003), (-.006, .009, .006), (.004, .005, 0)), (0, 9, 3, 6), rank=.008)
+sheet([(106, 52), (109, 80), (107, 101), (111, 117)], [(254, 52), (251, 80), (253, 101), (249, 117)], 9, .046, (.0075, 1.6, .3), ((.011, .012, .007), (-.007, .006, .002), (-.011, .015, .010)), (0, 10, 3, 7), rank=.013)
+# ---- over the ears
+for s in (1, -1): sheet([(s * 72, 50), (s * 80, 70), (s * 82, 86), (s * 84, 97)], [(s * 102, 50), (s * 108, 72), (s * 110, 92), (s * 114, 111)], 4, .036, (.0060, 1.5, .2), ((-s * .005, .008, .006), (s * .004, .008, .006)), (0, 4), rank=.013)
+# ---- the crown, falling to the back and to both sides
+sheet([(66, 8), (116, 30), (122, 58), (119, 84), (121, 102)], [(292, 8), (244, 30), (238, 58), (241, 84), (239, 102)], 8, .058, (.0085, 1.7, .15), ((.012, .014, .009), (-.008, .007, .002), (-.013, .016, .011)), (0, -12, 4, -6), rank=.020)
+sheet([(P_ - 14, 12), (-50, 24), (-80, 48), (-92, 74), (-95, 94)], [(-50, 7), (-88, 24), (-106, 50), (-113, 78), (-116, 100)], 4, .050, (.0080, 1.7, .10), ((-.006, .009, .006), (.008, .009, .006)), (0, 5), rank=.021)
+sheet([(P_ + 14, 12), (58, 24), (82, 48), (93, 74), (96, 94)], [(60, 7), (90, 24), (106, 50), (113, 78), (116, 100)], 4, .050, (.0080, 1.7, .60), ((.006, .009, .006), (-.008, .009, .006)), (0, 5), rank=.021)
+# ---- the front: two sheets that rise out of the parting and fall away from it, leaving the forehead open between them like a curtain drawn aside
+sheet([(P_ - 1, 74), (-9, 75), (-29, 85), (-41, 102), (-43, 119)], [(P_ - 4, 22), (-36, 32), (-68, 54), (-80, 80), (-83, 103)], 7, .044, (.0082, 1.9, .05), ((.010, .006, .004), (-.006, .008, .006), (.007, .007, .005)), (0, 5, -4), puff=1., rank=.023)
+sheet([(P_ + 1, 74), (P_ + 14, 75), (40, 86), (51, 103), (53, 119)], [(P_ + 4, 22), (48, 32), (74, 54), (83, 80), (86, 103)], 6, .044, (.0082, 1.9, .55), ((-.008, .006, .004), (.007, .008, .006), (-.006, .007, .005)), (0, 5, -4), puff=1., rank=.023)
+lock([(P_ + 1, 66, .020), (P_ + 7, 72, .026), (P_ + 17, 84, .027), (P_ + 17, 95, .022), (P_ + 8, 103, .016), (P_ + 1, 104, .013)], .023, (.0016, 1.2, .2), thick=.34, root=.7, point=.6, tip=(.002, .003, .007), puff=BANGS[1] * .8, deep=.06)      # the small twist that rests on his forehead, over the left brow
+# ---- the gentle curls beside his eyes: three to a side, waving together, close to the cheek
+for s, at in ((-1, .30), (1, .80)):
+    for k, (a, e, w) in enumerate(((43, 142, .027), (54, 130, .029), (64, 136, .022))): lock([(s * (a + 2), 70, .024), (s * (a + 4), 88, .026), (s * (a - 1), 108, .020), (s * (a + 2), e, .014)], w, (.0082, 1.6, at + .05 * k), thick=.30, root=.5, full=.5, point=.62, tip=((1 if k % 2 else -1) * s * .009, .005, .006), puff=BANGS[0] * .8, deep=.04 + .14 * k)
+for s in (1, -1): lock([(s * 65, 84, .004), (s * 68, 112, .005), (s * 69, 130, .004)], .012, (.0015, 1., .2), thick=.36, point=.62, tip=(0, .001, 0))      # sideburns
+for a, s in ((132, 1), (226, -1)): lock([(a, 30, .030), (a + 8 * s, 54, .034), (a + 3 * s, 76, .030), (a + 12 * s, 94, .024)], .020, (.005, 1.6, a * .013), thick=.36, tip=(s * .010, .018, .012))      # two loose ones at the back
 print('LOOK hair', len(parts), 'locks')
 CHAINS = [112, 146, 180, 214, 248]; SIDE = 100; _step = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))      # only the hair at the back swings, and a little
 def into_blender(arm):
