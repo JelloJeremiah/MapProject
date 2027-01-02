@@ -54,6 +54,8 @@ def finish(name, out):
     if os.path.exists(here + '/fabric.json'): print('fabric'); python('fabric.py', name)
     if os.path.exists(here + '/hair.json'): print('hair detail'); python('hair_detail.py', out, here + '/hair.json', here + '/work')
     if os.path.exists(here + '/proportions.json'): print('proportions'); python('../../art/characters/bases/reproportion.py', name)      # last: it changes only body.glb and gear.glb, and everything above starts from the unfinished ones
+    air = subprocess.run([PATHS['blender'], '-b', '--factory-startup', '-P', KIT + '/hair_air.py', '--', out + '/body.glb'], capture_output=True, text=True, errors='replace').stdout      # does the hair grow out of the head?
+    print('\n'.join(l for l in air.splitlines() if l.startswith('AIR')) or 'AIR could not be measured')
 def settle(out):
     """Godot's import, with the settings characters need."""
     if not PATHS['godot']: return

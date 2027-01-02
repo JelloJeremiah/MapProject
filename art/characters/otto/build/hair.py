@@ -1,14 +1,20 @@
-"""Otto's hair: thick chestnut waves from a parting over his left eye. shape.py runs it in Blender, after the clothes.
-Big masses first (MASSES), then the curls that leave them (CURLS). Each is a line of places on the head: (az, phi, off).
-az = way round the head (0 front, 90 his left), phi = degrees down from the crown, off = how far off the skull, next to the other locks (HUG makes metres of it).
-The skull is the measured one (RADIUS), not an egg around it: hair that floats off it looks like a helmet and stretches the hairline. Metres, z up, front is -y.
+"""Otto's hair: thick chestnut waves from a parting over his left eye. shape.py runs it in Blender, after the clothes; rehair.py runs it alone.
+It GROWS OUT OF THE SCALP, in this order (the owner rejected hair that hovered over the head three times):
+1. grown(): a solid body of hair on the real skin. It is nothing at the hairline and at the parting and thickens away from them (THICK). This is where the volume comes from, never from air.
+2. lock(): every lock starts in the skin, lies on that body and is filled down into it. Only past the hairline does it hang free, a few millimetres from the face.
+3. hair_air.py in the character kit measures the finished head and says FLOATS if anybody could see air under the hair, also from below.
+Each lock in MASSES and CURLS is a line of places on the head: (az, phi, rank). az = way round the head (0 front, 90 his left), phi = degrees down from the crown,
+rank = which locks lie over which (.01 lowest, .04 highest). It is not a height: heights are worked out.
 wave = (how far it swings from side to side, how many times, where it starts). The color is hair_paint.py: every lock has a strip of that picture to itself."""
 import bpy, os, math, numpy as np
 from mathutils import Vector as Vec
 from mathutils.kdtree import KDTree as Kd
 from mathutils.bvhtree import BVHTree
 C = np.array((0, .045, 1.738)); S = np.array((.080, .106, .112)); rng = np.random.default_rng(11); unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9); STRIPS = 8
-HUG, LONG = ([0, 40, 75, 110], [.86, .82, .66, .58]), 1.14      # how full the hair is, by degrees down from the crown (lifted on top, closer at the sides), and how far everything below the temples hangs down
+LONG = 1.14      # how far everything below the temples hangs down
+THICK = ([0, 45, 75, 110, 180], [.0135, .0120, .0075, .0090, .0115])      # how thick the body of hair is when it is full grown, by the way round the head: front, temples, sides, back. In metres
+GROWS = 15.      # within how many degrees from the hairline it gets there
+OVER, FREE = .0030, .0045      # how much higher the uppermost locks lie than the lowest, and how far from the skin they hang past the hairline
 side = lambda az: abs((az + 180) % 360 - 180)
 def plain_head():      # the finished head of the base: face, closed skull and neck
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=GAME + '/characters/base_man/body.glb'); new = [o for o in bpy.data.objects if o not in before]; P, N, T, F = [], [], [], []
@@ -34,8 +40,8 @@ def _radius():      # how much wider or narrower than the egg S the real head is
 _A, _H, RADIUS = _radius()
 def wide(az, phi):
     a = ((az + 180) % 360) / 5; h = min(max(phi, 0), 95) / 5; i, j = min(int(h), len(_H) - 2), min(int(a), len(_A) - 2); u, v = h - i, a - j; R = RADIUS; return (R[i, j] * (1 - v) + R[i, j + 1] * v) * (1 - u) + (R[i + 1, j] * (1 - v) + R[i + 1, j + 1] * v) * u
-def over(az, phi, off):      # a place on the head; below its widest line the hair hangs instead of following the skull inward
-    phi = phi if phi < 62 else 62 + (phi - 62) * LONG; off = off * float(np.interp(phi, *HUG)); a = math.radians(az); q = math.radians(phi); d = lambda q: K_ * math.cos(q) + (E1 * math.sin(a) + E2 * math.cos(a)) * math.sin(q); e = d(q); drop = 0.
+def place(az, phi):      # a place on the head; below its widest line the hair hangs instead of following the skull inward
+    a = math.radians(az); q = math.radians(phi); d = lambda q: K_ * math.cos(q) + (E1 * math.sin(a) + E2 * math.cos(a)) * math.sin(q); e = d(q); drop = 0.
     if e[2] < 0 and q > .5:
         lo, hi = 0., q
         for _ in range(24):
@@ -43,30 +49,58 @@ def over(az, phi, off):      # a place on the head; below its widest line the ha
             if d(mid)[2] > 0: lo = mid
             else: hi = mid
         s = q - lo; e = d(lo) * math.cos(min(s, 1.1) * float(np.interp(side(az), [0, 60, 100, 140], [.12, .27, .50, .80]))); drop = s * .106
-    n = unit(e / S); return C + S * e * wide(az, phi) + n * off - np.array((0, 0, drop)), n
+    n = unit(e / S); return C + S * e * wide(az, phi) - np.array((0, 0, drop)), n
+hang = lambda phi: phi if phi < 62 else 62 + (phi - 62) * LONG
 def curve(q, n):
     q = np.asarray(q, float); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; at = np.interp(np.linspace(0, L[-1], n), L, np.arange(len(q))); i = np.clip(at.astype(int), 0, len(q) - 2); u = (at - i)[:, None]; e = np.vstack([2 * q[0] - q[1], q, 2 * q[-1] - q[-2]]); a, b, c, d = e[i], e[i + 1], e[i + 2], e[i + 3]; return .5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u ** 2 + (3 * b - a - 3 * c + d) * u ** 3)
+LOW = ([0, 10, 25, 42, 58, 68, 78, 90, 104, 120, 180], [68, 68, 71, 79, 88, 112, 98, 92, 112, 129, 136]); low = lambda s: float(np.interp(s, *LOW))      # the hairline
+P_ = 15      # the parting, on his left
+ease = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
+def grown(az, phi):      # how thick the body of hair is here: nothing at the hairline, little at the parting
+    s = low(side(az)) - phi; d = math.radians(side(az - P_)) * math.sin(math.radians(min(phi, 90))) * .10; part = .80 * math.exp(-(d / .0065) ** 2) * float(ease(8, 20, phi)) * (side(az - P_) < 90)
+    return float(np.interp(side(az), *THICK)) * float(ease(-1, GROWS, s)) ** .8 * (1 - part)
+def skin(p, n, far=.022, turned=.35):      # the real skin nearest to a place, and its way out
+    h = TREE.find_nearest(Vec(p), far)
+    if h[0] is None: return p, n
+    m = np.array(h[1]); m = m if m @ n > 0 else -m; return (np.array(h[0]), unit(m + n)) if m @ n > turned else (p, n)
+def past_ears(P):      # over an ear or behind it, never through it
+    P = P.copy(); near = (P[:, 1] > .020) & (P[:, 1] < .092) & (P[:, 2] > 1.655) & (P[:, 2] < 1.742) & (np.abs(P[:, 0]) > .060); behind = near & (P[:, 1] > .058); before = near & ~behind
+    P[behind, 1] = .094; P[before, 0] = np.sign(P[before, 0]) * np.maximum(np.abs(P[before, 0]), .106); return P
 parts = []
 def lock(way, width, wave=(.006, 1.5, 0.), thick=.30, root=.55, full=.45, point=.72, gap=.004, n=40, m=12, tip=(0, 0, 0)):
     """One solid lock. tip: the last part moves so far sideways, outward and up, which makes its curl."""
-    K = [over(*q) for q in way]; X = curve([k[0] for k in K], n); O = unit(curve([k[1] for k in K], n)); T = unit(np.gradient(X, axis=0)); O = unit(O - (O * T).sum(1)[:, None] * T); W = np.cross(T, O); f = np.linspace(0, 1, n)
-    amp, times, at = wave; amp = amp * WAVY; tip = np.array(tip) * HOOK; r = np.clip((f - .18) / .6, 0, 1) ** 1.2; q = 2 * math.pi * (times * f + at); g = np.clip((f - .68) / .32, 0, 1) ** 1.7
-    X = X + W * (amp * r * np.sin(q) + tip[0] * g)[:, None] + O * (amp * .55 * r * np.cos(q) + tip[1] * g)[:, None] + np.array((0, 0, 1.)) * (tip[2] * g ** 1.5)[:, None]
-    D = clear(X, .0008 + (gap - .0008) * np.clip(f * 6 - .3, 0, 1)) - X
+    K = [place(q[0], hang(q[1])) for q in way]; X = curve([k[0] for k in K], n); O = unit(curve([k[1] for k in K], n)); f = np.linspace(0, 1, n); q_ = np.array([k[0] for k in K]); L_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q_, axis=0), axis=1))]; L_ /= L_[-1]
+    Az, Ph, Rk = (np.interp(f, L_, [v(q) for q in way]) for v in (lambda q: q[0], lambda q: hang(q[1]), lambda q: q[2])); inside = np.array([low(side(a)) - p for a, p in zip(Az, Ph)]); body = np.array([grown(a, p) for a, p in zip(Az, Ph)]); rank = np.clip((Rk - .010) / .016, 0, 1.8) * OVER
+    for i in range(n):      # down onto the real skin, wherever there is some below it
+        if inside[i] > -22 or Ph[i] < 86: X[i], O[i] = skin(X[i], O[i])
+    for _ in range(4): X[1:-1] = .25 * X[:-2] + .5 * X[1:-1] + .25 * X[2:]; O = unit(np.vstack([O[:1], .25 * O[:-2] + .5 * O[1:-1] + .25 * O[2:], O[-1:]]))
+    out = ease(3, -9, inside); high = np.maximum(body + rank, out * (FREE + rank * .8)) * ease(-.02, .11, f) - .0012 * (1 - ease(0, .06, f)); X = X + O * high[:, None]      # out: 1 where it hangs free
+    T = unit(np.gradient(X, axis=0)); O = unit(O - (O * T).sum(1)[:, None] * T); W = np.cross(T, O)
+    amp, times, at = wave; amp = amp * WAVY; tip = np.array(tip) * HOOK; r = np.clip((f - .12) / .5, 0, 1) ** 1.1; q = 2 * math.pi * (times * f + at); g = np.clip((f - .68) / .32, 0, 1) ** 1.7; bob = amp * r * (.16 + .30 * out) * (1 + np.cos(q)) * .7
+    X = X + W * (amp * r * np.sin(q) + tip[0] * g)[:, None] + O * (bob + tip[1] * g)[:, None] + np.array((0, 0, 1.)) * (tip[2] * g ** 1.5)[:, None]
+    D = past_ears(clear(X, .0008 + (gap - .0008) * np.clip(f * 6 - .3, 0, 1))) - X
     for _ in range(6): D[1:-1] = .25 * D[:-2] + .5 * D[1:-1] + .25 * D[2:]
-    X = X + D; T = unit(np.gradient(X, axis=0)); O = unit(O - (O * T).sum(1)[:, None] * T); W = np.cross(T, O); t = np.clip(f / full, 0, 1)
+    X = X + D; T = unit(np.gradient(X, axis=0)); O = unit(O - (O * T).sum(1)[:, None] * T); W = np.cross(T, O); t = np.clip(f / full, 0, 1); keel = (1 - out) * (high - body + bob + .0025)      # how far down it is filled, into the body of hair
     w = width / 2 * np.where(f < full, root + (1 - root) * t * t * (3 - 2 * t), np.clip((1 - f) / (1 - full), 0, 1) ** point); w = np.maximum(w * (1 + .10 * np.sin(q * 1.0 + 1)), .0002); a = 2 * np.pi * np.arange(m + 1) / m
     up = np.where(np.sin(a) > 0, 1.1 * np.abs(np.sin(a)) ** .8, .35 * np.sin(a)) + .10 * np.cos(3 * a) * (np.sin(a) > 0)      # rounded outside with a soft ridge, flat inside
-    P = (X[:, None] + W[:, None] * (np.cos(a)[None, :, None] * w[:, None, None]) + O[:, None] * up[None, :, None] * np.minimum(w * thick * 2, .0115)[:, None, None]).reshape(-1, 3); k = m + 1
+    down = np.where(np.sin(a) < 0, -np.sin(a), 0)[None] * np.maximum(keel, 0)[:, None]
+    P = (X[:, None] - O[:, None] * down[..., None] + W[:, None] * (np.cos(a)[None, :, None] * w[:, None, None]) + O[:, None] * up[None, :, None] * np.minimum(w * thick * 2, .0105)[:, None, None]).reshape(-1, 3); k = m + 1
     F = [(i * k + j, i * k + j + 1, (i + 1) * k + j + 1, (i + 1) * k + j) for i in range(n - 1) for j in range(m)]; F = [t for a_, b, c, d in F for t in ((a_, b, c), (a_, c, d))]
     u = np.where(np.sin(a) > -1e-6, .06 + .80 * (1 - (np.cos(a) + 1) / 2), .95); u[-1] = .06; strip = len(parts) % STRIPS; parts.append((P, np.array(F), np.stack([np.tile((strip + u) / (STRIPS + 1), n), np.repeat(f, k)], 1), 0., X[-1]))
-LOW = ([0, 10, 25, 42, 58, 68, 78, 90, 104, 120, 180], [68, 68, 71, 79, 88, 112, 98, 92, 112, 129, 136]); low = lambda s: float(np.interp(s, *LOW))      # the hairline
-def shell(n=26, m=96):      # a skin of hair under the locks, so no scalp shows between them
-    P, U = [], []
+def shell(n=34, m=120):      # the body of hair itself, from the skin outward
+    P, N, U, G = [], [], [], []
     for i in range(n):
-        for j in range(m + 1): az = 360 * j / m - 180; f = i / (n - 1); ph = 1 + (low(side(az)) - 1) * f; ph = ph if ph < 62 else 62 + (ph - 62) / LONG; P.append(over(az, ph, .009 * (1 - f ** 4) + .008 * math.exp(-(ph / 40) ** 2))[0]); U.append(((STRIPS + .1 + .8 * ((j * .125) % 1)) / (STRIPS + 1), f))
-    P = clear(np.array(P), np.repeat(.0050 * (1 - (np.arange(n) / (n - 1)) ** 8) + .0004, m + 1)); parts.append((P, np.array([t for i in range(n - 1) for j in range(m) for a, b, c, d in ((i * (m + 1) + j, i * (m + 1) + j + 1, (i + 1) * (m + 1) + j + 1, (i + 1) * (m + 1) + j),) for t in ((a, b, c), (a, c, d))]), np.array(U), .55, C))
-shell(); P_ = 15      # the parting, on his left
+        for j in range(m + 1):
+            az = 360 * j / m - 180; f = i / (n - 1); ph = 1 + (low(side(az)) + 1.5 - 1) * f; p, o = skin(*place(az, ph), *((.045, -.2) if f > .82 and side(az) > 105 else (.022, .35))); P.append(p); N.append(o); G.append(grown(az, ph) - .0006 * ease(.93, 1, f)); U.append(((STRIPS + .1 + .8 * ((j * .125) % 1)) / (STRIPS + 1), f))
+    P, N, G = np.array(P).reshape(n, m + 1, 3), np.array(N).reshape(n, m + 1, 3), np.array(G).reshape(n, m + 1)
+    for _ in range(3):
+        for A in (P, N):
+            A[1:-1] = .25 * A[:-2] + .5 * A[1:-1] + .25 * A[2:]; w = A[:-1, :-1]; A[:-1, :-1] = .25 * np.roll(w, 1, 1) + .5 * w + .25 * np.roll(w, -1, 1); A[:, -1] = A[:, 0]
+    for j in range(m + 1):      # its edge lies on the skin all the way round, or one sees in under it
+        h = TREE.find_nearest(Vec(P[-1, j]), .05); P[-1, j] = np.array(h[0]) if h[0] is not None else P[-1, j]
+    P = (P + unit(N) * G[..., None]).reshape(-1, 3); inner = np.repeat(np.arange(n) < n - 2, m + 1); P[inner] = clear(P[inner], .0006)
+    parts.append((P, np.array([t for i in range(n - 1) for j in range(m) for a, b, c, d in ((i * (m + 1) + j, i * (m + 1) + j + 1, (i + 1) * (m + 1) + j + 1, (i + 1) * (m + 1) + j),) for t in ((a, b, c), (a, c, d))]), np.array(U), .55, C))
+shell()
 WAVY, HOOK = 1.65, 1.65      # how deep all waves are, and how far the tips curl away
 MASSES = [      # way, width, wave, tip
     # ---- behind and below first: the neck, short and close, curling out
@@ -87,8 +121,8 @@ MASSES = [      # way, width, wave, tip
     ([(P_ + 30, 8, .017), (58, 22, .028), (83, 47, .029), (98, 76, .023), (103, 97, .016)], .054, (.0075, 1.4, .6), (.008, .014, .008)),
     ([(P_ - 1, 23, .016), (46, 31, .031), (70, 55, .032), (84, 85, .025), (87, 107, .017)], .050, (.0075, 1.5, .1), (-.008, .014, .007)),
     ([(P_ + 3, 36, .015), (34, 40, .036), (55, 62, .037), (67, 91, .029), (67, 120, .022)], .046, (.0078, 1.6, .7), (.010, .012, .005)),
-    # ---- the hairline: short roots all along it, under the curtains, so these grow out of the forehead and not out of one point
-    *[([(a, p - 7, .006), (a + 5 * s, p + 2, .020), (a + 13 * s, p + 17, .022), (a + 17 * s, p + e, .014)], w, (.0040, 1.3, k * .37), (s * .006, .008, .004)) for k, (a, p, e, w, s) in enumerate(((4, 65, 20, .024, -1), (-9, 65, 26, .030, -1), (-22, 67, 31, .032, -1), (-36, 72, 34, .032, -1), (-50, 79, 36, .030, -1), (24, 66, 22, .026, 1), (35, 71, 30, .030, 1), (48, 79, 34, .030, 1)))],
+    # ---- the front row: rooted in the hairline itself, all along it. It rises out of the skin and sweeps away from the parting
+    *[([(a, low(abs(a)) + 1, .010), (a + 3 * s, low(abs(a)) - 4, .014), (a + 12 * s, low(abs(a)) + 1, .022), (a + 20 * s, low(abs(a)) + 9 + e * .4, .022), (a + 23 * s, low(abs(a)) + 12 + e, .014)], w, (.0036, 1.2, k * .37), (s * .007, .006, .005)) for k, (a, e, w, s) in enumerate(((12, 4, .020, -1), (5, 9, .024, -1), (-3, 13, .027, -1), (-11, 10, .027, -1), (-19, 17, .029, -1), (-27, 13, .029, -1), (-35, 20, .029, -1), (-43, 15, .027, -1), (-51, 18, .026, -1), (18, 5, .020, 1), (24, 10, .024, 1), (31, 8, .026, 1), (38, 16, .027, 1), (45, 12, .027, 1), (52, 17, .026, 1)))],
 ]
 CURLS = [
     ([(P_, 50, .008), (-2, 49, .036), (-21, 64, .042), (-35, 89, .032), (-41, 115, .024), (-36, 135, .019)], .032, (.0074, 2.1, .2), (-.008, .008, .006)),      # the curl beside his right eye

@@ -44,6 +44,15 @@ The example is `art/characters/zeke`. Its `README.md` says which file changes wh
 
 ## Hair
 
+**Hair is grown from the scalp, never laid over it** (the owner, 1 January 2027, after three rejected versions: "hair should be built from the scalp, thats the entire point"). In this order:
+1. Draw the hairline first (`LOW`), then a solid body of hair on the real skin: nothing at the hairline and the parting, thickest away from them. All volume comes from this.
+2. Every lock starts in the skin, lies on that body and is filled down into it. A front row roots in the hairline itself. Only past the hairline may hair hang free, a few millimetres from the face.
+3. Never type the height of a lock by hand. More volume means a thicker body, not locks that stand higher.
+4. `make.py face` ends with a line AIR (`tools/character_kit/hair_air.py`): if it says FLOATS, it is not finished. Then look from below in the game: `face_turn.gd -- <Name> below`. Eye level hides the gap.
+
+Copy `grown`, `skin`, `lock` and `shell` from `art/characters/otto/build/hair.py`. Yuna, Zeke, Jericho and Beatrice are older and all say FLOATS.
+
+
 Compared side by side, the two best heads of hair here have one thing in common: large, clear shapes first, and detail that follows them.
 
 | Result | How it was made |

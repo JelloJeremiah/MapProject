@@ -1,6 +1,6 @@
 extends SceneTree
 ## Heads as the camera walks around them, in the game's own look: test_output/small/turn.jpg, one row each.
-## Usage: -s res://tests/face_turn.gd -- Yuna Jericho. Add close for only the face, or numbers for other angles (0 is the front, 90 the
+## Usage: -s res://tests/face_turn.gd -- Yuna Jericho. Add below to look up at them, close for only the face, or numbers for other angles (0 is the front, 90 the
 ## side the character's left eye is on). Every picture is also kept in test_output/turn/<name>_<angle>.png, for "make.py overlay".
 
 const SIZE: int = 400
@@ -17,9 +17,12 @@ func _run() -> void:
 	var people: Array[String] = []
 	var angles: Array[float] = []
 	var close := false
+	var below := false # Looks up at the head, where hair that floats shows its gap.
 	for word in OS.get_cmdline_user_args():
 		if word == "close":
 			close = true
+		elif word == "below":
+			below = true
 		elif word.is_valid_float():
 			angles.append(word.to_float())
 		else:
@@ -66,7 +69,7 @@ func _run() -> void:
 				var now := skeleton.global_transform * skeleton.get_bone_global_pose(model._head_bone) * model._head_bind
 				head = Transform3D(now.basis.orthonormalized(), (skeleton.global_transform * skeleton.get_bone_global_pose(model._head_bone)).origin)
 				var middle := head.origin + head.basis.y * 0.08
-				camera.global_position = middle + head.basis * (Basis(Vector3.UP, deg_to_rad(angles[column])) * Vector3(0.0, 0.0, 2.4))
+				camera.global_position = middle + head.basis * (Basis(Vector3.UP, deg_to_rad(angles[column])) * (Vector3(0.0, -1.15, 2.1) if below else Vector3(0.0, 0.0, 2.4)))
 				camera.look_at(middle, head.basis.y)
 				await process_frame
 			await RenderingServer.frame_post_draw

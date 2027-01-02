@@ -6,7 +6,7 @@ A doctor and alchemist, dressed on `man_slim` (Jericho's lean body). In the game
 |---|---|---|
 | Clothes, tie, goggles, holder | the taste settings at the top of `build/shape.py` | all, below |
 | Colors, tweed, seams | `build/paint.py` (`HERRING`, `CHECK`) | all, below |
-| Hair: fullness, length | `HUG`, `LONG`, `WAVY`, `HOOK` in `build/hair.py`; single locks in `MASSES` and `CURLS` | the first lines of `build/rehair.py` (1 minute), then `build/scalp.py` and the import |
+| Hair: fullness, length | `THICK` (the solid body of hair on the scalp), `LONG`, `WAVY`, `HOOK` in `build/hair.py`; single locks in `MASSES` and `CURLS` | the first lines of `build/rehair.py` (1 minute), then `build/scalp.py` and the import |
 | How much every lock catches light of its own | `hair_form` in `planes.json` | `make.py face otto` |
 | Hair color | `build/hair_paint.py` | only that, then Godot's import |
 | Eye and brow color | `build/face_colors.py` | only that, then Godot's import |
