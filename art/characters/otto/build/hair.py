@@ -101,6 +101,17 @@ def shell(n=34, m=120):      # the body of hair itself, from the skin outward
     P = (P + unit(N) * G[..., None]).reshape(-1, 3); inner = np.repeat(np.arange(n) < n - 2, m + 1); P[inner] = clear(P[inner], .0006)
     SHADES.append(np.full(len(P), .55)); parts.append((P, np.array([t for i in range(n - 1) for j in range(m) for a, b, c, d in ((i * (m + 1) + j, i * (m + 1) + j + 1, (i + 1) * (m + 1) + j + 1, (i + 1) * (m + 1) + j),) for t in ((a, b, c), (a, c, d))]), np.array(U), .55, C))
 shell()
+def panel(inner,outer,deep=.1,corner=2,n=60,m=12,ridge=.16):
+    """A folded piece of hair between two edges, for where hair turns at an angle: curves are drawn on each side of the corner, so the corner of the inner edge stays sharp; the outer edge is round. corner=0: no corner."""
+    def line(q):
+        q=np.array(q,float); L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; a=max(6,int(round(n*L[corner]/L[-1]))) if corner else n//4
+        if not corner: return curve(q,n),a
+        return np.vstack([curve(q[:corner+1],a),curve(q[corner:],n-a+1)[1:]]),a
+    A,a_=line(inner); q=np.array(outer,float); Lz=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; Z=curve(q,241)[np.rint(np.r_[np.linspace(0,Lz[corner]/Lz[-1],a_),np.linspace(Lz[corner]/Lz[-1],1,n-a_+1)[1:]]*240).astype(int)] if corner else curve(q,n); A,Z=clear(A,.0012),clear(Z,.0012); mid=(A+Z)/2; d=mid-C; d[:,2]=np.maximum(d[:,2],0); O=unit(d/S**2); half=(A-Z)/2; f=np.linspace(0,1,n); wide_=np.linalg.norm(half,axis=1)*2
+    a=2*np.pi*np.arange(m+1)/m; s=np.sign(np.sin(a))*(1-np.abs(np.cos(a)))**.85; up=np.where(s>0,s,.35*s); P=mid[:,None]+half[:,None]*np.cos(a)[None,:,None]+O[:,None]*(up[None]*np.minimum(wide_*ridge+.0006,.0065)[:,None])[...,None]; c=m+1
+    # Brown down to the point of the V, or it is lost against the dark roots.
+    SHADES.append(np.repeat(np.full(n,deep)+max(0,.42-deep)*(1-ease(.01,.09,f)),c)); u=np.where(np.sin(a)>-1e-6,.06+.80*(1-(np.cos(a)+1)/2),.95); u[-1]=.06
+    parts.append((P.reshape(-1,3),np.array([t for i in range(n-1) for j in range(m) for t in ((i*c+j,i*c+j+1,(i+1)*c+j+1),(i*c+j,(i+1)*c+j+1,(i+1)*c+j))]),np.stack([np.tile((len(parts)%STRIPS+u)/(STRIPS+1),n),np.repeat(.24+.76*f,c)],1),0.,mid[-1]))      # .24: past the dark roots of the picture
 # ======== the front, traced from the front picture, point by point ========
 t=traced
 # front locks in order from below to above: the outer ones first, the edge of each sheet last. (points of the picture, height in cm), width in cm, how dark
@@ -108,19 +119,20 @@ t=traced
 strand([t(584,262,.9),t(520,222,1.9),t(425,222,2.1),t(320,300,2.2),t(262,400,2.2,.030),t(246,490,2.0,.040),t(228,560,1.9,.046),t(246,640,1.7,.042),t(228,700,1.7,.046)],3.9,.10,ridge=.20,root=.35)
 strand([t(586,295,.9),t(530,262,2.0),t(450,262,2.4),t(355,330,2.4),t(300,420,2.2),t(272,520,1.9,.012),t(286,610,1.6,.008),t(258,675,1.6,.016),t(276,742,1.6,.012)],4.2,.28,ridge=.20,root=.35)
 strand([t(587,330,.9),t(545,296,2.1),t(478,300,2.6),t(395,360,2.5),t(345,450,2.1),t(316,550,1.7),t(326,640,1.4),t(340,690,1.2),t(308,726,1.2)],4.2,.05,ridge=.20,root=.35)
-strand([t(430,470,1.7),t(386,580,1.3),t(400,655,1.1),t(360,715,1.0),t(342,770,1.0),t(366,825,.9),t(407,846,.9)],1.9,.20,ridge=.28)
-strand([t(588,365,.9),t(555,330,2.2),t(505,332,2.7),t(440,385,2.6),t(393,470,2.0),t(370,560,1.5),t(388,640,1.2),t(404,690,1.0),t(372,728,.9)],3.9,.22,ridge=.20,root=.35)
-strand([t(589,410,.9),t(565,368,2.2),t(528,362,2.8),t(482,405,2.6),t(446,475,2.0),t(420,545,1.4),t(424,615,1.1),t(440,668,.9),t(408,708,.8)],3.0,.0,ridge=.22,root=.35)
-strand([t(588,385,1.0),t(556,384,2.1),t(515,402,2.3),t(480,475,1.6),t(454,555,1.0),t(464,618,.8),t(492,672,.7),t(482,724,.6)],1.25,.12,tip=1.,root=.4)
+strand([t(425,440,1.3),t(398,520,1.3),t(386,590,1.25),t(400,655,1.1),t(360,715,1.0),t(342,770,1.0),t(366,825,.9),t(407,846,.9)],1.9,.20,ridge=.28,root=.05)
 # ---- his left (right in the picture)
 strand([t(594,262,.9),t(670,214,2.0),t(770,222,2.2),t(868,300,2.3),t(935,410,2.3,.030),t(950,500,2.1,.040),t(972,590,2.0,.044),t(964,665,1.9,.040),t(926,708,1.8,.036)],3.9,.20,ridge=.20,root=.35)
 strand([t(594,298,.9),t(660,250,2.1),t(748,262,2.5),t(848,330,2.5),t(905,440,2.3),t(910,540,2.0,.010),t(888,620,1.8,.006),t(914,690,1.7,.010),t(958,744,1.7,.014)],4.3,.05,ridge=.20,root=.35)
 strand([t(594,335,.9),t(645,292,2.2),t(722,298,2.7),t(806,375,2.7),t(847,480,2.3),t(834,580,1.9),t(862,650,1.6),t(918,705,1.5),t(968,728,1.5)],4.3,.25,ridge=.20,root=.35)
-strand([t(762,520,2.1),t(764,640,1.6),t(836,722,1.3),t(882,798,1.2),t(868,862,1.1),t(826,896,1.0),t(838,936,1.0),t(877,942,1.1)],2.7,.10,full=.5,ridge=.24)
-strand([t(594,370,.9),t(630,325,2.3),t(688,326,2.9),t(745,400,2.7),t(773,500,2.1),t(744,590,1.5),t(752,655,1.3),t(805,705,1.1),t(874,690,1.2)],3.9,.0,ridge=.20,root=.35)
-strand([t(594,420,.9),t(620,368,2.3),t(656,354,2.9),t(688,410,2.8),t(700,485,1.9),t(690,555,1.2),t(660,612,.9),t(688,660,.7),t(742,692,.6),t(755,730,.6)],2.3,.14,root=.35,ridge=.24)
-# ---- the dark roots that rise out of the hairline into the parting
-for k,x in enumerate((462,486,510,533,555,576,592,608,630,654,676,698,714)): strand([t(x,538+5*(k%2)+6*(abs(x-592)<20),.05),t(x+(592-x)*.25,505,.5),t(x+(592-x)*.60,458,.9),t(x+(592-x)*.9,405,1.1)],1.15,.9,root=.7,full=.3,ridge=.13,gap=.0006,keel=.02)
+strand([t(800,430,.5),t(796,530,.6),t(776,640,1.15),t(836,722,1.3),t(882,798,1.2),t(868,862,1.1),t(826,896,1.0),t(838,936,1.0),t(877,942,1.1)],2.7,.10,full=.5,ridge=.24,root=.05)
+# ---- the M: the two sides meet in a V just above the hairline, rise at an angle to a corner and fold down from there. (inner edge, outer edge), point against point
+panel([t(590,452,1.0),t(560,392,1.9),t(528,352,2.6),t(462,392,2.5),t(410,478,2.0),t(385,565,1.5),t(394,640,1.2),t(404,692,1.0),t(374,728,.9)],[t(588,372,.9),t(545,318,1.9),t(492,290,2.5),t(405,335,2.5),t(345,440,2.1),t(326,550,1.6),t(345,636,1.3),t(366,692,1.1),t(372,729,.9)],.20,corner=0)
+panel([t(592,512,.7),t(560,470,1.5),t(522,426,2.5),t(486,484,1.7),t(458,552,1.1),t(452,612,.9),t(456,668,.8),t(410,708,.8)],[t(590,440,1.1),t(556,388,2.0),t(520,346,2.8),t(440,410,2.4),t(400,510,1.7),t(396,602,1.2),t(420,664,1.0),t(408,709,.8)],.0,corner=2)
+strand([t(486,455,1.5),t(474,500,1.2),t(461,550,.95),t(464,612,.8),t(492,672,.7),t(482,724,.6)],1.05,.12,tip=1.,root=.05)
+panel([t(594,452,1.0),t(624,384,2.0),t(660,338,2.7),t(736,402,2.6),t(762,500,2.0),t(732,590,1.4),t(742,655,1.2),t(800,703,1.1),t(874,690,1.2)],[t(596,372,.9),t(636,310,2.0),t(690,282,2.6),t(794,352,2.6),t(832,470,2.2),t(800,585,1.6),t(798,640,1.4),t(828,684,1.2),t(875,688,1.2)],.05,corner=0)
+panel([t(592,512,.7),t(622,462,1.6),t(655,406,2.6),t(684,470,1.9),t(686,545,1.2),t(654,610,.9),t(668,655,.7),t(728,690,.6),t(754,730,.6)],[t(594,440,1.1),t(626,376,2.1),t(664,330,2.9),t(734,420,2.5),t(744,530,1.7),t(706,612,1.1),t(716,650,.9),t(750,682,.7),t(756,729,.6)],.14,corner=2)
+# ---- the dark roots between the M and the hairline, with the small point of hair in the middle
+for k,x in enumerate((462,484,506,528,549,569,586,600,616,636,656,676,696,712)): strand([t(x,536+4*(k%2)+9*(abs(x-592)<22),.05),t(x+(592-x)*.16,512,.35),t(x+(592-x)*.34,480,.6),t(x+(592-x)*.5,440,.8)],1.25,.92,root=.7,full=.3,ridge=.12,gap=.0006,keel=.02)
 # ---- the tufts on the crown, as in the picture
 for pts,w,d in (([(588,300,.8),(562,236,1.3),(522,198,1.5),(486,200,1.4),(446,228,1.2)],2.0,.15),([(590,290,.8),(588,226,1.4),(612,186,1.8),(650,182,1.8),(682,202,1.5),(692,232,1.3)],1.7,.0),([(590,300,.8),(575,234,1.4),(560,200,1.7),(535,192,1.6),(500,210,1.3)],1.6,.3),([(592,285,.8),(640,222,1.4),(700,204,1.6),(762,214,1.6),(798,248,1.4)],1.9,.1)): strand([t(*q) for q in pts],w,d,ridge=.26,root=.4)
 # ======== crown, sides and back, after the three-quarter picture ========

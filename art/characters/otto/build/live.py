@@ -8,7 +8,7 @@ def start():
     """An empty scene of its own with his face, and the tools of hair.py."""
     sc=bpy.data.scenes.get('Otto hair') or bpy.data.scenes.new('Otto hair'); bpy.context.window.scene=sc
     for o in list(sc.collection.all_objects): bpy.data.objects.remove(o)
-    f=G+'/art/characters/otto/build/hair.py'; t=open(f,encoding='utf8').read(); e={'GAME':G,'W_':S_}; exec(compile(t[:t.index('def by_hand')],f,'exec'),e); e['SHELL']=(list(e['parts']),list(e['SHADES']))
+    e={'GAME':G,'W_':S_}
     bpy.ops.import_scene.gltf(filepath=G+'/characters/base_man/body.glb')
     for o in list(sc.collection.all_objects):
         if o.type!='MESH' or o.name.startswith(('Hair','Metal')): o.hide_viewport=o.hide_render=True; continue
