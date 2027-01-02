@@ -31,7 +31,7 @@ void vertex() {
 	float height = height_there(place.xz);
 	VERTEX.y = base + height - (mirrored && height < 0.0 ? 900.0 : 0.0);
 	world_position = vec3(place.x, height, place.z);
-	mountain_sun = open_to_sun(world_position + vec3(0.0, 4.0, 0.0));
+	mountain_sun = open_to_sun(place.xz, 4.0);
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 

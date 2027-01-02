@@ -7,11 +7,11 @@ uniform sampler2D growth : repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform float reach = 5000.0;
 uniform vec2 turn = vec2(1.0, 0.0);
+uniform sampler2D mountain_shade : repeat_disable, filter_linear; // Made by mountain_shade.gdshader: the sun on the ground, and 20 m above it.
 uniform float base = 0.0;
 uniform float snowline = 640.0;
 uniform vec3 air_color : source_color = vec3(0.6, 0.7, 0.85);
 uniform float air = 0.5;
-global uniform vec3 sun_way;
 
 vec2 picture_at(vec2 place) {
 	vec2 turned = vec2(place.x * turn.x + place.y * turn.y, place.y * turn.x - place.x * turn.y);
@@ -27,17 +27,10 @@ float height_there(vec2 place) {
 	return textureLod(heights, picture_at(place), 0.0).r;
 }
 
-// Follows the light back over the land. A mountain in the way throws its shadow here, longer the lower the sun.
-float open_to_sun(vec3 place) {
-	vec3 way = normalize(sun_way);
-	float sun = 1.0;
-	float away = 40.0;
-	for (int step = 0; step < 12; step++) {
-		vec3 at = place + way * away;
-		sun = min(sun, 1.0 - smoothstep(-0.03, 0.03, (height_there(at.xz) - at.y) / away));
-		away *= 1.42;
-	}
-	return sun;
+// Whether a mountain in the way keeps the sun from a place this high above the ground.
+float open_to_sun(vec2 place, float above) {
+	vec2 sun = textureLod(mountain_shade, picture_at(place), 0.0).rg;
+	return mix(sun.r, sun.g, clamp(above / 16.0 - 0.25, 0.0, 1.0));
 }
 
 // Everything farther lies deeper in the air, and valleys hold more of it than peaks. So ridges stand before each other in layers.

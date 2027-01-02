@@ -22,6 +22,8 @@ static var _heights := PackedFloat32Array()
 static var _columns: int
 static var _rows: int
 static var _stones: Array[ArrayMesh] = []
+static var _rubble: Array[ArrayMesh] = []
+static var _pebbles: Array[ArrayMesh] = []
 static var _hulls: Array[PackedVector3Array] = []
 
 
@@ -77,6 +79,22 @@ static func stone(index: int) -> ArrayMesh:
 	return _stones[index % STONES]
 
 
+## The same stones for lying about by the hundred, where each is less than knee-high: a quarter of the triangles.
+static func rubble(index: int) -> ArrayMesh:
+	if _rubble.is_empty():
+		for number in STONES:
+			_rubble.append(_break_stone(number, 14, 8))
+	return _rubble[index % STONES]
+
+
+## And for pebbles no larger than a hand, with a tenth of them.
+static func pebble(index: int) -> ArrayMesh:
+	if _pebbles.is_empty():
+		for number in STONES:
+			_pebbles.append(_break_stone(number, 9, 5))
+	return _pebbles[index % STONES]
+
+
 ## The few corners that make such a stone solid.
 static func hull(index: int) -> PackedVector3Array:
 	if _hulls.is_empty():
@@ -86,14 +104,14 @@ static func hull(index: int) -> PackedVector3Array:
 
 
 ## A lump with flat pieces split off it, along the same few directions as in the cliffs.
-static func _break_stone(number: int) -> ArrayMesh:
+static func _break_stone(number: int, around: int = 28, rings: int = 16) -> ArrayMesh:
 	var random := RandomNumberGenerator.new()
 	random.seed = 400 + number
 	var ball := SphereMesh.new()
 	ball.radius = 0.5
 	ball.height = 1.0
-	ball.radial_segments = 28
-	ball.rings = 16
+	ball.radial_segments = around
+	ball.rings = rings
 	var arrays := ball.get_mesh_arrays()
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var stretch := Vector3(random.randf_range(1.1, 1.5), random.randf_range(0.85, 1.25), random.randf_range(1.0, 1.25))

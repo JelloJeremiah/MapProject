@@ -6,7 +6,7 @@ extends Node3D
 ## Physics layer that only the camera checks, so nobody can climb the ledges.
 const CAMERA_LAYER: int = 2
 ## Columns in each piece, so the graphics card can skip pieces that are out of view.
-const PIECE: int = 80
+const PIECE: int = 40
 const PROFILE_STEP: float = 0.5
 ## Metres over which the end of a closed strip blends into its beginning.
 const SEAM: float = 8.0
@@ -45,6 +45,7 @@ var _random := RandomNumberGenerator.new()
 var _wander := FastNoiseLite.new()
 var _shaped: Dictionary[int, Array] = {} # Finished columns, filled by several threads at once.
 var _lock := Mutex.new()
+var _bare: Array[MeshInstance3D] = [] # Pieces of rock that still need simpler versions for far away.
 
 
 ## Call this first, then `add_wall` and `add_drop` for each stretch of rock.
@@ -104,8 +105,12 @@ func add_all() -> void:
 
 ## Rock on every ledge the land made by itself, with turf over its edge and fallen stones below. GameMap calls it after `_lay_cliffs`.
 func finish() -> void:
-	if _terrain.ledges == null:
-		return
+	if _terrain.ledges != null:
+		_dress_ledges()
+	_simplify()
+
+
+func _dress_ledges() -> void:
 	var dress := LedgeDress.new()
 	dress.name = "Ledges"
 	add_child(dress)
@@ -372,6 +377,20 @@ func _shade_column(column: int, face: Face) -> void:
 	_lock.unlock()
 
 
+## Works out simpler versions of all pieces at once, on several threads. People still bump into the full ones.
+func _simplify() -> void:
+	var made: Array[ImporterMesh] = []
+	for piece in _bare:
+		made.append(PaintKit.to_simplify(piece.mesh as ArrayMesh))
+	var work := func(index: int) -> void:
+		made[index].generate_lods(PaintKit.MERGE_ANGLE, PaintKit.SPLIT_ANGLE, [])
+	if not made.is_empty():
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(work, made.size(), LandGrid.THREADS, true))
+	for index in _bare.size(): # Only here, never on the threads: handing a mesh to the graphics card from there waits forever.
+		_bare[index].mesh = made[index].get_mesh()
+	_bare.clear()
+
+
 func _add_piece(face: Face, first: int, last: int, look: Material, solid: bool) -> void:
 	var from := first * face.rows
 	var count := (last - first + 1) * face.rows
@@ -409,6 +428,7 @@ func _add_piece(face: Face, first: int, last: int, look: Material, solid: bool) 
 	body.collision_layer = CAMERA_LAYER | 1 if solid else CAMERA_LAYER
 	body.collision_mask = 0
 	var rock := PaintKit.add_mesh(body, mesh, look)
+	_bare.append(rock)
 	if look == _ledge_rock and look != _rock:
 		var middle := face.bases[(first + last) / 2]
 		if _terrain.from_water(middle.x, middle.y) > 45.0: # Too far from any water to be mirrored.

@@ -11,6 +11,8 @@ const GRUNGE_COLORS: CompressedTexture2DArray = preload("res://art/grunge/grunge
 const GRUNGE_BUMPS: CompressedTexture2DArray = preload("res://art/grunge/grunge_bumps.jpg")
 const GRUNGE_HEIGHTS: CompressedTexture2DArray = preload("res://art/grunge/grunge_heights.png")
 const MECHANIC: String = "res://characters/beatrice/beatrice.tscn"
+const LONG := 30.0 # Models longer than this are drawn in lengths.
+const LENGTH := 16.0
 const SKY_GLOW: Shader = preload("res://maps/granvale/sky_glow.gdshader")
 const MOTORCYCLE: String = "res://vehicles/motorcycle/motorcycle.tscn"
 const BEAM: Shader = preload("res://maps/granvale/beam.gdshader")
@@ -274,10 +276,21 @@ func _draw(mesh: Mesh, look: Material, place: Transform3D, parent: Node3D = self
 	return PaintKit.add_mesh(parent, mesh, look, place)
 
 
+## Long models such as the street in lengths, so that a lamp's shadows draw only the part beside it.
+func _in_lengths(mesh: ArrayMesh) -> Array[ArrayMesh]:
+	var size := mesh.get_aabb().size
+	if maxf(size.x, size.z) < LONG or mesh.surface_get_array_len(0) < 20000:
+		return [mesh]
+	return PaintKit.in_tiles(mesh, LENGTH)
+
+
 func add_model(title: String, place: Transform3D, shop: GranvaleShop = null, reach: float = 0.0) -> void:
-	var drawn := _draw(_meshes[title], _grunge, place)
+	var pieces := _in_lengths(_meshes[title])
+	var drawn := _draw(pieces[0], _grunge, place)
 	drawn.visibility_range_end = reach
 	drawn.name = title.capitalize().replace(" ", "")
+	for piece: Mesh in pieces.slice(1):
+		_draw(piece, _grunge, Transform3D.IDENTITY, drawn).visibility_range_end = reach
 	if title == "coach":
 		drawn.set_instance_shader_parameter(&"carriage", -1.0) # Nobody has lit a lamp in the wrecked one for years.
 	var notes: Dictionary = _notes.get(title, {})
@@ -614,14 +627,20 @@ func _run_far_train() -> void:
 				car.transform = car.transform.rotated_local(Vector3.UP, PI)
 
 
+## Each block of the plain on its own: then those behind the camera are not drawn, and those far off take a simpler version.
 func _draw_places(places: Dictionary[String, Array]) -> void:
+	var blocks: Dictionary[Array, Array] = {}
 	for kind in places:
+		for one: Array in places[kind]:
+			blocks.get_or_add([kind, ((one[0] as Vector2) / 160.0).floor()], []).append(one)
+	for block in blocks:
+		var kind: String = block[0]
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
 		many.mesh = _meshes[kind]
-		many.instance_count = places[kind].size()
-		for index in places[kind].size():
-			var one: Array = places[kind][index]
+		many.instance_count = blocks[block].size()
+		for index in blocks[block].size():
+			var one: Array = blocks[block][index]
 			many.set_instance_transform(index, Transform3D(Basis(Vector3.UP, one[1]) * float(one[2]), terrain.ground(one[0]) + Vector3.UP * (1.5 if kind == "line_deck" else -0.6)))
 		var drawn := MultiMeshInstance3D.new()
 		drawn.name = "Plain" + kind.to_pascal_case()

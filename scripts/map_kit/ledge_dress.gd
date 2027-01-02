@@ -172,7 +172,7 @@ func _drop_stones(line: LandLedges.Line, face: MapCliffs.Face) -> void:
 		var all: Array = places[kind]
 		var multimesh := MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.mesh = RockForm.stone(kind)
+		multimesh.mesh = RockForm.rubble(kind)
 		multimesh.instance_count = all.size()
 		for index in all.size():
 			multimesh.set_instance_transform(index, all[index])

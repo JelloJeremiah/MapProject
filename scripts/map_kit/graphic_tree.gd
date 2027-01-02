@@ -167,6 +167,7 @@ static func far_spruce(tree_seed: int) -> ArrayMesh:
 			for point in points:
 				tree._add_corner(tool, clump, point, (out.normalized() + Vector3.UP * 0.6).normalized(), Color(0.5, tone, 0.8, 0.5))
 	tree.free()
+	tool.index()
 	return tool.commit()
 
 
@@ -503,8 +504,8 @@ func _start_leaves() -> SurfaceTool:
 ## The solid inside of a clump.
 func _add_core(tool: SurfaceTool, clump: Vector4, share: float, tone: float, open: float = 0.75) -> void:
 	var middle := Vector3(clump.x, clump.y, clump.z)
-	var rows := 9
-	var columns := 16
+	var rows := 7 # Leaves hide most of it, so it need not be perfectly round.
+	var columns := 12
 	for row in rows + 1:
 		for column in columns + 1:
 			var out := Vector3.UP.rotated(Vector3.RIGHT, row * PI / rows).rotated(Vector3.UP, column % columns * TAU / columns)

@@ -6,6 +6,7 @@ extends Node3D
 
 const LAND: Shader = preload("res://shaders/far_land.gdshader")
 const FOREST: Shader = preload("res://shaders/far_forest.gdshader")
+const SHADE: Shader = preload("res://shaders/mountain_shade.gdshader")
 const SLICES: int = 16
 const SPOKES: int = 80 # In each slice.
 const RINGS: int = 230
@@ -24,6 +25,8 @@ const FIELD := Vector2(74.0, 104.0)
 var _map: GameMap
 var _land: MapLand
 var _far: FarLand
+var _shade: SubViewport
+var _shaded_for := Vector3.ZERO
 var _looks: Array[ShaderMaterial] = []
 var _random := RandomNumberGenerator.new()
 
@@ -36,10 +39,36 @@ func build(map: GameMap, towns: Array[Vector2]) -> void:
 	_random.seed = map.map_seed + 47
 	add_to_group(&"vistas")
 	add_to_group(&"far_land") # Atmosphere then gives everything else the same air.
+	_prepare_shade()
 	_draw_land(towns)
 	if map.far_forests > 0.0:
 		for kind in FORESTS:
 			_grow(kind, towns)
+
+
+## A picture of where the mountains' shadows lie, drawn again only when the sun has moved.
+func _prepare_shade() -> void:
+	_shade = SubViewport.new()
+	_shade.size = Vector2i.ONE * _far.size
+	_shade.disable_3d = true
+	_shade.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var sheet := ColorRect.new()
+	sheet.size = _shade.size
+	var look := ShaderMaterial.new()
+	look.shader = SHADE
+	look.set_shader_parameter(&"heights", _far.heights_picture)
+	look.set_shader_parameter(&"reach", _far.reach)
+	look.set_shader_parameter(&"turn", _far.turn)
+	sheet.material = look
+	_shade.add_child(sheet)
+	add_child(_shade)
+
+
+## Atmosphere says where the sun stands.
+func set_sun(way: Vector3) -> void:
+	if not way.is_equal_approx(_shaded_for):
+		_shaded_for = way
+		_shade.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 ## The air between here and there: its color, and how thick it is.
@@ -70,7 +99,7 @@ func shade(look: ShaderMaterial) -> void:
 
 
 func _about() -> Dictionary[StringName, Variant]:
-	return {&"noise": PaintKit.NOISE, &"heights": _far.heights_picture, &"ground": _far.ground_picture,
+	return {&"noise": PaintKit.NOISE, &"heights": _far.heights_picture, &"mountain_shade": _shade.get_texture(), &"ground": _far.ground_picture,
 		&"growth": _far.growth_picture, &"reach": _far.reach, &"turn": _far.turn, &"base": _land.far_base(), &"snowline": _far.snowline,
 		&"snow_color": _map.colors.snow_color, &"pine_color": _map.colors.pine_color}
 
@@ -239,6 +268,7 @@ func _patch_mesh(kind: Array, broad: bool) -> ArrayMesh:
 				_spruce(tool, foot, size, sides, tone, 9 if sides > 6 else 5)
 			else:
 				_conifer(tool, foot, size, sides, tone, 2 if sides > 4 else 1)
+	tool.index() # Or the card would work out every corner up to three times.
 	return tool.commit()
 
 

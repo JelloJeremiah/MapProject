@@ -412,6 +412,11 @@ func add_fence(path: PackedVector2Array) -> void:
 		PaintKit.add_shape(fence, shape, Transform3D(turn, (from + to) * 0.5))
 
 
+## The ground is drawn in tiles this wide, and the land around it in larger ones.
+const TILE: float = 44.0
+const FAR_TILE: float = 190.0
+
+
 func _build_ground() -> void:
 	_shore.lay(terrain)
 	var settings: Dictionary[StringName, Variant] = {
@@ -434,10 +439,11 @@ func _build_ground() -> void:
 		var mirrored := _mirrored_ground(settings, terrain.lake.plane()) if terrain.lake != null else null
 		add_child(WideGround.build(self, look, mirrored))
 		if terrain.far_radius > 0.0:
-			var far := PaintKit.add_mesh(self, terrain.build_far_mesh(colors), look)
-			if mirrored != null:
-				far.layers = WaterMirror.UNREFLECTED
-				WideGround.reflect(self, far.mesh, mirrored)
+			for tile in PaintKit.in_tiles(terrain.build_far_mesh(colors), FAR_TILE):
+				var far := PaintKit.add_mesh(self, tile, look)
+				if mirrored != null:
+					far.layers = WaterMirror.UNREFLECTED
+					WideGround.reflect(self, tile, mirrored)
 		return
 	var heights := terrain.sample_heights()
 	var shape := HeightMapShape3D.new()
@@ -451,17 +457,19 @@ func _build_ground() -> void:
 	var body := StaticBody3D.new()
 	body.name = "Ground"
 	var near := terrain.build_near_mesh(heights, colors)
-	PaintKit.add_mesh(body, near, look).layers = WaterMirror.UNREFLECTED
+	var tiles := PaintKit.in_tiles(near, TILE)
+	for tile in tiles:
+		PaintKit.add_mesh(body, tile, look).layers = WaterMirror.UNREFLECTED
 	if terrain.river != null:
 		# Reflections get their own copy of the ground, cut off at the water.
 		var cut := _mirrored_ground(settings, terrain.river.plane())
-		var mirrored := PaintKit.add_mesh(body, near, cut)
-		mirrored.layers = WaterMirror.ONLY_REFLECTED
-		mirrored.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for tile in tiles:
+			WideGround.reflect(body, tile, cut)
 	PaintKit.add_shape(body, shape, Transform3D(Basis.from_scale(Vector3.ONE / terrain.fine), Vector3.ZERO))
 	add_child(body)
 	if terrain.far_radius > 0.0:
-		PaintKit.add_mesh(self, terrain.build_far_mesh(colors), look)
+		for tile in PaintKit.in_tiles(terrain.build_far_mesh(colors), FAR_TILE):
+			PaintKit.add_mesh(self, tile, look)
 
 
 func _mirrored_ground(settings: Dictionary[StringName, Variant], surface: Plane) -> ShaderMaterial:

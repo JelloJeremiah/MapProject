@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, world_vertex_coords;
 // Trees of the far land, one by one or a patch at a time.
 // COLOR: a number of its own for each tree, height from foot to tip, 1 for broad leaves.
 // INSTANCE_CUSTOM: a number of its own for each patch, how near the treeline, how deep in the forest, broad leaves.
@@ -22,17 +22,14 @@ varying vec3 facing;
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
-	vec3 place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float own = VERTEX.y - root.y;
 	if (is_patch) {
 		// Every tree of a patch stands on the ground below it, not on one flat plate.
-		float own = place.y - root.y;
-		vec2 foot = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 1.0)).xz;
-		place.y = base + height_there(foot) + own - 0.5;
-		VERTEX = (inverse(MODEL_MATRIX) * vec4(place, 1.0)).xyz;
+		VERTEX.y = base + height_there(VERTEX.xz) + own - 0.5;
 	}
-	world_position = place - vec3(0.0, base, 0.0);
-	mountain_sun = open_to_sun(world_position + vec3(0.0, 6.0, 0.0));
-	facing = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	world_position = VERTEX - vec3(0.0, base, 0.0);
+	mountain_sun = open_to_sun(VERTEX.xz, own + 6.0);
+	facing = normalize(NORMAL);
 	float own_tone = fract(COLOR.r + INSTANCE_CUSTOM.r * 7.3);
 	// Woods change color slowly over the land, and a little from tree to tree.
 	float drift = textureLod(noise, root.xz * 0.0019, 0.0).r;

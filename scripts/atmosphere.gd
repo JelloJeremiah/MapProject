@@ -272,6 +272,7 @@ func set_quality(level: Quality) -> void:
 		RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
 		RenderingServer.SHADOW_QUALITY_SOFT_HIGH][level])
 	_finish.set_shader_parameter(&"paint_radius", [2, 3, 4][level])
+	_finish.set_shader_parameter(&"paint_taps", [2, 3, 3][level])
 	_finish.set_shader_parameter(&"ray_steps", [10, 20, 32][level])
 	_motes.amount_ratio = [0.3, 0.7, 1.0][level]
 	get_tree().call_group(&"foliage", &"set_grass_amount", [0.25, 0.6, 1.0][level])
@@ -287,6 +288,8 @@ func _fit_resolution() -> void:
 	var tallest: float = [720.0, 1080.0, 1200.0][quality]
 	var height := float(get_window().size.y)
 	get_viewport().scaling_3d_scale = clampf(tallest / maxf(height, 1.0), 0.4, 1.0)
+	# How many points on the screen a simpler version of a model may be off. Godot counts the window's points, which are smaller than those drawn.
+	get_viewport().mesh_lod_threshold = [1.5, 1.2, 1.0][quality] / get_viewport().scaling_3d_scale
 
 
 ## Sends the current mood and look settings to the renderer.
@@ -300,6 +303,7 @@ func apply() -> void:
 	_mirror_sun.light_energy = _sun.light_energy
 	_mirror_sun.rotation = _sun.rotation
 	RenderingServer.global_shader_parameter_set(&"sun_way", _sun.global_basis.z)
+	get_tree().call_group(&"far_land", &"set_sun", _sun.global_basis.z)
 	_light_nearby()
 	get_tree().call_group(&"mirrors", &"set_mirror", [0.0, 0.35, 0.42][quality], reflections)
 
@@ -405,6 +409,7 @@ func save_choices() -> void:
 func load_choices() -> void:
 	var file := ConfigFile.new()
 	if file.load(SAVE_PATH) != OK:
+		quality = _first_quality()
 		return
 	quality = clampi(file.get_value("look", "quality", quality), 0, 2) as Quality
 	mood_index = file.get_value("look", "mood", mood_index)
@@ -412,6 +417,12 @@ func load_choices() -> void:
 	for key: StringName in LookPanel.SLIDERS:
 		if key != &"brightness" or file.get_value("look", "tone", 1) == TONE:
 			set(key, file.get_value("look", key, get(key)))
+
+
+## What a computer starts with until somebody chooses: graphics built into the processor begin on Low.
+func _first_quality() -> Quality:
+	var built_in := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
+	return Quality.LOW if built_in else quality
 
 
 func _blend(amount: float, from: Mood, to: Mood) -> void:

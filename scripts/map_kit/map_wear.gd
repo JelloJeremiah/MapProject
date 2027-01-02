@@ -397,7 +397,7 @@ func _scatter(rocks: Array[Vector3]) -> void:
 				_put(stones, spot, _random.randf_range(0.08, 0.22) * (0.6 + rock.z * 0.4), 0.25)
 	var rough := RockForm.look(_map, true)
 	rough.set_shader_parameter(&"base_color", _map.colors.cliff_color.lerp(_map.colors.stone_color, 0.35))
-	_draw(stones, func(kind: int) -> Mesh: return RockForm.stone(kind), rough)
+	_draw(stones, func(kind: int) -> Mesh: return RockForm.pebble(kind), rough)
 	var green := GraphicPlants.look(GraphicPlants.Plant.BROAD, Color.WHITE, Color.WHITE)
 	if _map.sandy_ground: # Dry weeds.
 		var tones: Array = ["c2b06a", "93854a", "8f8558", "6f6a48"].map(func(code: String) -> Color: return Color(code))

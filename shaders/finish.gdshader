@@ -8,6 +8,7 @@ uniform sampler2D normal_map : hint_normal_roughness_texture, repeat_disable, fi
 
 uniform float paint_amount : hint_range(0.0, 1.0) = 0.7;
 uniform int paint_radius = 3;
+uniform int paint_taps = 3; // Looks along each side of a corner. Each one lies between points, so the card averages four of them for free.
 uniform float outline_amount : hint_range(0.0, 1.0) = 0.5;
 uniform vec3 outline_color : source_color = vec3(0.16, 0.1, 0.17);
 uniform float outline_reach = 90.0; // Metres before outlines fade away. Shorter in fog.
@@ -38,14 +39,15 @@ float distance_at(vec2 uv, mat4 unproject) {
 vec3 painted(vec2 uv, vec2 texel) {
 	vec3 best = vec3(0.0);
 	float calmest = 1e9;
+	float wide = float(paint_radius + 1) / float(paint_taps);
 	for (int corner = 0; corner < 4; corner++) {
 		vec2 side = vec2(corner % 2 == 0 ? -1.0 : 1.0, corner < 2 ? -1.0 : 1.0);
 		vec3 sum = vec3(0.0);
 		float light_sum = 0.0;
 		float light_squares = 0.0;
-		for (int y = 0; y <= paint_radius; y++) {
-			for (int x = 0; x <= paint_radius; x++) {
-				vec3 dab = textureLod(picture, uv + vec2(float(x), float(y)) * side * texel, 0.0).rgb;
+		for (int y = 0; y < paint_taps; y++) {
+			for (int x = 0; x < paint_taps; x++) {
+				vec3 dab = textureLod(picture, uv + ((vec2(float(x), float(y)) + 0.5) * wide - 0.5) * side * texel, 0.0).rgb;
 				float brightness = dot(dab, vec3(0.3, 0.59, 0.11));
 				brightness = brightness / (1.0 + brightness);
 				sum += dab;
@@ -53,7 +55,7 @@ vec3 painted(vec2 uv, vec2 texel) {
 				light_squares += brightness * brightness;
 			}
 		}
-		float count = float((paint_radius + 1) * (paint_radius + 1));
+		float count = float(paint_taps * paint_taps);
 		float mean = light_sum / count;
 		float variance = light_squares / count - mean * mean;
 		if (variance < calmest) {

@@ -22,7 +22,7 @@ varying vec3 world_normal;
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	mountain_sun = on_far_land ? open_to_sun(world_position - vec3(0.0, base - 8.0, 0.0)) : 1.0;
+	mountain_sun = on_far_land ? open_to_sun(world_position.xz, world_position.y - base + 8.0 - height_there(world_position.xz)) : 1.0;
 }
 
 void fragment() {

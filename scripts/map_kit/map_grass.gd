@@ -27,6 +27,8 @@ const CALM_SHARE: Array[float] = [0.35, 0.7, 1.0]
 const SQUARE: float = 10.0
 ## From here on, blades are drawn with one triangle instead of five.
 const PLAIN_FROM: float = 10.0
+## And from here on, where a blade is thinner than a point on the screen, with half the blades, each twice as wide.
+const SPARSE_FROM: float = 32.0
 ## How far grass reaches, and what share of it grows, at Low, Medium and High.
 const REACH: Array[float] = [42.0, 58.0, 70.0]
 const SHARE: Array[float] = [0.15, 0.5, 1.0]
@@ -55,6 +57,7 @@ var _look: ShaderMaterial
 var _flower_look: ShaderMaterial
 var _near: Dictionary[int, Mesh] = {}
 var _far: Dictionary[int, Mesh] = {}
+var _sparse: Dictionary[int, Mesh] = {}
 var _squares: Dictionary[Vector2i, Array] = {} # The patches in each grown square.
 var _jobs: Dictionary[Vector2i, Job] = {}
 var _level: int = 2
@@ -78,13 +81,16 @@ func build(map: GameMap) -> void:
 		_look.set_shader_parameter(&"grass_sway", map.grass_sway)
 	_near[FLOWERS] = _flower_mesh()
 	_far[FLOWERS] = _near[FLOWERS]
+	_sparse[FLOWERS] = _near[FLOWERS]
 	for kind: int in GRASS_SHAPES:
 		if kind == Grass.MAT:
 			_near[kind] = _mat_mesh(true)
 			_far[kind] = _mat_mesh(false)
+			_sparse[kind] = _mat_mesh(false, 2)
 			continue
 		_near[kind] = _tuft_mesh(GRASS_SHAPES[kind], true)
 		_far[kind] = _tuft_mesh(GRASS_SHAPES[kind], false)
+		_sparse[kind] = _tuft_mesh(GRASS_SHAPES[kind], false, 2)
 	set_quality(_level)
 	# Everything around the start is ready before the map shows.
 	var start := (map.get_node(^"SpawnPoint") as Node3D).position
@@ -194,18 +200,22 @@ func _thin(eye: Vector3) -> void:
 			patch.visible = shown > 0
 
 
-## Fine blades up close, plain ones from afar. Each has a MultiMesh of its own: giving another mesh to one that is
+## Fine blades up close, plain ones from afar, and fewer, wider ones beyond that. Each has a MultiMesh of its own: giving another mesh to one that is
 ## already on the graphics card makes Godot read all its plants back and wait for the card, which stutters.
 func _pick_blades(patch: MultiMeshInstance3D, kind: int, away: float) -> void:
 	if _near[kind] == _far[kind]:
 		return
-	if away <= PLAIN_FROM and not patch.has_meta(&"fine"):
-		patch.set_meta(&"fine", _multimesh(_near[kind], patch.get_meta(&"plants")))
-	elif away > PLAIN_FROM + SQUARE and patch.has_meta(&"fine"):
+	var wanted := &"fine" if away <= PLAIN_FROM else (&"plain" if away <= SPARSE_FROM else &"sparse")
+	if not patch.has_meta(wanted):
+		var mesh: Mesh = {&"fine": _near, &"plain": _far, &"sparse": _sparse}[wanted][kind]
+		patch.set_meta(wanted, _multimesh(mesh, patch.get_meta(&"plants")))
+	if patch.multimesh != patch.get_meta(wanted):
+		patch.multimesh = patch.get_meta(wanted)
+	# Kept for a while, in case somebody walks back and forth.
+	if away > PLAIN_FROM + SQUARE and patch.has_meta(&"fine"):
 		patch.remove_meta(&"fine")
-	var wanted: MultiMesh = patch.get_meta(&"fine" if away <= PLAIN_FROM else &"plain")
-	if patch.multimesh != wanted:
-		patch.multimesh = wanted
+	if (away < SPARSE_FROM - SQUARE or away > SPARSE_FROM + SQUARE) and patch.has_meta(&"sparse" if away < SPARSE_FROM else &"plain"):
+		patch.remove_meta(&"sparse" if away < SPARSE_FROM else &"plain")
 
 
 func _multimesh(mesh: Mesh, plants: PackedFloat32Array) -> MultiMesh:
@@ -226,8 +236,8 @@ func _finish(job: Job) -> void:
 	var patches: Array = []
 	for kind in job.plants:
 		var patch := MultiMeshInstance3D.new()
-		patch.multimesh = _multimesh(_far[kind], job.plants[kind])
-		patch.set_meta(&"plain", patch.multimesh)
+		patch.multimesh = _multimesh(_sparse[kind], job.plants[kind]) # New squares begin at the edge, far away.
+		patch.set_meta(&"sparse", patch.multimesh)
 		patch.set_meta(&"plants", job.plants[kind])
 		patch.material_override = _flower_look if kind == FLOWERS else _look
 		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -369,8 +379,8 @@ func _grass_kind(spot: Vector2, random: RandomNumberGenerator) -> Grass:
 	return Grass.FULL
 
 
-## Tapering blades that fan out toward +X and droop. From afar each blade is a single triangle.
-func _tuft_mesh(shape: Dictionary, detailed: bool) -> ArrayMesh:
+## Tapering blades that fan out toward +X and droop. From afar each blade is a single triangle. With `skip` 2, only every second blade is there, twice as wide.
+func _tuft_mesh(shape: Dictionary, detailed: bool, skip: int = 1) -> ArrayMesh:
 	var random := RandomNumberGenerator.new()
 	random.seed = 7 # The near and far versions must have the same blades.
 	var tool := SurfaceTool.new()
@@ -383,9 +393,11 @@ func _tuft_mesh(shape: Dictionary, detailed: bool) -> ArrayMesh:
 		var root := way * random.randf_range(0.0, 0.13) + side * random.randf_range(-0.08, 0.08)
 		var tall := random.randf_range(shape.low, shape.high) * (1.25 if is_stem else 1.0)
 		var reach := tall * random.randf_range(0.4, 1.0) * (float(shape.droop) * (0.5 if is_stem else 1.0))
-		var half: float = shape.half * (0.4 if is_stem else 1.0) * (1.0 if detailed else 1.3)
+		var half: float = shape.half * (0.4 if is_stem else 1.0) * (1.0 if detailed else 1.3) * skip
 		var left := PackedVector3Array()
 		var right := PackedVector3Array()
+		if blade % skip > 0 and not is_stem:
+			continue
 		for step in steps:
 			var along := root + way * reach * step * step + Vector3.UP * tall * (step - 0.35 * float(shape.droop) * step * step)
 			var width := half * (1.0 - pow(step, 1.8))
@@ -411,7 +423,7 @@ func _tuft_mesh(shape: Dictionary, detailed: bool) -> ArrayMesh:
 
 
 ## Many short blades spread evenly over a mat, combed toward +X.
-func _mat_mesh(detailed: bool) -> ArrayMesh:
+func _mat_mesh(detailed: bool, skip: int = 1) -> ArrayMesh:
 	var shape: Dictionary = GRASS_SHAPES[Grass.MAT]
 	var random := RandomNumberGenerator.new()
 	random.seed = 11
@@ -420,9 +432,11 @@ func _mat_mesh(detailed: bool) -> ArrayMesh:
 	for blade: int in shape.blades:
 		var root := Vector3.RIGHT.rotated(Vector3.UP, blade * 2.39996) * sqrt((blade + 0.5) / shape.blades) * MAT_WIDTH * 0.78
 		var way := Vector3.RIGHT.rotated(Vector3.UP, random.randf_range(-1.1, 1.1))
-		var side := way.rotated(Vector3.UP, PI * 0.5 + random.randf_range(-0.8, 0.8)) * float(shape.half) * random.randf_range(0.8, 1.3)
+		var side := way.rotated(Vector3.UP, PI * 0.5 + random.randf_range(-0.8, 0.8)) * float(shape.half) * random.randf_range(0.8, 1.3) * skip
 		var tall := random.randf_range(shape.low, shape.high)
 		var tip := root + way * tall * random.randf_range(0.3, 1.0) * float(shape.droop) * 1.4 + Vector3.UP * tall
+		if blade % skip > 0:
+			continue
 		var middle := root.lerp(tip, 0.5) + Vector3.UP * tall * 0.13
 		var points: Array = [[root - side, 0.0], [root + side, 0.0], [tip, 1.0]]
 		if detailed:

@@ -4,6 +4,10 @@ class_name PaintKit
 const PAINT: Shader = preload("res://shaders/paint.gdshader")
 const PAINT_MIRRORED: Shader = preload("res://shaders/paint_mirrored.gdshader")
 const FABRIC: Shader = preload("res://shaders/fabric.gdshader")
+const MERGE_ANGLE := 25.0 # In degrees, for simpler versions of meshes: softer edges than this may melt together.
+const SPLIT_ANGLE := 60.0
+## The part of a surface's format that says how CUSTOM0 to CUSTOM3 are stored.
+const OWN_NUMBERS := ((1 << (Mesh.ARRAY_FORMAT_CUSTOM_BITS * 4)) - 1) << Mesh.ARRAY_FORMAT_CUSTOM_BASE
 const INK: Shader = preload("res://shaders/ink.gdshader")
 const INK_CUT: Shader = preload("res://shaders/ink_cut.gdshader")
 const INK_EYE: Shader = preload("res://shaders/ink_eye.gdshader")
@@ -110,6 +114,69 @@ static func add_mesh(parent: Node3D, mesh: Mesh, look: Material, place: Transfor
 	instance.transform = place
 	parent.add_child(instance)
 	return instance
+
+## Cuts a wide mesh into tiles, so that what lies behind the camera is not drawn, and each part of the shadows only draws what is near it.
+static func in_tiles(mesh: ArrayMesh, wide: float) -> Array[ArrayMesh]:
+	var arrays := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var parts: Dictionary[Vector2i, PackedInt32Array] = {}
+	for first in range(0, corners.size(), 3):
+		var point := points[corners[first]]
+		var tile := Vector2i(floori(point.x / wide), floori(point.z / wide))
+		if not parts.has(tile):
+			parts[tile] = PackedInt32Array()
+		parts[tile].append_array([corners[first], corners[first + 1], corners[first + 2]])
+	var tiles: Array[ArrayMesh] = []
+	for tile in parts:
+		tiles.append(_part_of(arrays, parts[tile], mesh.surface_get_format(0) & OWN_NUMBERS))
+	return tiles
+
+
+## Only the triangles with these corners.
+static func _part_of(arrays: Array, corners: PackedInt32Array, format: int) -> ArrayMesh:
+	var places := PackedInt32Array() # Where each of the old points is among the new ones.
+	places.resize(arrays[Mesh.ARRAY_VERTEX].size())
+	places.fill(-1)
+	var used := PackedInt32Array()
+	var indices := PackedInt32Array()
+	for corner in corners:
+		if places[corner] < 0:
+			places[corner] = used.size()
+			used.append(corner)
+		indices.append(places[corner])
+	var own := []
+	own.resize(Mesh.ARRAY_MAX)
+	for kind in Mesh.ARRAY_MAX:
+		if arrays[kind] == null or kind == Mesh.ARRAY_INDEX:
+			continue
+		var all: Variant = arrays[kind]
+		var each: int = all.size() / arrays[Mesh.ARRAY_VERTEX].size() # Tangents and numbers of our own take several each.
+		var some: Variant = all.duplicate()
+		some.resize(used.size() * each)
+		if each == 1:
+			for index in used.size():
+				some[index] = all[used[index]]
+			own[kind] = some
+			continue
+		for index in used.size():
+			for step in each:
+				some[index * each + step] = all[used[index] * each + step]
+		own[kind] = some
+	own[Mesh.ARRAY_INDEX] = indices
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, own, [], {}, format)
+	return result
+
+
+## The same mesh, ready to get simpler versions of itself, which Godot picks when nobody could see the difference. Models from Blender get
+## these when they are imported, but meshes made by scripts do not.
+## For many meshes at once: `generate_lods` on these may run on several threads, `get_mesh` only on the main one.
+static func to_simplify(mesh: ArrayMesh) -> ImporterMesh:
+	var made := ImporterMesh.new()
+	for surface in mesh.get_surface_count():
+		made.add_surface(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(surface))
+	return made
 
 
 static func add_shape(body: CollisionObject3D, shape: Shape3D, place: Transform3D = Transform3D.IDENTITY) -> void:
