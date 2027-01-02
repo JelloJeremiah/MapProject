@@ -7,7 +7,7 @@ ease = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(np.clip((x - a) / (b - a)
 for n in range(N):
     r = np.random.default_rng(30 + n); f, u = np.meshgrid(np.linspace(0, 1, H), np.linspace(0, 1, WIDE), indexing='ij'); q = (u - .06) / .80; im = np.tile(BASE, (H, WIDE, 1))
     im = mix(im, ROOT, .85 * (1 - ease(.02, .30, f))); sway = .05 * np.sin(f * 11 + n)
-    im = mix(im, DEEP, .85 * ease(.60, .66, q + sway) * (1 - ease(.86, .98, f) * .5))      # the shaded side
+    im = mix(im, DEEP * .82, .92 * ease(.56, .62, q + sway) * (1 - ease(.86, .98, f) * .5))      # the shaded side
     for k in range(3): c = r.uniform(.15, .85); w = r.uniform(.012, .022); im = mix(im, DEEP * .86, .75 * (1 - ease(w * .5, w, np.abs(q + sway * 1.5 - c - .1 * (f - .5)))) * ease(.1, .25, f) * (1 - ease(.75, .92, f)))      # a few drawn lines along it
     if n < N - 1:
         mid = r.uniform(.36, .50); edge = .055 + .050 * np.abs(((q * 3.3 + n * .37) % 1) - .5) * 2      # one crisp light with a pointed edge

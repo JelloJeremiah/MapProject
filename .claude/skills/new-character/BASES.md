@@ -49,6 +49,7 @@ The example is `art/characters/zeke`. Its `README.md` says which file changes wh
 2. Every lock starts in the skin, lies on that body and is filled down into it. A front row roots in the hairline itself. Only past the hairline may hair hang free, a few millimetres from the face.
 3. Never type the height of a lock by hand. More volume means a thicker body, not locks that stand higher.
 4. `make.py face` ends with a line AIR (`tools/character_kit/hair_air.py`): if it says FLOATS, it is not finished. Then look from below in the game: `face_turn.gd -- <Name> below`. Eye level hides the gap.
+5. A fringe needs depth of its own, or it looks pasted on the forehead (the owner: "too flat"). Its locks arch forward out of the hairline and come back toward the brow (`BANGS`, about 1 to 2 cm), solid at the root so no gap shows from below. Few and broad, no two alike, with dark roots and a darker layer beneath (`deep`), and `hair_form` in `planes.json` well above its usual .07 (Otto .72).
 
 Copy `grown`, `skin`, `lock` and `shell` from `art/characters/otto/build/hair.py`. Yuna, Zeke, Jericho and Beatrice are older and all say FLOATS.
 
