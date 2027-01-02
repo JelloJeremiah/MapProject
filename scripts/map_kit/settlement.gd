@@ -5,7 +5,7 @@ extends RefCounted
 ## bending along the slope. Households then settle one after another, oldest first, each where its own wishes are met best
 ## among what is left, so the important ones get the good spots and the latecomers squeeze in.
 ## A land makes one at the end of `_init`, calls `grow`, and passes its ground through `shape`:
-## see tests/places/hillfold/hillfold_land.gd.
+## see maps/tarnholm/tarnholm_land.gd.
 
 const STEEP: float = 0.26 ## Lanes steeper than this get steps.
 const MARGIN: float = 0.45 ## Level ground around a house.

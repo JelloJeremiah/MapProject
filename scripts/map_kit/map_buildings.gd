@@ -1,7 +1,7 @@
 class_name MapBuildings
 extends Node3D
 ## Every building on a map that people can walk into. Maps add them in `_build_landmarks`:
-## see tests/places/crossroads for an inn with four floors, a stone tower and a cabin.
+## see maps/tarnholm/tarnholm.gd for an inn with two floors, wooden houses and a lighthouse with five.
 
 var all: Array[MapBuilding] = []
 

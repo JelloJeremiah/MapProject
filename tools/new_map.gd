@@ -1,18 +1,18 @@
 extends SceneTree
-## Starts a new map by copying a small example and renaming everything in it.
+## Starts a new map by copying a small one and renaming everything in it.
 ## Usage: <godot> --headless --path . -s res://tools/new_map.gd -- frozen_lake
-## Add `from cave` for a place underground, `from hillfold` for a village that grows from its story, or `from valley` (any map in maps/) to start from a real map.
+## Add `from tarnholm` (any map in maps/) to start from that one instead.
 
-const EXAMPLES: Dictionary[String, String] = {"map_template": "res://tools/map_template", "cave": "res://tests/places/cave", "crossroads": "res://tests/places/crossroads", "hillfold": "res://tests/places/hillfold"}
+const TEMPLATE: String = "map_template"
 
 
 func _initialize() -> void:
 	var given := OS.get_cmdline_user_args()
 	var problem := ""
 	if given.size() == 1:
-		given.append_array(["from", "map_template"])
+		given.append_array(["from", TEMPLATE])
 	if given.size() != 3 or given[1] != "from":
-		problem = "Say what to make, such as: -- frozen_lake, or: -- frozen_lake from cave"
+		problem = "Say what to make, such as: -- frozen_lake, or: -- frozen_lake from tarnholm"
 	elif RegEx.create_from_string("^[a-z][a-z0-9]*(_[a-z0-9]+)*$").search(given[0]) == null:
 		problem = "Name the map in small letters with underscores, such as frozen_lake"
 	elif DirAccess.dir_exists_absolute("res://maps/" + given[0]):
@@ -29,7 +29,7 @@ func _initialize() -> void:
 
 
 func _folder(from: String) -> String:
-	return EXAMPLES.get(from, "res://maps/" + from)
+	return ("res://tools/" if from == TEMPLATE else "res://maps/") + from
 
 
 func _copy(from: String, to: String) -> void:

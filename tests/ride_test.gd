@@ -1,11 +1,14 @@
 extends SceneTree
-## Rides the motorcycle on open sand and checks that getting on, driving, turning, braking, jumping and
+## Rides the motorcycle around Granvale and checks that getting on, driving, turning, braking, jumping and
 ## getting off all work. Exit code 0 means everything passed.
 ## Add `-- pictures` (without --headless) for a sheet of it: test_output/small/ride.jpg. Add a character's name to change the rider.
 
 const Places := preload("res://tests/places.gd")
 const ErrorWatch := preload("res://tests/error_watch.gd")
 const TILE := Vector2i(480, 360)
+const ROAD := Vector2(6.0, 138.0) ## The Dry Road: from here 86 free metres lie ahead, due north and downhill.
+const SAND := Vector2(84.0, -84.0) ## The longest open stretch in the wreck fields, toward the west.
+const LIP: float = 45.0 ## How far up the road the ramp ends.
 
 var _failures: int = 0
 var _errors := ErrorWatch.new()
@@ -30,7 +33,7 @@ func _run() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	await _frames(5)
 	Places.open(main)
-	await main.call("change_map", "Riding Ground")
+	await main.call("change_map", "Granvale")
 	for word in words:
 		if word != "pictures":
 			main.call("change_character", word)
@@ -46,6 +49,9 @@ func _run() -> void:
 		_camera.current = true
 	await _frames(60)
 	_check("the bike rests on the ground", absf(_bike.global_position.y - _ground()) < 0.06)
+	var land: MapLand = (main.get("_map") as GameMap).terrain
+	_bike.global_transform = Transform3D(Basis(), land.ground(ROAD) + Vector3.UP * 0.05) # Out of the town, to have room.
+	await _frames(60)
 	var parked := _bike.global_position
 
 	_player.place_at(_bike.global_transform * Vector3(-1.5, 0.2, 0.4))
@@ -100,8 +106,7 @@ func _run() -> void:
 	Input.action_release(&"move_back")
 
 	# Off a height: it must fly, land and keep going.
-	var land: MapLand = (main.get("_map") as GameMap).terrain
-	_bike.global_position = land.ground(Vector2(20.0, 100.0)) + Vector3.UP * 2.0
+	_bike.global_transform = Transform3D(Basis(), land.ground(ROAD) + Vector3.UP * 2.0)
 	_bike.velocity = -_bike.global_basis.z * 10.0
 	_bike.is_grounded = false
 	await _frames(12)
@@ -110,18 +115,20 @@ func _run() -> void:
 	await _frames(100)
 	_check("it lands", _bike.is_grounded and absf(_bike.global_position.y - _ground()) < 0.08)
 
-	# Up a sand drift and off its lip at speed.
-	var ramp: Vector4 = RidingGroundLand.RAMPS[0]
-	_bike.global_transform = Transform3D(Basis(Vector3.UP, ramp.z), land.ground(Vector2(ramp.x, ramp.y + 55.0)) + Vector3.UP * 0.05)
+	# Up a ramp, which the road does not have, and off its lip at speed.
+	var lip := ROAD.y - LIP
+	var ramp := _lay_ramp(land, lip)
+	main.get("_map").add_child(ramp)
+	_bike.global_transform = Transform3D(Basis(), land.ground(ROAD) + Vector3.UP * 0.05)
 	_bike.velocity = Vector3(0.0, 0.0, -15.0)
 	Input.action_press(&"move_forward")
 	Input.action_press(&"run")
 	var flown := 0
 	var highest := 0.0
 	var at_lip := 0.0
-	for frame in 420:
+	for frame in 200:
 		await physics_frame
-		if _bike.global_position.z > ramp.y + 1.0:
+		if _bike.global_position.z > lip + 1.0:
 			at_lip = _bike.forward_speed
 		if not _bike.is_grounded:
 			flown += 1
@@ -133,9 +140,10 @@ func _run() -> void:
 	_check("it keeps its speed climbing", at_lip > 17.0)
 	Input.action_release(&"run")
 	Input.action_release(&"move_forward")
+	ramp.queue_free()
 
 	# A long slide over loose sand.
-	_bike.global_transform = Transform3D(Basis(Vector3.UP, 0.4), land.ground(Vector2(-40.0, 118.0)) + Vector3.UP * 0.05)
+	_bike.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.42), land.ground(SAND) + Vector3.UP * 0.05)
 	_bike.velocity = -_bike.global_basis.z * 17.0
 	Input.action_press(&"move_forward")
 	await _frames(40)
@@ -155,7 +163,7 @@ func _run() -> void:
 	await _shoot(Vector3(0.5, 0.9, 2.2), Vector3(0.0, 0.0, 3.4))
 	_check("tires leave tracks", _bike._rear_track._pieces.size() > 0)
 
-	# A long, blind ride over the plains: always on or above the land, never stuck underneath.
+	# A long, blind ride wherever there is room, into walls and wrecks too: always on or above the land, never stuck underneath.
 	var lowest := INF
 	var fastest := 0.0
 	var airborne := 0
@@ -164,10 +172,8 @@ func _run() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 5
 	for leg in 14:
-		var away := 60.0 + random.randf() * 190.0
-		var way := random.randf() * TAU
 		if leg % 2 == 0:
-			_bike.global_position = land.ground(Vector2.from_angle(way) * away) + Vector3.UP * 0.1
+			_bike.global_position = land.ground(_free_spot(land, random)) + Vector3.UP * 0.1
 			_bike.rotation = Vector3(0.0, random.randf() * TAU, 0.0)
 			_bike.velocity = Vector3.ZERO
 		Input.action_release(&"move_left")
@@ -186,9 +192,9 @@ func _run() -> void:
 	print("      lowest %.2f m, fastest %.1f m/s, in the air %.0f%% of the time" % [lowest, fastest, airborne / 23.8])
 	_check("it never sinks into the land", lowest > -0.45)
 	_check("it reaches a good speed", fastest > 24.0)
-	_check("it stays inside the plains", land.edge_distance(_bike.global_position.x, _bike.global_position.z) < 1.02)
+	_check("it stays inside the map", land.edge_distance(_bike.global_position.x, _bike.global_position.z) < 1.02)
 
-	_bike.global_position = land.ground(Vector2(20.0, 100.0)) + Vector3.UP * 0.1
+	_bike.global_transform = Transform3D(Basis(), land.ground(ROAD) + Vector3.UP * 0.1)
 	_bike.velocity = Vector3.ZERO
 	await _frames(60)
 	await _tap(&"interact")
@@ -215,6 +221,38 @@ func _run() -> void:
 	await process_frame
 	OS.remove_logger(_errors)
 	quit(mini(_failures, 1))
+
+
+## A wedge of earth across the road, 12 m long and 3 m high at its end.
+func _lay_ramp(land: MapLand, lip: float) -> StaticBody3D:
+	var foot := land.ground(Vector2(ROAD.x, lip + 12.0)).y - 0.05
+	var top := land.ground(Vector2(ROAD.x, lip)).y + 3.0
+	var corners := PackedVector3Array()
+	for side: float in [-3.0, 3.0]:
+		for corner: Vector2 in [Vector2(foot, lip + 12.0), Vector2(top, lip), Vector2(foot - 6.0, lip), Vector2(foot - 6.0, lip + 12.0)]:
+			corners.append(Vector3(ROAD.x + side, corner.x, corner.y))
+	var wedge := ConvexPolygonShape3D.new()
+	wedge.points = corners
+	var ramp := StaticBody3D.new()
+	PaintKit.add_shape(ramp, wedge, Transform3D())
+	PaintKit.add_mesh(ramp, wedge.get_debug_mesh(), PaintKit.paint(Color("8a6a48"), PaintKit.Surface.EARTH), Transform3D())
+	return ramp
+
+
+## Somewhere on the map with nothing solid within 1.3 m, off the water and away from its edge.
+func _free_spot(land: MapLand, random: RandomNumberGenerator) -> Vector2:
+	var ask := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 1.3
+	ask.shape = ball
+	ask.exclude = [_bike.get_rid(), _player.get_rid()]
+	for attempt in 1000:
+		var spot := Vector2(random.randf_range(-180.0, 180.0), random.randf_range(-90.0, 160.0))
+		ask.transform.origin = land.ground(spot) + Vector3.UP * 1.9
+		if land.edge_distance(spot.x, spot.y) < 0.86 and land.can_stand(spot.x, spot.y) and land.from_water(spot.x, spot.y) > 5.0 \
+				and _bike.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty():
+			return spot
+	return ROAD
 
 
 ## The largest distance between a hand or foot and where it should be, in metres.

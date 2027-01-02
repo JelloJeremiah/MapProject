@@ -4,35 +4,29 @@ extends SceneTree
 ## Usage: <godot> --path . --quit-after 6000 -s res://tests/building_pictures.gd
 ##        add a map's name for its own views (see TOWNS): -- granvale
 ##        and numbers for only some of them: -- granvale 1 4
-##        `crossroads:steam_slum` builds it in another style from styles/ and saves buildings_steam_slum.jpg.
+##        `tarnholm:steam_slum` builds it in another style from styles/ and saves buildings_steam_slum.jpg.
 
 const Places := preload("res://tests/places.gd")
 const TILE := Vector2i(640, 360)
 const STORM: int = 3
 const SNOW: int = 4 # Places in Atmosphere.WEATHERS.
-## Each view: building ("" for the map itself), where the camera is, what it looks at, and the weather.
+## For each map, each view: building ("" for the map itself), where the camera is, what it looks at, and the weather.
 ## Inside a building, places are its own: x to the right, height, and z toward the front.
-const VIEWS: Array[Array] = [
-	["", Vector3(2.0, 3.0, 17.0), Vector3(0.0, 4.5, -8.0), 0],
-	["", Vector3(6.0, 4.0, 2.0), Vector3(20.0, 4.5, -14.0), 0],
-	["", Vector3(-10.0, 2.6, 8.0), Vector3(-19.0, 1.8, 2.0), 0],
-	["", Vector3(8.0, 3.0, 3.0), Vector3(18.0, 2.0, 7.0), 0],
-	["Inn", Vector3(5.2, 1.9, 3.9), Vector3(-4.5, 1.0, -3.0), 0],
-	["Inn", Vector3(-6.0, 5.0, -1.6), Vector3(2.0, 4.6, -3.4), 0],
-	["Inn", Vector3(-2.6, 4.9, 3.8), Vector3(-6.0, 3.7, 0.0), 0],
-	["Inn", Vector3(-5.6, 11.0, 1.2), Vector3(4.0, 10.2, -0.6), 0],
-	["Tower", Vector3(-3.0, 1.8, 3.0), Vector3(2.0, 2.0, -3.0), 0],
-	["Tower", Vector3(-2.8, 11.5, 2.4), Vector3(4.0, 9.6, -3.0), 0],
-	["Inn", Vector3(-1.0, 1.7, 0.6), Vector3(-3.9, 1.5, 6.0), STORM],
-	["Inn", Vector3(2.0, 1.8, 2.0), Vector3(-6.0, 1.0, -3.0), SNOW],
-	["Inn", Vector3(11.5, 2.4, 7.5), Vector3(4.0, 3.6, 2.0), 0],
-	["Inn", Vector3(11.0, 8.0, -9.0), Vector3(2.0, 7.4, -1.0), 0],
-	["Cabin", Vector3(-3.4, 1.8, 5.6), Vector3(0.8, 1.9, 1.0), 0],
-	["Tower", Vector3(6.0, 14.0, 9.0), Vector3(0.0, 9.0, 0.0), 0],
-]
-
-## The same for other maps.
 const TOWNS: Dictionary[String, Array] = {
+	"Tarnholm": [
+		["The Silver Pike", Vector3(2.0, 3.0, 17.0), Vector3(0.0, 3.5, 0.0), 0],
+		["The Silver Pike", Vector3(11.5, 2.4, 9.0), Vector3(4.0, 3.6, 2.0), 0],
+		["The Silver Pike", Vector3(5.9, 1.9, 4.0), Vector3(-4.5, 1.0, -2.0), 0],
+		["The Silver Pike", Vector3(-2.6, 4.9, 3.8), Vector3(-6.0, 3.9, -2.0), 0],
+		["The Silver Pike", Vector3(-1.6, 1.7, 0.4), Vector3(-3.4, 1.5, 6.0), STORM],
+		["The Silver Pike", Vector3(2.0, 1.8, 2.0), Vector3(-6.0, 1.0, -3.0), SNOW],
+		["Lighthouse", Vector3(9.0, 3.0, 13.0), Vector3(0.0, 8.0, 0.0), 0],
+		["Lighthouse", Vector3(-1.9, 1.8, 1.9), Vector3(1.6, 1.6, -2.0), 0],
+		["Weaver", Vector3(-4.0, 1.9, 7.0), Vector3(0.5, 1.9, 1.0), 0],
+		["Weaver", Vector3(-3.3, 1.9, 2.6), Vector3(2.4, 1.0, 0.0), 0],
+		["Elder", Vector3(6.0, 2.4, 9.0), Vector3(0.0, 2.6, 0.0), 0],
+		["Red house", Vector3(3.6, 1.9, 8.0), Vector3(0.0, 1.9, 2.0), 0],
+	],
 	"Granvale": [ # A fifth number changes the mood from there on.
 		["", Vector3(0.6, 1.9, 58.0), Vector3(0.0, 4.6, 6.0), 0],
 		["", Vector3(3.0, 2.0, 30.0), Vector3(-1.0, 3.4, 6.0), 0],
@@ -60,10 +54,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var given := OS.get_cmdline_user_args()
-	var town := given[0].get_slice(":", 0).capitalize() if given.size() > 0 else "Crossroads"
+	var town := given[0].get_slice(":", 0).capitalize() if given.size() > 0 else "Tarnholm"
 	var style := given[0].get_slice(":", 1) if given.size() > 0 and given[0].contains(":") else ""
 	Places.build_like(self, style)
-	var views := TOWNS.get(town, VIEWS) as Array
+	var views := TOWNS[town] as Array
 	if given.size() > 1:
 		views = Array(given.slice(1)).map(func(number: String) -> Array: return views[int(number) - 1])
 	await process_frame
@@ -90,7 +84,7 @@ func _run() -> void:
 		atmosphere.call("set_weather", view[3], true)
 		var frame := Transform3D() if view[0] == "" else (buildings.get_node(view[0] as String) as Node3D).global_transform
 		camera.look_at_from_position(frame * (view[1] as Vector3), frame * (view[2] as Vector3))
-		main.get_node("Player").call("place_at", Vector3(0.0, 1.0, 24.0) if town == "Crossroads" else Vector3(0.0, 1.0, 20.0))
+		main.get_node("Player").call("place_at", Vector3(0.0, 1.0, 20.0))
 		await create_timer(1.0).timeout
 		await RenderingServer.frame_post_draw
 		var picture := root.get_texture().get_image()

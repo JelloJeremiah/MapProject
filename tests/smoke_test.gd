@@ -234,10 +234,10 @@ func _test_maps(main: Node, player: CharacterBody3D) -> void:
 	_check("rain soaks the open valley", float(atmosphere.get("soaked")) > 0.5)
 	var sun: Light3D = atmosphere.get_node("Sun")
 	_check("the sun shines in the valley", sun.light_energy > 0.1)
-	await main.call("change_map", "Cave")
+	await main.call("change_map", "Underground")
 	await _frames(60)
 	var map: Node = main.get_node("Map")
-	_check("the map changes", map.scene_file_path.ends_with("cave.tscn"))
+	_check("the map changes", map.scene_file_path.ends_with("underground.tscn"))
 	_check("the player stands on the new map", player.is_on_floor())
 	_check("no rain, puddles or sun underground", float(atmosphere.get("soaked")) == 0.0 and not atmosphere.get("_effects").get("_rain").visible and sun.light_energy == 0.0)
 	for level: int in [2, 1, 0]:

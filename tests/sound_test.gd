@@ -108,9 +108,9 @@ func _test_things() -> void:
 	await _wait(3.6)
 	_check("the thunder is heard", _sound.get("_duck") > 0.0)
 	# Doors, and rain through walls.
-	await _main.call("change_map", "Crossroads")
+	await _main.call("change_map", "Tarnholm")
 	var map := _main.get("_map") as GameMap
-	var house := map.buildings.all[0]
+	var house := map.buildings.get_node("The Silver Pike") as MapBuilding
 	_player.place_at(house.spot_on(0, Vector2.ZERO).origin + Vector3.UP * 0.1 if house.is_inside_tree() else Vector3.ZERO)
 	await _wait(2.5)
 	_check("indoors, the weather is muffled (%.0f Hz, roof %.2f)" % [SoundKit.muffle.cutoff_hz, _sound.indoors], SoundKit.muffle.cutoff_hz < 4000.0)
@@ -120,7 +120,7 @@ func _test_things() -> void:
 	_check("a door is heard", _sound.get_child_count() > before)
 	_air.set_weather(0, true)
 	# The motorcycle, through its gears.
-	await _main.call("change_map", "Riding Ground")
+	await _main.call("change_map", "Granvale")
 	var bike := _main.get("_map").find_children("*", "Motorcycle", true, false)[0] as Motorcycle
 	var engine := bike.get_node("Sound") as MotorcycleSound
 	bike.set_physics_process(false)
@@ -156,7 +156,7 @@ func _test_mix() -> void:
 	var spawn := func() -> Vector3: return (_main.get("_map") as GameMap).get_node("SpawnPoint").global_position
 	# What, map, mood, weather, walking.
 	for one: Array in [["morning", "", 1, 0, false], ["walking", "", 1, 0, true], ["night", "", 2, 0, false], ["rain", "", 1, 2, false], ["storm", "", 3, 3, false],
-			["snow", "", 1, 4, false], ["waterfall", "", 1, 0, false], ["cave", "Cave", 1, 0, false], ["granvale", "Granvale", 1, 0, true]]:
+			["snow", "", 1, 4, false], ["waterfall", "", 1, 0, false], ["underground", "Underground", 1, 0, false], ["granvale", "Granvale", 1, 0, true]]:
 		if one[1] != "":
 			await _main.call("change_map", one[1])
 		_air.set_mood(one[2], true)

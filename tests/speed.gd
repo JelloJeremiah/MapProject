@@ -1,7 +1,7 @@
 extends SceneTree
 ## Measures loading time and frames per second at each graphics quality.
 ## Add `-- river` to measure only the river, or `-- map granvale valley` for the start of other maps.
-## `hillfold:steam_slum` measures it built in another style from styles/.
+## `tarnholm:steam_slum` measures it built in another style from styles/.
 ## Run it on its own: anything else running at the same time skews the numbers.
 
 const Places := preload("res://tests/places.gd")

@@ -191,19 +191,19 @@ func _test_maps() -> void:
 		_dm.rename("Old Gnasher")
 		_dm.set_secret(_dm.chosen, true)
 	var count := _dm.creatures.size()
-	await _main.call("change_map", "Cave")
+	await _main.call("change_map", "Underground")
 	await _frames(30)
 	_check("another map starts empty", _dm.creatures.is_empty())
 	await _key(KEY_G)
 	await _frames(30)
-	_check("in a cave the camera stays under the roof", _dm.camera.global_position.y < _main.get_node("Map").terrain.ceiling_at(_dm.camera.global_position.x, _dm.camera.global_position.z))
+	_check("underground the camera stays under the roof", _dm.camera.global_position.y < _main.get_node("Map").terrain.ceiling_at(_dm.camera.global_position.x, _dm.camera.global_position.z))
 	await _key(KEY_T)
 	await _frames(120)
-	_check("from above, the cave opens up", not (_main.get_node("Map/Ceiling") as Node3D).visible)
+	_check("from above, the roof opens up", not (_main.get_node("Map/Ceiling") as Node3D).visible)
 	_dm.pick_up_new("Medium")
 	await _click(middle)
 	var floor_height: float = _main.get_node("Map").terrain.height_at(_dm.creatures[0].global_position.x, _dm.creatures[0].global_position.z) if _dm.creatures.size() == 1 else INF
-	_check("a piece lands on the cave's floor, not its roof", _dm.creatures.size() == 1 and absf(_dm.creatures[0].global_position.y - floor_height) < 1.5)
+	_check("a piece lands on the floor, not the roof", _dm.creatures.size() == 1 and absf(_dm.creatures[0].global_position.y - floor_height) < 1.5)
 	await _key(KEY_G)
 	_check("the roof closes again", (_main.get_node("Map/Ceiling") as Node3D).visible)
 	await _main.call("change_map", "Valley")
@@ -240,7 +240,7 @@ func _test_combat() -> void:
 	_check("the players see nobody who waits", not monster.visible and not small.visible and not later.visible and friend.visible)
 
 	# Saved, and still waiting after the map comes back.
-	await _main.call("change_map", "Cave")
+	await _main.call("change_map", "Underground")
 	await _main.call("change_map", "Open Land")
 	await _frames(30)
 	_check("a prepared encounter is remembered", _dm.encounters == ["Ambush", "Later"] and _dm.creatures.size() == 5)
@@ -926,12 +926,12 @@ func _test_groups() -> void:
 	_check("nobody is sent onto somebody else (%.1f m apart)" % _flat(two[0].place_now(), two[1].place_now()), _flat(two[0].place_now(), two[1].place_now()) > 1.2)
 
 	# Around a wall instead of through it.
-	await _main.call("change_map", "Crossroads")
+	await _main.call("change_map", "Tarnholm")
 	await _frames(20)
-	var inn := (_main.get_node("Map/Buildings/Inn") as Node3D).global_position
-	var walker := _dm.add("Medium", inn + Vector3(0.0, 0.2, 0.0))
+	var inn := (_main.get_node("Map/Buildings/The Silver Pike") as Node3D).global_transform
+	var walker := _dm.add("Medium", inn * Vector3(0.0, 0.2, 0.0))
 	await _frames(5)
-	var outside := inn + Vector3(0.0, 0.0, 12.0)
+	var outside := inn * Vector3(0.0, 0.0, 9.0)
 	outside.y = (_main.get_node("Map").terrain as MapLand).height_at(outside.x, outside.z)
 	var way := _dm.combat.way_outside(_main.get_node("Map"), walker, outside)
 	print("      out of the inn past %d corners" % way.size())
@@ -1071,8 +1071,8 @@ func _test_grids() -> void:
 		_check("%s: a fight at the start, %d squares in %.0f ms %s" % [title, _dm.combat.grid.cells.size(), time, _dm.get("_note")], good and _dm.combat.grid.cells.size() > 40 and _has_own_squares() and _is_snapped(player))
 		if good:
 			_dm.end_combat()
-		if title == "Crossroads":
-			var inn := (_main.get_node("Map/Buildings/Inn") as Node3D).global_position
+		if title == "Tarnholm":
+			var inn := (_main.get_node("Map/Buildings/The Silver Pike") as Node3D).global_position
 			player.place_at(inn + Vector3(0.0, 0.3, 0.0))
 			await _frames(30)
 			_dm.add_encounter()
@@ -1472,8 +1472,8 @@ func _take_combat_pictures() -> void:
 	_dm.camera.zoom(1.0)
 	await _frames(90)
 	shots.append(root.get_texture().get_image())
-	await _main.call("change_map", "Crossroads")
-	player.place_at((_main.get_node("Map/Buildings/Inn") as Node3D).global_position + Vector3(0.0, 0.3, 0.0))
+	await _main.call("change_map", "Tarnholm")
+	player.place_at((_main.get_node("Map/Buildings/The Silver Pike") as Node3D).global_position + Vector3(0.0, 0.3, 0.0))
 	await _frames(30)
 	_main.call("show_dm_screen", true)
 	_dm.add_encounter()
@@ -1481,7 +1481,7 @@ func _take_combat_pictures() -> void:
 	_dm.begin_combat(_dm.encounter)
 	await _frames(260)
 	shots.append(root.get_texture().get_image())
-	for title: String in ["Cave"]:
+	for title: String in ["Underground"]:
 		await _main.call("change_map", title)
 		await _frames(30)
 		_dm.add_encounter()

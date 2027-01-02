@@ -1,11 +1,10 @@
 extends SceneTree
 ## Draws the plan of a map's buildings and lanes and says what makes it dull, before any detail is built.
 ## Takes a second or two for a land with a `settlement`; any other map must first be built.
-## Usage: <godot> --headless --path . -s res://tests/layout_plan.gd -- hillfold
+## Usage: <godot> --headless --path . -s res://tests/layout_plan.gd -- tarnholm
 ## Saves test_output/small/plan_<name>.png: north up, darker is lower, lines every metre of height.
 ## Houses are colored from old (red) to young (yellow), and their front is a pale line.
 
-const Places := preload("res://tests/places.gd")
 const DOTS: int = 6 # To a metre.
 
 
@@ -16,7 +15,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	var title: String = OS.get_cmdline_user_args()[0]
-	var scene: String = Places.ROOMS.get(title.capitalize(), "res://maps/%s/%s.tscn" % [title, title])
+	var scene: String = "res://maps/%s/%s.tscn" % [title, title]
 	if not ResourceLoader.exists(scene):
 		print("There is no map called ", title)
 		quit(1)

@@ -15,30 +15,30 @@ const VIEWS: Array[Array] = [
 	["Granvale", "Garage", Vector3(7.4, 1.6, 7.2), Vector3(1.0, 1.8, 6.0), 1],
 	["Granvale", "Workshop", Vector3(1.4, 1.7, 7.4), Vector3(1.4, 1.8, 5.0), 1],
 	["Granvale", "Workshop", Vector3(6.4, 5.0, 8.0), Vector3(3.0, 5.0, 5.0), 1],
-	["Crossroads", "Tower", Vector3(3.4, 1.7, 6.2), Vector3(2.0, 1.8, 3.75), 1],
-	["Crossroads", "Inn", Vector3(5.6, 1.7, 7.6), Vector3(3.6, 1.8, 5.0), 1],
+	["Tarnholm", "Lighthouse", Vector3(3.2, 1.7, 5.8), Vector3(1.8, 1.8, 3.2), 1],
+	["Tarnholm", "The Silver Pike", Vector3(5.6, 1.7, 7.6), Vector3(3.6, 1.8, 5.0), 1],
 	# Close-ups, for pictures only.
 	["Granvale", "Workshop", Vector3(2.0, 1.6, 6.0), Vector3(0.9, 1.6, 5.0), 1],
 	["Granvale", "Store", Vector3(5.5, 1.7, 7.0), Vector3(1.5, 1.6, 3.5), 0],
 	["Granvale", "Store", Vector3(7.0, 1.6, 1.6), Vector3(4.0, 1.5, 0.0), 1],
 	["Granvale", "Bar", Vector3(5.0, 1.7, 7.5), Vector3(3.4, 1.6, 4.5), 1],
-	["Crossroads", "Tower", Vector3(2.8, 1.7, 4.8), Vector3(1.6, 1.5, 3.75), 1],
+	["Tarnholm", "Lighthouse", Vector3(2.6, 1.7, 4.4), Vector3(1.4, 1.5, 3.2), 1],
 ]
 
 ## Timber up close, for `-- timber`: beams, cut ends, window frames and boards.
 const TIMBER: Array[Array] = [
 	["Granvale", "Workshop", Vector3(-0.5, 1.5, 5.6), Vector3(0.12, 1.4, 5.0), 1],
 	["Granvale", "Workshop", Vector3(1.0, 1.7, 5.9), Vector3(0.1, 1.9, 4.9), 1],
-	["Crossroads", "Inn", Vector3(3.4, 2.3, 6.4), Vector3(3.2, 2.95, 5.2), 0],
-	["Crossroads", "Inn", Vector3(4.2, 1.7, 6.4), Vector3(3.4, 3.0, 5.0), 1],
+	["Tarnholm", "The Silver Pike", Vector3(3.4, 2.3, 6.4), Vector3(3.2, 2.95, 5.2), 0],
+	["Tarnholm", "The Silver Pike", Vector3(4.2, 1.7, 6.4), Vector3(3.4, 3.0, 5.0), 1],
 ]
 
 ## Plaster near and far, for `-- plaster`.
 const PLASTER: Array[Array] = [
-	["Crossroads", "Inn", Vector3(9.0, 3.6, 13.0), Vector3(1.5, 4.8, 4.7), 0],
-	["Crossroads", "Inn", Vector3(4.6, 4.9, 7.4), Vector3(3.6, 4.9, 4.7), 0],
-	["Crossroads", "Inn", Vector3(3.4, 4.2, 5.8), Vector3(2.7, 4.1, 4.7), 1],
-	["Crossroads", "Inn", Vector3(-2.0, 1.7, 0.5), Vector3(-5.5, 1.5, 4.2), 0],
+	["Tarnholm", "The Silver Pike", Vector3(9.0, 3.6, 13.0), Vector3(1.5, 4.8, 4.7), 0],
+	["Tarnholm", "The Silver Pike", Vector3(4.6, 4.9, 7.4), Vector3(3.6, 4.9, 4.7), 0],
+	["Tarnholm", "The Silver Pike", Vector3(3.4, 4.2, 5.8), Vector3(2.7, 4.1, 4.7), 1],
+	["Tarnholm", "The Silver Pike", Vector3(-2.0, 1.7, 0.5), Vector3(-5.5, 1.5, 4.2), 0],
 ]
 
 

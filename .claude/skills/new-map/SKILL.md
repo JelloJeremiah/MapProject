@@ -20,7 +20,7 @@ A map is one folder, `maps/<name>/`, built from the shared kit in `scripts/map_k
    The best sight should also be the story's: the burned hall above the square, not just a tall tower.
 2. **Choose how people build.** Never assume wood and shingles. Set `building_style` in `<name>.tscn` to a file from `styles/`: `steam_slum` (sooty brick tenements, pipes, tanks, stacks), `brass_quarter` (well-off steampunk: turrets, slate mansards, green copper), `clean_future` (white curved floors, glass, spires) or `old_fantasy` (thatch, shakes, tiles, plaster and beams). The first three are towns of whole models with paved streets and a city on the horizon. The setting of the owner's campaign is steampunk and futuristic first, with fantasy beside it. If the description fits none, copy the closest file and change it. See "Styles" below.
 3. **Picture it.** From the description decide: open sky or underground, what ends the play area (walls or a drop), water or not, the colors, 5 to 12 lights, and the one sight people will remember. Fill gaps with good taste instead of asking many questions.
-4. **Copy the closest example:** `<godot> --headless --path . -s res://tools/new_map.gd -- <name>` (open sky, with the current look switched on), or add `from cave` (underground), `from crossroads` (buildings with several floors), `from hillfold` (a village on a slope that grows from its story: the best start for any settlement), or the name of any map in `maps/`. Names look like `frozen_lake`.
+4. **Copy the closest example:** `<godot> --headless --path . -s res://tools/new_map.gd -- <name>` (open sky, with the current look switched on), or add `from tarnholm` or the name of any other map in `maps/`. For a place underground, start from the plain one and follow "Caves" below. For a village, start from the plain one too and read how `tarnholm_land.gd` uses `Settlement`. Names look like `frozen_lake`.
 5. **Shape the land** in `<name>_land.gd`, with its settlement if people live there. **Look at the plan before building any detail:** `<godot> --headless --path . -s res://tests/layout_plan.gd -- <name>` takes 3 seconds, saves `test_output/small/plan_<name>.png` and says in `LOOK` lines what is dull about the layout: houses in rows, equal gaps, all facing one way, all plain boxes. Fix those in the wishes, not by moving single houses. Then lights and landmarks in `<name>.gd`, then colors in `<name>_colors.tres`, then plant counts, `surroundings` and `SpawnPoint` in `<name>.tscn`.
 6. `<godot> --headless --path . --import` and fix any errors.
 7. **Check it:** `<godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- <name>`. Each failure says how to fix it. Repeat until all pass. `LOOK` lines are advice about the layout.
@@ -31,7 +31,7 @@ A map is one folder, `maps/<name>/`, built from the shared kit in `scripts/map_k
 ## Rules of the world
 
 - 1 unit is 1 metre. North is -Z, east is +X. The middle of the map is (0, 0), and it must be inside the play area.
-- Play areas are modest, 50 to 120 metres across (up to about 600: set `grid = 2` in the land and the ground is built in pieces, see `WideGround` and `tests/places/riding_ground`). Vastness comes from far land, haze and sky.
+- Play areas are modest, 50 to 120 metres across (up to about 600: set `grid = 2` in the land and the ground is built in pieces, see `WideGround` and `maps/granvale`). Vastness comes from far land, haze and sky.
 - A character is 1.8 m tall, jumps 1.3 m and walks 2 m/s. Slopes over 45 degrees stop them.
 
 ## The land: `<name>_land.gd` extends `MapLand`
@@ -54,13 +54,35 @@ Set in `_init`, after `super(map_seed)`:
 - `wall_height`, `lake_level` (far lakes; leave out for none), `far_radius` (0 for caves).
 - `set_play_area(Rect2(...))`: where trees, rocks and plants are tried.
 
-Tools: `_noise.get_noise_2d(x, z)` gives gentle bumps, about -0.5 to 0.5, tens of metres wide. `_broad` gives hills. `smooth_min(a, b, melt)` joins shapes: take each room's distance divided by its radius and join them, as `cave_land.gd` does.
+Tools: `_noise.get_noise_2d(x, z)` gives gentle bumps, about -0.5 to 0.5, tens of metres wide. `_broad` gives hills. `smooth_min(a, b, melt)` joins shapes: take each room's distance divided by its radius and join them, as under "Caves".
+
+### Caves
+Two chambers and a passage, each a distance divided by its radius, melted together. In the land:
+
+```gdscript
+func edge_distance(x: float, z: float) -> float:
+	var spot := Vector2(x, z)
+	var passage := spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, SOUTH, NORTH)) / 7.5
+	var chambers := smooth_min(spot.distance_to(SOUTH) / 17.0, spot.distance_to(NORTH) / 21.0, 0.3)
+	return smooth_min(chambers, passage, 0.3) + _noise.get_noise_2d(x * 1.6, z * 1.6 + 500.0) * 0.16
+
+func wall_at(x: float, z: float) -> float:
+	return smoothstep(0.9, 1.16, edge_distance(x, z))
+
+func height_at(x: float, z: float) -> float:
+	return _noise.get_noise_2d(x * 1.4, z * 1.4) * 1.6 + wall_at(x, z) * wall_height
+
+func ceiling_at(x: float, z: float) -> float:  # dips behind the top of the walls, or there are holes
+	return lerpf(10.0 + _noise.get_noise_2d(x * 2.5, z * 2.5) * 2.0, 5.0, smoothstep(0.85, 1.2, edge_distance(x, z)))
+```
+
+In `_init`: `far_radius = 0.0`, `wall_height = 14.0`. Remove `from_drop`, `blocks_form`, the stream (unless it runs under the rock) and everything else of the open moor. In the scene: `surroundings` is `underground.tres`, `ground_surface = 2`, `tree_count`, `far_tree_count`, `bush_count`, `wildflower_count`, `log_count` and `lushness` are 0, and `far_land`, `calm_meadow`, `graphic_trees`, `open_country` and `broken_rock` are left out. Ferns and mushrooms do well. Light it with torches, crystals and a `SHAFT`.
 
 ### Rivers
 The older kind, one per map, always flowing from south (high z) to north. Extend `RiverCourse` and override `center(z)`. Set `starts`, `ends`, `banks_end`. Give it a spring (`is_spring`, `pool`, `pool_radius`), or a waterfall (`has_source_fall`, `fall_foot`, `brook_from`, as in `valley_terrain.gd`). Set `has_end_fall` if it leaves over a drop. Pass the ground through `river.carve` before adding walls. No river: leave `river` unset.
 
 ### Streams (any direction, several, into lakes)
-Use these instead of a `RiverCourse` when water should wind down from hills, join other water or reach a lake. In the land's `_init`, after the lake and the paths and before a settlement: `add_stream(_shape_at, Vector2(from), Vector2(to), 5.0, around)`. It finds its own way down and digs its own valley. `around` is a `PackedVector3Array` of circles (x, z, radius) to stay out of. Add the main stream first, then those that should join it: aim them at a spot on it. In `_shape_at`, end with `return settle(cut_streams(level, x, z), x, z)`, with `lake.carve` inside if there is a lake. Falls, rapids, stones, springs, sound, fish and bridges where a `wear_path` crosses come by themselves. `stream_stones`, `river_murk` and `river_ripples` adjust them. Draw the plan with `tests/layout_plan.gd` and move the start if the way does not suit the story. Examples: `maps/tarnholm`, `tests/places/becks`.
+Use these instead of a `RiverCourse` when water should wind down from hills, join other water or reach a lake. In the land's `_init`, after the lake and the paths and before a settlement: `add_stream(_shape_at, Vector2(from), Vector2(to), 5.0, around)`. It finds its own way down and digs its own valley. `around` is a `PackedVector3Array` of circles (x, z, radius) to stay out of. Add the main stream first, then those that should join it: aim them at a spot on it. In `_shape_at`, end with `return settle(cut_streams(level, x, z), x, z)`, with `lake.carve` inside if there is a lake. Falls, rapids, stones, springs, sound, fish and bridges where a `wear_path` crosses come by themselves. `stream_stones`, `river_murk` and `river_ripples` adjust them. Draw the plan with `tests/layout_plan.gd` and move the start if the way does not suit the story. Example: `maps/tarnholm`.
 
 ### Lakes
 One per map. Copy `maps/tarnholm`: its `Tarn extends LakeShape` answers `shore_at(x, z)`, metres from the shoreline, negative on water. Set `level`, call `measure(reach)` once and put it in `lake`; `height_at` passes the ground through it as `tarnholm_land.gd` does. The land needs `grid = 2`. People swim and boats float by themselves. In the scene, set `reed_count`, `lily_count` and `gull_count`.
@@ -99,7 +121,7 @@ The ground mixes materials by itself: bare earth wherever `keep_bare` is used, m
 Banks, stones and anything else made with `PaintKit` get wet beside the river by themselves, and the water laps against them. Build things right into the water's edge: piers, steps and walls will look soaked at the foot.
 
 ### Villages and towns
-Never write a list of house positions. Describe the place and let `Settlement` find the spots. `tests/places/hillfold` uses everything below.
+Never write a list of house positions. Describe the place and let `Settlement` find the spots. `maps/tarnholm` and the Shelves in `maps/granvale` are examples.
 
 In the land's `_init`, after the river or lake:
 
@@ -117,7 +139,7 @@ settlement = town
 ```
 
 - Wishes run from -1 (avoids it) to about 1.6 (wants it badly): `heart`, `water`, `high`, `view`, `crowd` (close to others), `lane`. `beside` builds wall to wall with somebody, `on` names a lane. `wealth` (0 to 1; without it, whoever is named first is richest) and `purpose` (`"shop"`, `"inn"`, `"works"`, `"store"`, `"hall"`, else a home) decide what the house looks like in the style of the place. Ask in order of power: whoever comes first gets the better spot.
-- Pass the ground through `settlement.shape(level, x, z)` in `height_at`, as `hillfold_land.gd` does, so houses stand on level ground.
+- Pass the ground through `settlement.shape(level, x, z)` in `height_at`, as `tarnholm_land.gd` does, so houses stand on level ground.
 - In `_build_landmarks()`, `buildings.settle(town.plot("Reeve"))` builds on a plot, in the style of the place: right place, right size, joined to its neighbor. Plots also give `out(place)` (from the plot's own metres to the map), `turn` and `yard`.
 - The hill is shaped for the village by itself: lanes climb evenly, the square is a terrace, houses are cut into the slope with a wall behind them. Pass the ground through `settlement.shape(level, x, z)` in `height_at`, and do not flatten places for houses by hand. A slope of 10 to 25 percent gives the best villages.
 - `MapLinks.join_up(self, town)` lays every bridge, flight of steps and terrace wall the lanes need. Call it after the houses. Also `enclose(self, plot, kind)` for a yard (a map with a style picks the fence by itself; otherwise `Fence.RAILS`, `PALES`, `WATTLE`, `SHEETS`, `RAILING`; -1 is always field stones), `stone_wall`, `retaining_wall`, `fence`, `steps`, `bridge`, `garden` and `washing_line`. A place whose pieces touch looks lived in; one with loose houses on grass does not.
@@ -131,14 +153,14 @@ A `BuildStyle` in `styles/` says how people build: walls, cladding, roofs, frame
 - `buildings.add_quarter(middle, reach, load("res://styles/brass_quarter.tres"))`, before the houses, gives part of a map another style.
 - On a single house, set `wealth`, `purpose`, `wear` and any color by hand; a color set by hand wins. Set `wealth` and `purpose` before `add` (on a `MapBuilding.new()` passed as `made`) if they should also decide the walls.
 - The rest follows from the place: more rust near water and on poor or worn houses, steeper roofs where windows freeze, faded walls on sand, machines away from the lane, awnings on shops. Nothing covers a window, a door or a neighbor.
-- To see any place in another style without changing it: `<godot> --path . -s res://tests/open_place.gd -- hillfold steam_slum`. `map_check` and `building_pictures` take `hillfold:steam_slum`.
+- To try a map in another style without changing it, `map_check` and `building_pictures` take `<name>:steam_slum`.
 - New pieces are modeled, never put together from boxes in code: add a function to `art/models/parts/build.py` (its header has the command, 5 seconds), import, and name it in a style. Things on walls and roofs also need a line in `WALL_THINGS` or `ROOF_THINGS` in `house_parts.gd`.
 
 ### Small scenes
 `MapScenes.play(self, MapScenes.Scene.GRAVES, Vector2(12, 4), 90.0)` outdoors, `MapScenes.indoors(house, MapScenes.Scene.SUPPER, 0, Vector2(-0.6, -0.8))` on a floor, `MapScenes.beside(self, MapScenes.Scene.FORGE, house.spot_beside(MapBuilding.Wall.RIGHT, 0.6, 1.2))` under a lean-to. The list with sizes is at the top of `map_scenes.gd`. Pick only those the story asks for, three to eight on a map, and put them where people pass. Many have somebody at work in them; for one person alone use `Bystander`, and for a real character who greets people, `Helper`.
 
 ### Buildings people can enter
-Use the kit for these. It makes floors, stairs, railings, beams, roofs, doors that open with E, true windows, a foundation and steps to the ground, and keeps rain and snow out. `tests/places/crossroads` has a four-floor inn, a stone tower, a cabin and a clay house to copy.
+Use the kit for these. It makes floors, stairs, railings, beams, roofs, doors that open with E, true windows, a foundation and steps to the ground, and keeps rain and snow out. `maps/tarnholm/tarnholm.gd` has an inn with two floors, many small houses and a lighthouse with five to copy.
 
 ```gdscript
 var inn := buildings.add("Inn", Vector2(0.0, -8.0), 0.0, Vector2(13.0, 9.0), MapBuilding.Style.TIMBER)  # middle, turn (0 faces south, 90 east), width and depth

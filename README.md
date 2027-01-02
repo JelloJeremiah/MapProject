@@ -50,7 +50,7 @@ A map contains code that runs on your computer, so only add maps from people you
 
 ## Where things are
 
-- `maps/`: each map. New ones start as a copy of `tools/map_template`. `tests/places` holds small examples of a cave, of buildings with several floors and of a village that grows from its story; they do not show up in the game.
+- `maps/`: each map. New ones start as a copy of `tools/map_template`. For a village that grows from its story, and buildings with several floors, look at `maps/tarnholm`.
 - `scripts/map_kit/`: what builds every map.
 - `characters/`: everyone you can play as. `tools/character_kit/`: what builds them.
 - `moods/`, `weather/`, `surroundings/`: light, sky and air.

@@ -2,7 +2,7 @@ extends SceneTree
 ## Checks that maps work: the start is safe, nobody can get out, everything found a place,
 ## lights stand on solid ground and caves have no holes. Each failure says how to fix it.
 ## Usage: <godot> --headless --path . --fixed-fps 60 -s res://tests/map_check.gd -- granvale
-## `hillfold:steam_slum` checks it built in another style from styles/.
+## `tarnholm:steam_slum` checks it built in another style from styles/.
 ## `who=yuna_battle` lets another character try to get out, with everything they can do.
 ## Name several maps, or none to check them all. Exit code 0 means everything passed.
 
@@ -32,7 +32,7 @@ func _run() -> void:
 			main.call("change_character", _who)
 			_check("the character exists", main.get("_character") == _who, "use the name of a folder in characters/")
 	if not wanted.is_empty():
-		known.merge(Places.ROOMS) # Test rooms are only checked when asked for.
+		known.merge(Places.rooms()) # `underground`, the starting map under a roof, is only checked when asked for.
 	if wanted.is_empty():
 		wanted = known.keys().map(func(title: String) -> String: return title.to_snake_case())
 	var last := ""

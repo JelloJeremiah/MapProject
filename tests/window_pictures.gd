@@ -1,6 +1,6 @@
 extends SceneTree
 ## Saves one sheet to test_output/small/windows.jpg: eight windows in different states, by day, at night,
-## in rain and in snow, then a true window of the crossroads inn from outside and inside, and two homes in Granvale.
+## in rain and in snow, then a true window of Tarnholm's inn from outside and inside, and two homes in Granvale.
 ## Usage: <godot> --path . --quit-after 6000 -s res://tests/window_pictures.gd
 
 # Room, dust, broken, boarded, frost, moss.
@@ -53,12 +53,12 @@ func _run() -> void:
 		atmosphere.call("set_mood", look.x, true)
 		await _shoot()
 	atmosphere.call("set_weather", 0, true)
-	await main.call("change_map", "Crossroads")
+	await main.call("change_map", "Tarnholm")
 	camera.current = true
-	var inn := (main.get_node("Map/Buildings/Inn") as Node3D).global_transform
-	camera.look_at_from_position(inn * Vector3(-5.2, 1.9, 7.4), inn * Vector3(-3.8, 1.6, 3.0))
+	var inn := (main.get_node("Map/Buildings/The Silver Pike") as Node3D).global_transform
+	camera.look_at_from_position(inn * Vector3(-5.8, 1.9, 7.6), inn * Vector3(-4.4, 1.6, 3.2))
 	await _shoot()
-	camera.look_at_from_position(inn * Vector3(-2.8, 1.7, 1.4), inn * Vector3(-4.2, 1.7, 5.0))
+	camera.look_at_from_position(inn * Vector3(-3.2, 1.9, 0.6), inn * Vector3(-4.5, 1.7, 5.0))
 	await _shoot()
 	await main.call("change_map", "Granvale")
 	camera.current = true
