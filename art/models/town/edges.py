@@ -11,6 +11,7 @@ LEAST = .05        # Narrower faces get none.
 SHORT, LINE = .1, .5 # Shortest piece of an edge, and shortest edge.
 DARK = .22         # Places this closed in are never seen.
 WEARS = {"plate", "corrugated", "rust", "iron", "brick", "stone", "concrete", "plaster", "old_plaster", "blocks", "brass", "copper", "shell", "slate"}
+WOODEN = {"planks", "wood"} # Only where a piece does not know its own size: beams and boards that do lose splinters by themselves (shaders/timber.gdshaderinc).
 
 
 def clip(poly, side):
@@ -50,12 +51,18 @@ def chain(lines):
         for m in whole: m["long"] = sum(q["hi"] - q["lo"] for q in whole)
 
 
+def unsized(sizes, p):
+    """Nothing is stored as 0, 0, which a turned picture shows as 0, 1."""
+    return sizes is None or all(abs(sizes[i].uv[0]) < 1e-6 for i in p.loop_indices)
+
+
 def lay(o, model, looks, ground=True):
     """Returns an object with the strips of `o`, or None."""
     me = o.data; vs = [v.co.copy() for v in me.vertices]; tree = BVHTree.FromPolygons(vs, [tuple(p.vertices) for p in me.polygons]); me.calc_loop_triangles()
     tris = {}
     for t in me.loop_triangles: tris.setdefault(t.polygon_index, []).append(t)
-    col = me.color_attributes["Color"].data; uv, kind = me.uv_layers["UVMap"].data, me.uv_layers["Kind"].data; wears = [looks[i[0]] in WEARS and i[1] == 0 for i in model.info]; found = []; lines = {}
+    col = me.color_attributes["Color"].data; uv, kind = me.uv_layers["UVMap"].data, me.uv_layers["Kind"].data; sizes = me.uv_layers["TimberSize"].data if "TimberSize" in me.uv_layers else None
+    wears = [i[1] == 0 and (looks[i[0]] in WEARS or looks[i[0]] in WOODEN and unsized(sizes, p)) for i, p in zip(model.info, me.polygons)]; found = []; lines = {}
     for p in me.polygons:
         if not wears[p.index]: continue
         n = p.normal; ps = [vs[i] for i in p.vertices]

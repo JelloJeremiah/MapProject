@@ -2,7 +2,7 @@ class_name EdgeStrips
 extends RefCounted
 ## Worn edges for houses the building kit puts together from boxes: the same thin strips that art/models/town/edges.py finds on whole
 ## models. `MapBuilding` tells it every box it lays outdoors, and it finds by itself which edges of stone and brick lie open.
-## Wood wears its own corners (timber.gdshaderinc), and plaster flakes by itself (`WallFit`).
+## Wood loses splinters by itself (timber.gdshaderinc), and plaster flakes by itself (`WallFit`).
 
 const WIDE: float = 0.22 ## Metres a strip reaches from its edge.
 const FINER: float = 1.15 ## How much smaller the damage is than on the big models: these houses are built of smaller stones.

@@ -344,7 +344,7 @@ void fragment() {
 				lean = (across_way * bump.x + grain_way * bump.y) / size;
 			}
 			Timber timber = timber_at(noise, timber_place, timber_size, grain_way / size, across_way / size, 1.0);
-			color *= timber.tint;
+			color = torn(color * timber.tint, timber.raw);
 			skin.look.a *= timber.open;
 			skin.tilt = (INV_VIEW_MATRIX * vec4(lean + timber.lean, 0.0)).xyz;
 		} else if (crag > 0.0) {
@@ -419,7 +419,7 @@ void fragment() {
 			vec3 up_way;
 			picture_ways(dFdx(VERTEX), dFdy(VERTEX), NORMAL, dFdx(timber_place), dFdy(timber_place), right, up_way);
 			Timber timber = timber_at(noise, timber_place, timber_size, right, up_way, 0.0);
-			color *= timber.tint;
+			color = torn(color * timber.tint, timber.raw);
 			skin.tilt += (INV_VIEW_MATRIX * vec4(timber.lean, 0.0)).xyz;
 		}
 		if (blends_ground) {

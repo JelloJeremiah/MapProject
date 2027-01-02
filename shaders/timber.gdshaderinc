@@ -8,6 +8,10 @@
 //         4000 more means a round pole: y runs around it, and a cut end is a disc with z and w its radius
 // All zero means this is not such a piece, and nothing here should be asked for.
 
+global uniform float wood_wear; // `edge_wear` of the map: splinters gone from edges and ends.
+const float SPLINTERS = 0.2; // Share of every 0.9 m of an edge that lost one, at 1. Houses have very many boards, so keep it low.
+const vec3 RAW_WOOD = vec3(0.46, 0.32, 0.18);
+
 const float RING_WIDTH = 0.0075; // Metres between year rings.
 const float CRACK_REACH = 1.7; // Metres of beam that share one set of cracks.
 
@@ -15,15 +19,50 @@ struct Timber {
 	vec3 tint;
 	vec3 lean; // How far the surface leans, in the space of the two ways given.
 	float open; // Below 1 in cracks, which see little sky.
+	vec4 raw; // Fresh wood where a splinter is gone, whatever the paint, and in alpha how much of it shows.
 };
 
 float timber_chance(float number, float own) {
 	return fract(sin(number * 12.9898 + own * 78.233) * 43758.5453);
 }
 
+// How far inside a lost splinter a spot lies, in metres. They tear out along the grain: long and shallow on edges, and from the ends
+// inward. Most pieces have none.
+float splinter_at(sampler2D noise_picture, vec2 at, vec2 reach, float own) {
+	float side = at.y < 0.0 ? 0.37 : 0.0;
+	float count = at.x / 0.9 + own * 23.0 + side;
+	float number = floor(count) + side * 100.0;
+	float inside = -1.0;
+	if (timber_chance(number, own) < SPLINTERS * wood_wear) {
+		float size = timber_chance(number + 11.0, own);
+		float half_long = mix(0.04, 0.26, size * size);
+		float off = abs((fract(count) - mix(0.32, 0.68, timber_chance(number + 23.0, own))) * 0.9) / half_long;
+		inside = min(mix(0.016, 0.06, size), reach.y * 0.6) * (1.0 - off * off) - (reach.y - abs(at.y));
+	}
+	float end = at.x < 0.0 ? 3.0 : 7.0;
+	if (timber_chance(end, own) < SPLINTERS * 1.5 * wood_wear) {
+		float half_wide = reach.y * mix(0.15, 0.5, timber_chance(end + 1.0, own));
+		float off = abs(at.y - (timber_chance(end + 2.0, own) - 0.5) * 1.6 * reach.y) / half_wide;
+		inside = max(inside, (min(mix(0.03, 0.14, timber_chance(end + 4.0, own)), reach.x * 0.3) * (1.0 - off) - (reach.x - abs(at.x))) * 0.35);
+	}
+	// Torn fibers: ragged across the grain, drawn out along it.
+	return inside + (texture(noise_picture, vec2(at.x * 0.9 + own, at.y * 9.0)).r - 0.5) * 0.022;
+}
+
+// The wood with its splinters gone. What comes to light is always clearly paler than the wood around it, or nobody would see it.
+vec3 torn(vec3 color, vec4 raw) {
+	const vec3 BRIGHT = vec3(0.3, 0.59, 0.11);
+	return mix(color, raw.rgb * max(1.0, 2.5 * dot(color, BRIGHT) / dot(RAW_WOOD, BRIGHT)), raw.a);
+}
+
+// A round pole has no edges, so it loses splinters along one line down its side.
+float gouge_side(float around, float half_way, float own) {
+	return half_way - abs(around - (own - 0.5) * half_way);
+}
+
 // `right` and `up_way` are the directions of x and y, one metre long. `cracks` from 0 to 1 is how split the wood is.
 Timber timber_at(sampler2D noise_picture, vec2 at, vec2 sizes, vec3 right, vec3 up_way, float cracks) {
-	Timber made = Timber(vec3(1.0), vec3(0.0), 1.0);
+	Timber made = Timber(vec3(1.0), vec3(0.0), 1.0, vec4(0.0));
 	float own = fract(sizes.y);
 	bool is_round = sizes.y >= 4000.0;
 	vec2 reach = vec2(abs(sizes.x), (floor(sizes.y) - (is_round ? 4000.0 : 0.0)) * 0.001);
@@ -93,5 +132,15 @@ Timber timber_at(sampler2D noise_picture, vec2 at, vec2 sizes, vec3 right, vec3 
 	groove *= cracks;
 	made.tint *= 1.0 - groove * 0.8;
 	made.open = 1.0 - groove * 0.6;
+	if (wood_wear > 0.0 && sizes.x > 0.0 && pixel < 0.03) {
+		float inside = splinter_at(noise_picture, is_round ? vec2(at.x, gouge_side(at.y, reach.y, own)) : at, reach, own);
+		float gone = smoothstep(-pixel, pixel, inside) * (1.0 - smoothstep(0.012, 0.03, pixel));
+		if (gone > 0.0) {
+			float fibers = texture(noise_picture, vec2(at.x * 0.7 + own, at.y * 14.0)).r;
+			float under = 1.0 - smoothstep(0.0015, 0.006, inside); // Dim right below the break.
+			made.raw = vec4(RAW_WOOD * mix(0.75, 1.25, fibers) * (1.0 - under * 0.78), gone);
+			made.lean += up_way * sign(at.y) * gone * 0.5;
+		}
+	}
 	return made;
 }

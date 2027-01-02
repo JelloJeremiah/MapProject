@@ -115,6 +115,10 @@ glow_map={
 "type": "sampler2D",
 "value": ""
 }
+wood_wear={
+"type": "float",
+"value": 0.0
+}
 glow_share={
 "type": "float",
 "value": 0.0

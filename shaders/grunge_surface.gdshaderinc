@@ -37,6 +37,8 @@ const float EDGE_LONG = 4.0; // Metres the picture covers, along and across.
 const float EDGE_DEEP = 0.25;
 const float EDGE_FROM = 24.0; // Metres away where wear begins to close, and where none is left (TownModels.EDGES_SEEN).
 const float EDGE_TO = 40.0;
+const float CHIPS = 0.45; // Share of stretches of 1.3 m (metal 2 m) with a chip at `edge_wear` 1.
+const float PATCHES = 0.88; // Above this share of them it is a whole patch.
 // Which layer of the picture each material breaks like: 0 stone, 1 metal, 2 plaster, 3 shell.
 const int BREAKS[20] = {1, 1, 1, 1, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 2, 0, 1, 3, 3, 0};
 #endif
@@ -115,6 +117,21 @@ vec3 compartment(vec3 at, vec3 out_way, vec3 look) {
 vec4 edge_at(vec2 at, float sheet, vec2 run, vec2 fall) {
 	return textureGrad(edges, vec3(at.x, clamp(at.y, 0.02, 0.98), sheet), run, fall);
 }
+
+// The damage nearest to a spot along an edge. Most of every edge is whole: each stretch of `cell` metres has one chip at most,
+// usually none, and only now and then a larger patch. x: how far from its middle, 1 at its end. y: half its length in metres.
+vec2 damage_at(float along, float own, float cell, float chance) {
+	float count = along / cell + own * 17.0;
+	float number = floor(count);
+	if (timber_chance(number, own) > chance) {
+		return vec2(9.0, 0.1);
+	}
+	float size = timber_chance(number + 31.0, own);
+	float half_long = (size > PATCHES ? mix(0.22, 0.38, (size - PATCHES) / (1.0 - PATCHES)) : mix(0.035, 0.13, size * size)) * cell / 1.3;
+	float room = half_long * 1.3;
+	float middle = mix(room, cell - room, timber_chance(number + 57.0, own));
+	return vec2(abs((count - number) * cell - middle) / half_long, half_long);
+}
 #endif
 
 void fragment() {
@@ -135,25 +152,45 @@ void fragment() {
 	vec4 mark = edge_at(strip, float(breaks), strip_run, strip_fall);
 	// Some stretches are spared and others suffered more.
 	float fate = texture(noise, vec2(timber_place.x * 0.13 + own * 3.7, own * 5.1)).r;
-	float suffered = clamp(edge_wear * mix(0.8, 1.15, age), 0.0, 1.5) * (1.0 - smoothstep(EDGE_FROM, EDGE_TO, away));
-	float much = suffered * smoothstep(0.30, 0.50, fate + (fract(own * 13.7) - 0.4) * 0.2);
+	float suffered = clamp(edge_wear * mix(0.8, 1.15, age), 0.0, 1.5);
+	float seen_here = 1.0 - smoothstep(EDGE_FROM, EDGE_TO, away);
+	vec2 damage = damage_at(timber_place.x, own, breaks == 1 ? 2.0 : 1.3, CHIPS * suffered);
+	bool wooden = kind == 4 || kind == 5;
+	float bite = breaks == 1 ? min(damage.y * 0.16, 0.03) : min(damage.y * 0.6, 0.13); // How deep it goes, in metres.
+	float across = 0.0; // 1 where the grain runs into the edge instead of along it.
+	if (wooden) { // Splinters follow the grain: long and shallow beside it, narrow and deep from an end.
+		vec2 on_x = dFdx(timber_place);
+		vec2 on_y = dFdy(timber_place);
+		float turn = on_x.x * on_y.y - on_y.x * on_x.y;
+		across = abs(dFdx(UV.x) * on_y.y - dFdy(UV.x) * on_x.y) < 0.3 * abs(turn) ? 1.0 : 0.0;
+		float half_long = damage.y * mix(1.25, 0.4, across);
+		bite = across > 0.5 ? min(damage.y * 0.8, 0.14) : min(damage.y * 0.35, 0.055);
+		damage = vec2(damage.x * damage.y / half_long, half_long);
+	}
+	float much = (1.0 - smoothstep(0.6, 1.3, damage.x)) * seen_here;
 	float inner = smoothstep(1.0, 0.75, timber_place.y / max(timber_size.x, 0.01)); // On narrow faces it ends before they do.
-	float inside = (mark.r - 0.5) * 0.25 - (1.0 - much) * (breaks == 1 ? 0.03 : 0.07) + (breaks == 0 ? 0.012 * much : 0.0); // Metres within the broken part.
+	float inside = bite * (damage.x < 1.0 ? sqrt(1.0 - damage.x * damage.x) : 1.0 - damage.x) - timber_place.y; // Metres within the broken part.
+	inside += clamp((mark.r - 0.5) * 0.25 + timber_place.y, -0.03, 0.05) * min(bite * 12.0, 0.8) * much - (1.0 - seen_here) * 0.15; // Ragged, as in the picture.
 	// Each side of a corner breaks a little differently, or the two would mirror each other like beads on a string.
 	float which = dot(own_facing, vec3(0.37, 0.71, 0.53));
-	inside += (texture(noise, vec2(timber_place.x * 0.55 + which, which * 1.7 + own)).r - 0.5) * (breaks == 1 ? 0.02 : 0.11) * much;
-	inside += (texture(noise, vec2(timber_place.x, timber_place.y) * 2.3 + which).r - 0.5) * (breaks == 1 ? 0.008 : 0.03) * much;
+	inside += (texture(noise, vec2(timber_place.x * 0.55 + which, which * 1.7 + own)).r - 0.5) * min(bite * 1.2, 0.11) * much;
+	inside += (texture(noise, vec2(timber_place.x, timber_place.y) * 2.3 + which).r - 0.5) * min(bite * 0.5, 0.03) * much;
+	if (wooden) {
+		vec2 fibers = across > 0.5 ? timber_place.yx : timber_place;
+		inside = bite * (1.0 - damage.x * mix(damage.x, 1.0, across)) - timber_place.y - (1.0 - seen_here) * 0.15;
+		inside += (texture(noise, vec2(fibers.x * 0.9 + own + which, fibers.y * 9.0)).r - 0.5) * mix(0.022, 0.05, across);
+	}
 	float blur = clamp(fwidth(timber_place.y) + fwidth(timber_place.x) * 0.5, 0.0008, 0.03);
 	float broken_off = smoothstep(-blur, blur, inside) * inner;
-	float lines = mark.b * smoothstep(0.15, 0.6, much) * inner;
+	float lines = wooden ? 0.0 : mark.b * smoothstep(0.15, 0.6, much) * inner;
 	vec3 strip_along;
 	vec3 strip_in;
 	bool strip_ways = picture_ways(dFdx(VERTEX), dFdy(VERTEX), NORMAL, dFdx(timber_place), dFdy(timber_place), strip_along, strip_in);
 	float downward = strip_ways ? -(INV_VIEW_MATRIX * vec4(normalize(strip_in), 0.0)).y : 0.0;
-	float run_off = mark.a * much * inner * mix(0.3, 1.0, smoothstep(0.0, 0.7, downward)); // Rain carries it down, hardly sideways.
+	float run_off = mark.a * much * inner * mix(0.3, 1.0, smoothstep(0.0, 0.7, downward)) * (wooden ? 0.0 : 1.0); // Rain carries it down, hardly sideways.
 	float made = 0.0; // Rivets or a weld, whichever this edge has. They were always there, so they ask only for distance.
 	if (breaks == 1 && kind != 1) {
-		made = (own > 0.55 ? smoothstep(0.52, 0.7, mark.g) : (own > 0.25 ? smoothstep(0.1, 0.35, mark.g) * (1.0 - smoothstep(0.5, 0.52, mark.g)) : 0.0)) * inner * step(0.08, timber_size.x) * min(suffered * 2.0, 1.0);
+		made = (own > 0.85 ? smoothstep(0.52, 0.7, mark.g) : (own > 0.7 ? smoothstep(0.1, 0.35, mark.g) * (1.0 - smoothstep(0.5, 0.52, mark.g)) : 0.0)) * inner * step(0.08, timber_size.x) * min(suffered * 2.0, 1.0) * seen_here;
 	}
 	if (max(max(broken_off, lines), max(run_off, made)) < 0.02) {
 		discard;
@@ -327,7 +364,7 @@ void fragment() {
 		paint = textureGrad(colors, vec3(at, sheet), run, fall).rgb;
 		bump = textureGrad(bumps, vec3(at, sheet), run, fall).rgb;
 	}
-	Timber timber = Timber(vec3(1.0), vec3(0.0), 1.0);
+	Timber timber = Timber(vec3(1.0), vec3(0.0), 1.0, vec4(0.0));
 	if (cut) { // Rings instead of grain.
 		paint = BASE[kind];
 		bump = vec3(0.5, 0.5, bump.b);
@@ -376,6 +413,7 @@ void fragment() {
 	color = mix(color, dust_color * (0.6 + fine * 0.6), settled * COLOR.a);
 	color *= mix(mix(vec3(0.84), vec3(0.5, 0.45, 0.42), soot), vec3(1.0), smoothstep(0.0, 0.8, COLOR.a)); // Soot gathers in corners.
 	color *= timber.tint * (1.0 - hollow * 0.4);
+	color = torn(color, timber.raw);
 	float worn = clamp(bump.b, 0.0, 1.0);
 	float gleam = away < 130.0 ? wear_on(noise, place, normalize(facing) * (FRONT_FACING ? 1.0 : -1.0), 0.25, color, worn) : 0.0;
 	bump.b = worn;
@@ -396,6 +434,9 @@ void fragment() {
 			core = vec3(0.30, 0.20, 0.15) * (0.9 + (texture(noise, on_wall * 1.9).r - 0.5) * 0.9);
 		} else if (breaks == 3) { // Gray filling under the skin.
 			core = vec3(0.20, 0.19, 0.18) * (0.9 + facet * 0.8);
+		} else if (wooden) { // Fresh wood, whatever the paint.
+			vec2 fibers = across > 0.5 ? timber_place.yx : timber_place;
+			core = torn(color, vec4(RAW_WOOD, 1.0)) * mix(0.6, 1.3, texture(noise, vec2(fibers.x * 0.7 + own, fibers.y * 14.0)).r);
 		} else if (!metal) {
 			core = (color * 1.4 + vec3(0.055, 0.050, 0.042)) * (1.0 + facet * 1.3);
 		}

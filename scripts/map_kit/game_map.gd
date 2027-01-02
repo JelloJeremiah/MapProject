@@ -27,7 +27,8 @@ const SAND_GROUND: Shader = preload("res://shaders/sand_ground.gdshader")
 ## What years do to buildings and the ground they stand on: soil banked up against walls, damp and moss in closed corners, corners
 ## worn bare, dirt splashed up the walls, oil and soot around engines and fires, stones around rocks. 0 is none, 1 a lived-in place.
 @export_range(0.0, 1.5, 0.05) var ground_wear: float = 0.0
-## Chips, cracks, rust, welds and rivets along the edges of buildings, on rich and poor ones alike. They find their places themselves.
+## Scattered chips, now and then a broken patch, and splinters in wood along the edges of buildings, on rich and poor ones alike.
+## Most of every edge stays whole. They find their places themselves.
 ## 0 is none, 1 a lived-in place.
 @export_range(0.0, 1.5, 0.05) var edge_wear: float = 0.0
 ## How strongly lit windows, signs and furnaces color the ground and walls near them after dark. 0 is none.
@@ -309,6 +310,7 @@ func _ready() -> void:
 		_glow.lay(self, _nearby)
 	else:
 		MapGlow.clear()
+	RenderingServer.global_shader_parameter_set(&"wood_wear", edge_wear)
 	if ground_wear > 0.0 and surroundings != null and surroundings.contact_shadows + surroundings.bounced_light > 0.0:
 		var wear := MapWear.new()
 		wear.name = "Wear"
