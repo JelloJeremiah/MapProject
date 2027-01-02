@@ -1,4 +1,61 @@
-# Speed work, 27 December 2026
+# Speed work
+
+Newest first. Part two is from 1 January 2027, part one from 27 December 2026.
+
+# Part two: 1 January 2027
+
+The goal: look at everything the game draws, not at one thing, and make it cheaper without changing how it looks.
+
+## Where the time went
+
+`tests/census.gd` counts triangles and times every group of things by switching it off. In the valley at its starting point, before this work:
+
+- A whole frame drew 4.7 million triangles on Low and 6.8 million on High. Everything is drawn twice (once for depth and outlines, once for color), and what casts shadows up to four times more.
+- **Trees are cheap.** About 4,000 to 5,400 triangles up close, a simpler crown beyond 42 m, plain balls for the shadow. All 45 trees together cost 0.5 ms on Low.
+- **Bushes:** 900 to 3,200 triangles each, drawn in patches of 28 m. **Grass:** 60 a tuft up close, 12 beyond 10 m; about 83,000 tufts, 1.2 million triangles on High.
+- **The surprises:** stones of 896 triangles each, mostly the size of a fist; far mountains that worked out their shade anew for every corner in every frame; the ground, cliffs, far houses and Granvale's street as huge pieces that were drawn whole wherever one looked.
+
+## Results
+
+Milliseconds of graphics card time for each frame, lower is better. Measured back to back on a laptop, window 2560x1600, at each map's starting point. Frames per second are 1000 divided by this.
+
+| Map | Quality | Weak card before | after | RTX 5060 before | after |
+|---|---|---|---|---|---|
+| Valley | Low | 19.1 | 15.1 | | |
+| Valley | Medium | 35.1 | 30.2 | | |
+| Valley | High | 49.4 | 42.0 | 13.8 | 12.3 |
+| Granvale | Low | 24.8 | 19.7 | | |
+| Granvale | Medium | 43.0 | 37.7 | | |
+| Granvale | High | 54.7 | 46.5 | 13.5 | 11.3 |
+| Tarnholm | Low | 17.9 | 16.1 | | |
+| Tarnholm | Medium | 33.9 | 32.5 | | |
+| Tarnholm | High | 45.4 | 42.6 | 13.7 | 12.7 |
+
+The weak card is the Radeon chip built into the laptop's processor.
+
+## What changed
+
+1. **Mountain shade is a picture** (`shaders/mountain_shade.gdshader`), drawn only when the sun moves, instead of 12 lookups for every corner of the far land and its forests.
+2. **Wide things are cut up** (`PaintKit.in_tiles`): the ground, the far ground and Granvale's street and bridge. What is behind the camera is skipped, and lamps draw shadows only of what is beside them. Cliffs come in pieces half as wide.
+3. **Cliffs have simpler versions** for far away (`MapCliffs._simplify`), which Godot picks by itself. Before, only models from Blender had them.
+4. **Small stones are simple**: `RockForm.pebble` and `rubble` beside `stone`.
+5. **Granvale's far houses** are drawn in blocks of 160 m, so each block gets its own simpler version.
+6. **Distant grass** beyond 32 m has half the blades, each twice as wide.
+7. **The paint effect** looks up 36 points instead of 100 on High.
+8. **A computer with only a built-in graphics chip starts on Low** until somebody chooses. Everybody else still starts on High.
+
+## Tried and dropped
+
+- Simpler cliffs for shadows only: even the first step is 15 to 45 cm off, and spots on the rock would shade themselves.
+- Handing meshes to the graphics card from several threads: the game waits forever. Only the calculation may be shared out.
+
+## If more speed is needed
+
+- Edge smoothing on High (4x) costs about 10 ms on the weak card and 2x about half of that. This is a matter of taste: thin grass and wires shimmer more.
+- On Low, corners cost more than pixels: drawing far fewer pixels takes only 19 to 15 ms. So look for triangles first, above all in shadows.
+- Grass is the dearest single thing left on High: about 7 ms of 42 on the weak card.
+
+# Part one: 27 December 2026
 
 The goal: let the game run on weaker PCs without making it look worse.
 
