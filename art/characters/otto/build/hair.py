@@ -1,11 +1,11 @@
 """Otto's hair: thick chestnut waves from a parting over his left eye. shape.py runs it in Blender, after the clothes; rehair.py runs it alone.
 It GROWS OUT OF THE SCALP, in this order (the owner rejected hair that hovered over the head three times):
 1. grown(): a solid body of hair on the real skin. It is nothing at the hairline and at the parting and thickens away from them (THICK). This is where the volume comes from, never from air.
-2. lock(): every lock starts in the skin, lies on that body and is filled down into it. Only past the hairline does it hang free, a few millimetres from the face.
+2. strand(): every lock is a broad blade with a sharp ridge through a few points. It starts in the parting, rises, and falls in waves.
+   The front was traced live in Blender from the owner's front picture: t(x, y, h) is a point of that picture (1200 x 1684) and how many centimetres it stands off the head.
+   To move a lock, move its points. fall() makes the locks of the crown, sides and back from places on the head (az, phi): az = way round (0 front, 90 his left), phi = degrees down from the crown.
 3. hair_air.py in the character kit measures the finished head and says FLOATS if anybody could see air under the hair, also from below.
-Each lock is a line of places on the head, and most come in broad sheets (sheet) whose locks wave together: (az, phi, rank). az = way round the head (0 front, 90 his left), phi = degrees down from the crown,
-rank = which locks lie over which (.01 lowest, .04 highest). It is not a height: heights are worked out.
-wave = (how far it swings from side to side, how many times, where it starts). The color is hair_paint.py: every lock has a strip of that picture to itself."""
+Earlier ways (sheets, HairDeck's locks) are in Git, commits 7b8ea8d and 985f948. The color is hair_paint.py: every lock has a strip of that picture to itself."""
 import bpy, os, math, numpy as np
 from mathutils import Vector as Vec
 from mathutils.kdtree import KDTree as Kd
@@ -14,9 +14,6 @@ C = np.array((0, .045, 1.738)); S = np.array((.080, .106, .112)); rng = np.rando
 LONG = 1.14      # how far everything below the temples hangs down
 THICK = ([0, 45, 75, 110, 180], [.0135, .0120, .0075, .0090, .0115])      # how thick the body of hair is when it is full grown, by the way round the head: front, temples, sides, back. In metres
 GROWS = 15.      # within how many degrees from the hairline it gets there
-BANGS = (.011, .017)      # how far the front stands off the forehead where it is fullest, in metres: the flattest lock and the boldest. At .036 it stuck out like a visor
-PROFILE = ([-40, -26, -14, -4, 8, 22, 40, 60], [.05, .28, .66, .95, 1., .62, .25, 0])      # the fringe seen from the side, as in a drawing: degrees from the hairline (below 0 is on the forehead), and how much of BANGS. OUT from the roots, farthest above the brow, then back IN to it
-OVER, FREE = .0030, .0045      # how much higher the uppermost locks lie than the lowest, and how far from the skin they hang past the hairline
 side = lambda az: abs((az + 180) % 360 - 180)
 def plain_head():      # the finished head of the base: face, closed skull and neck
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=GAME + '/characters/base_man/body.glb'); new = [o for o in bpy.data.objects if o not in before]; P, N, T, F = [], [], [], []
@@ -69,29 +66,27 @@ def past_ears(P):      # over an ear or behind it, never through it
     P = P.copy(); near = (P[:, 1] > .020) & (P[:, 1] < .092) & (P[:, 2] > 1.655) & (P[:, 2] < 1.742) & (np.abs(P[:, 0]) > .060); behind = near & (P[:, 1] > .058); before = near & ~behind
     P[behind, 1] = .094; P[before, 0] = np.sign(P[before, 0]) * np.maximum(np.abs(P[before, 0]), .106); return P
 parts, SHADES = [], []
-SHARP = True      # a ridge along every lock, as on those of the picture
-def lock(way, width, wave=(.006, 1.5, 0.), thick=.30, root=.55, full=.45, point=.72, gap=.004, n=40, m=12, tip=(0, 0, 0), puff=0., deep=0.):
-    """One solid lock. tip: the last part moves so far sideways, outward and up, which makes its curl."""
-    K = [place(q[0], hang(q[1])) for q in way]; X = curve([k[0] for k in K], n); O = unit(curve([k[1] for k in K], n)); f = np.linspace(0, 1, n); q_ = np.array([k[0] for k in K]); L_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q_, axis=0), axis=1))]; L_ /= L_[-1]
-    Az, Ph, Rk = (np.interp(f, L_, [v(q) for q in way]) for v in (lambda q: q[0], lambda q: hang(q[1]), lambda q: q[2])); inside = np.array([low(side(a)) - p for a, p in zip(Az, Ph)]); body = np.array([grown(a, p) for a, p in zip(Az, Ph)]); rank = np.clip((Rk - .010) / .016, 0, 1.8) * OVER
-    for i in range(n):      # down onto the real skin, wherever there is some below it
-        if inside[i] > -22 or Ph[i] < 86: X[i], O[i] = skin(X[i], O[i])
-    for _ in range(4): X[1:-1] = .25 * X[:-2] + .5 * X[1:-1] + .25 * X[2:]; O = unit(np.vstack([O[:1], .25 * O[:-2] + .5 * O[1:-1] + .25 * O[2:], O[-1:]]))
-    arch = puff * np.interp(inside, *PROFILE); arch = np.convolve(np.pad(arch, 3, 'edge'), np.ones(7) / 7, 'valid')
-    out = ease(3, -9, inside); high = np.maximum(body + rank, out * (FREE + rank * .8)) * ease(-.02, .11, f) + arch * ease(.0, .24, f) - .0012 * (1 - ease(0, .06, f)); X = X + O * high[:, None]      # out: 1 where it hangs free
-    T = unit(np.gradient(X, axis=0)); O = unit(O - (O * T).sum(1)[:, None] * T); W = np.cross(T, O)
-    amp, times, at = wave; amp = amp * WAVY; tip = np.array(tip) * HOOK; r = np.clip((f - .10) / .75, 0, 1) ** .9; q = 2 * math.pi * (times * f + at); g = np.clip((f - .68) / .32, 0, 1) ** 1.7; bob = amp * r * (.16 + .30 * out) * (1 + np.cos(q)) * .7
-    X = X + W * (amp * r * np.sin(q) + tip[0] * g)[:, None] + O * (bob + tip[1] * g)[:, None] + np.array((0, 0, 1.)) * (tip[2] * g ** 1.5)[:, None]
-    D = past_ears(clear(X, .0008 + (gap - .0008) * np.clip(f * 6 - .3, 0, 1))) - X
-    for _ in range(6): D[1:-1] = .25 * D[:-2] + .5 * D[1:-1] + .25 * D[2:]
-    X = X + D; T = unit(np.gradient(X, axis=0)); O = unit(O - (O * T).sum(1)[:, None] * T); W = np.cross(T, O); t = np.clip(f / full, 0, 1); keel = np.maximum((1 - out) * (high - body + bob + .0025), (high + bob - .0005) * ease(-11, -2, inside) * (puff > 0))      # how far down it is filled, into the body of hair
-    w = width / 2 * np.where(f < full, root + (1 - root) * t * t * (3 - 2 * t), np.clip((1 - f) / (1 - full), 0, 1) ** point); w = np.maximum(w * (1 + .10 * np.sin(q * 1.0 + 1)), .0002); a = 2 * np.pi * np.arange(m + 1) / m
-    up = np.where(np.sin(a) > 0, 1.15 * (1 - np.abs(np.cos(a))) ** .85, .35 * np.sin(a)) if SHARP else np.where(np.sin(a) > 0, 1.1 * np.abs(np.sin(a)) ** .8, .35 * np.sin(a)) + .10 * np.cos(3 * a) * (np.sin(a) > 0)      # rounded outside with a soft ridge, flat inside
-    down = np.where(np.sin(a) < 0, -np.sin(a), 0)[None] * np.maximum(keel, 0)[:, None]
-    P = (X[:, None] - O[:, None] * down[..., None] + W[:, None] * (np.cos(a)[None, :, None] * w[:, None, None]) + O[:, None] * up[None, :, None] * np.minimum(w * thick * 2, .0105 + puff * .30)[:, None, None]).reshape(-1, 3); k = m + 1
-    SHADES.append(np.repeat(deep * (1 - ease(.35, .85, f)) + .42 * (1 - ease(.0, .30, f)), m + 1))
-    F = [(i * k + j, i * k + j + 1, (i + 1) * k + j + 1, (i + 1) * k + j) for i in range(n - 1) for j in range(m)]; F = [t for a_, b, c, d in F for t in ((a_, b, c), (a_, c, d))]
-    u = np.where(np.sin(a) > -1e-6, .06 + .80 * (1 - (np.cos(a) + 1) / 2), .95); u[-1] = .06; strip = len(parts) % STRIPS; parts.append((P, np.array(F), np.stack([np.tile((strip + u) / (STRIPS + 1), n), np.repeat(f, k)], 1), 0., X[-1]))
+PX = 3807.      # points of the front picture in one metre: its eyes, chin and hairline lie exactly on his
+def egg_y(x,z,h):      # the front of the head, h metres larger all round
+    zz=max(z-C[2],0)/(S[2]+h); q=1-(x/(S[0]+h))**2-zz**2; return C[1]-(S[1]+h)*math.sqrt(max(q,0))
+def traced(px,py,h,back=None):      # a point of the front picture, h centimetres off the head. back: where the picture cannot tell, how far back (metres, + is behind the ear line)
+    x,z=(px-598)/PX,1.705-(py-755)/PX; h*=.01; y=egg_y(x,z,h) if back is None else back; return np.array((x,y,z))
+def around(az,phi,h): p,n=place(az,phi); return p+n*h*.01
+def strand(ctrl,width,deep=.1,ridge=.30,root=.55,full=.40,tip=.75,n=52,m=12,gap=.003,keel=.012,smooth=2,flat=False):
+    """A blade with a sharp ridge through these points. width in cm."""
+    X=curve(np.array(ctrl,float),n)
+    for _ in range(smooth): X[1:-1]=.25*X[:-2]+.5*X[1:-1]+.25*X[2:]
+    f=np.linspace(0,1,n); D=clear(X,gap*np.clip(f*7,0,1)+.0002)-X
+    for _ in range(8): D[1:-1]=.25*D[:-2]+.5*D[1:-1]+.25*D[2:]
+    X=X+D; d=(X-C)*(1,1,1); d[:,2]=np.maximum(d[:,2],0); O=unit(d/S**2); T=unit(np.gradient(X,axis=0)); N_=[unit(O[0]-(O[0]@T[0])*T[0])]
+    for i in range(1,n): v=N_[-1]-(N_[-1]@T[i])*T[i]; g=O[i]-(O[i]@T[i])*T[i]; N_.append(unit(unit(v)+.5*g*min(1,2*np.linalg.norm(g))))
+    O=np.array(N_); W=np.cross(T,O); w=width*.01*np.where(f<full,root+(1-root)*ease(0,full,f),np.clip((1-f)/(1-full),0,1)**tip)
+    bend=np.linalg.norm(np.gradient(T,axis=0),axis=1)/np.maximum(np.linalg.norm(np.gradient(X,axis=0),axis=1),1e-6); w=np.minimum(w,1.7/np.maximum(bend,1)); w=np.maximum(np.convolve(np.pad(w,2,'edge'),np.ones(5)/5,'valid')*np.clip((1-f)*5,0,1)**.8,.0002)
+    a=2*np.pi*np.arange(m+1)/m; s=np.sign(np.sin(a))*(1-np.abs(np.cos(a)))**.85; up=np.where(s>0,s,.30*s); dn=np.where(s<0,-s,0); far=np.array([(lambda h:0 if h[0] is None else h[3])(TREE.find_nearest(Vec(p),.06)) for p in X])
+    az=np.degrees(np.arctan2(d[:,0],d@E2)); ph=np.degrees(np.arccos(np.clip(unit((X-C)/S)@K_,-1,1))); inn=np.array([low(side(q)) for q in az])-ph; k=np.clip(far-.002,0,keel)*ease(-2,5,inn)*(1-ease(.50,.72,f))
+    P=X[:,None]+W[:,None]*(np.cos(a)[None,:,None]*(w/2)[:,None,None])+O[:,None]*(up[None]*np.minimum(w*ridge,.0085)[:,None]-dn[None]*k[:,None]-(np.cos(a)**2)[None]*(w*.10)[:,None])[...,None]; c=m+1
+    SHADES.append(np.repeat(np.full(n,deep)+.5*(1-ease(0,.26,f))*(1-deep),c)); u=np.where(np.sin(a)>-1e-6,.06+.80*(1-(np.cos(a)+1)/2),.95); u[-1]=.06
+    parts.append((P.reshape(-1,3),np.array([t for i in range(n-1) for j in range(m) for t in ((i*c+j,i*c+j+1,(i+1)*c+j+1),(i*c+j,(i+1)*c+j+1,(i+1)*c+j))]),np.stack([np.tile(((STRIPS if deep>.8 else len(parts)%STRIPS)+u)/(STRIPS+1),n),np.repeat(f,c)],1),0.,X[-1]))
 def shell(n=34, m=120):      # the body of hair itself, from the skin outward
     P, N, U, G = [], [], [], []
     for i in range(n):
@@ -106,63 +101,53 @@ def shell(n=34, m=120):      # the body of hair itself, from the skin outward
     P = (P + unit(N) * G[..., None]).reshape(-1, 3); inner = np.repeat(np.arange(n) < n - 2, m + 1); P[inner] = clear(P[inner], .0006)
     SHADES.append(np.full(len(P), .55)); parts.append((P, np.array([t for i in range(n - 1) for j in range(m) for a, b, c, d in ((i * (m + 1) + j, i * (m + 1) + j + 1, (i + 1) * (m + 1) + j + 1, (i + 1) * (m + 1) + j),) for t in ((a, b, c), (a, c, d))]), np.array(U), .55, C))
 shell()
-WAVY, HOOK = 1.25, 1.2      # how deep all waves are, and how far the tips curl away
-def sheet(first, last, count, width, wave, tips, ends=(0,), puff=0., thick=.20, rank=.018, drift=.05):
-    """One broad sheet of hair between two lines on the head. Its locks lie side by side, overlap and wave TOGETHER, and part only at their ends: hair with a wave of its own in every lock looks like worms."""
-    A, Z = np.array(first, float), np.array(last, float); order = sorted(range(count), key=lambda k: k % 2)
-    for k in order:
-        u = k / max(count - 1, 1); w = A * (1 - u) + Z * u; w[-1, 1] += ends[k % len(ends)]; w[-2, 1] += ends[k % len(ends)] * .5; amp, times, at = wave
-        lock([(a, p, rank + .007 * (k % 2)) for a, p in w], width * (1 + .16 * math.sin(k * 2.4)), (amp, times, at + drift * k), thick=thick, root=.62, full=.40, point=.62, tip=tips[k % len(tips)], puff=puff * (BANGS[0] + (BANGS[1] - BANGS[0]) * (k % 2)), deep=.10 + .26 * (k % 2 == 0))
-def by_hand():      # the version of 1 January 2027 drawn from broad sheets; the owner found it too flat and not sharp enough
-    # ---- the neck and the back, short and close
-    sheet([(112, 82), (114, 104), (114, 119), (117, 133)], [(248, 82), (246, 104), (246, 119), (243, 133)], 10, .032, (.0040, 1.3, .1), ((.008, .007, .003), (-.006, .009, .006), (.004, .005, 0)), (0, 9, 3, 6), rank=.008)
-    sheet([(106, 52), (109, 80), (107, 101), (111, 117)], [(254, 52), (251, 80), (253, 101), (249, 117)], 9, .046, (.0075, 1.6, .3), ((.011, .012, .007), (-.007, .006, .002), (-.011, .015, .010)), (0, 10, 3, 7), rank=.013)
-    # ---- over the ears
-    for s in (1, -1): sheet([(s * 72, 50), (s * 80, 70), (s * 82, 86), (s * 84, 97)], [(s * 102, 50), (s * 108, 72), (s * 110, 92), (s * 114, 111)], 4, .036, (.0060, 1.5, .2), ((-s * .005, .008, .006), (s * .004, .008, .006)), (0, 4), rank=.013)
-    # ---- the crown, falling to the back and to both sides
-    sheet([(66, 8), (116, 30), (122, 58), (119, 84), (121, 102)], [(292, 8), (244, 30), (238, 58), (241, 84), (239, 102)], 8, .058, (.0085, 1.7, .15), ((.012, .014, .009), (-.008, .007, .002), (-.013, .016, .011)), (0, -12, 4, -6), rank=.020)
-    sheet([(P_ - 14, 12), (-50, 24), (-80, 48), (-92, 74), (-95, 94)], [(-50, 7), (-88, 24), (-106, 50), (-113, 78), (-116, 100)], 4, .050, (.0080, 1.7, .10), ((-.006, .009, .006), (.008, .009, .006)), (0, 5), rank=.021)
-    sheet([(P_ + 14, 12), (58, 24), (82, 48), (93, 74), (96, 94)], [(60, 7), (90, 24), (106, 50), (113, 78), (116, 100)], 4, .050, (.0080, 1.7, .60), ((.006, .009, .006), (-.008, .009, .006)), (0, 5), rank=.021)
-    # ---- the front: two sheets that rise out of the parting and fall away from it, leaving the forehead open between them like a curtain drawn aside
-    sheet([(P_ - 1, 74), (-9, 75), (-29, 85), (-41, 102), (-43, 119)], [(P_ - 4, 22), (-36, 32), (-68, 54), (-80, 80), (-83, 103)], 7, .044, (.0082, 1.9, .05), ((.010, .006, .004), (-.006, .008, .006), (.007, .007, .005)), (0, 5, -4), puff=1., rank=.023)
-    sheet([(P_ + 1, 74), (P_ + 14, 75), (40, 86), (51, 103), (53, 119)], [(P_ + 4, 22), (48, 32), (74, 54), (83, 80), (86, 103)], 6, .044, (.0082, 1.9, .55), ((-.008, .006, .004), (.007, .008, .006), (-.006, .007, .005)), (0, 5, -4), puff=1., rank=.023)
-    lock([(P_ + 1, 66, .020), (P_ + 7, 72, .026), (P_ + 17, 84, .027), (P_ + 17, 95, .022), (P_ + 8, 103, .016), (P_ + 1, 104, .013)], .023, (.0016, 1.2, .2), thick=.34, root=.7, point=.6, tip=(.002, .003, .007), puff=BANGS[1] * .8, deep=.06)      # the small twist that rests on his forehead, over the left brow
-    # ---- the gentle curls beside his eyes: three to a side, waving together, close to the cheek
-    for s, at in ((-1, .30), (1, .80)):
-        for k, (a, e, w) in enumerate(((43, 142, .027), (54, 130, .029), (64, 136, .022))): lock([(s * (a + 2), 70, .024), (s * (a + 4), 88, .026), (s * (a - 1), 108, .020), (s * (a + 2), e, .014)], w, (.0082, 1.6, at + .05 * k), thick=.30, root=.5, full=.5, point=.62, tip=((1 if k % 2 else -1) * s * .009, .005, .006), puff=BANGS[0] * .8, deep=.04 + .14 * k)
-    for s in (1, -1): lock([(s * 65, 84, .004), (s * 68, 112, .005), (s * 69, 130, .004)], .012, (.0015, 1., .2), thick=.36, point=.62, tip=(0, .001, 0))      # sideburns
-    for a, s in ((132, 1), (226, -1)): lock([(a, 30, .030), (a + 8 * s, 54, .034), (a + 3 * s, 76, .030), (a + 12 * s, 94, .024)], .020, (.005, 1.6, a * .013), thick=.36, tip=(s * .010, .018, .012))      # two loose ones at the back
-EYES = .74      # how far the locks in front may fall over the face: less keeps his eyes free
-BROAD, RIDGE, LIFT = 1.55, .30, .80      # the locks from the picture: how much broader than HairDeck made them, how high the sharp ridge along each is (share of its width), and how far they stand off the head
-def blade(seq, k, n=44, m=12):
-    """One lock that HairDeck made from his picture (deck.json: middle line, width, thickness, way across), moved from its egg-shaped head onto his own and rooted in his scalp. Its section is a blade with a sharp ridge, never a tube."""
-    q = np.array(seq, float); p = (np.stack([q[:, 0], -q[:, 2], q[:, 1] - .422], 1)) / (.052, .064, .064); w = q[:, 3].copy(); w[0] = max(w[0], w[1:4].max() * .5); q = curve(np.column_stack([p, w]), n); p, w = q[:, :3], np.maximum(q[:, 3], 0) * 1.62 * BROAD
-    L = np.linalg.norm(p, axis=1); e = p / L[:, None]; ahead = e @ E2; Ph = np.degrees(np.arccos(np.clip(e @ K_, -1, 1))); Az = np.degrees(np.arctan2(e[:, 0], ahead)); f = np.linspace(0, 1, n); short = max(0., Ph[0] - (low(side(Az[0])) - (1 if side(Az[0]) < 55 else 12))); Ph = Ph - short * (1 - ease(0, .6, f)); Ph = np.where((Ph > 84) & (np.abs(Az) < 60), 84 + (Ph - 84) * EYES, Ph); X, O = (np.array(v) for v in zip(*[place(Az[i], Ph[i]) for i in range(n)])); high = (L - 1) * .105 * LIFT
-    inside = np.array([low(side(a)) - b for a, b in zip(Az, Ph)]); body = np.array([grown(a, b) for a, b in zip(Az, Ph)])
-    for i in range(n):
-        if inside[i] > -14: X[i], O[i] = skin(X[i], O[i])
-    for _ in range(4): X[1:-1] = .25 * X[:-2] + .5 * X[1:-1] + .25 * X[2:]; O = unit(np.vstack([O[:1], .25 * O[:-2] + .5 * O[1:-1] + .25 * O[2:], O[-1:]]))
-    rooted = ease(0, .22, f); high = np.maximum(high - high[0] * (1 - ease(0, .5, f)), np.where(inside > 0, body + .001 + .0035 * (k * .618 % 1), .003)) * rooted - .0015 * (1 - rooted); high = np.minimum(high, .019 + .03 * np.maximum(1 - ease(-16, 4, inside), .8 * ease(.62, 1, f)))      # close to the head, but the ends may flick away
-    high = np.convolve(np.pad(high, 4, 'edge'), np.ones(9) / 9, 'valid'); X = X + O * high[:, None]
-    D = past_ears(clear(X, .0025)) - X
-    for _ in range(14): D[1:-1] = .25 * D[:-2] + .5 * D[1:-1] + .25 * D[2:]
-    D[0] = 0; X = X + D
-    for _ in range(3): X[1:-1] = .25 * X[:-2] + .5 * X[1:-1] + .25 * X[2:]
-    T = unit(np.gradient(X, axis=0)); N_ = [unit(O[0] - (O[0] @ T[0]) * T[0])]
-    for i in range(1, n): v = N_[-1] - (N_[-1] @ T[i]) * T[i]; g = O[i] - (O[i] @ T[i]) * T[i]; N_.append(unit(unit(v) + .35 * g))      # turns along with the lock and never flips over, which broke the tips
-    O = np.array(N_); W = np.cross(T, O); bend = np.linalg.norm(np.gradient(T, axis=0), axis=1) / np.maximum(np.linalg.norm(np.gradient(X, axis=0), axis=1), 1e-6); w = np.minimum(w, 1.5 / np.maximum(bend, 1)); w = np.convolve(np.pad(w, 3, 'edge'), np.ones(7) / 7, 'valid'); a = 2 * np.pi * np.arange(m + 1) / m; keel = np.clip(high - body + .002, 0, .016) * ease(-3, 5, inside) * (1 - ease(.72, .90, f))
-    w = np.maximum(w / 2, .0002) * np.clip((1 - f) / .30, 0, 1) ** .8 * (.30 + .70 * ease(0, .18, f)); sharp = np.sign(np.sin(a)) * (1 - np.abs(np.cos(a))) ** .85; up = np.where(sharp > 0, sharp, .25 * sharp); down = np.where(sharp < 0, -sharp, 0)
-    P = X[:, None] + W[:, None] * (np.cos(a)[None, :, None] * w[:, None, None]) + O[:, None] * (up[None] * np.minimum(w * 2 * RIDGE, .009)[:, None] - down[None] * keel[:, None] - (np.cos(a) ** 2)[None] * (w * .22)[:, None])[..., None]; c = m + 1
-    SHADES.append(np.repeat(.10 + .22 * (k % 2) + .45 * (1 - ease(0, .30, f)), c)); F = [t for i in range(n - 1) for j in range(m) for t in ((i * c + j, i * c + j + 1, (i + 1) * c + j + 1), (i * c + j, (i + 1) * c + j + 1, (i + 1) * c + j))]
-    u = np.where(np.sin(a) > -1e-6, .06 + .80 * (1 - (np.cos(a) + 1) / 2), .95); u[-1] = .06; parts.append((P.reshape(-1, 3), np.array(F), np.stack([np.tile((len(parts) % STRIPS + u) / (STRIPS + 1), n), np.repeat(f, c)], 1), 0., X[-1]))
-import json
-DECK = json.load(open(os.environ.get('DECK', os.path.join(GAME, 'art/characters/otto/build/deck.json'))))      # the locks from HairDeck (D:/HairDeck/otto), made from his picture
-for k, seq in enumerate(DECK[int(os.environ['SEED'])] if 'SEED' in os.environ else DECK): blade(seq, k)
-# ---- what HairDeck leaves thin: the neck, and the curls of the picture that reach down beside his eyes
-sheet([(112, 84), (114, 104), (113, 120), (118, 137)], [(248, 84), (246, 104), (247, 120), (242, 137)], 11, .034, (.0040, 1.3, .1), ((.009, .008, .004), (-.007, .011, .007), (.004, .006, 0)), (0, 9, 3, 6), rank=.006)
-for s, at in ((-1, .30), (1, .80)):
-    for k, (a, e, w) in enumerate(((46, 141, .024), (56, 127, .027), (66, 134, .021))): lock([(s * (a + 3), 66, .016), (s * (a + 5), 88, .018), (s * (a - 1), 108, .016), (s * (a + 3), e, .012)], w, (.0086, 1.6, at + .05 * k), thick=.34, root=.5, full=.45, point=.8, tip=((1 if k % 2 else -1) * s * .011, .007, .007), deep=.10 + .12 * k)
-for s in (1, -1): lock([(s * 65, 84, .004), (s * 68, 112, .005), (s * 69, 130, .004)], .012, (.0015, 1., .2), thick=.36, point=.62, tip=(0, .001, 0))      # sideburns
+# ======== the front, traced from the front picture, point by point ========
+t=traced
+# front locks in order from below to above: the outer ones first, the edge of each sheet last. (points of the picture, height in cm), width in cm, how dark
+# ---- his right (left in the picture)
+strand([t(584,262,.9),t(520,222,1.9),t(425,222,2.1),t(320,300,2.2),t(262,400,2.2,.030),t(246,490,2.0,.040),t(228,560,1.9,.046),t(246,640,1.7,.042),t(228,700,1.7,.046)],3.9,.10,ridge=.20,root=.35)
+strand([t(586,295,.9),t(530,262,2.0),t(450,262,2.4),t(355,330,2.4),t(300,420,2.2),t(272,520,1.9,.012),t(286,610,1.6,.008),t(258,675,1.6,.016),t(276,742,1.6,.012)],4.2,.28,ridge=.20,root=.35)
+strand([t(587,330,.9),t(545,296,2.1),t(478,300,2.6),t(395,360,2.5),t(345,450,2.1),t(316,550,1.7),t(326,640,1.4),t(340,690,1.2),t(308,726,1.2)],4.2,.05,ridge=.20,root=.35)
+strand([t(430,470,1.7),t(386,580,1.3),t(400,655,1.1),t(360,715,1.0),t(342,770,1.0),t(366,825,.9),t(407,846,.9)],1.9,.20,ridge=.28)
+strand([t(588,365,.9),t(555,330,2.2),t(505,332,2.7),t(440,385,2.6),t(393,470,2.0),t(370,560,1.5),t(388,640,1.2),t(404,690,1.0),t(372,728,.9)],3.9,.22,ridge=.20,root=.35)
+strand([t(589,410,.9),t(565,368,2.2),t(528,362,2.8),t(482,405,2.6),t(446,475,2.0),t(420,545,1.4),t(424,615,1.1),t(440,668,.9),t(408,708,.8)],3.0,.0,ridge=.22,root=.35)
+strand([t(588,385,1.0),t(556,384,2.1),t(515,402,2.3),t(480,475,1.6),t(454,555,1.0),t(464,618,.8),t(492,672,.7),t(482,724,.6)],1.25,.12,tip=1.,root=.4)
+# ---- his left (right in the picture)
+strand([t(594,262,.9),t(670,214,2.0),t(770,222,2.2),t(868,300,2.3),t(935,410,2.3,.030),t(950,500,2.1,.040),t(972,590,2.0,.044),t(964,665,1.9,.040),t(926,708,1.8,.036)],3.9,.20,ridge=.20,root=.35)
+strand([t(594,298,.9),t(660,250,2.1),t(748,262,2.5),t(848,330,2.5),t(905,440,2.3),t(910,540,2.0,.010),t(888,620,1.8,.006),t(914,690,1.7,.010),t(958,744,1.7,.014)],4.3,.05,ridge=.20,root=.35)
+strand([t(594,335,.9),t(645,292,2.2),t(722,298,2.7),t(806,375,2.7),t(847,480,2.3),t(834,580,1.9),t(862,650,1.6),t(918,705,1.5),t(968,728,1.5)],4.3,.25,ridge=.20,root=.35)
+strand([t(762,520,2.1),t(764,640,1.6),t(836,722,1.3),t(882,798,1.2),t(868,862,1.1),t(826,896,1.0),t(838,936,1.0),t(877,942,1.1)],2.7,.10,full=.5,ridge=.24)
+strand([t(594,370,.9),t(630,325,2.3),t(688,326,2.9),t(745,400,2.7),t(773,500,2.1),t(744,590,1.5),t(752,655,1.3),t(805,705,1.1),t(874,690,1.2)],3.9,.0,ridge=.20,root=.35)
+strand([t(594,420,.9),t(620,368,2.3),t(656,354,2.9),t(688,410,2.8),t(700,485,1.9),t(690,555,1.2),t(660,612,.9),t(688,660,.7),t(742,692,.6),t(755,730,.6)],2.3,.14,root=.35,ridge=.24)
+# ---- the dark roots that rise out of the hairline into the parting
+for k,x in enumerate((462,486,510,533,555,576,592,608,630,654,676,698,714)): strand([t(x,538+5*(k%2)+6*(abs(x-592)<20),.05),t(x+(592-x)*.25,505,.5),t(x+(592-x)*.60,458,.9),t(x+(592-x)*.9,405,1.1)],1.15,.9,root=.7,full=.3,ridge=.13,gap=.0006,keel=.02)
+# ---- the tufts on the crown, as in the picture
+for pts,w,d in (([(588,300,.8),(562,236,1.3),(522,198,1.5),(486,200,1.4),(446,228,1.2)],2.0,.15),([(590,290,.8),(588,226,1.4),(612,186,1.8),(650,182,1.8),(682,202,1.5),(692,232,1.3)],1.7,.0),([(590,300,.8),(575,234,1.4),(560,200,1.7),(535,192,1.6),(500,210,1.3)],1.6,.3),([(592,285,.8),(640,222,1.4),(700,204,1.6),(762,214,1.6),(798,248,1.4)],1.9,.1)): strand([t(*q) for q in pts],w,d,ridge=.26,root=.4)
+# ======== crown, sides and back, after the three-quarter picture ========
+def fall(way,width,deep,phase,amp=.75,turns=1.9,flick=(.9,1.0,.5),h=1.7,**k):
+    """A lock from the crown down, waving from side to side and in and out. way: (az, phi); flick: the tip, sideways, outward and up, in cm"""
+    q=curve(np.array([(*v,0) for v in way],float),14); f=np.linspace(0,1,14); P=[]
+    for i in range(14):
+        p,n=place(q[i,0],hang(q[i,1])); s=np.cross(n,(0,0,1.)); s=unit(s) if np.linalg.norm(s)>.05 else np.array((1.,0,0)); g=min(f[i]/.35,1); z=2*math.pi*(turns*f[i]+phase); e=max(0,(f[i]-.72)/.28)**1.6
+        P.append(p+n*.01*(.5+(h-.5)*min(f[i]/.25,1)-.5*f[i]+.28*g*math.cos(z)+flick[1]*e)+s*.01*(amp*g*math.sin(z)+flick[0]*e)+np.array((0,0,.01*flick[2]*e)))
+    strand(P,width,deep,root=.4,**k)
+r=lambda k:(k*.618)%1
+# ---- the neck: short locks, curling out
+for k,a in enumerate(range(112,252,13)): fall([(a,86),(a+2,106),(a+1,122),(a+(5 if k%2 else -4),135+9*r(k))],2.4,.35*(k%2),.1+.06*k,amp=.45,turns=1.4,flick=((.8 if k%2 else -.7),.8,.3),h=.8,ridge=.24)
+# ---- the middle of the back
+for k,a in enumerate(range(104,262,17)): fall([(a,50),(a+4,76),(a+1,100),(a+(6 if k%2 else -5),114+14*r(k))],3.9,.10+.22*(k%2),.3+.05*k,flick=((1.2 if k%2 else -1.1),.8,.6),h=1.2,ridge=.22)
+# ---- over and behind the ears
+for s in (1,-1):
+    for k,(a,e) in enumerate(((84,92),(98,103),(112,117))): fall([(s*(a-22),46),(s*(a-8),66),(s*(a-2),82),(s*a,e)],3.4,.08+.2*(k%2),.2+.1*k+(.5 if s<0 else 0),amp=.6,turns=1.5,flick=(s*(.9 if k%2 else -.8),.5,.5),h=1.15,ridge=.22)
+# ---- the crown, in two layers of broad waves
+for k,a in enumerate((96,122,148,174,200,226,252)): fall([(a*.8+36,10),(a,34),(a+5,60),(a+(7 if k%2 else -6),82+12*r(k+2))],4.6,.02+.24*(k%2),.05+.07*k,amp=.85,flick=((1.3 if k%2 else -1.2),.9,.8),h=1.6,ridge=.20)
+for s in (1,-1):
+    for k,(a,e) in enumerate(((66,78),(84,88))): fall([(s*30,16),(s*(a-8),36),(s*a,58),(s*(a+6),e)],4.2,.05+.2*(k%2),.15+.1*k+(.5 if s<0 else 0),amp=.7,turns=1.7,flick=(s*(1.0 if k else -.9),.5,.6),h=1.5,ridge=.20)
+for k,(a,b,e) in enumerate(((70,118,56),(-62,-112,52),(178,186,58),(140,150,46),(-120,-140,62))): fall([(a,6),(b*.9+a*.1,24),(b,42),(b+8*(1 if k%2 else -1),e)],2.6,.0,.3*k,amp=.7,flick=((1.5 if k%2 else -1.5),.9,.9),h=1.9,ridge=.26)      # a few loose ones on top, flicking away
+
+# ---- the curls in front of the ears: short on his left, where the long curl of the front hangs; on his right four that wave together down to the cheekbone
+for k,(a,e,w,b) in enumerate(((72,104,3.0,0),(63,117,2.5,.12))): fall([(a-14,40),(a-3,62),(a+1,86),(a-1,e)],w,b,.10+.12*k,amp=.62,turns=2.0,flick=((.9 if k%2 else -.8),.25,.4),h=1.35,ridge=.24)
+for k,(a,e,w,b) in enumerate(((74,114,3.1,.22),(66,126,3.2,.0),(57,136,3.1,.16),(48,126,2.5,.0))): fall([(-(a-16),40),(-(a-5),60),(-(a+2),84),(-(a+1),110),(-(a-2),e)],w,b,.55+.07*k,amp=.95,turns=2.3,flick=((1.1 if k%2 else -.8),.5,.7),h=1.7,ridge=.26,tip=.52)
 print('LOOK hair', len(parts), 'locks')
 CHAINS = [112, 146, 180, 214, 248]; SIDE = 100; _step = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))      # only the hair at the back swings, and a little
 def into_blender(arm):

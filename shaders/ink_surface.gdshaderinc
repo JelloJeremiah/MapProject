@@ -379,7 +379,7 @@ void light() {
 	float zigzag = (abs(fract(around_head * 3.1) - 0.5) - 0.25) * 0.11 + (abs(fract(around_head * 7.3 + 0.4) - 0.5) - 0.25) * 0.07;
 	float height = dot(shape, up_seen) - dot(halfway, up_seen) + zigzag;
 	float reach = 1.0 - smoothstep(0.35, 0.75, abs(around_head)); // Thinner toward its ends.
-	float shine_band = smoothstep(0.0, 0.012, 0.055 * reach - abs(height - 0.10)) * step(0.01, reach);
+	float shine_band = smoothstep(0.0, 0.012, 0.055 * reach - abs(height - 0.10)) * step(0.01, reach) * (1.0 - smoothstep(0.84, 0.89, UV2.x)); // Never on roots that lie deep in the shade of other hair.
 	SPECULAR_LIGHT += shine_band * cel * 0.26 * mix(ALBEDO, vec3(1.0), 0.25) * lit * shade * LIGHT_COLOR / PI;
 #endif
 }

@@ -88,6 +88,3 @@ Made for this project by `art/models/harbor/build.py`, in Blender.
 ## Methods learned from others
 - Eyes with depth and gliding lights, firmer lines in profile, and laying a render over its drawing: ideas from Anime Pilot by andrewtdiz, MIT license, https://github.com/andrewtdiz/anime-pilot. The code here is our own.
 - The head of the male base is built from measured sections with local shapes on top: the way of character-3d by CheshireMew, MPL 2.0, https://github.com/CheshireMew/character-3d. The code here is our own.
-
-## Otto's hair (`art/characters/otto/build/deck.json`)
-The lines of his locks were made by HairDeck (Apache 2.0, https://github.com/hyz317/HairDeck) from a picture the owner gave; the picture itself is not in the project. Shape, fit and color are made by our own `hair.py` and `hair_paint.py`.
