@@ -1,0 +1,5 @@
+drawing.*
+__pycache__/
+# Made again by rig.py and finish_head.py
+body_unfinished.glb
+gear_unfinished.glb

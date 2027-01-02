@@ -44,3 +44,4 @@ Each of these was built, looked at and thrown away or replaced. If one seems lik
 | Hair from about 190 thin strands, all one color | No large shapes: it looks cheap beside sculpted hair or a few broad locks | Big masses first, then detail: Hair in `BASES.md` |
 | A jacket's shoulders shaped with the arms held out | They caved in once the arms hung: small, round shoulders | Lay them on the real muscle with its own weights, and judge them with the arms down |
 | Padding between neck and shoulder | A bump beside the neck | One even slope from collar to shoulder |
+| Hair laid 3 to 4 cm off an egg shape around the skull, its whole front starting at the parting | A helmet: a gap above the skull, a stretched hairline, too wide for its length | Measure the real skull with rays, keep hair within about 2 cm of it, give the hairline short roots of its own: `RADIUS`, `HUG`, `LONG` in `art/characters/otto/build/hair.py` |

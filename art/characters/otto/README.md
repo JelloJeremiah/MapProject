@@ -1,0 +1,19 @@
+# Otto
+
+A doctor and alchemist, dressed on `man_slim` (Jericho's lean body). In the game: F5, Tab, Character, "Otto". How anybody is made this way: `.claude/skills/new-character/BASES.md`.
+
+| To change | Edit | Then run |
+|---|---|---|
+| Clothes, tie, goggles, holder | the taste settings at the top of `build/shape.py` | all, below |
+| Colors, tweed, seams | `build/paint.py` (`HERRING`, `CHECK`) | all, below |
+| Hair: fullness, length | `HUG`, `LONG`, `WAVY`, `HOOK` in `build/hair.py`; single locks in `MASSES` and `CURLS` | all, below |
+| Hair color | `build/hair_paint.py` | only that, then Godot's import |
+| Eye and brow color | `build/face_colors.py` | only that, then Godot's import |
+| Size of his head, length of his neck | `head_size`, `head_down` in `planes.json` | `make.py face otto` |
+| Face, mood | `planes.json` | `make.py face otto` |
+| Potions | `build/gear.py` | its first lines say how |
+| Walk, stance, habits | `moves/` | the first lines of `make_moves.py` say how |
+
+All: `make.py outfit otto` (about 2 minutes), then `python build/scalp.py` and `build/gear.py`, then Godot's import.
+
+He runs and jumps as everyone does. In a fight his potions do nothing yet.
