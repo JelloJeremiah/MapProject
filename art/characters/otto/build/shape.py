@@ -10,10 +10,12 @@ W = H_ + '/work'; GAME = os.path.dirname(os.path.dirname(os.path.dirname(H_))); 
 TWEED, LINING, SHIRT, TIE, VEST, WOOL, BELT, SUEDE, BOOT, SOLE, GOLD, GLASS, STRAP, SKIN = '7d5b41', '5a2a2c', 'eceef0', 'a3202a', '24232a', '3c3a42', '4a3026', '4b3022', '4f3223', '241b18', 'c9952f', 'c3d3d6', '3b271f', 'f3cfb6'
 
 # ---- taste
-BROAD = .000      # how much further out each shoulder lies than on the plain base
+BROAD = -.016      # how much further out each shoulder lies than on the plain base. Jericho has the same body with 0, but a long coat that is as wide at the knee as at the shoulders; a short jacket needs narrower ones
 BELT_Z = .962
-HEM_Z = .850      # the jacket's lower edge: it just covers the seat
-PAD, CORNER = .0075, .0045      # the light padding in the shoulders of a suit jacket
+HEM_Z = .865      # the jacket's lower edge: it just covers the seat
+PAD, CORNER = .0025, .0030      # the light padding in the shoulders of a suit jacket
+CHEST_ROOM, HIP_ROOM, FLARE = .0170, .0330, .0085      # the jacket: how far it stands off the chest and off the hips, and how much wider it gets toward the hem with every half centimetre
+LEG_ROOM = .0095      # how much wider the trousers are than close ones
 EDGE_AT = [(.85, .135), (.92, .112), (1.00, .098), (1.08, .091), (1.16, .089), (1.35, .090), (1.44, .082), (1.52, .068), (1.57, .060)]      # the open front: height, how far from the middle. The corners below are cut round
 V_LOW, V_TOP, V_WIDE = 1.512, 1.545, .020      # the shirt's collar button
 VEST_LOW, VEST_TOP, VEST_WIDE = 1.205, 1.50, .074      # the V of the vest
@@ -103,7 +105,7 @@ def strip(L, r, n=3): L = np.asarray(L, float); t = unit(np.gradient(L, axis=0))
 # ---- shirt: only its front is ever seen, between the vest and the collar
 def shirt():
     A, Z = round_(np.r_[np.linspace(1.18, V_LOW, 50), np.linspace(V_LOW + .004, 1.552, 14)], v_edge, T_SH); G = T_SH.at(A, Z); f = folds(A, Z, [(-30, 1.47, -12, 1.40, .010, .004), (30, 1.46, 13, 1.39, .010, .004), (-26, 1.42, -10, 1.36, .010, .003), (27, 1.41, 11, 1.35, .010, .003)], .12); f[:, 0] = f[:, -1] = 0
-    G = G + unit((G - T_SH.mid(Z.ravel()).reshape(G.shape)) * (1, 1, 0)) * f[..., None]; sheet(G, 'shirt', SHIRT, spine, thick=.0016, inside='c9ccd2', centre=(0, .01, 1.33), hide=lambda c, k: k == 2 and c[2] < V_LOW - .02 or c[2] < 1.50 and (abs(c[0]) > .105 or c[1] > .05))
+    G = G + unit((G - T_SH.mid(Z.ravel()).reshape(G.shape)) * (1, 1, 0)) * f[..., None]; sheet(G, 'shirt', SHIRT, spine, thick=.0016, inside='c9ccd2', centre=(0, .01, 1.33), hide=lambda c, k: k == 2 and c[2] < V_LOW - .02 or abs(c[0]) > .100 or c[2] < 1.50 and (abs(c[0]) > .105 or c[1] > .05))
 def smoother(R, times=10):      # along a collar, its ends kept
     for _ in range(times): R[:, 1:-1] = R[:, 1:-1] * .5 + (R[:, :-2] + R[:, 2:]) * .25
     return R
@@ -134,7 +136,7 @@ def vest():
     zs = np.r_[np.linspace(1.000, VEST_LOW, 60), np.linspace(VEST_LOW + .004, 1.535, 52)]; out = lambda z: .0062 + .0060 * step(1.10, 1.00, z); A, Z = round_(zs, vest_edge, T_SH, .0062); G = T_SH.at(A, Z, out(Z)); G[..., 1] -= .0055 * np.exp(-(G[..., 0] / .050) ** 4) * (G[..., 1] < 0) * step(1.16, 1.22, Z) * step(1.40, 1.33, Z); f = folds(A, Z, [(-62, 1.13, -18, 1.10, .010, .0035), (60, 1.14, 18, 1.105, .010, .0035), (-50, 1.18, -14, 1.16, .009, .0028), (50, 1.19, 14, 1.165, .009, .0028)], .12); f[:, 0] = f[:, -1] = 0
     G = G + unit((G - T_SH.mid(Z.ravel()).reshape(G.shape)) * (1, 1, 0)) * (f + .0016 * (np.sin(np.radians(0) + A) > 0) * step(0, .010, G[..., 0]) * step(.030, .012, G[..., 0]) * (G[..., 1] < 0) * (Z < VEST_LOW))[..., None]
     ax = np.abs(G[..., 0]); G[..., 2] -= step(1.065, 1.000, Z) * (G[..., 1] < .02) * .030 * np.interp(ax, [0, .012, .040, .125, .16], [.25, .45, 1, .1, 0])
-    sheet(G, 'vest', VEST, spine, thick=.0024, inside='5b2c30', centre=(0, .01, 1.25), hide=lambda c, k: c[2] > 1.10 and (abs(c[0]) > edge_x(c[2]) + .045 or c[1] > .05) or c[2] <= 1.10 and (abs(c[0]) > edge_x(c[2]) + .070 or c[1] > .02) or k == 2 and 1.02 < c[2] < VEST_LOW - .02); return G
+    sheet(G, 'vest', VEST, spine, thick=.0024, inside='5b2c30', centre=(0, .01, 1.25), hide=lambda c, k: c[2] > 1.10 and (abs(c[0]) > edge_x(c[2]) + .036 or c[1] > .05) or c[2] <= 1.10 and (abs(c[0]) > edge_x(c[2]) + .030 or c[1] > .02) or k == 2 and 1.02 < c[2] < VEST_LOW - .02); return G
 VG = vest(); VT = tree_of('vest')
 def piping(name, E, r=.0017, colour=GOLD): done(strip(E, r, 6), name, None, colour, 'metal', None, both=False, weights=spine)
 i_ = np.nonzero(VG[:, 0, 2] > VEST_LOW)[0]; E_ = VG[i_]; piping('vest_line', np.vstack([E_[::-1, -1] * (1, 1, 1), E_[1:, 0]]) + (0, -.0016, 0)); k_ = np.nonzero((VG[0, :, 1] < .0))[0]; E_ = VG[0][np.r_[k_[k_ > 66], k_[k_ <= 66]]]; piping('vest_hem', E_ + (0, -.0016, .0008))
@@ -163,10 +165,10 @@ M_Z = lambda z: np.interp(z, [0, .119, .526, .86, 1.062, 1.2], [0, .105, .606, .
 LEG_FOLDS = [(a, M_Z(b), c, M_Z(d), w * 1.1, h * .55) for a, b, c, d, w, h in [(25, .895, 78, .840, .013, .008), (-38, .900, 24, .865, .013, .008), (12, .850, 60, .805, .011, .006), (200, .885, 150, .845, .014, .008), (165, .815, 118, .785, .012, .006), (140, .575, 215, .550, .012, .008), (205, .535, 135, .508, .013, .009), (145, .487, 220, .468, .012, .008), (240, .600, 300, .575, .010, .006), (58, .425, 122, .395, .013, .007), (30, .705, 72, .650, .012, .005), (-70, .74, -40, .67, .012, .005), (-25, .440, 35, .415, .012, .006), (95, .330, 160, .300, .013, .007), (-20, .250, -95, .215, .014, .009), (15, .215, 100, .175, .014, .010), (130, .225, 205, .190, .014, .010), (-10, .165, -90, .135, .013, .011), (30, .140, 110, .112, .013, .010), (150, .150, 235, .118, .013, .010), (-160, .200, -95, .240, .012, .007)]]
 leg_mid = lambda z: np.stack([np.interp(ZD(z), [0, .42, .60, .95, 1.13], [.097, .095, .091, .088, .088]), np.interp(ZD(z), [0, .25, .42, .62, .95, 1.13], [.046, .046, .042, .024, .015, .010]), z], -1)
 def half_plane(c, D, reach): d = np.full(len(D), reach); m = D[:, 0] < -1e-4; d[m] = np.minimum(reach, (c[0] - .0004) / -D[m, 0]); return d
-LZ = np.arange(.03, 1.066, .006); ease = lambda p: np.interp(ZD(p[:, 2]), [.10, .45, .62, .85, .98, 1.09], [.012, .010, .0095, .0090, .0062, .0035])
+LZ = np.arange(.03, 1.066, .006); ease = lambda p: np.interp(ZD(p[:, 2]), [.10, .45, .62, .85, .98, 1.09], [.012, .010, .0095, .0090, .0062, .0035]) + LEG_ROOM * np.interp(ZD(p[:, 2]), [.10, .30, .62, .90, 1.00, 1.06], [.6, .8, 1, 1, .5, 0])
 LEGF = Form(felt((BP[:, 0] > -.0005) & (arm_all < .1) & (BP[:, 2] > .085), ease), leg_mid, FRONT, LEFT, LZ, hull=.45, soft=2, limit=half_plane, reach=.26)
 LEGF.R[LZ < .135] = LEGF.R[int(np.searchsorted(LZ, .135))]; _i = int(np.searchsorted(LZ, .41)); _A = np.arange(LEGF.n) * 2 * math.pi / LEGF.n; _tube = np.stack([LEGF.R[_i] * np.sin(_A), LEGF.R[_i] * np.cos(_A)], 1)
-for i in range(_i): q = 1 - step(.10, .41, LZ[i]); LEGF.R[i] = np.maximum(LEGF.R[i], LEGF.R[_i] * (1 - q) + (.0665 + .018 * np.cos(_A) ** 2 + .009 * np.clip(-np.cos(_A), 0, 1)) * q)      # below the calf the cloth falls straight
+for i in range(_i): q = 1 - step(.10, .41, LZ[i]); LEGF.R[i] = np.maximum(LEGF.R[i], LEGF.R[_i] * (1 - q) + (.0665 + LEG_ROOM * .6 + .018 * np.cos(_A) ** 2 + .009 * np.clip(-np.cos(_A), 0, 1)) * q)      # below the calf the cloth falls straight
 LEGF.smooth(2)
 def hem_at(F): f = np.cos(F); return np.where(f > 0, .036 + .050 * np.maximum(f, 0) ** 1.4, .036 - .012 * np.abs(f))      # it rides up over the boot
 def join(obs, name):
@@ -216,8 +218,8 @@ def laces():
 laces()
 
 # ---- the tweed jacket, worn open: soft padded shoulders, lightly shaped at the waist, ending below the seat
-T_JK = Form(felt(no_arm, lambda p: .0205 + .0075 * step(1.10, .98, p[:, 2])), trunk_mid, FRONT, LEFT, Z_, hull=1., soft=3); _c = int(np.searchsorted(Z_, 1.355))
-for i in range(_c - 1, -1, -1): T_JK.R[i] = np.maximum(T_JK.R[i], T_JK.R[i + 1] * float(np.interp(Z_[i], [.85, 1.03, 1.10, 1.34], [1.0015, 1.0005, .9950, .9955])))      # it falls from the chest, is drawn in at the waist and lies over the hips
+T_JK = Form(felt(no_arm, lambda p: CHEST_ROOM + (HIP_ROOM - CHEST_ROOM) * step(1.12, .99, p[:, 2])), trunk_mid, FRONT, LEFT, Z_, hull=1., soft=3); _c = int(np.searchsorted(Z_, 1.355))
+for i in range(_c - 1, -1, -1): T_JK.R[i] = np.maximum(T_JK.R[i], T_JK.R[i + 1] * float(np.interp(Z_[i], [.85, 1.03, 1.10, 1.34], [1 + FLARE, 1 + FLARE * .5, .9975, .9965])))      # it falls from the chest, is drawn in at the waist and lies over the hips
 T_JK.smooth(4)
 COAT, COAT_Z = [40, 74, 108, 150, 210, 252, 286, 320], (1.330, 1.090, HEM_Z)      # bones the game swings by itself. Angles: 0 front, 90 his left
 def w_jacket(p):
@@ -255,8 +257,8 @@ JG = jacket(); JT = tree_of('jacket')
 # sleeves: cut over the real arm, a little room inside, folds at the elbow and pushed up at the wrist
 S_FOLDS = [(a, b * .92, c, d * .92, w * 1.1, h * .55) for a, b, c, d, w, h in [(100, 0.07, 175, 0.115, 0.0126, 0.0100), (75, 0.14, 150, 0.172, 0.0117, 0.0100), (-100, 0.1, -170, 0.13, 0.0126, 0.0110), (60, 0.215, 140, 0.232, 0.0117, 0.0120), (170, 0.205, 240, 0.226, 0.0108, 0.0120), (150, 0.25, 95, 0.275, 0.0117, 0.0125), (200, 0.265, 268, 0.288, 0.0117, 0.0115), (20, 0.29, 85, 0.322, 0.0117, 0.0115), (-15, 0.325, -85, 0.302, 0.0117, 0.0115), (105, 0.345, 170, 0.368, 0.0117, 0.0115), (-110, 0.355, -175, 0.38, 0.0117, 0.0115), (30, 0.395, 100, 0.418, 0.0108, 0.0115), (-30, 0.41, -100, 0.425, 0.0108, 0.0105), (110, 0.432, 200, 0.445, 0.009, 0.0090), (-60, 0.15, -140, 0.185, 0.011, 0.009), (160, 0.31, 230, 0.335, 0.011, 0.009), (10, 0.18, 70, 0.205, 0.011, 0.008), (-160, 0.255, -100, 0.28, 0.011, 0.01)]]
 S_END = L2 - .020; TS = np.linspace(-.080, S_END + .004, 84); _at = np.arange(.03, L2 + .012, .006)
-SLF = Form(felt((BP[:, 0] > 0) & (arm_all > .2) & ((_t - S0) @ U < L2 + .03), .0095), arm_mid, sx, sy, _at, hull=1., soft=5, reach=.16)
-SLF.R = np.maximum(SLF.R, 1 / np.sqrt((np.cos(np.arange(SLF.n) * 2 * math.pi / SLF.n)[None] / np.interp(_at, [.05, .25, L2], [.050, .047, .0415])[:, None]) ** 2 + (np.sin(np.arange(SLF.n) * 2 * math.pi / SLF.n)[None] / np.interp(_at, [.05, .25, L2], [.058, .053, .0455])[:, None]) ** 2)); SLF.smooth(3)
+SLF = Form(felt((BP[:, 0] > 0) & (arm_all > .2) & ((_t - S0) @ U < L2 + .03), .0070), arm_mid, sx, sy, _at, hull=1., soft=5, reach=.16)
+SLF.R = np.maximum(SLF.R, 1 / np.sqrt((np.cos(np.arange(SLF.n) * 2 * math.pi / SLF.n)[None] / np.interp(_at, [.05, .25, L2], [.046, .044, .0395])[:, None]) ** 2 + (np.sin(np.arange(SLF.n) * 2 * math.pi / SLF.n)[None] / np.interp(_at, [.05, .25, L2], [.053, .049, .0430])[:, None]) ** 2)); SLF.smooth(3)
 arm_c = lambda t: arm_mid(t)
 _ts = np.linspace(.10, -.10, 81); _dir = np.array([unit(lerp(U, unit(np.array((1., -.06, -.34))), float(step(.10, -.015, k)))) for k in _ts]); _mid = arm_mid(np.array(.10)) + np.vstack([np.zeros(3), np.cumsum(-(_dir[1:] + _dir[:-1]) / 2 * .0025, 0)])      # near the shoulder the sleeve turns in toward the chest
 def tube_arm(ts, As, grow):

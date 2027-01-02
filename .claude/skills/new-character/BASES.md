@@ -40,6 +40,7 @@ The example is `art/characters/zeke`. Its `README.md` says which file changes wh
 - **From collar to shoulder there is one even slope.** Padding beside the neck makes a bump that is seen at once.
 - **A centimetre counts.** On the grown man, shoulders 25 cm from the middle were too small, 28 too broad, and 27 right. Change one number, compare, stop.
 - **Say where a hem ends on the body** ("at the hips"), and check it from the front, the side and in a leap. The lower back of a jacket follows the hips, or the belt comes through.
+- **The outfit makes the frame.** The same body looked right on Jericho and top-heavy on Otto (the owner: "so wide for a slim lower body"). Jericho's long coat is as wide at the knee as at the shoulders; Otto had a short padded box over close trousers. With a short jacket: shoulders a little in (`BROAD`), almost no pad, 1.7 cm of room on the chest, a straight waist (a narrow one makes the V worse), a hem nearly as wide as the shoulders (43 to 40 cm now, 46 to 37 before), and full trousers. Judge it from behind, in the real stance, beside somebody whose frame is right: `live_clothes.py` in `art/characters/otto/build/` does that and prints the widths. When cloth comes closer, look at the shoulders for shirt and at the running poses for vest coming through, and remove what nobody sees.
 - **A figure that is wrong for everybody is changed on the base** (`torso` in `make_base.py`), never with thicker clothes. Whoever wears that base is then built again.
 
 ## Hair

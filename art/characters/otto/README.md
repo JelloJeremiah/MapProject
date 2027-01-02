@@ -5,6 +5,7 @@ A doctor and alchemist, dressed on `man_slim` (Jericho's lean body). In the game
 | To change | Edit | Then run |
 |---|---|---|
 | Clothes, tie, goggles, holder | the taste settings at the top of `build/shape.py` | all, below |
+| His frame: shoulders, chest, hem, legs | `BROAD`, `PAD`, `CHEST_ROOM`, `HIP_ROOM`, `FLARE`, `LEG_ROOM` at the top of `build/shape.py`; `build/live_clothes.py` shows him live in Blender in his real stance beside Jericho and measures both | all, below |
 | Colors, tweed, seams | `build/paint.py` (`HERRING`, `CHECK`) | all, below |
 | Hair: fullness, length | the points of each lock (`t(x, y, h)`, traced from the front picture) `panel` for the folded M of the parting, `fray` for the layers of sides, crown and back (`out`: how far the tips stand away), `SWING` (how far the front swings from his face); `THICK` (the solid body of hair on the scalp), `LONG`, `WAVY`, `HOOK` in `build/hair.py`; single locks in `MASSES` and `CURLS` | the first lines of `build/rehair.py` (1 minute), then `build/scalp.py` and the import |
 | How much every lock catches light of its own | `hair_form` in `planes.json` | `make.py face otto` |
